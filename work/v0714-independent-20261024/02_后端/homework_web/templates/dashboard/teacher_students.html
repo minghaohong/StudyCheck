@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}学生管理 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading"><div><p class="section-kicker">教师工作台</p><h1>学生管理</h1></div></header>
+  <form method="get" class="filter-form"><div class="filter-field"><label for="school">学校</label><input id="school" class="form-control" name="school" value="{{ school }}"></div><div class="filter-actions"><button class="btn btn-primary">筛选</button></div></form>
+  <section class="data-section"><div class="section-heading"><h2>已登记学生</h2><span class="count-label">{{ students|length }} 人</span></div>
+    {% if students %}<div class="result-table-wrap"><table class="result-table"><thead><tr><th>学校</th><th>姓名</th><th>账号</th><th>状态</th></tr></thead><tbody>{% for profile in students %}<tr><td>{{ profile.school_name|default:"未填写" }}</td><td class="result-table__primary">{{ profile.student_name|default:"未填写" }}</td><td>{{ profile.user.username }}</td><td>{% if profile.user.is_active %}正常{% else %}停用{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state-panel"><strong>没有符合条件的学生</strong></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

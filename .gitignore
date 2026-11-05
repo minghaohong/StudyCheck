@@ -1,0 +1,183 @@
+# ============================================================
+# StudyCheck 仓库忽略规则
+# 原则：只跟踪源码、文档、配置；产物、运行时、数据、二进制一律不进
+# 仓库实际跟踪约 60MB / 2600 个文件，工作区 24.9GB 中其余部分全部排除
+# ============================================================
+
+# ---------- 构建产物 ----------
+release安装包/
+*/release安装包/
+**/release安装包/
+dist/
+build/
+out/
+*.spec
+
+# ---------- 前端运行时与用户数据 ----------
+03_前端/user_data/
+03_前端/system/
+**/03_前端/user_data/
+**/03_前端/system/
+
+# ---------- 测试产物与临时运行时 ----------
+patch_0911_stale_build/
+yt_dlp_test_runtime/
+**/patch_0911_stale_build/
+**/yt_dlp_test_runtime/
+**/06_运维/muse-v0917-inspection/
+.testdeps/
+
+# ---------- 跨盘目录联接（junction，不可跟踪） ----------
+work/ui-integration-v020-20261008/
+work/v074-full-audit-20261022/
+.git-codex-backup/
+
+# ---------- 历史工作区快照（各含一份完整旧副本，重复，只读归档） ----------
+work/audit-v26-20261007/
+work/incoming-theme-preview-20261021/
+work/integration-v051-20261020/
+work/server-config-20261007/
+work/ui-handover-20261007/
+work/deepseek-bilibili-series/
+
+# ---------- 运行时与自动生成 ----------
+**/system/runtime/
+**/staticfiles/
+**/StudyCheck-debug/
+**/StudyCheck-source/debug/
+*.gz
+
+
+# ---------- 根目录的大型归档/工作目录 ----------
+.venv-studycheck-e-test/
+module-dev-packages/
+.tools/
+Codex本机迁移备份/
+outputs/
+tmp/
+tmp-leftover-after-move-20261027/
+RouterLab/
+.private-wechat-analysis/
+原生聊天验证/
+integration/
+packaging/
+handover/
+docs/
+downloads/
+MasqProbe/
+student_grade_system/
+wim_inspect/
+llm_question_batches/
+llm_question_review/
+input_bundle_20261102/
+input_bundle_20261104_后端进度版/
+output/
+pdf_extract_20261104/
+human-intent-memory/
+github-integration/
+个人链接清单_20261104/
+学习平台聊天资料/
+学生端学习任务_20261009/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# ---------- 二进制与安装包 ----------
+*.exe
+*.dll
+*.pyd
+*.msi
+*.msix
+*.appx
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.iso
+*.bin
+*.bdt
+*.rlib
+*.rmeta
+
+# ---------- 媒体（体积大，走归档不走仓库） ----------
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.ico
+*.webp
+*.mp4
+*.mov
+*.avi
+*.mp3
+*.wav
+
+# ---------- 文档类二进制 ----------
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+
+# ---------- 数据库 ----------
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# ---------- 日志与临时文件 ----------
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+*.old
+*~
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---------- 环境与密钥 ----------
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+credentials.json
+secrets.json
+auth.json
+.token
+*_token.txt
+
+# ---------- 编辑器 ----------
+.vscode/settings.json
+.idea/
+*.sublime-*

@@ -1,0 +1,65 @@
+{
+ "time": "2026-11-01T18:27:11",
+ "mode": "apply",
+ "total": 5,
+ "updated": 5,
+ "failed": 0,
+ "too_long": 0,
+ "items": [
+  {
+   "name": "汤锵华",
+   "before": "广理26电气 汤锵华/学习平台",
+   "target": "26级|广理|电气|汤锵华|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|广理|电气|汤锵华|学习平台",
+   "profile": "26级|广理|电气|汤锵华|学习平台",
+   "profile_ok": true,
+   "seconds": 12.8
+  },
+  {
+   "name": "黄奕童",
+   "before": "广理26机制 黄奕童/学习平台",
+   "target": "26级|广理|机制|黄奕童|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|广理|机制|黄奕童|学习平台",
+   "profile": "26级|广理|机制|黄奕童|学习平台",
+   "profile_ok": true,
+   "seconds": 9.6
+  },
+  {
+   "name": "张智文",
+   "before": "广州工商学院三水校区2026届大一通信工程B1班张智文/学习平台",
+   "target": "26级|广工商|通信|张智文|学习平台",
+   "units": 32,
+   "status": "updated",
+   "editor_value": "26级|广工商|通信|张智文|学习平台",
+   "profile": "26级|广工商|通信|张智文|学习平台",
+   "profile_ok": true,
+   "seconds": 9.5
+  },
+  {
+   "name": "李洁梅",
+   "before": "26 广工商网络工程李洁梅/学习平台",
+   "target": "26级|广工商|网工|李洁梅|学习平台",
+   "units": 32,
+   "status": "updated",
+   "editor_value": "26级|广工商|网工|李洁梅|学习平台",
+   "profile": "26级|广工商|网工|李洁梅|学习平台",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "梁文铨",
+   "before": "广工商电信专业梁文铨/学习平台",
+   "target": "26级|广工商|电信|梁文铨|学习平台",
+   "units": 32,
+   "status": "updated",
+   "editor_value": "26级|广工商|电信|梁文铨|学习平台",
+   "profile": "26级|广工商|电信|梁文铨|学习平台",
+   "profile_ok": true,
+   "seconds": 10.3
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}个人逐集续学进度 | StudyCheck{% endblock %}
+{% block content %}
+<main class="workspace-shell page-stack">
+  <header class="section-heading">
+    <div><p class="section-kicker">StudyCheck · 教师工作台</p><h1>个人逐集续学进度</h1>
+      <p>原选课目标贯穿新旧 MD。自报基线、客户端观看、填写和云端回执分别统计。</p>
+      <p class="text-muted small">统计截止：{{ today }}。数据源：自报基线来自《视频自学进度统计表》与云端快照（生成续学映射时定格）；实测观看、已填写、提交回执按客户端与云端最新记录实时汇总，两者口径不同，不可互相替代。</p></div>
+    <a class="btn btn-outline-secondary" href="{% url 'teacher-dashboard' %}">返回教师首页</a>
+  </header>
+  {% if ok %}
+  <form method="post" action="{% url 'teacher-personal-lineage-schedule' %}" class="ops-assignment-picker" id="schedule-form">
+    {% csrf_token %}
+    <label for="schedule-group">批量设置小组</label>
+    <select id="schedule-group" name="group" class="form-select">
+      <option value="">选择小组</option><option value="计算机学习小组">计算机学习小组</option><option value="电子学习小组">电子学习小组</option>
+    </select>
+    <label for="schedule-student">或单独设置学生</label>
+    <select id="schedule-student" name="student_id" class="form-select">
+      <option value="">选择学生</option>{% for row in students %}<option value="{{ row.student_id }}">{{ row.name }}（{{ row.school }}）</option>{% endfor %}
+    </select>
+    <label for="schedule-start">实际布置日</label><input type="date" id="schedule-start" name="start_date" class="form-control" value="{{ today }}" required>
+    <label for="schedule-due">截止日</label><input type="date" id="schedule-due" name="due_date" class="form-control">
+    <button type="submit" class="btn btn-primary">启用两周计划</button>
+    <small>截止日留空时为布置日起第14天；可提前完成。已启用后可调整截止日，布置日保持不变。</small>
+    <span id="schedule-result" role="status"></span>
+  </form>
+  <form method="get" class="ops-assignment-picker">
+    <label for="lineage-group">学习小组</label>
+    <select id="lineage-group" name="group" class="form-select" onchange="this.form.submit()">
+      <option value="">全部</option>
+      <option value="计算机学习小组" {% if request.GET.group == '计算机学习小组' %}selected{% endif %}>计算机学习小组</option>
+      <option value="电子学习小组" {% if request.GET.group == '电子学习小组' %}selected{% endif %}>电子学习小组</option>
+    </select>
+    <label for="lineage-name">姓名</label><input id="lineage-name" name="name" value="{{ request.GET.name|default:'' }}" class="form-control">
+    <button type="submit" class="btn btn-primary">查询</button>
+  </form>
+  <section class="command-metrics" aria-label="续学总览">
+    <article><span>学生</span><strong>{{ summary.people }}</strong></article>
+    <article><span>原目标视频</span><strong>{{ summary.target }}</strong></article>
+    <article><span>已核对基线</span><strong>{{ summary.baseline }}</strong><small>另有 {{ summary.pending_baseline }} 集待核对</small></article>
+    <article><span>实测观看</span><strong>{{ summary.measured_watch }}</strong></article>
+    <article><span>已填写</span><strong>{{ summary.filled }}</strong></article>
+    <article><span>仍未认定</span><strong>{{ summary.remaining }}</strong></article>
+  </section>
+  <div class="result-table-wrap"><table class="result-table"><thead><tr>
+    <th>学生</th><th>小组</th><th>原目标</th><th>基线</th><th>实测观看</th><th>已填写</th><th>今天建议</th><th>明天建议</th><th>截至今天超前/差</th><th>截止日</th><th>仍未认定</th><th>提交回执</th><th>续学 MD</th>
+  </tr></thead><tbody>
+    {% for row in students %}<tr><td class="result-table__primary">{{ row.name }}<small>{{ row.school }}</small></td>
+      <td>{{ row.group }}</td><td>{{ row.target_video_count }}</td><td>{{ row.student_report_or_cloud_baseline_count }}<small>{% if row.pending_review_baseline_count %}另有 {{ row.pending_review_baseline_count }} 集待核对{% endif %} {{ row.baseline_basis }}</small></td>
+      <td>{{ row.measured_watch_count }}</td><td>{{ row.filled_count }}</td>
+      <td>{% if row.pacing.active %}{{ row.pacing.today_suggested }}{% else %}待启用{% endif %}</td>
+      <td>{% if row.pacing.active %}{{ row.pacing.tomorrow_suggested }}{% else %}—{% endif %}</td>
+      <td>{% if row.pacing.active %}{% if row.pacing.ahead_count %}超前 {{ row.pacing.ahead_count }}{% elif row.pacing.behind_count %}差 {{ row.pacing.behind_count }}{% else %}正好达标{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ row.pacing.due_date|default:'待设置' }}</td><td>{{ row.remaining_video_count }}</td>
+      <td>{{ row.receipt_count }}<small>{{ row.submitted_day_keys|join:', ' }}</small></td>
+      <td>{% if row.candidate_status == 'ready' %}候选待发放{% elif row.candidate_status == 'review_required' %}待核对{% else %}原版不改{% endif %}
+        {% if row.issues %}<small>{{ row.issues|join:'；' }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="13">该范围暂无记录。</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p>自报基线仅用于续学安排；云端无记录不等于没有学习。观看、填写和正式提交各有独立证据，不能互相替代。</p>
+  {% else %}<p>续学档案暂不可用：{{ error }}</p>{% endif %}
+</main>
+<script>
+document.getElementById('schedule-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.getElementById('schedule-result');
+  status.textContent = '正在保存…';
+  try {
+    const response = await fetch(form.action, {method: 'POST', body: new FormData(form), credentials: 'same-origin'});
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || '保存失败');
+    status.textContent = `已为 ${data.updated} 人启用计划，截止 ${data.due_date}`;
+    window.location.reload();
+  } catch (error) { status.textContent = error.message || '保存失败'; }
+});
+</script>
+{% endblock %}

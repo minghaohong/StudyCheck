@@ -1,0 +1,528 @@
+"""Read-only, opt-in homework submission progress for teacher API."""
+
+from collections import defaultdict
+import json
+import re
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.test import RequestFactory
+from django.views.decorators.http import require_GET
+
+from accounts.models import Profile, role_for_user
+from . import audience
+from .access import roles_required
+from .models import Assignment, StudentGroup, TeacherFeedback
+from .review_repository import ReviewDataError, _readonly_connection, list_latest_records
+
+
+V11_FREE_FIRST_WEEK_TITLE = "Codex课程完整实施手册_V11_第1周_自由安排_20261025-b0fb59c373"
+V11_FREE_FIRST_WEEK_VIDEO_COUNT = 121
+V11_FREE_FIRST_WEEK_MARKDOWN = V11_FREE_FIRST_WEEK_TITLE + ".md"
+
+
+@require_GET
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def homework_progress_page(request):
+    """Teacher-facing view over the two read-only progress APIs."""
+    role = role_for_user(request.user)
+    mode = request.GET.get("mode", "imported")
+    if mode not in ("imported", "assigned"):
+        mode = "imported"
+    school = (request.GET.get("school_name") or "").strip()
+    if role != Profile.Role.ADMIN:
+        school = (request.user.profile.school_name or "").strip()
+    elif not school:
+        school = "广州新华学院"
+    imported_options = []
+    source_error = ""
+    try:
+        with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
+            imported_options = [str(row[0]) for row in connection.execute(
+                "SELECT assignment_name FROM review_results WHERE school_name = ? AND assignment_name <> '' "
+                "GROUP BY assignment_name ORDER BY MAX(checked_at) DESC LIMIT 200", (school,)
+            )]
+    except ReviewDataError as error:
+        source_error = error.code
+    selected_name = (request.GET.get("assignment_name") or "").strip()
+    if not selected_name and V11_FREE_FIRST_WEEK_TITLE in imported_options:
+        selected_name = V11_FREE_FIRST_WEEK_TITLE
+    elif not selected_name and imported_options:
+        selected_name = imported_options[0]
+
+    assignment_options = Assignment.objects.all()
+    if role != Profile.Role.ADMIN:
+        assignment_options = assignment_options.filter(created_by=request.user, school_name=school)
+    assignment_options = assignment_options.order_by("-id")[:200]
+    student_options = Profile.objects.filter(role=Profile.Role.STUDENT, school_name=school, user__is_active=True).order_by("student_name")
+    group_options = StudentGroup.objects.filter(is_active=True, school_name=school).order_by("name")
+    if role != Profile.Role.ADMIN:
+        group_options = group_options.filter(created_by=request.user)
+
+    payload = None
+    error = source_error
+    if not error and (selected_name if mode == "imported" else request.GET.getlist("assignment_ids")):
+        params = request.GET.copy()
+        params["school_name"] = school
+        if mode == "imported":
+            params["assignment_name"] = selected_name
+            path = "/teacher/api/imported-homework-progress"
+            endpoint = imported_homework_progress
+        else:
+            path = "/teacher/api/homework-progress"
+            endpoint = teacher_homework_progress
+        internal_request = RequestFactory().get(path, data=params)
+        internal_request.user = request.user
+        response = endpoint(internal_request)
+        payload = json.loads(response.content)
+        if response.status_code != 200:
+            error = payload.get("error", "query_failed")
+            payload = None
+    return render(request, "dashboard/homework_progress.html", {
+        "mode": mode, "school": school, "selected_name": selected_name,
+        "selected_assignment_ids": request.GET.getlist("assignment_ids"),
+        "selected_student_ids": request.GET.getlist("student_ids"),
+        "selected_group_ids": request.GET.getlist("group_ids"),
+        "selected_student_names": request.GET.get("student_names", ""),
+        "imported_options": imported_options, "assignment_options": assignment_options,
+        "student_options": student_options, "group_options": group_options,
+        "payload": payload, "error": error, "is_admin": role == Profile.Role.ADMIN,
+    })
+
+
+def _ids(params, name):
+    raw = params.getlist(name) + params.getlist(name + "[]")
+    if len(raw) == 1:
+        raw = raw[0].split(",")
+    if not raw or len(raw) > 200:
+        raise ValueError(name)
+    try:
+        values = {int(value) for value in raw}
+    except (TypeError, ValueError):
+        raise ValueError(name) from None
+    if not values or any(value <= 0 for value in values):
+        raise ValueError(name)
+    return values
+
+
+def _optional_ids(params, name):
+    if name not in params and name + "[]" not in params:
+        return None
+    return _ids(params, name)
+
+
+def _latest_submissions(path, assignment_keys):
+    """Latest accepted ledger row per identity/task; legacy review rows remain fallback."""
+    with _readonly_connection(path) as connection:
+        exists = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='submissions'").fetchone()
+        if not exists:
+            return {}
+        placeholders = ",".join("?" for _ in assignment_keys)
+        rows = connection.execute(
+            f"SELECT id, school_name, student_name, assignment_key, received_at, review_result_id "
+            f"FROM submissions WHERE assignment_key IN ({placeholders}) "
+            "ORDER BY received_at DESC, id DESC", tuple(assignment_keys)
+        ).fetchall()
+    latest = {}
+    for row in rows:
+        key = (str(row["school_name"] or "").strip(), str(row["student_name"] or "").strip(),
+               str(row["assignment_key"] or "").strip())
+        latest.setdefault(key, (str(row["received_at"] or "").strip(), row["review_result_id"]))
+    return latest
+
+
+def _submission_attempt_counts(path, assignment_keys):
+    with _readonly_connection(path) as connection:
+        if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='submissions'").fetchone():
+            return {}
+        placeholders = ",".join("?" for _ in assignment_keys)
+        rows = connection.execute(
+            f"SELECT school_name, student_name, assignment_key, COUNT(*) AS attempts "
+            f"FROM submissions WHERE assignment_key IN ({placeholders}) "
+            "GROUP BY school_name, student_name, assignment_key", tuple(assignment_keys)
+        ).fetchall()
+    return {(str(row["school_name"] or "").strip(), str(row["student_name"] or "").strip(),
+             str(row["assignment_key"] or "").strip()): int(row["attempts"]) for row in rows}
+
+
+def _review_extras(path, school, assignment_keys):
+    """Optional review evidence; older receiver schemas do not have extra_json."""
+    with _readonly_connection(path) as connection:
+        columns = {str(row["name"]) for row in connection.execute("PRAGMA table_info(review_results)")}
+        if "extra_json" not in columns:
+            return {}
+        placeholders = ",".join("?" for _ in assignment_keys)
+        rows = connection.execute(
+            f"SELECT id, extra_json FROM review_results WHERE school_name = ? "
+            f"AND assignment_key IN ({placeholders})", (school, *assignment_keys)
+        ).fetchall()
+    return {int(row["id"]): row["extra_json"] for row in rows}
+
+
+def _card_evidence(extra_json):
+    """Extract only card IDs explicitly mentioned by review text, never completion."""
+    empty = {"mentioned_card_ids": [], "declared_video_count": None}
+    try:
+        extra = json.loads(extra_json or "{}")
+    except (TypeError, ValueError):
+        return empty
+    evidence = extra.get("evidence") if isinstance(extra, dict) else None
+    lines = evidence.get("review_evidence") if isinstance(evidence, dict) else None
+    if not isinstance(lines, list):
+        return empty
+    card_ids = set()
+    declared = None
+    for line in lines:
+        if not isinstance(line, str):
+            continue
+        if declared is None:
+            match = re.search(r"本次提交视频数量为\s*(\d+)", line)
+            if match:
+                declared = int(match.group(1))
+        for match in re.finditer(r"(?<![A-Za-z0-9])L(\d{3})(?!\d)", line):
+            number = int(match.group(1))
+            if 1 <= number <= 999:
+                card_ids.add(f"L{number:03d}")
+    return {"mentioned_card_ids": sorted(card_ids), "declared_video_count": declared}
+
+
+def _synced_v11_video_progress(path, school, student_names):
+    """Read the opt-in cloud profile snapshot without treating saved work as submitted."""
+    if not student_names:
+        return {}
+    with _readonly_connection(path) as connection:
+        if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_cloud_profiles'").fetchone():
+            return {}
+        placeholders = ",".join("?" for _ in student_names)
+        rows = connection.execute(
+            f"SELECT student_name, snapshot_json, updated_at FROM student_cloud_profiles "
+            f"WHERE school_name = ? AND student_name IN ({placeholders})",
+            (school, *sorted(student_names)),
+        ).fetchall()
+    result = {}
+    for row in rows:
+        try:
+            snapshot = json.loads(row["snapshot_json"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        courses = (snapshot.get("progress") or {}).get("courses") if isinstance(snapshot, dict) else None
+        if not isinstance(courses, dict):
+            continue
+        for course in courses.values():
+            if not isinstance(course, dict):
+                continue
+            basename = str(course.get("markdown_path") or "").replace("\\", "/").rsplit("/", 1)[-1]
+            if basename != V11_FREE_FIRST_WEEK_MARKDOWN:
+                continue
+            raw_items = course.get("items")
+            items = raw_items.values() if isinstance(raw_items, dict) else raw_items if isinstance(raw_items, list) else []
+            numbered = {}
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    number = int(item.get("video_number") or item.get("index") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if 1 <= number <= V11_FREE_FIRST_WEEK_VIDEO_COUNT and number not in numbered:
+                    numbered[number] = item
+            # A partial or malformed course snapshot cannot establish a 121-card denominator.
+            if len(numbered) != V11_FREE_FIRST_WEEK_VIDEO_COUNT:
+                continue
+            completed = []
+            homework_filled = []
+            last_events = []
+            for number, item in numbered.items():
+                summary = item.get("watch_summary") if isinstance(item.get("watch_summary"), dict) else {}
+                try:
+                    effective = float(summary.get("effective_watch_ratio") or 0)
+                    position = float(summary.get("max_position_ratio") or 0)
+                except (TypeError, ValueError):
+                    effective = position = 0
+                if item.get("completed") is True and effective >= 0.85 and position >= 0.90:
+                    completed.append(f"L{number:03d}")
+                if item.get("homework_status") == "completed":
+                    homework_filled.append(f"L{number:03d}")
+                event = str(summary.get("last_event_at") or item.get("completed_at") or "").strip()
+                if event:
+                    last_events.append(event)
+            result[str(row["student_name"]).strip()] = {
+                "status": "synced", "reason": None, "source": "student_cloud_profile",
+                "total": V11_FREE_FIRST_WEEK_VIDEO_COUNT, "completed": len(completed),
+                "progress_percent": round(100 * len(completed) / V11_FREE_FIRST_WEEK_VIDEO_COUNT, 1),
+                "completed_card_ids": sorted(completed),
+                "homework_filled_count": len(homework_filled),
+                "homework_filled_card_ids": sorted(homework_filled),
+                "last_learning_at": max(last_events) if last_events else None,
+                "synced_at": str(row["updated_at"] or ""),
+            }
+            break
+    return result
+
+
+def _keys(params):
+    raw = params.getlist("assignment_keys") + params.getlist("assignment_keys[]")
+    if len(raw) == 1:
+        raw = raw[0].split(",")
+    values = {str(item).strip() for item in raw}
+    if not values or "" in values or len(values) > 200 or any(len(item) > 256 for item in values):
+        raise ValueError
+    return values
+
+
+@require_GET
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def imported_homework_progress(request):
+    """Submitted-only view for locally imported tasks lacking a distribution roster."""
+    try:
+        assignment_name = str(request.GET.get("assignment_name") or "").strip()
+        if assignment_name and len(assignment_name) > 256:
+            raise ValueError
+        keys = _keys(request.GET) if not assignment_name else None
+        page = int(request.GET.get("page", 1))
+        page_size = int(request.GET.get("page_size", 25))
+        if page < 1 or not 1 <= page_size <= 100:
+            raise ValueError
+    except ValueError:
+        return JsonResponse({"ok": False, "error": "invalid_query"}, status=400)
+    role = role_for_user(request.user)
+    if role == Profile.Role.ADMIN:
+        school = str(request.GET.get("school_name") or "").strip()
+    else:
+        school = (request.user.profile.school_name or "").strip()
+        requested_school = str(request.GET.get("school_name") or "").strip()
+        if requested_school and requested_school != school:
+            return JsonResponse({"ok": False, "error": "forbidden_scope"}, status=403)
+    if not school:
+        return JsonResponse({"ok": False, "error": "school_name_required"}, status=400)
+    if assignment_name:
+        try:
+            with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
+                keys = {str(row[0]) for row in connection.execute(
+                    "SELECT DISTINCT assignment_key FROM review_results WHERE school_name = ? AND assignment_name = ?",
+                    (school, assignment_name)
+                ) if row[0]}
+        except ReviewDataError as error:
+            return JsonResponse({"ok": False, "error": error.code}, status=503)
+        if not keys:
+            return JsonResponse({"ok": False, "error": "assignment_not_found"}, status=404)
+    names = request.GET.getlist("student_names") + request.GET.getlist("student_names[]")
+    if len(names) == 1:
+        names = names[0].split(",")
+    names = {name.strip() for name in names if name.strip()}
+    if len(names) > 200:
+        return JsonResponse({"ok": False, "error": "invalid_student_names"}, status=400)
+    try:
+        ledger = _latest_submissions(settings.REVIEW_DATABASE_PATH, keys)
+        attempt_counts = _submission_attempt_counts(settings.REVIEW_DATABASE_PATH, keys)
+        review_extras = _review_extras(settings.REVIEW_DATABASE_PATH, school, keys)
+        records = list_latest_records(settings.REVIEW_DATABASE_PATH)
+    except ReviewDataError as error:
+        return JsonResponse({"ok": False, "error": error.code}, status=503)
+    latest = {}
+    for record in records:
+        key = (record.school_name, record.student_name, record.assignment_key)
+        if record.assignment_key in keys and (key not in latest or
+            (record.updated_at, record.id) > (latest[key].updated_at, latest[key].id)):
+            latest[key] = record
+    submission_keys = {key for key in ledger | latest if key[0] == school and (not names or key[1] in names)}
+    synced_video = {}
+    if assignment_name == V11_FREE_FIRST_WEEK_TITLE:
+        try:
+            synced_video = _synced_v11_video_progress(
+                settings.REVIEW_DATABASE_PATH, school, {key[1] for key in submission_keys}
+            )
+        except ReviewDataError:
+            # Submission progress remains available when optional profile storage is unavailable.
+            pass
+    profiles = {item.student_name: item for item in Profile.objects.filter(
+        role=Profile.Role.STUDENT, school_name=school, student_name__in={key[1] for key in submission_keys}
+    )}
+    feedback = {}
+    for item in TeacherFeedback.objects.filter(school_name=school, assignment_key__in=keys).order_by("-created_at", "-id"):
+        feedback.setdefault((item.school_name, item.student_name, item.assignment_key), item)
+    by_student = defaultdict(list)
+    attempts_by_student = defaultdict(int)
+    for key in sorted(submission_keys):
+        attempts_by_student[key[1]] += attempt_counts.get(key, 1)
+        row = ledger.get(key)
+        record = latest.get(key)
+        current_review_id = row[1] if row is not None else (record.id if record else None)
+        decision = feedback.get(key)
+        if not decision or decision.review_record_id != current_review_id:
+            status = "pending_review"
+        elif decision.decision == TeacherFeedback.Decision.APPROVED:
+            status = "approved"
+        elif decision.decision == TeacherFeedback.Decision.RETURNED:
+            status = "needs_revision"
+        else:
+            status = "pending_review"
+        by_student[key[1]].append({"assignment_key": key[2], "status": status,
+                                   "submitted_at": row[0] if row is not None else (record.checked_at if record else None),
+                                   "card_evidence": _card_evidence(review_extras.get(current_review_id))})
+    items = []
+    expected_videos = V11_FREE_FIRST_WEEK_VIDEO_COUNT if assignment_name == V11_FREE_FIRST_WEEK_TITLE else None
+    for name, details in sorted(by_student.items()):
+        if assignment_name and details:
+            current = max(details, key=lambda item: item["submitted_at"] or "")
+            mentioned = sorted({card for detail in details for card in detail["card_evidence"]["mentioned_card_ids"]})
+            details = [{"assignment_name": assignment_name, "assignment_keys": sorted(item["assignment_key"] for item in details),
+                        "status": current["status"], "submitted_at": current["submitted_at"],
+                        "card_evidence": {"mentioned_card_ids": mentioned,
+                                          "declared_video_count": current["card_evidence"]["declared_video_count"]}}]
+        profile = profiles.get(name)
+        items.append({"student_id": profile.pk if profile else None, "student_name": name,
+                      "school_name": school, "submitted": len(details), "submission_attempts": attempts_by_student[name],
+                      "required": None, "missing": None,
+                      "submission_progress_percent": None, "distribution_status": "unknown",
+                      "assignments": details,
+                      "video": synced_video.get(name) or {
+                          "status": "unsupported", "reason": "No matching synchronized per-video profile for this task",
+                          "total": expected_videos, "completed": None,
+                          "progress_percent": None, "last_learning_at": None,
+                      }})
+    total = len(items)
+    synced_items = [item for item in items if item["video"]["status"] == "synced"]
+    return JsonResponse({"ok": True, "metric": "submitted_only", "school_name": school,
+                         "assignment_name": assignment_name or None,
+                         "scope_note": "Imported tasks have no server-side distribution roster; only existing submissions are listed.",
+                         "summary": {"student_count": total, "submitted": sum(item["submitted"] for item in items),
+                                     "submission_attempts": sum(item["submission_attempts"] for item in items),
+                                     "video_synced_students": len(synced_items),
+                                     "video_unknown_students": total - len(synced_items),
+                                     "video_completed": sum(item["video"]["completed"] for item in synced_items),
+                                     "required": None, "missing": None, "submission_progress_percent": None},
+                         "course_reference": {"required_videos_per_student": expected_videos,
+                                              "source": "V11 first-week free-arrangement manual" if expected_videos else None},
+                         "page": page, "page_size": page_size, "total": total,
+                         "total_pages": max(1, (total + page_size - 1) // page_size),
+                         "items": items[(page - 1) * page_size:page * page_size]})
+
+
+@require_GET
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def teacher_homework_progress(request):
+    try:
+        assignment_ids = _ids(request.GET, "assignment_ids")
+        student_ids = _optional_ids(request.GET, "student_ids")
+        group_ids = _optional_ids(request.GET, "group_ids")
+        page = int(request.GET.get("page", 1))
+        page_size = int(request.GET.get("page_size", 25))
+        if page < 1 or not 1 <= page_size <= 100:
+            raise ValueError("pagination")
+    except ValueError as error:
+        return JsonResponse({"ok": False, "error": "invalid_" + str(error)}, status=400)
+
+    assignments = list(Assignment.objects.filter(pk__in=assignment_ids).prefetch_related(
+        "target_groups", "target_students", "excluded_students"
+    ).order_by("pk"))
+    if len(assignments) != len(assignment_ids):
+        return JsonResponse({"ok": False, "error": "assignment_not_found"}, status=404)
+    role = role_for_user(request.user)
+    if role != Profile.Role.ADMIN and any(item.created_by_id != request.user.pk for item in assignments):
+        return JsonResponse({"ok": False, "error": "forbidden_scope"}, status=403)
+
+    students = Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True).select_related("user")
+    if student_ids is not None:
+        if students.filter(pk__in=student_ids).count() != len(student_ids):
+            return JsonResponse({"ok": False, "error": "student_not_found"}, status=404)
+        students = students.filter(pk__in=student_ids)
+    groups = StudentGroup.objects.filter(is_active=True).prefetch_related("members")
+    if group_ids is not None:
+        if groups.filter(pk__in=group_ids).count() != len(group_ids):
+            return JsonResponse({"ok": False, "error": "group_not_found"}, status=404)
+        groups = groups.filter(pk__in=group_ids)
+        if role != Profile.Role.ADMIN and groups.exclude(created_by=request.user).exists():
+            return JsonResponse({"ok": False, "error": "forbidden_scope"}, status=403)
+        member_ids = {member.pk for group in groups for member in group.members.all()}
+        students = students.filter(pk__in=member_ids)
+    students = list(students.order_by("school_name", "student_name", "pk"))
+    if role != Profile.Role.ADMIN:
+        schools = {item.school_name for item in assignments}
+        teacher_school = (request.user.profile.school_name or "").strip()
+        if not teacher_school or any(school != teacher_school for school in schools):
+            return JsonResponse({"ok": False, "error": "forbidden_scope"}, status=403)
+        if student_ids is None and group_ids is None:
+            students = [student for student in students if student.school_name == teacher_school]
+        if any(student.school_name != teacher_school for student in students):
+            return JsonResponse({"ok": False, "error": "forbidden_scope"}, status=403)
+
+    selected_keys = {item.assignment_id for item in assignments}
+    try:
+        records = list_latest_records(settings.REVIEW_DATABASE_PATH)
+        ledger = _latest_submissions(settings.REVIEW_DATABASE_PATH, selected_keys)
+    except ReviewDataError as error:
+        return JsonResponse({"ok": False, "error": error.code}, status=503)
+    # The review store keeps one row per learning day. Choose the newest effective
+    # row across days for each student/assignment, without inflating the count.
+    latest = {}
+    for record in records:
+        if record.assignment_key not in selected_keys:
+            continue
+        key = (record.school_name, record.student_name, record.assignment_key)
+        old = latest.get(key)
+        if old is None or (record.updated_at, record.id) > (old.updated_at, old.id):
+            latest[key] = record
+    feedback = {}
+    for item in TeacherFeedback.objects.filter(assignment_key__in=selected_keys).order_by("-created_at", "-id"):
+        key = (item.school_name, item.student_name, item.assignment_key)
+        feedback.setdefault(key, item)
+    targets = {item.pk: audience.identities_for_assignment(item) for item in assignments}
+    group_map = defaultdict(list)
+    for group in StudentGroup.objects.filter(members__in=students).distinct().order_by("pk"):
+        for member_id in group.members.values_list("pk", flat=True):
+            group_map[member_id].append({"id": group.pk, "name": group.name})
+
+    rows = []
+    summary = {"student_count": len(students), "required": 0, "submitted": 0, "missing": 0,
+               "pending_review": 0, "needs_revision": 0, "approved": 0}
+    for student in students:
+        identity = audience.identity(student)
+        counts = {key: 0 for key in ("required", "submitted", "missing", "pending_review", "needs_revision", "approved")}
+        details = []
+        for assignment in assignments:
+            applicable = identity in targets[assignment.pk] and assignment.status != Assignment.Status.DRAFT
+            key = (*identity, assignment.assignment_id)
+            ledger_row = ledger.get(key) if applicable else None
+            record = latest.get(key) if applicable else None
+            submitted = ledger_row is not None or record is not None
+            # An unreviewed newer ledger row supersedes any older review and feedback.
+            current_review_id = ledger_row[1] if ledger_row is not None else (record.id if record else None)
+            candidate = feedback.get(key) if submitted else None
+            decision = candidate if candidate and candidate.review_record_id == current_review_id else None
+            if not applicable:
+                status = "not_applicable"
+            elif not submitted:
+                status = "not_submitted"
+                counts["required"] += 1
+                counts["missing"] += 1
+            else:
+                counts["required"] += 1
+                counts["submitted"] += 1
+                if decision and decision.decision == TeacherFeedback.Decision.APPROVED:
+                    status = "approved"
+                    counts["approved"] += 1
+                elif decision and decision.decision == TeacherFeedback.Decision.RETURNED:
+                    status = "needs_revision"
+                    counts["needs_revision"] += 1
+                else:
+                    status = "pending_review"
+                    counts["pending_review"] += 1
+            details.append({"assignment_id": assignment.pk, "assignment_key": assignment.assignment_id,
+                            "title": assignment.title, "status": status,
+                            "submitted_at": ledger_row[0] if ledger_row is not None else (record.checked_at if record else None)})
+        for key, value in counts.items():
+            summary[key] += value
+        rows.append({"student_id": student.pk, "student_name": student.student_name or student.user.get_username(),
+                     "school_name": student.school_name, "groups": group_map[student.pk], **counts,
+                     "submission_progress_percent": round(100 * counts["submitted"] / counts["required"], 1) if counts["required"] else None,
+                     "progress_state": "has_tasks" if counts["required"] else "no_tasks",
+                     "assignments": details,
+                     "video": {"status": "unsupported", "reason": "No reliable server-side watch completion or playback position records",
+                               "total": None, "completed": None, "progress_percent": None, "last_learning_at": None}})
+    total = len(rows)
+    return JsonResponse({"ok": True, "metric": "submission_progress", "summary": summary,
+                         "page": page, "page_size": page_size, "total": total,
+                         "total_pages": max(1, (total + page_size - 1) // page_size),
+                         "items": rows[(page - 1) * page_size:page * page_size]})

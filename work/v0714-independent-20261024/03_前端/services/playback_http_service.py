@@ -1,0 +1,262 @@
+from __future__ import annotations
+
+from email.parser import BytesParser
+from email.policy import default as email_policy
+import json
+from pathlib import Path
+import threading
+import urllib.parse
+from dataclasses import dataclass
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable
+
+from services import douyin_online, playback_service
+
+
+@dataclass
+class PlaybackCallbacks:
+    record_for_token: Callable[[str], dict[str, Any] | None]
+    expired_message: Callable[[], str]
+    render_player: Callable[[str, dict[str, Any]], str]
+    refresh_learning_list: Callable[[], None]
+    log: Callable[[str], None]
+    save_homework: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+    upload_attachment: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+    delete_attachment: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+    record_progress: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+    complete_video: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+    request_resubmit: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+    resubmit_status: Callable[[dict[str, Any]], dict[str, Any]]
+
+
+def _send_json(handler: BaseHTTPRequestHandler, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+    payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(payload)))
+    handler.end_headers()
+    handler.wfile.write(payload)
+
+
+def _read_json_body(handler: BaseHTTPRequestHandler, max_bytes: int = 1024 * 1024) -> dict[str, Any]:
+    length = int(handler.headers.get("Content-Length") or 0)
+    body = handler.rfile.read(min(length, max_bytes)) if length > 0 else b"{}"
+    content_type = (handler.headers.get("Content-Type") or "").lower()
+    if "application/x-www-form-urlencoded" in content_type:
+        form = urllib.parse.parse_qs(body.decode("utf-8", errors="replace"), keep_blank_values=True)
+        return {key: values[-1] if values else "" for key, values in form.items()}
+    try:
+        data = json.loads(body.decode("utf-8", errors="replace") or "{}")
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _read_multipart_body(handler: BaseHTTPRequestHandler, max_bytes: int = 21 * 1024 * 1024) -> dict[str, Any]:
+    length = int(handler.headers.get("Content-Length") or 0)
+    if length <= 0:
+        return {}
+    if length > max_bytes:
+        raise ValueError("附件太大，单个文件不能超过 20MB。")
+    content_type = handler.headers.get("Content-Type") or ""
+    body = handler.rfile.read(length)
+    message = BytesParser(policy=email_policy).parsebytes(
+        b"Content-Type: "
+        + content_type.encode("utf-8", errors="replace")
+        + b"\r\nMIME-Version: 1.0\r\n\r\n"
+        + body
+    )
+    if not message.is_multipart():
+        raise ValueError("附件上传格式错误。")
+    payload: dict[str, Any] = {}
+    for part in message.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        if not name:
+            continue
+        file_name = part.get_filename()
+        data = part.get_payload(decode=True) or b""
+        if file_name is None:
+            payload[str(name)] = data.decode("utf-8", errors="replace")
+            continue
+        payload["file_name"] = file_name
+        payload["content"] = data
+        payload["content_type"] = part.get_content_type()
+    return payload
+
+
+def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]:
+    class PlaybackHandler(BaseHTTPRequestHandler):
+        def log_message(self, _format: str, *_args: Any) -> None:
+            return
+
+        def do_GET(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            token = urllib.parse.parse_qs(parsed.query).get("token", [""])[0]
+            record = callbacks.record_for_token(token)
+            if not record:
+                if parsed.path == "/player":
+                    self._send_expired_player()
+                else:
+                    _send_json(self, {"ok": False, "error": callbacks.expired_message()}, HTTPStatus.GONE)
+                return
+            if parsed.path == "/player":
+                self._send_player(token, record)
+                return
+            if parsed.path == "/video":
+                online_url = str(record.get("online_stream_url") or "").strip()
+                if online_url:
+                    # G 板块：抖音在线播放（套壳监控），本地壳远程代理，不落盘
+                    douyin_online.stream_remote_video(self, online_url)
+                    return
+                playback_service.send_video_file(self, Path(str(record.get("video_path", ""))))
+                return
+            self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+        def do_POST(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path not in {"/progress", "/complete", "/homework-save", "/attachment-upload", "/attachment-delete", "/resubmit-request", "/resubmit-status", "/resubmit-activate"}:
+                self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+                return
+            token = urllib.parse.parse_qs(parsed.query).get("token", [""])[0]
+            record = callbacks.record_for_token(token)
+            if not record:
+                _send_json(self, {"ok": False, "error": callbacks.expired_message()}, HTTPStatus.GONE)
+                return
+            if parsed.path == "/attachment-upload":
+                self._handle_attachment_upload(record)
+                return
+            event_payload = _read_json_body(self)
+            if parsed.path in {"/resubmit-request", "/resubmit-status", "/resubmit-activate"}:
+                try:
+                    if parsed.path == "/resubmit-request":
+                        result = callbacks.request_resubmit(record, event_payload)
+                    elif parsed.path == "/resubmit-activate":
+                        result = callbacks.activate_resubmit(record)
+                    else:
+                        result = callbacks.resubmit_status(record)
+                    _send_json(self, result)
+                except ValueError as exc:
+                    code = str(getattr(exc, "code", "RESUBMIT_REJECTED"))
+                    _send_json(self, {"ok": False, "error_code": code, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                except Exception:
+                    _send_json(self, {"ok": False, "error_code": "RESUBMIT_UNAVAILABLE", "error": "补交申请暂不可用，请稍后重试。"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            if parsed.path == "/homework-save":
+                self._handle_homework_save(record, event_payload)
+                return
+            if parsed.path == "/attachment-delete":
+                self._handle_attachment_delete(record, event_payload)
+                return
+            event_payload.setdefault("session_id", record.get("session_id", ""))
+            if parsed.path == "/complete":
+                self._handle_complete(record, event_payload)
+                return
+            if str(event_payload.get("event") or "") not in {"loaded", "play", "pause", "seek", "close", "progress"}:
+                event_payload["event"] = "progress"
+            self._handle_progress(record, event_payload)
+
+        def _handle_homework_save(self, record: dict[str, Any], event_payload: dict[str, Any]) -> None:
+            try:
+                result = callbacks.save_homework(record, event_payload)
+                callbacks.refresh_learning_list()
+                saved_dir = str(result.get("saved_homework_dir") or "")
+                saved_files = result.get("saved_homework_files") if isinstance(result, dict) else {}
+                callbacks.log(f"播放页已保存作业：{saved_dir}")
+                # 带上作答窗口状态：还没通过观看核验时窗口尚未开启，播放页要能
+                # 明确告诉学生「已暂存，核验后才开 20 分钟窗口」，而不是报保存失败。
+                _send_json(
+                    self,
+                    {
+                        "ok": True,
+                        "saved_homework_dir": saved_dir,
+                        "saved_homework_files": saved_files,
+                        "answer_window": result.get("answer_window") if isinstance(result, dict) else {},
+                    },
+                )
+            except ValueError as exc:
+                # 作答窗口已结束属于业务拒绝，不该报成 500「服务器出错」。
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def _handle_attachment_upload(self, record: dict[str, Any]) -> None:
+            try:
+                event_payload = _read_multipart_body(self)
+                result = callbacks.upload_attachment(record, event_payload)
+                callbacks.refresh_learning_list()
+                callbacks.log(f"播放页已上传附件：{result.get('field_key', '')} / {result.get('attachment', {}).get('file_name', '')}")
+                _send_json(self, {"ok": True, **result})
+            except ValueError as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def _handle_attachment_delete(self, record: dict[str, Any], event_payload: dict[str, Any]) -> None:
+            try:
+                result = callbacks.delete_attachment(record, event_payload)
+                callbacks.refresh_learning_list()
+                callbacks.log(f"播放页已删除附件：{result.get('field_key', '')}")
+                _send_json(self, {"ok": True, **result})
+            except (ValueError, FileNotFoundError) as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def _handle_complete(self, record: dict[str, Any], event_payload: dict[str, Any]) -> None:
+            event_payload["event"] = "complete"
+            try:
+                result = callbacks.complete_video(record, event_payload)
+                callbacks.refresh_learning_list()
+            except Exception as exc:
+                callbacks.log(f"自动标记完成失败：{exc}")
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            payload = dict(result) if isinstance(result, dict) else {}
+            if payload.get("ok") is False:
+                # 观看证据没达标时 complete_video 返回 ok=False（HTTP 仍会是 200），
+                # 以前这种「服务端拒绝」被包装成 ok:True 发给播放页，页面显示
+                # 「已自动标记完成」，实际视频根本没标记 —— 学生只会看到一直不达标。
+                callbacks.log(f"自动标记完成被拒绝：{record.get('title', record.get('video_id', ''))} / {payload.get('error', '')}")
+                payload["ok"] = False
+                payload.setdefault("error", "当前观看证据尚未达到完成要求，不能标记完成。")
+                _send_json(self, payload, HTTPStatus.CONFLICT)
+                return
+            callbacks.log(f"自动标记完成：{record.get('title', record['video_id'])}")
+            _send_json(self, {"ok": True, **payload})
+
+        def _handle_progress(self, record: dict[str, Any], event_payload: dict[str, Any]) -> None:
+            try:
+                result = callbacks.record_progress(record, event_payload)
+            except Exception as exc:
+                callbacks.log(f"学习证据记录失败：{exc}")
+            timer = None
+            if isinstance(result, dict):
+                timer = result.get("authoritative_timer")
+            _send_json(self, {"ok": True, "authoritative_timer": timer})
+
+        def _send_player(self, token: str, record: dict[str, Any]) -> None:
+            payload = callbacks.render_player(token, record).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def _send_expired_player(self) -> None:
+            payload = playback_service.expired_player_html(callbacks.expired_message()).encode("utf-8")
+            self.send_response(HTTPStatus.GONE)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    return PlaybackHandler
+
+
+def start_server(callbacks: PlaybackCallbacks) -> tuple[ThreadingHTTPServer, threading.Thread, str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(callbacks))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    return server, thread, f"http://{host}:{port}"

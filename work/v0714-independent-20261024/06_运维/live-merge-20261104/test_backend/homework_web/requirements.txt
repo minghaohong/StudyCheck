@@ -1,0 +1,7 @@
+Django==5.2.17
+gunicorn==23.0.0
+whitenoise==6.12.0
+# v0.7.2：教学报表「按维度导出 Excel」用 openpyxl 生成真正的 xlsx。
+# 缺这个包时 dashboard.reports.export_workbook() 会降级成 CSV——
+# 功能不报错但产物不是 Excel，属于「静默降级」，必须在部署时装上。
+openpyxl==3.1.5

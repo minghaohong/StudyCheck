@@ -1,0 +1,207 @@
+{
+ "time": "2026-11-01T20:08:10",
+ "mode": "apply",
+ "total": 18,
+ "updated": 18,
+ "failed": 0,
+ "items": [
+  {
+   "name": "张凯润",
+   "before": "张凯润",
+   "target": "骏荣|张凯润",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|张凯润",
+   "profile_ok": true,
+   "seconds": 12.7
+  },
+  {
+   "name": "郭雨欣",
+   "before": "郭雨欣",
+   "target": "骏荣|郭雨欣",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|郭雨欣",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "蔡沐仪",
+   "before": "蔡沐仪",
+   "target": "骏荣|蔡沐仪",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|蔡沐仪",
+   "profile_ok": true,
+   "seconds": 11.4
+  },
+  {
+   "name": "卢悦儿",
+   "before": "卢悦儿",
+   "target": "骏荣|卢悦儿",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|卢悦儿",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "蔡凌云",
+   "before": "蔡凌云",
+   "target": "骏荣|蔡凌云",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|蔡凌云",
+   "profile_ok": true,
+   "seconds": 12.7
+  },
+  {
+   "name": "张文祥",
+   "before": "张文祥",
+   "target": "骏荣|张文祥",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|张文祥",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "陈奥燃",
+   "before": "R（陈奥燃）",
+   "target": "骏荣|陈奥燃",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|陈奥燃",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "张安柔",
+   "before": "张安柔",
+   "target": "骏荣|张安柔",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|张安柔",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "张安妮",
+   "before": "张安妮（骏荣）",
+   "target": "骏荣|张安妮",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|张安妮",
+   "profile_ok": true,
+   "seconds": 10.2
+  },
+  {
+   "name": "洪英锐",
+   "before": "洪英锐",
+   "target": "骏荣|洪英锐",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|洪英锐",
+   "profile_ok": true,
+   "seconds": 21.5
+  },
+  {
+   "name": "楊融乐",
+   "before": "楊融乐",
+   "target": "骏荣|楊融乐",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|楊融乐",
+   "profile_ok": true,
+   "seconds": 13.0
+  },
+  {
+   "name": "曹礼昊",
+   "before": "曹礼昊",
+   "target": "骏荣|曹礼昊",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|曹礼昊",
+   "profile_ok": true,
+   "seconds": 10.3
+  },
+  {
+   "name": "郭嘉欣",
+   "before": "郭嘉欣",
+   "target": "骏荣|郭嘉欣",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|郭嘉欣",
+   "profile_ok": true,
+   "seconds": 10.3
+  },
+  {
+   "name": "陈梓童",
+   "before": "陈梓童",
+   "target": "骏荣|陈梓童",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|陈梓童",
+   "profile_ok": true,
+   "seconds": 13.1
+  },
+  {
+   "name": "洪嘉荣",
+   "before": "洪嘉荣",
+   "target": "骏荣|洪嘉荣",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|洪嘉荣",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "张燕文",
+   "before": "张燕文",
+   "target": "骏荣|张燕文",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|张燕文",
+   "profile_ok": true,
+   "seconds": 10.2
+  },
+  {
+   "name": "张曦雯",
+   "before": "张曦雯",
+   "target": "骏荣|张曦雯",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|张曦雯",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "李泽诺",
+   "before": "李泽诺",
+   "target": "骏荣|李泽诺",
+   "units": 11,
+   "source": "骏荣群成员+备注姓名",
+   "status": "updated",
+   "profile": "骏荣|李泽诺",
+   "profile_ok": true,
+   "seconds": 12.9
+  }
+ ]
+}

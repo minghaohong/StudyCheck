@@ -1,0 +1,32 @@
+{
+ "time": "2026-11-01T18:21:13",
+ "name": "黄思曼",
+ "current": "新华26计科创卓 黄思曼/学习平台",
+ "target": "26级｜新华｜计科｜黄思曼｜【学习平台】",
+ "winner": "",
+ "events": [
+  {
+   "t": "18:21:13",
+   "kind": "P0",
+   "focus": {
+    "ok": true,
+    "thread": 15036,
+    "hwndFocus": 1120694,
+    "hwndActive": 1120694,
+    "hwndCaret": 0
+   },
+   "ime": {
+    "himc": 0,
+    "err": 0
+   },
+   "default_ime_wnd": 2759472,
+   "layouts": [
+    "0x08040804"
+   ],
+   "foreground": "设置备注和标签"
+  }
+ ],
+ "foreground": "设置备注和标签",
+ "saved": false,
+ "status": "all-probes-failed"
+}

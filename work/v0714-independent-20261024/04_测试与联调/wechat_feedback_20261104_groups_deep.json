@@ -1,0 +1,851 @@
+{
+  "generated_at": "2026-11-04 00:51:55",
+  "targets": [
+    {
+      "target": "软件对接群",
+      "count": 23,
+      "items": [
+        {
+          "page": 0,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 256,
+            "right": 1768,
+            "bottom": 408
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "#接龙\n汇总目前软件问题......写详细一点...修好的也算\n\n展开\n4. 有一个视频没有声音",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 408,
+            "right": 1768,
+            "bottom": 582
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "十一点前汇总给我我看看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 582,
+            "right": 1768,
+            "bottom": 638
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 638,
+            "right": 1768,
+            "bottom": 679
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "\"陈跃欣(26新华电子)\"通过扫描你分享的二维码加入群聊",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 679,
+            "right": 1768,
+            "bottom": 712
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "\"林嘉轩|26级|新华|电信|学习平台\"通过扫描你分享的二维码加入群聊",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 712,
+            "right": 1768,
+            "bottom": 745
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "\"（＞ｙ＜）\"通过扫描你分享的二维码加入群聊",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 745,
+            "right": 1768,
+            "bottom": 778
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "#接龙\n汇总目前软件问题......写详细一点...修好的也算\n\n1. MING·\n2. 无法读取答题区内容\n3. 视频一卡一卡的\n4. 有一个视频没有声音",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 778,
+            "right": 1768,
+            "bottom": 971
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 23:00",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 971,
+            "right": 1768,
+            "bottom": 1012
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "\"青禾\"通过扫描你分享的二维码加入群聊",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1012,
+            "right": 1768,
+            "bottom": 1045
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 23:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1045,
+            "right": 1768,
+            "bottom": 1086
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "\"余泽宏（26新华电子）\"通过扫描你分享的二维码加入群聊",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1086,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 133,
+            "right": 1768,
+            "bottom": 306
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "11月3日 星期二 22:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 738,
+            "right": 1768,
+            "bottom": 779
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "11月3日 星期二 23:00",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1071,
+            "right": 1768,
+            "bottom": 1112
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "有问题的接龙",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 277,
+            "right": 1768,
+            "bottom": 333
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "@所有人",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 271,
+            "right": 1768,
+            "bottom": 327
+          },
+          "descendants": []
+        },
+        {
+          "page": 7,
+          "text": "你撤回了一条消息",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 288,
+            "right": 1768,
+            "bottom": 321
+          },
+          "descendants": []
+        },
+        {
+          "page": 8,
+          "text": "#接龙\n汇总目前软件问题......写详细一点...修好的也算\n\n展开\n3. 视频一卡一卡的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 164,
+            "right": 1768,
+            "bottom": 338
+          },
+          "descendants": []
+        },
+        {
+          "page": 11,
+          "text": "辛苦了[抱拳]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 236,
+            "right": 1768,
+            "bottom": 314
+          },
+          "descendants": []
+        },
+        {
+          "page": 14,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 205,
+            "right": 1768,
+            "bottom": 328
+          },
+          "descendants": []
+        },
+        {
+          "page": 16,
+          "text": "#接龙\n汇总目前软件问题......写详细一点...修好的也算\n\n1. MING·\n2. 无法读取答题区内容",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 131,
+            "right": 1768,
+            "bottom": 305
+          },
+          "descendants": []
+        },
+        {
+          "page": 20,
+          "text": "火爆辣椒加油\n引用 MING· 的消息 : 动画表情",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 206,
+            "right": 1768,
+            "bottom": 331
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "实验室电子学习",
+      "count": 21,
+      "items": [
+        {
+          "page": 0,
+          "text": "文件\nStudyCheckSetup-v0.9.11.exe\n129.9M\n未下载",
+          "class": "mmui::ChatBubbleItemView",
+          "rect": {
+            "left": 1050,
+            "top": 263,
+            "right": 1768,
+            "bottom": 384
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "下载一下这个",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 384,
+            "right": 1768,
+            "bottom": 461
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "下发了的\n引用 郑思洁（26新华电子） 的消息 : 所以是还没下发新的吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 461,
+            "right": 1768,
+            "bottom": 563
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 563,
+            "right": 1768,
+            "bottom": 640
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 640,
+            "right": 1768,
+            "bottom": 681
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "目前服务器多人更新，已经满载了，可能会交不上去",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 681,
+            "right": 1768,
+            "bottom": 737
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 737,
+            "right": 1768,
+            "bottom": 778
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 778,
+            "right": 1768,
+            "bottom": 1045
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 23:06",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1045,
+            "right": 1768,
+            "bottom": 1086
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你邀请\"冯思语\"加入了群聊  撤销",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1086,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "所以是还没下发新的吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 236,
+            "right": 1768,
+            "bottom": 313
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "11月3日 星期二 22:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 740,
+            "right": 1768,
+            "bottom": 781
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "11月3日 星期二 22:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 837,
+            "right": 1768,
+            "bottom": 878
+          },
+          "descendants": []
+        },
+        {
+          "page": 7,
+          "text": "11月3日 星期二 21:53",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 294,
+            "right": 1768,
+            "bottom": 335
+          },
+          "descendants": []
+        },
+        {
+          "page": 8,
+          "text": "小程序腾讯文档是否选择新md",
+          "class": "mmui::ChatBubbleItemView",
+          "rect": {
+            "left": 1050,
+            "top": 20,
+            "right": 1768,
+            "bottom": 344
+          },
+          "descendants": []
+        },
+        {
+          "page": 14,
+          "text": "各位同学：\n想要更新视频问题、换成新md的同学，请填写表格，新md里面的视频问题描述会更具体；选择继续使用旧md的同学不用填表。\n截止时间11月3号中午12:00‼️选择使用新md的同学，在明天中午12点之后就不要填写作业了。在新md下发之前，大家也不要继续完成之前剩下的作业。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 148,
+            "right": 1768,
+            "bottom": 320
+          },
+          "descendants": []
+        },
+        {
+          "page": 16,
+          "text": "昨天 21:53",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 744,
+            "right": 1768,
+            "bottom": 785
+          },
+          "descendants": []
+        },
+        {
+          "page": 18,
+          "text": "申请在答题区那里啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 251,
+            "right": 1768,
+            "bottom": 307
+          },
+          "descendants": []
+        },
+        {
+          "page": 18,
+          "text": "昨天 00:24",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 307,
+            "right": 1768,
+            "bottom": 348
+          },
+          "descendants": []
+        },
+        {
+          "page": 19,
+          "text": "星期一 22:57",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 260,
+            "right": 1768,
+            "bottom": 301
+          },
+          "descendants": []
+        },
+        {
+          "page": 20,
+          "text": "好的谢谢",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 233,
+            "right": 1768,
+            "bottom": 310
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "实验室计算机",
+      "count": 25,
+      "items": [
+        {
+          "page": 0,
+          "text": "OK",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 266,
+            "right": 1768,
+            "bottom": 343
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "同学们作业和版本一定要用最新的，不要做完了才发现有问题！！！处理起来比较麻烦",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 343,
+            "right": 1768,
+            "bottom": 418
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "下载完新的旧版本自行决定要不要留着。可以删可以不删\n引用 26新华王楚灵 的消息 : 我需要把之前那个版本删掉，然后再下新的吗？还是可以直接下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 418,
+            "right": 1768,
+            "bottom": 536
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 12:29",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 536,
+            "right": 1768,
+            "bottom": 577
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "！\n引用 26 计科洪铭浩 的消息 : [聊天记录]MING·的聊天记录",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 577,
+            "right": 1768,
+            "bottom": 658
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "相关使用说明在这里，如果你发现界面长得不一样，那就是你下错版本了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 658,
+            "right": 1768,
+            "bottom": 714
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 714,
+            "right": 1768,
+            "bottom": 755
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "目前服务器多人更新，已经满载了，可能会交不上去",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 755,
+            "right": 1768,
+            "bottom": 811
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 811,
+            "right": 1768,
+            "bottom": 852
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 852,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 260,
+            "right": 1768,
+            "bottom": 316
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "直接",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 254,
+            "right": 1768,
+            "bottom": 310
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "我需要把之前那个版本删掉，然后再下新的吗？还是可以直接下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 227,
+            "right": 1768,
+            "bottom": 304
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月3日 星期二 12:29",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 736,
+            "right": 1768,
+            "bottom": 777
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月3日 星期二 22:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 914,
+            "right": 1768,
+            "bottom": 955
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月3日 星期二 22:52",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1011,
+            "right": 1768,
+            "bottom": 1052
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "行",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 250,
+            "right": 1768,
+            "bottom": 327
+          },
+          "descendants": []
+        },
+        {
+          "page": 7,
+          "text": "你这个版本太多老了，我不确定更新会不会兼容...可以试试，有问题再来联系我，一般是没问题的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 275,
+            "right": 1768,
+            "bottom": 350
+          },
+          "descendants": []
+        },
+        {
+          "page": 10,
+          "text": "不会，放心下。\n引用 26新华王楚灵 的消息 : 那我的数据会丢失吗？",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 246,
+            "right": 1768,
+            "bottom": 348
+          },
+          "descendants": []
+        },
+        {
+          "page": 12,
+          "text": "1\n引用 26 计科洪铭浩 的消息 : 这个版本可以用在线更新，一般数据都会同步兼容过来...",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 249,
+            "right": 1768,
+            "bottom": 346
+          },
+          "descendants": []
+        },
+        {
+          "page": 14,
+          "text": "下载这个版本后，点击在线更新升级到9.11.2版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 293,
+            "right": 1768,
+            "bottom": 349
+          },
+          "descendants": []
+        },
+        {
+          "page": 15,
+          "text": "那我的数据会丢失吗？",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 266,
+            "right": 1768,
+            "bottom": 343
+          },
+          "descendants": []
+        },
+        {
+          "page": 16,
+          "text": "对的。\n引用 26新华王楚灵 的消息 : 我得重新下啊？",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 214,
+            "right": 1768,
+            "bottom": 316
+          },
+          "descendants": []
+        },
+        {
+          "page": 18,
+          "text": "这个版本可以用在线更新，一般数据都会同步兼容过来...",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 258,
+            "right": 1768,
+            "bottom": 314
+          },
+          "descendants": []
+        },
+        {
+          "page": 19,
+          "text": "你们做作业前。要先看一下有没有用新的版本。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 231,
+            "right": 1768,
+            "bottom": 308
+          },
+          "descendants": []
+        }
+      ]
+    }
+  ]
+}

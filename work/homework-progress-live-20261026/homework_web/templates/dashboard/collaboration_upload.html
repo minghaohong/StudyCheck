@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}协作源码上传{% endblock %}
+
+{% block content %}
+<div class="workspace-shell py-4">
+  <div class="card mx-auto" style="max-width: 760px;">
+    <div class="card-header"><h1 class="card-title">协作源码上传</h1></div>
+    <div class="card-body">
+      <p class="text-secondary">上传后只进入待审核队列，不会自动覆盖或发布稳定版本。</p>
+      {% if request.GET.submitted %}
+        <div class="alert alert-success" role="status">上传成功，提交编号：<strong>{{ request.GET.submitted }}</strong></div>
+      {% endif %}
+      {% if errors %}
+        <div class="alert alert-danger" role="alert"><ul class="mb-0">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label" for="uploader_name">本人姓名</label>
+          <input class="form-control" id="uploader_name" value="{{ uploader_name }}" readonly>
+          <div class="form-hint">姓名来自当前登录账号，上传后不可修改。</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="module_id">负责板块</label>
+          <select class="form-select" id="module_id" name="module_id" required>
+            <option value="">请选择</option>
+            {% for key, label in modules.items %}<option value="{{ key }}" {% if selected_module == key %}selected{% endif %}>{{ key }} · {{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="source_package">源码 ZIP</label>
+          <input class="form-control" id="source_package" name="source_package" type="file" accept=".zip,application/zip" required>
+          <div class="form-hint">最大 20MB；禁止包含密钥、.env、数据库或符号链接。</div>
+        </div>
+        <button class="btn btn-primary" type="submit">上传到待审核队列</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

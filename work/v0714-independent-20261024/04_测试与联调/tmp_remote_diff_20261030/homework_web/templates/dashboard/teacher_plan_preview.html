@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}排期预览 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1240px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">PLAN PREVIEW</p>
+      <h1>统一定量排期预览</h1>
+      <p>先勾选分配对象，再让引擎按各自课表的空闲时段排。这一页<strong>只算不发布</strong>：结果不写库、不下发学生；保存成方案并发布后，只会推给被勾选的学生。</p>
+    </div>
+    <div><a class="btn" href="{% url 'teacher-schedules' %}">看课表汇总</a></div>
+  </header>
+
+  {% if errors %}
+    <div class="card" style="padding:16px;border-left:4px solid #b91c1c;color:#7f1d1d;">
+      {% for item in errors %}<p style="margin:4px 0;">{{ item }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" class="card" style="padding:20px;">
+    {% csrf_token %}
+    <h2 style="font-size:17px;margin:0 0 10px;">任务与约束</h2>
+
+    <fieldset style="border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:0 0 14px;">
+      <legend style="font-size:13px;color:#475569;">分配对象（已确认课表 {{ candidates|length }} 人）</legend>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+        <label style="font-size:13px;">按学校筛选
+          <select name="scope_school" id="scopeSchool" style="padding:6px;margin-left:6px;">
+            <option value="">全部学校</option>
+            {% for school in schools %}
+              <option value="{{ school }}" {% if form.scope_school == school %}selected{% endif %}>{{ school }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn" type="button" id="scopeAll">全选当前</button>
+        <button class="btn" type="button" id="scopeNone">清空</button>
+        <span style="color:#64748b;font-size:13px;">不勾选就不会给任何人分配，也不会有通知。</span>
+      </div>
+      <div id="scopeList" style="max-height:220px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px;">
+        {% for item in candidates %}
+          {% with key=item.school_name|add:"||"|add:item.student_name %}
+            <label data-school="{{ item.school_name }}" style="font-size:13px;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;">
+              <input type="checkbox" name="scope_student" value="{{ key }}" {% if key in selected_keys %}checked{% endif %} style="margin-top:3px;">
+              <span>
+                {{ item.school_name|default:"未填学校" }} · {{ item.student_name }}
+                <small style="color:#94a3b8;">{{ item.revision }} 版 / {{ item.entry_count }} 门</small>
+                {% if item.preference.has_preference %}
+                  <small style="display:block;color:#475569;">
+                    {% if item.preference.note %}「{{ item.preference.note }}」{% endif %}
+                    {{ item.preference.hint }}
+                  </small>
+                {% endif %}
+              </span>
+            </label>
+          {% endwith %}
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <label style="display:block;margin-bottom:12px;">
+      任务清单（一行一个：标题 | 分钟 | 截止日可空 | 优先级可空）
+      <textarea name="tasks_text" rows="5" style="width:100%;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;">{{ form.tasks_text }}</textarea>
+    </label>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:end;">
+      <label>开始日期<input name="start_date" type="date" value="{{ form.start_date }}" style="display:block;margin-top:6px;padding:8px;"></label>
+      <label>天数<input name="days" type="number" min="1" max="14" value="{{ form.days }}" style="display:block;margin-top:6px;width:90px;padding:8px;"></label>
+      <label>每日上限(分钟)<input name="daily_max_minutes" type="number" min="15" max="600" value="{{ form.daily_max_minutes }}" style="display:block;margin-top:6px;width:110px;padding:8px;"></label>
+      <label>单段上限(分钟)<input name="max_chunk" type="number" min="15" max="240" value="{{ form.max_chunk }}" style="display:block;margin-top:6px;width:110px;padding:8px;"></label>
+      <label>第几周<input name="week" type="number" min="1" max="60" value="{{ form.week }}" style="display:block;margin-top:6px;width:90px;padding:8px;"></label>
+      <label>分配方式
+        <select name="engine" style="display:block;margin-top:6px;padding:8px;">
+          <option value="rule" {% if form.engine != 'ai' %}selected{% endif %}>规则引擎（确定性）</option>
+          <option value="ai" {% if form.engine == 'ai' %}selected{% endif %}>云端 AI{% if not ai_configured %} · 未配置{% endif %}</option>
+        </select>
+      </label>
+      <label>方案名称<input name="plan_title" value="{{ form.plan_title|default:'' }}" placeholder="可选，如第 9 周任务" style="display:block;margin-top:6px;width:180px;padding:8px;"></label>
+      <label style="display:flex;gap:6px;align-items:center;padding-bottom:8px;">
+        <input name="split" type="checkbox" value="1" {% if form.split == '1' %}checked{% endif %}>允许拆分
+      </label>
+      <button class="btn btn-primary" type="submit">生成预览</button>
+      <button class="btn" type="submit" name="action" value="save" title="保存为草稿方案，学生暂时看不到">保存为方案</button>
+    </div>
+    <p style="margin:12px 0 0;color:#64748b;font-size:13px;">
+      参与排期的学生 = 上面勾选的人（可勾选 {{ candidates|length }} 人，其中 {{ schedules|length }} 人已确认课表）。
+      没有课表的人排在名单里也不会被排。生成的是<strong>候选方案</strong>，保存后到「排期方案」里发布，才会推给被勾选的学生。
+    </p>
+  </form>
+
+  {% if engine_note %}
+    <div class="card" style="padding:14px;border-left:4px solid #f59e0b;color:#92400e;">
+      {{ engine_note }}
+    </div>
+  {% endif %}
+  {% if plans %}
+    <p style="margin:0;color:#64748b;font-size:13px;">
+      本次使用：{% if engine_used == 'ai' %}云端 AI{% if ai_model %}（{{ ai_model }}）{% endif %}{% else %}规则引擎{% endif %}。
+      模型只决定「谁在哪天做哪个任务」，具体时段仍由规则引擎落，保证不压课、不超上限。
+    </p>
+  {% endif %}
+
+  {% if skipped %}
+    <div class="card" style="padding:16px;color:#b45309;">
+      <strong>跳过 {{ skipped|length }} 人：</strong>
+      {% for item in skipped %}{{ item.student_name }}（{{ item.reason }}）{% if not forloop.last %}；{% endif %}{% endfor %}
+    </div>
+  {% endif %}
+
+  {% for entry in plans %}
+    <section class="card" style="padding:20px;">
+      <h2 style="font-size:17px;margin:0 0 4px;">{{ entry.school_name|default:"未填学校" }} · {{ entry.student_name }}</h2>
+      <p style="margin:0 0 12px;color:#64748b;font-size:13px;">
+        课表第 {{ entry.revision }} 版 ·
+        已排 {{ entry.plan.totals.planned_items }} 段 / {{ entry.plan.totals.planned_minutes }} 分钟 ·
+        未排 {{ entry.plan.unscheduled|length }} 个
+      </p>
+      {% if entry.plan.items %}
+        <table style="border-collapse:collapse;width:100%;font-size:13px;">
+          <thead><tr style="text-align:left;color:#64748b;">
+            <th style="padding:6px 8px;">日期</th><th style="padding:6px 8px;">时段</th>
+            <th style="padding:6px 8px;">任务</th><th style="padding:6px 8px;">时长</th>
+          </tr></thead>
+          <tbody>
+            {% for item in entry.plan.items %}
+              <tr style="border-top:1px solid #eef2f7;">
+                <td style="padding:6px 8px;">{{ item.date }}</td>
+                <td style="padding:6px 8px;">{{ item.start }}–{{ item.end }}</td>
+                <td style="padding:6px 8px;">{{ item.title }}</td>
+                <td style="padding:6px 8px;">{{ item.minutes }} 分钟</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p style="margin:0;color:#b45309;">这位学生暂时排不进任何时段。</p>
+      {% endif %}
+      {% if entry.plan.unscheduled %}
+        <div style="margin-top:12px;padding:12px;background:#fffbeb;border-radius:10px;">
+          <strong style="color:#92400e;">排不上（保留任务，不假装已安排）</strong>
+          <ul style="margin:8px 0 0;padding-left:18px;color:#92400e;font-size:13px;">
+            {% for item in entry.plan.unscheduled %}
+              <li>{{ item.title }}（{{ item.minutes }} 分钟）：{{ item.reason }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </section>
+  {% endfor %}
+
+  {% if not plans and not errors %}
+    <div class="empty-state-panel">
+      <strong>还没有生成预览</strong>
+      <p>填好任务清单和约束后点「生成预览」。预览不会发布，也不会改动学生数据。</p>
+    </div>
+  {% endif %}
+</div>
+<script>
+  // 范围选择：全选/清空只作用于「当前筛选的学校」，避免误给别的学校发任务。
+  (function () {
+    const school = document.getElementById('scopeSchool');
+    const list = document.getElementById('scopeList');
+    if (!list) return;
+    const boxes = () => Array.from(list.querySelectorAll('input[name="scope_student"]'));
+    const visible = () => boxes().filter((box) => {
+      const row = box.closest('label');
+      return !school || !school.value || row.dataset.school === school.value;
+    });
+    document.getElementById('scopeAll')?.addEventListener('click', () => {
+      visible().forEach((box) => { box.checked = true; });
+    });
+    document.getElementById('scopeNone')?.addEventListener('click', () => {
+      visible().forEach((box) => { box.checked = false; });
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,1007 @@
+{
+ "bvid": "BV1Y84y1L7Nn",
+ "title": "黑马程序员前端JavaScript入门到精通全套视频教程，javascript核心进阶ES6语法、API、js高级等基础知识和实战教程",
+ "owner": "黑马程序员",
+ "pages": [
+  {
+   "page": 1,
+   "part": "JS基础Day1-00-JavaScript核心与进阶课程安排",
+   "duration": 608
+  },
+  {
+   "page": 2,
+   "part": "JS基础Day1-01-必看-基本软件以及准备工作",
+   "duration": 1124
+  },
+  {
+   "page": 3,
+   "part": "JS基础Day1-02-JavaScript简介和体验",
+   "duration": 1285
+  },
+  {
+   "page": 4,
+   "part": "JS基础Day1-03-JavaScript书写位置",
+   "duration": 575
+  },
+  {
+   "page": 5,
+   "part": "JS基础Day1-04-JavaScript注释和结束符",
+   "duration": 310
+  },
+  {
+   "page": 6,
+   "part": "JS基础Day1-05-js输入和输出语句和字面量",
+   "duration": 902
+  },
+  {
+   "page": 7,
+   "part": "JS基础Day1-06-变量的声明和赋值",
+   "duration": 843
+  },
+  {
+   "page": 8,
+   "part": "JS基础Day1-07-变量的更新以及输入用户名案例",
+   "duration": 699
+  },
+  {
+   "page": 9,
+   "part": "JS基础Day1-08-交互两个变量案例",
+   "duration": 491
+  },
+  {
+   "page": 10,
+   "part": "JS基础Day1-09-变量的本质和命名规则",
+   "duration": 903
+  },
+  {
+   "page": 11,
+   "part": "JS基础Day1-10-输入姓名案例以及var和let区别",
+   "duration": 534
+  },
+  {
+   "page": 12,
+   "part": "JS基础Day1-11-数组的基本使用",
+   "duration": 1213
+  },
+  {
+   "page": 13,
+   "part": "JS基础Day1-12-常量",
+   "duration": 459
+  },
+  {
+   "page": 14,
+   "part": "JS基础Day1-13-数字数据类型和算术运算符",
+   "duration": 1375
+  },
+  {
+   "page": 15,
+   "part": "JS基础Day1-14-字符串数据类型以及拼接",
+   "duration": 930
+  },
+  {
+   "page": 16,
+   "part": "JS基础Day1-15-模板字符串",
+   "duration": 484
+  },
+  {
+   "page": 17,
+   "part": "JS基础Day1-16-布尔型、null和undefined以及类型检测",
+   "duration": 1197
+  },
+  {
+   "page": 18,
+   "part": "JS基础Day1-17-隐式转换和显示转换",
+   "duration": 1639
+  },
+  {
+   "page": 19,
+   "part": "JS基础Day1-18-综合案例-渲染表格案例以及作业",
+   "duration": 1687
+  },
+  {
+   "page": 20,
+   "part": "JS基础Day2-19-赋值运算符",
+   "duration": 509
+  },
+  {
+   "page": 21,
+   "part": "JS基础Day2-20-自增运算符",
+   "duration": 1071
+  },
+  {
+   "page": 22,
+   "part": "JS基础Day2-21-比较运算符",
+   "duration": 983
+  },
+  {
+   "page": 23,
+   "part": "JS基础Day2-22-逻辑运算符以及优先级",
+   "duration": 1331
+  },
+  {
+   "page": 24,
+   "part": "JS基础Day2-23-if单分支语句以及判断成绩案例",
+   "duration": 966
+  },
+  {
+   "page": 25,
+   "part": "JS基础Day2-24-if双分支语句以及判断闰年案例",
+   "duration": 844
+  },
+  {
+   "page": 26,
+   "part": "JS基础Day2-25-if多分支语句以及上午总结",
+   "duration": 1146
+  },
+  {
+   "page": 27,
+   "part": "JS基础Day2-26-三元运算符以及求最大值案例",
+   "duration": 767
+  },
+  {
+   "page": 28,
+   "part": "JS基础Day2-27-数字补0案例",
+   "duration": 656
+  },
+  {
+   "page": 29,
+   "part": "JS基础Day2-28-switch分支语句",
+   "duration": 1196
+  },
+  {
+   "page": 30,
+   "part": "JS基础Day2-29-断点调试",
+   "duration": 371
+  },
+  {
+   "page": 31,
+   "part": "JS基础Day2-30-while循环",
+   "duration": 1227
+  },
+  {
+   "page": 32,
+   "part": "JS基础Day2-31-while循环大练习",
+   "duration": 1088
+  },
+  {
+   "page": 33,
+   "part": "JS基础Day2-32-退出循环以及你爱我吗案例",
+   "duration": 598
+  },
+  {
+   "page": 34,
+   "part": "JS基础Day2-33-综合案例-简易ATM取款机案例以及作业",
+   "duration": 1199
+  },
+  {
+   "page": 35,
+   "part": "JS基础Day3-34-for循环以及案例",
+   "duration": 1286
+  },
+  {
+   "page": 36,
+   "part": "JS基础Day3-35-遍历数组",
+   "duration": 901
+  },
+  {
+   "page": 37,
+   "part": "JS基础Day3-36-退出循环",
+   "duration": 617
+  },
+  {
+   "page": 38,
+   "part": "JS基础Day3-37-循环嵌套",
+   "duration": 840
+  },
+  {
+   "page": 39,
+   "part": "JS基础Day3-38-循环嵌套大练习",
+   "duration": 910
+  },
+  {
+   "page": 40,
+   "part": "JS基础Day3-39-99乘法表案例",
+   "duration": 673
+  },
+  {
+   "page": 41,
+   "part": "JS基础Day3-40-数组的基本使用以及案例",
+   "duration": 1492
+  },
+  {
+   "page": 42,
+   "part": "JS基础Day3-41-求数组最大值和最小值",
+   "duration": 924
+  },
+  {
+   "page": 43,
+   "part": "JS基础Day3-42-数组操作-修改",
+   "duration": 590
+  },
+  {
+   "page": 44,
+   "part": "JS基础Day3-43-数组操作-新增",
+   "duration": 637
+  },
+  {
+   "page": 45,
+   "part": "JS基础Day3-44-数组筛选案例",
+   "duration": 836
+  },
+  {
+   "page": 46,
+   "part": "JS基础Day3-45-数组操作-删除",
+   "duration": 708
+  },
+  {
+   "page": 47,
+   "part": "JS基础Day3-46-综合案例-渲染柱形图案例上",
+   "duration": 744
+  },
+  {
+   "page": 48,
+   "part": "JS基础Day3-47-综合案例-渲染柱形图案例下",
+   "duration": 594
+  },
+  {
+   "page": 49,
+   "part": "JS基础Day3-48-了解冒泡排序和作业安排",
+   "duration": 1510
+  },
+  {
+   "page": 50,
+   "part": "JS基础Day4-49-函数的基本使用以及封装练习",
+   "duration": 1627
+  },
+  {
+   "page": 51,
+   "part": "JS基础Day4-50-函数的参数以及默认参数",
+   "duration": 1350
+  },
+  {
+   "page": 52,
+   "part": "JS基础Day4-51-函数封装数组求和案例",
+   "duration": 768
+  },
+  {
+   "page": 53,
+   "part": "JS基础Day4-52-函数返回值return",
+   "duration": 863
+  },
+  {
+   "page": 54,
+   "part": "JS基础Day4-53-函数返回值细节以及上午总结",
+   "duration": 1001
+  },
+  {
+   "page": 55,
+   "part": "JS基础Day4-54-函数返回值案例-求最大值和最小值",
+   "duration": 1363
+  },
+  {
+   "page": 56,
+   "part": "JS基础Day4-55-函数复习以及断点进入函数",
+   "duration": 994
+  },
+  {
+   "page": 57,
+   "part": "JS基础Day4-56-作用域",
+   "duration": 600
+  },
+  {
+   "page": 58,
+   "part": "JS基础Day4-57-变量的访问原则",
+   "duration": 763
+  },
+  {
+   "page": 59,
+   "part": "JS基础Day4-58-匿名函数之函数表达式",
+   "duration": 545
+  },
+  {
+   "page": 60,
+   "part": "JS基础Day4-59-匿名函数之立即执行函数",
+   "duration": 901
+  },
+  {
+   "page": 61,
+   "part": "JS基础Day4-60-综合案例-封装计算时间函数",
+   "duration": 1066
+  },
+  {
+   "page": 62,
+   "part": "JS基础Day4-61-逻辑中断",
+   "duration": 909
+  },
+  {
+   "page": 63,
+   "part": "JS基础Day4-62-转换为布尔型以及作业",
+   "duration": 865
+  },
+  {
+   "page": 64,
+   "part": "JS基础Day5-63-今日内容和实战安排",
+   "duration": 481
+  },
+  {
+   "page": 65,
+   "part": "JS基础Day5-64-什么是对象以及基本使用",
+   "duration": 1002
+  },
+  {
+   "page": 66,
+   "part": "JS基础Day5-65-对象的操作-增删改",
+   "duration": 758
+  },
+  {
+   "page": 67,
+   "part": "JS基础Day5-66-对象的操作-查的两种方法",
+   "duration": 541
+  },
+  {
+   "page": 68,
+   "part": "JS基础Day5-67-对象的方法",
+   "duration": 423
+  },
+  {
+   "page": 69,
+   "part": "JS基础Day5-68-遍历对象",
+   "duration": 958
+  },
+  {
+   "page": 70,
+   "part": "JS基础Day5-69-渲染学生信息表案例",
+   "duration": 989
+  },
+  {
+   "page": 71,
+   "part": "JS基础Day5-70-数学内置对象",
+   "duration": 1590
+  },
+  {
+   "page": 72,
+   "part": "JS基础Day5-71-随机数函数",
+   "duration": 888
+  },
+  {
+   "page": 73,
+   "part": "JS基础Day5-72-随机点名案例",
+   "duration": 597
+  },
+  {
+   "page": 74,
+   "part": "JS基础Day5-73-猜数字游戏",
+   "duration": 1262
+  },
+  {
+   "page": 75,
+   "part": "JS基础Day5-74-随机颜色案例",
+   "duration": 1414
+  },
+  {
+   "page": 76,
+   "part": "JS基础Day5-75-综合案例-渲染学成在线案例",
+   "duration": 841
+  },
+  {
+   "page": 77,
+   "part": "JS基础Day5-76-简单和引用数据类型以及作业",
+   "duration": 1349
+  },
+  {
+   "page": 78,
+   "part": "APIs-day1-77-web APIs阶段课程安排",
+   "duration": 354
+  },
+  {
+   "page": 79,
+   "part": "APIs-day1-78-声明变量const优先",
+   "duration": 1024
+  },
+  {
+   "page": 80,
+   "part": "APIs-day1-79-DOM树和DOM对象",
+   "duration": 1002
+  },
+  {
+   "page": 81,
+   "part": "APIs-day1-80-获取DOM元素",
+   "duration": 1541
+  },
+  {
+   "page": 82,
+   "part": "APIs-day1-81-DOM修改元素内容以及年会抽奖案例",
+   "duration": 1177
+  },
+  {
+   "page": 83,
+   "part": "APIs-day1-82-DOM修改元素常见属性以及案例",
+   "duration": 639
+  },
+  {
+   "page": 84,
+   "part": "APIs-day1-83-通过style修改样式属性",
+   "duration": 865
+  },
+  {
+   "page": 85,
+   "part": "APIs-day1-84-通过类名修改样式",
+   "duration": 562
+  },
+  {
+   "page": 86,
+   "part": "APIs-day1-85-通过classList修改样式",
+   "duration": 640
+  },
+  {
+   "page": 87,
+   "part": "APIs-day1-86-随机轮播图案例-上",
+   "duration": 907
+  },
+  {
+   "page": 88,
+   "part": "APIs-day1-87-随机轮播图案例-下",
+   "duration": 1096
+  },
+  {
+   "page": 89,
+   "part": "APIs-day1-88-获取设置表单的值",
+   "duration": 1094
+  },
+  {
+   "page": 90,
+   "part": "APIs-day1-89-H5自定义属性-data",
+   "duration": 649
+  },
+  {
+   "page": 91,
+   "part": "APIs-day1-90-定时器-间歇函数",
+   "duration": 1202
+  },
+  {
+   "page": 92,
+   "part": "APIs-day1-91-用户倒计时效果",
+   "duration": 717
+  },
+  {
+   "page": 93,
+   "part": "APIs-day1-92-综合案例-轮播图定时版",
+   "duration": 1734
+  },
+  {
+   "page": 94,
+   "part": "APIs-day2-93-事件监听以及案例",
+   "duration": 1140
+  },
+  {
+   "page": 95,
+   "part": "APIs-day2-94-随机点名案例",
+   "duration": 1695
+  },
+  {
+   "page": 96,
+   "part": "APIs-day2-95-事件监听版本以及鼠标事件",
+   "duration": 617
+  },
+  {
+   "page": 97,
+   "part": "APIs-day2-96-轮播图完整版-上集",
+   "duration": 1744
+  },
+  {
+   "page": 98,
+   "part": "APIs-day2-97-轮播图完整版-下集",
+   "duration": 614
+  },
+  {
+   "page": 99,
+   "part": "APIs-day2-98-焦点事件以及小米搜索框案例",
+   "duration": 654
+  },
+  {
+   "page": 100,
+   "part": "APIs-day2-99-键盘事件以及发布评论案例",
+   "duration": 1315
+  },
+  {
+   "page": 101,
+   "part": "APIs-day2-100-事件对象event以及常见属性",
+   "duration": 809
+  },
+  {
+   "page": 102,
+   "part": "APIs-day2-101-回车发布评论案例",
+   "duration": 1848
+  },
+  {
+   "page": 103,
+   "part": "APIs-day2-102-环境对象this以及回调函数",
+   "duration": 925
+  },
+  {
+   "page": 104,
+   "part": "APIs-day2-103-今日综合案例-tab切换",
+   "duration": 1576
+  },
+  {
+   "page": 105,
+   "part": "APIs-day3-104-表单全选反选案例",
+   "duration": 1827
+  },
+  {
+   "page": 106,
+   "part": "APIs-day3-105-事件流、事件捕获、事件冒泡以及阻止冒泡",
+   "duration": 1356
+  },
+  {
+   "page": 107,
+   "part": "APIs-day3-106-事件解绑、mouseover和mouseenter的区别",
+   "duration": 882
+  },
+  {
+   "page": 108,
+   "part": "APIs-day3-107-事件委托",
+   "duration": 1192
+  },
+  {
+   "page": 109,
+   "part": "APIs-day3-108-事件委托版本tab栏切换",
+   "duration": 1765
+  },
+  {
+   "page": 110,
+   "part": "APIs-day3-109-阻止元素默认行为",
+   "duration": 358
+  },
+  {
+   "page": 111,
+   "part": "APIs-day3-110-页面加载事件和页面滚动事件",
+   "duration": 2325
+  },
+  {
+   "page": 112,
+   "part": "APIs-day3-111-小兔鲜显示导航和返回顶部案例",
+   "duration": 715
+  },
+  {
+   "page": 113,
+   "part": "APIs-day3-112-client家族和offset家族",
+   "duration": 1526
+  },
+  {
+   "page": 114,
+   "part": "APIs-day3-113-仿京东滑动以及bilibili导航滑动案例",
+   "duration": 1640
+  },
+  {
+   "page": 115,
+   "part": "APIs-day3-114-综合案例-电梯导航案例上集",
+   "duration": 1956
+  },
+  {
+   "page": 116,
+   "part": "APIs-day3-115-综合案例-电梯导航案例下集",
+   "duration": 2284
+  },
+  {
+   "page": 117,
+   "part": "APIs-day4-116-日期对象的使用",
+   "duration": 1712
+  },
+  {
+   "page": 118,
+   "part": "APIs-day4-117-时间戳的使用",
+   "duration": 1163
+  },
+  {
+   "page": 119,
+   "part": "APIs-day4-118-倒计时案例的制作",
+   "duration": 1362
+  },
+  {
+   "page": 120,
+   "part": "APIs-day4-119-查找DOM节点",
+   "duration": 1616
+  },
+  {
+   "page": 121,
+   "part": "APIs-day4-120-增加节点以及学成在线案例",
+   "duration": 1554
+  },
+  {
+   "page": 122,
+   "part": "APIs-day4-121-克隆节点和删除节点",
+   "duration": 898
+  },
+  {
+   "page": 123,
+   "part": "APIs-day4-122-M端事件",
+   "duration": 295
+  },
+  {
+   "page": 124,
+   "part": "APIs-day4-123-swiper插件的使用",
+   "duration": 1873
+  },
+  {
+   "page": 125,
+   "part": "APIs-day4-124-今日综合案例-学生信息表上集",
+   "duration": 2187
+  },
+  {
+   "page": 126,
+   "part": "APIs-day4-125-今日综合案例-学生信息表下集",
+   "duration": 1394
+  },
+  {
+   "page": 127,
+   "part": "APIs-day5-126-BOM和延迟函数setTimeout",
+   "duration": 1088
+  },
+  {
+   "page": 128,
+   "part": "APIs-day5-127-事件循环eventloop",
+   "duration": 1479
+  },
+  {
+   "page": 129,
+   "part": "APIs-day5-128-location对象",
+   "duration": 1305
+  },
+  {
+   "page": 130,
+   "part": "APIs-day5-129-navigator对象和histroy对象",
+   "duration": 724
+  },
+  {
+   "page": 131,
+   "part": "APIs-day5-130-本地存储localstorage",
+   "duration": 1154
+  },
+  {
+   "page": 132,
+   "part": "APIs-day5-131-本地存储处理复杂数据类型",
+   "duration": 1227
+  },
+  {
+   "page": 133,
+   "part": "APIs-day5-132-综合案例-读取本地存储数据",
+   "duration": 913
+  },
+  {
+   "page": 134,
+   "part": "APIs-day5-133-数组map和join方法",
+   "duration": 738
+  },
+  {
+   "page": 135,
+   "part": "APIs-day5-134-综合案例-渲染模块制作",
+   "duration": 936
+  },
+  {
+   "page": 136,
+   "part": "APIs-day5-135-综合案例-录入模块制作",
+   "duration": 1350
+  },
+  {
+   "page": 137,
+   "part": "APIs-day5-136-综合案例-删除模块制作以及学号处理",
+   "duration": 1463
+  },
+  {
+   "page": 138,
+   "part": "APIs-day6-137-正则表达式使用",
+   "duration": 1104
+  },
+  {
+   "page": 139,
+   "part": "APIs-day6-138-元字符之边界符",
+   "duration": 886
+  },
+  {
+   "page": 140,
+   "part": "APIs-day6-139-元字符之量词",
+   "duration": 1011
+  },
+  {
+   "page": 141,
+   "part": "APIs-day6-140-元字符之字符类",
+   "duration": 1575
+  },
+  {
+   "page": 142,
+   "part": "APIs-day6-141-预定义类以及修饰符和替换",
+   "duration": 1125
+  },
+  {
+   "page": 143,
+   "part": "APIs-day6-142-今日综合案例-注册页面-短信验证码模块",
+   "duration": 1049
+  },
+  {
+   "page": 144,
+   "part": "APIs-day6-143-今日综合案例-注册页面-验证用户名模块",
+   "duration": 1259
+  },
+  {
+   "page": 145,
+   "part": "APIs-day6-144-综合案例-注册页面-验证手机号和密码框模块",
+   "duration": 1180
+  },
+  {
+   "page": 146,
+   "part": "APIs-day6-145-综合案例-注册页面-我同意模块以及全部提交验证",
+   "duration": 1286
+  },
+  {
+   "page": 147,
+   "part": "APIs-day6-146-阶段案例-登录页制作",
+   "duration": 1557
+  },
+  {
+   "page": 148,
+   "part": "APIs-day6-147-阶段案例-首页制作",
+   "duration": 949
+  },
+  {
+   "page": 149,
+   "part": "APIs-day7-148-实战案例-放大镜效果-鼠标经过盒子制作",
+   "duration": 1344
+  },
+  {
+   "page": 150,
+   "part": "APIs-day7-149-实战案例-放大镜效果-鼠标经过中等盒子制作",
+   "duration": 1407
+  },
+  {
+   "page": 151,
+   "part": "APIs-day7-150-实战案例-放大镜效果-大盒子放大效果制作",
+   "duration": 2503
+  },
+  {
+   "page": 152,
+   "part": "JS进阶-day1-151-JavaScript进阶阶段安排",
+   "duration": 483
+  },
+  {
+   "page": 153,
+   "part": "JS进阶-day1-152-作用域和作用域链",
+   "duration": 1232
+  },
+  {
+   "page": 154,
+   "part": "JS进阶-day1-153-JS垃圾回收机制以及算法",
+   "duration": 1055
+  },
+  {
+   "page": 155,
+   "part": "JS进阶-day1-154-JS闭包",
+   "duration": 1648
+  },
+  {
+   "page": 156,
+   "part": "JS进阶-day1-155-变量和函数提升",
+   "duration": 952
+  },
+  {
+   "page": 157,
+   "part": "JS进阶-day1-156-函数剩余参数和展开运算符",
+   "duration": 1446
+  },
+  {
+   "page": 158,
+   "part": "JS进阶-day1-157-ES6箭头函数的使用",
+   "duration": 2177
+  },
+  {
+   "page": 159,
+   "part": "JS进阶-day1-158-数组解构",
+   "duration": 2254
+  },
+  {
+   "page": 160,
+   "part": "JS进阶-day1-159-对象解构",
+   "duration": 1959
+  },
+  {
+   "page": 161,
+   "part": "JS进阶-day1-160-forEach遍历数组",
+   "duration": 509
+  },
+  {
+   "page": 162,
+   "part": "JS进阶-day1-161-渲染商品案例",
+   "duration": 883
+  },
+  {
+   "page": 163,
+   "part": "JS进阶-day1-162-综合案例-筛选商品案例",
+   "duration": 2039
+  },
+  {
+   "page": 164,
+   "part": "JS进阶-day2-163-今日内容和创建对象方式",
+   "duration": 491
+  },
+  {
+   "page": 165,
+   "part": "JS进阶-day2-164-构造函数",
+   "duration": 1177
+  },
+  {
+   "page": 166,
+   "part": "JS进阶-day2-165-new 实例化执行过程",
+   "duration": 358
+  },
+  {
+   "page": 167,
+   "part": "JS进阶-day2-166-实例成员和静态成员",
+   "duration": 612
+  },
+  {
+   "page": 168,
+   "part": "JS进阶-day2-167-基本包装类型",
+   "duration": 350
+  },
+  {
+   "page": 169,
+   "part": "JS进阶-day2-168-Object静态方法",
+   "duration": 713
+  },
+  {
+   "page": 170,
+   "part": "JS进阶-day2-169-数组reduce累计方法",
+   "duration": 1509
+  },
+  {
+   "page": 171,
+   "part": "JS进阶-day2-170-数组find、every和转换为真数组",
+   "duration": 2371
+  },
+  {
+   "page": 172,
+   "part": "JS进阶-day2-171-字符串常见方法",
+   "duration": 1355
+  },
+  {
+   "page": 173,
+   "part": "JS进阶-day2-172-渲染赠品案例",
+   "duration": 891
+  },
+  {
+   "page": 174,
+   "part": "JS进阶-day2-173-综合案例-购物车案例渲染数据",
+   "duration": 1152
+  },
+  {
+   "page": 175,
+   "part": "JS进阶-day2-174-综合案例-购物车案例数据处理模块",
+   "duration": 1237
+  },
+  {
+   "page": 176,
+   "part": "JS进阶-day2-175-综合案例-购物车案例合计模块",
+   "duration": 629
+  },
+  {
+   "page": 177,
+   "part": "JS进阶-day3-176-今日内容和两种编程思想",
+   "duration": 918
+  },
+  {
+   "page": 178,
+   "part": "JS进阶-day3-177-构造函数实现封装以及存在的问题",
+   "duration": 615
+  },
+  {
+   "page": 179,
+   "part": "JS进阶-day3-178-原型对象prototype",
+   "duration": 1050
+  },
+  {
+   "page": 180,
+   "part": "JS进阶-day3-179-数组扩展案例-求最大值和数组求和",
+   "duration": 795
+  },
+  {
+   "page": 181,
+   "part": "JS进阶-day3-180-constructor属性以及应用",
+   "duration": 784
+  },
+  {
+   "page": 182,
+   "part": "JS进阶-day3-181-对象原型__proto__",
+   "duration": 1767
+  },
+  {
+   "page": 183,
+   "part": "JS进阶-day3-182-原型继承",
+   "duration": 2077
+  },
+  {
+   "page": 184,
+   "part": "JS进阶-day3-183-原型链以及instanceof运算符",
+   "duration": 1734
+  },
+  {
+   "page": 185,
+   "part": "JS进阶-day3-184-综合案例-模态框构造函数写法",
+   "duration": 967
+  },
+  {
+   "page": 186,
+   "part": "JS进阶-day3-185-综合案例-open方法封装",
+   "duration": 527
+  },
+  {
+   "page": 187,
+   "part": "JS进阶-day3-186-综合案例close封装以及小结",
+   "duration": 1012
+  },
+  {
+   "page": 188,
+   "part": "JS进阶-day4-187-今日内容和浅拷贝",
+   "duration": 1087
+  },
+  {
+   "page": 189,
+   "part": "JS进阶-day4-188-递归函数",
+   "duration": 610
+  },
+  {
+   "page": 190,
+   "part": "JS进阶-day4-189-深拷贝实现",
+   "duration": 2106
+  },
+  {
+   "page": 191,
+   "part": "JS进阶-day4-190-利用lodash和JSON实现深拷贝",
+   "duration": 880
+  },
+  {
+   "page": 192,
+   "part": "JS进阶-day4-191-异常处理-throw和try、catch以及debugger",
+   "duration": 1190
+  },
+  {
+   "page": 193,
+   "part": "JS进阶-day4-192-普通函数和箭头函数的this",
+   "duration": 893
+  },
+  {
+   "page": 194,
+   "part": "JS进阶-day4-193-call方法改变this指向",
+   "duration": 375
+  },
+  {
+   "page": 195,
+   "part": "JS进阶-day4-194-apply方法",
+   "duration": 661
+  },
+  {
+   "page": 196,
+   "part": "JS进阶-day4-195-bind方法以及总结",
+   "duration": 970
+  },
+  {
+   "page": 197,
+   "part": "JS进阶-day4-196-什么是防抖以及底层实现",
+   "duration": 1622
+  },
+  {
+   "page": 198,
+   "part": "JS进阶-day4-197-什么是节流以及底层实现和总结",
+   "duration": 1253
+  },
+  {
+   "page": 199,
+   "part": "JS进阶-day4-198-节流综合案例-记录视频播放时间",
+   "duration": 1157
+  },
+  {
+   "page": 200,
+   "part": "JavaScript核心与进阶大结局",
+   "duration": 280
+  }
+ ]
+}

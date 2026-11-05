@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}学习分组 | 作业管理{% endblock %}
+
+{% block content %}
+<style>
+  .gp-shell { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+  .gp-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+  .gp-kicker { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--app-muted); }
+  .gp-head h1 { margin: 0; font-size: 26px; line-height: 1.25; }
+  .gp-head p.gp-sub { margin: 8px 0 0; color: var(--app-muted); font-size: 13px; }
+  .gp-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--app-border); background: #fff; color: var(--app-ink); text-decoration: none; font-size: 13px; cursor: pointer; }
+  .gp-btn:hover { border-color: var(--app-accent); color: var(--app-accent); }
+  .gp-btn--primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+  .gp-btn--primary:hover { background: var(--app-accent-hover); color: #fff; }
+  .gp-btn--danger { border-color: #e6c9c6; color: #b3372f; }
+  .gp-btn--danger:hover { background: #fdf1f0; border-color: #b3372f; color: #b3372f; }
+  .gp-btn--mini { padding: 4px 10px; font-size: 12px; }
+
+  .gp-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 24px; }
+  .gp-metric { background: #fff; border: 1px solid var(--app-border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--app-shadow); }
+  .gp-metric span { display: block; font-size: 12px; color: var(--app-muted); margin-bottom: 6px; }
+  .gp-metric strong { font-size: 26px; line-height: 1.1; letter-spacing: -.02em; }
+
+  .gp-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+  .gp-panel { background: #fff; border: 1px solid var(--app-border); border-radius: 14px; padding: 18px; box-shadow: var(--app-shadow); margin-bottom: 16px; }
+  .gp-panel h2 { margin: 0 0 4px; font-size: 15px; }
+  .gp-panel p.gp-hint { margin: 0 0 14px; font-size: 12px; color: var(--app-muted); line-height: 1.6; }
+  .gp-panel label { display: block; font-size: 12px; color: var(--app-muted); margin-bottom: 10px; }
+  .gp-panel input[type="text"], .gp-panel textarea, .gp-panel select {
+    display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 13px;
+    border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: var(--app-ink);
+  }
+  .gp-panel textarea { min-height: 96px; resize: vertical; font-family: inherit; }
+  .gp-panel .gp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .gp-school { margin-bottom: 18px; }
+  .gp-school > h3 { margin: 0 0 10px; font-size: 13px; color: var(--app-muted); font-weight: 600; letter-spacing: .04em; }
+  .gp-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--app-border); border-radius: 10px; background: #fff; margin-bottom: 8px; }
+  .gp-item b { font-size: 14px; }
+  .gp-item small { display: block; color: var(--app-muted); font-size: 12px; margin-top: 3px; }
+  .gp-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #f1eefc; color: var(--app-accent); border: 1px solid #ded6f8; }
+  .gp-chip--off { background: #f4f4f5; color: #6b7280; border-color: #e4e4e7; }
+  .gp-empty { border: 1px dashed var(--app-border); border-radius: 12px; padding: 32px; text-align: center; color: var(--app-muted); background: #fff; }
+
+  @media (max-width: 900px) {
+    .gp-cols { grid-template-columns: minmax(0, 1fr); }
+    .gp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+
+<div class="gp-shell">
+  <div class="gp-head">
+    <div>
+      <p class="gp-kicker">GROUPS · 学习分组</p>
+      <h1>学习分组</h1>
+      <p class="gp-sub">分组是下发作业的收件人单位；同一批人跨学校时，按学校各存一条同名分组。</p>
+    </div>
+    <div class="gp-row">
+      <a class="gp-btn" href="{% url 'teacher-today' %}">今日看板</a>
+      <a class="gp-btn" href="{% url 'teacher-dashboard' %}">提交管理</a>
+    </div>
+  </div>
+
+  <section class="gp-metrics">
+    <article class="gp-metric"><span>分组数</span><strong>{{ group_count }}</strong></article>
+    <article class="gp-metric"><span>涉及学校</span><strong>{{ by_school|length }}</strong></article>
+    <article class="gp-metric"><span>在组人次</span><strong>{{ member_total }}</strong></article>
+    <article class="gp-metric"><span>在册学生</span><strong>{{ student_total }}</strong></article>
+  </section>
+
+  <div class="gp-cols">
+    <div>
+      {% for school, items in by_school.items %}
+        <div class="gp-school">
+          <h3>{{ school }} · {{ items|length }} 个分组</h3>
+          {% for group in items %}
+            <div class="gp-item">
+              <div>
+                <b>{{ group.name }}</b>
+                {% if not group.is_active %}<span class="gp-chip gp-chip--off">已停用</span>{% else %}<span class="gp-chip">启用</span>{% endif %}
+                <small>
+                  {{ group.member_count }} 人
+                  {% if group.description %} · {{ group.description }}{% endif %}
+                </small>
+              </div>
+              <a class="gp-btn gp-btn--mini" href="{% url 'teacher-groups-detail' group.pk %}">管理成员</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% empty %}
+        <div class="gp-empty">还没有分组。在右边新建一个，比如「试运行产品经理组」。</div>
+      {% endfor %}
+    </div>
+
+    <aside>
+      <section class="gp-panel">
+        <h2>新建分组</h2>
+        <p class="gp-hint">名称 + 学校唯一。跨学校同一批人，请分别建同名的分组。</p>
+        <form method="post" action="{% url 'teacher-groups-create' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="/teacher/groups/">
+          <label>分组名称
+            <input type="text" name="name" maxlength="80" required placeholder="试运行产品经理组">
+          </label>
+          <label>学校
+            <input type="text" name="school_name" maxlength="120" required list="gp-schools" placeholder="广州新华学院">
+          </label>
+          <datalist id="gp-schools">
+            {% for school in schools %}<option value="{{ school }}">{% endfor %}
+          </datalist>
+          <label>说明（可选）
+            <input type="text" name="description" maxlength="240" placeholder="2026 秋试运行班">
+          </label>
+          <button class="gp-btn gp-btn--primary" type="submit">建立分组</button>
+        </form>
+      </section>
+
+      <section class="gp-panel">
+        <h2>口径说明</h2>
+        <p class="gp-hint">
+          成员必须是已有账号的学生；名字对得上但没账号的，导入时会单独提示。<br>
+          同名不同校的人不会合并，避免把别人班的学生拉进来。<br>
+          停用分组不影响已下发作业，删除前会检查有没有作业还挂着它。
+        </p>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

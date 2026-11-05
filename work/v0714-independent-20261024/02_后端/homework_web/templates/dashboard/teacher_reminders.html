@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}提醒管理 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading"><div><p class="section-kicker">REMINDERS</p><h1>提醒管理</h1><p>向未完成学生、全部学生或指定学生发送自定义客户端提醒。</p><p><a class="btn btn-light" href="{% url 'teacher-wechat-delivery' %}">查看微信群同步状态</a></p></div></header>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">新建提醒</p><h2>发送到学生端</h2></div></div>
+    {% if operations.assignment_options %}
+    <form method="post" action="{% url 'teacher-reminder-send' %}" class="filter-form">
+      {% csrf_token %}
+      <div class="filter-field"><label for="reminder-assignment">关联作业</label><select class="form-select" id="reminder-assignment" name="assignment" required>{% for item in operations.assignment_options %}<option value="{{ item.key }}"{% if item.key == operations.selected_key %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="reminder-audience">提醒范围</label><select class="form-select" id="reminder-audience" name="audience"><option value="missing">仅未完成学生</option><option value="all">该作业全部学生</option><option value="selected">仅下方勾选学生</option></select></div>
+      <div class="filter-field" style="grid-column:1/-1"><label for="reminder-message">提醒内容</label><textarea class="form-control" id="reminder-message" name="message" rows="4" maxlength="500" placeholder="留空则使用默认的作业催交提醒；也可输入上课通知、补交说明或学习建议。"></textarea></div>
+      <div class="filter-field" style="grid-column:1/-1"><label>指定学生（仅在选择“仅下方勾选学生”时生效）</label><div class="result-table-wrap"><table class="result-table"><thead><tr><th>选择</th><th>学生</th><th>学校</th><th>状态</th></tr></thead><tbody>{% for item in operations.missing %}<tr><td><input type="checkbox" name="students" value="{{ item.school }}|||{{ item.name }}"></td><td>{{ item.name }}</td><td>{{ item.school }}</td><td>未完成</td></tr>{% endfor %}{% for item in operations.completed %}<tr><td><input type="checkbox" name="students" value="{{ item.school }}|||{{ item.name }}"></td><td>{{ item.name }}</td><td>{{ item.school }}</td><td>已完成</td></tr>{% endfor %}</tbody></table></div></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">发送提醒</button><span>同一学生、作业和内容当日不重复发送。</span></div>
+    </form>
+    {% else %}<div class="empty-state-panel"><strong>暂无可关联的作业</strong><p>发布作业或收到第一份提交后即可发送提醒。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section"><div class="section-heading"><div><p class="section-kicker">发送记录</p><h2>最近 100 条</h2></div></div><div class="result-table-wrap"><table class="result-table"><thead><tr><th>时间</th><th>学生</th><th>学校</th><th>作业</th><th>内容</th><th>送达</th><th>已读</th></tr></thead><tbody>{% for notice in notices %}<tr><td>{{ notice.created_at|date:"m-d H:i" }}</td><td>{{ notice.target_student_name }}</td><td>{{ notice.target_school_name }}</td><td>{{ notice.assignment_name }}</td><td>{{ notice.message }}</td><td>{% if notice.delivered_at %}是{% else %}否{% endif %}</td><td>{% if notice.read_at %}是{% else %}否{% endif %}</td></tr>{% empty %}<tr><td colspan="7">暂无发送记录。</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

@@ -1,0 +1,557 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+
+# ==== doubao assignment_delivery begin ====
+def _new_assignment_public_id() -> str:
+    """Generate a stable, student-facing assignment id (never exposes internal PK)."""
+    return "A-" + uuid.uuid4().hex[:12]
+# ==== doubao assignment_delivery end ====
+
+
+class StudentGroup(models.Model):
+    """教师可管理的学习分组。成员与分组是多对多关系。"""
+
+    name = models.CharField("分组名称", max_length=80)
+    school_name = models.CharField("学校", max_length=120)
+    description = models.CharField("分组说明", max_length=240, blank=True)
+    members = models.ManyToManyField("accounts.Profile", related_name="student_groups", blank=True, verbose_name="学生")
+    is_active = models.BooleanField("启用", default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_student_groups")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("school_name", "name")
+        constraints = [models.UniqueConstraint(fields=("school_name", "name"), name="unique_student_group_in_school")]
+
+    def __str__(self):
+        return f"{self.school_name} · {self.name}"
+
+
+class MessageGroup(models.Model):
+    """An actual delivery destination, independent of schools and learning groups."""
+
+    name = models.CharField("消息群名称", max_length=120)
+    channel_id = models.CharField("稳定渠道标识", max_length=160, unique=True)
+    learning_groups = models.ManyToManyField(StudentGroup, related_name="message_groups", blank=True)
+    assignments = models.ManyToManyField("Assignment", related_name="message_groups", blank=True)
+    timezone_name = models.CharField("时区", max_length=64, default="Asia/Shanghai")
+    report_hour = models.PositiveSmallIntegerField("通报小时", default=19)
+    report_minute = models.PositiveSmallIntegerField("通报分钟", default=0)
+    is_active = models.BooleanField("启用", default=False)
+    effective_at = models.DateTimeField("生效时间", null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_message_groups")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class MessageGroupChange(models.Model):
+    group = models.ForeignKey(MessageGroup, on_delete=models.PROTECT, related_name="changes")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    changed_at = models.DateTimeField(auto_now_add=True)
+    before = models.JSONField(default=dict)
+    after = models.JSONField(default=dict)
+
+
+class DailyReport(models.Model):
+    """Immutable report revision for a fixed group/date/cutoff."""
+
+    group = models.ForeignKey(MessageGroup, on_delete=models.PROTECT, related_name="reports")
+    report_date = models.DateField()
+    revision = models.PositiveIntegerField(default=1)
+    timezone_name = models.CharField(max_length=64, default="Asia/Shanghai")
+    cutoff_at = models.DateTimeField()
+    generated_at = models.DateTimeField(auto_now_add=True)
+    data_updated_at = models.DateTimeField(null=True, blank=True)
+    rules_version = models.CharField(max_length=32)
+    snapshot = models.JSONField(default=dict)
+    unresolved = models.JSONField(default=list)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("group", "report_date", "revision"), name="unique_daily_report_revision")]
+
+
+class WeChatExecutor(models.Model):
+    """A least-privilege Windows sender. Raw access tokens are never stored."""
+
+    name = models.CharField("执行器名称", max_length=120, unique=True)
+    token_hash = models.CharField("凭证哈希", max_length=64, unique=True)
+    allowed_channel_ids = models.JSONField("允许领取的渠道", default=list, blank=True)
+    is_active = models.BooleanField("启用", default=True)
+    last_seen_at = models.DateTimeField("最后在线", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ReportDelivery(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "待执行"
+        RUNNING = "running", "执行中"
+        SUCCEEDED = "succeeded", "成功"
+        FAILED = "failed", "失败"
+        NEEDS_REVIEW = "needs_review", "待人工核查"
+        CANCELLED = "cancelled", "取消"
+
+    report = models.ForeignKey(DailyReport, on_delete=models.PROTECT, related_name="deliveries")
+    channel_id = models.CharField("渠道标识快照", max_length=160)
+    content = models.TextField("发送内容")
+    idempotency_key = models.CharField("防重复键", max_length=96, unique=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    executor = models.ForeignKey(WeChatExecutor, on_delete=models.SET_NULL, null=True, blank=True, related_name="deliveries")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("created_at", "id")
+
+
+class Assignment(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "草稿"
+        PUBLISHED = "published", "已发布"
+        CLOSED = "closed", "已关闭"
+
+    class Priority(models.IntegerChoices):
+        LOW = 20, "低"
+        NORMAL = 50, "普通"
+        HIGH = 80, "高"
+        URGENT = 100, "紧急"
+
+    title = models.CharField("作业名称", max_length=160)
+    school_name = models.CharField("学校", max_length=120)
+    audience = models.CharField("适用班级/对象", max_length=160, blank=True)
+    task_version = models.PositiveIntegerField("任务版本", default=1)
+    rubric_version = models.CharField("量表版本", max_length=40, default="v1")
+    instructions = models.TextField("学习目标与要求", blank=True)
+    opens_at = models.DateTimeField("开放时间", null=True, blank=True)
+    deadline_at = models.DateTimeField("截止时间", null=True, blank=True)
+    status = models.CharField("状态", max_length=16, choices=Status.choices, default=Status.DRAFT)
+    priority = models.PositiveSmallIntegerField("优先级", choices=Priority.choices, default=Priority.NORMAL)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_assignments")
+    target_groups = models.ManyToManyField(StudentGroup, related_name="assignments", blank=True, verbose_name="目标分组")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # ==== doubao assignment_delivery begin ====
+    # Stable public identifier handed to the student client; backfilled for legacy rows in migration 0003.
+    assignment_id = models.CharField("公开编号", max_length=40, unique=True, blank=True, default="")
+    required_videos = models.JSONField("必看视频", default=list, blank=True)
+    min_learning_seconds = models.PositiveIntegerField("最低学习时长(秒)", default=0)
+    self_check_pass_score = models.PositiveSmallIntegerField("自查通过分数", default=70)
+    fields_schema = models.JSONField("作业字段定义", default=dict, blank=True)
+    rubric = models.JSONField("评分量表", default=dict, blank=True)
+    source_markdown = models.TextField("作业 Markdown 原文", blank=True)
+    source_filename = models.CharField("Markdown 文件名", max_length=255, blank=True)
+    source_sha256 = models.CharField("Markdown SHA-256", max_length=64, blank=True)
+    # ==== doubao assignment_delivery end ====
+
+    # ==== v0.7.0 发布范围细化 begin ====
+    # 发布对象的三层表达：分组 / 个别学生 / 排除名单。
+    # 优先级：排除名单 > 指定学生 > 目标分组 > 学校全体。
+    target_students = models.ManyToManyField(
+        "accounts.Profile",
+        related_name="targeted_assignments",
+        blank=True,
+        verbose_name="指定学生",
+    )
+    excluded_students = models.ManyToManyField(
+        "accounts.Profile",
+        related_name="excluded_assignments",
+        blank=True,
+        verbose_name="排除学生",
+    )
+    # 发布时冻结一次覆盖范围（人数、名单摘要、计算口径），
+    # 之后分组增减成员也不会改变当时"发给了多少人"的历史事实。
+    publish_scope = models.JSONField("发布范围快照", default=dict, blank=True)
+    # ==== v0.7.0 发布范围细化 end ====
+
+    class Meta:
+        ordering = ("-updated_at", "-id")
+
+    # ==== doubao assignment_delivery begin ====
+    def save(self, *args, **kwargs):
+        if not self.assignment_id:
+            self.assignment_id = _new_assignment_public_id()
+        super().save(*args, **kwargs)
+    # ==== doubao assignment_delivery end ====
+
+
+class TeacherFeedback(models.Model):
+    class Decision(models.TextChoices):
+        APPROVED = "approved", "确认通过"
+        RETURNED = "returned", "退回修改"
+        NOTE = "note", "仅备注"
+
+    review_record_id = models.PositiveBigIntegerField("评审记录 ID", db_index=True)
+    submission_id = models.CharField("云端提交编号", max_length=128, blank=True, db_index=True)
+    student_id = models.CharField("学生标识", max_length=128, blank=True)
+    assignment_key = models.CharField("作业标识", max_length=256, blank=True)
+    school_name = models.CharField("学校", max_length=120)
+    student_name = models.CharField("学生", max_length=80)
+    assignment_name = models.CharField("作业", max_length=160)
+    decision = models.CharField("教师结论", max_length=16, choices=Decision.choices)
+    override_status = models.CharField("覆盖 AI 结论", max_length=32, blank=True)
+    override_reason = models.TextField("覆盖理由", blank=True)
+    comment = models.TextField("教师反馈", blank=True)
+    teacher_score = models.FloatField("教师评分", null=True, blank=True)
+    ai_weight_percent = models.PositiveSmallIntegerField("AI成绩权重(%)", default=40)
+    final_score = models.FloatField("复合最终成绩", null=True, blank=True)
+    # ==== v0.6.0 退回补做 begin ====
+    redo_allowed = models.BooleanField("允许补做", default=False)
+    redo_deadline_at = models.DateTimeField("补做截止", null=True, blank=True)
+    redo_max_attempts = models.PositiveSmallIntegerField("允许补做次数", default=1)
+    redo_note = models.TextField("补做要求", blank=True)
+    answer_window_extra_minutes = models.PositiveSmallIntegerField("补做答题时长(分钟)", default=0)
+    # ==== v0.6.0 退回补做 end ====
+
+    @property
+    def teacher_weight_percent(self):
+        return 100 - int(self.ai_weight_percent or 0)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="teacher_feedback")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+
+class StudentNotification(models.Model):
+    """Teacher-created notification delivered to one named student client."""
+
+    notification_id = models.CharField("通知编号", max_length=48, unique=True)
+    dedupe_key = models.CharField("防重复标识", max_length=64, unique=True)
+    target_school_name = models.CharField("目标学校", max_length=120)
+    target_student_name = models.CharField("目标学生", max_length=80)
+    assignment_key = models.CharField("作业标识", max_length=256)
+    assignment_name = models.CharField("作业名称", max_length=160)
+    message = models.TextField("提醒内容")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="student_notifications",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    # ==== v0.7.0 通知中心 begin ====
+    class Audience(models.TextChoices):
+        SINGLE = "single", "单个学生"
+        SELECTED = "selected", "勾选学生"
+        GROUP = "group", "按分组"
+        SCHOOL = "school", "全校"
+        ALL = "all", "全体"
+        MISSING = "missing", "未完成学生"
+
+    audience = models.CharField("发送范围", max_length=16, choices=Audience.choices, default=Audience.SINGLE)
+    group_ids = models.JSONField("目标分组", default=list, blank=True)
+    # ==== v0.7.0 通知中心 end ====
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(
+                fields=("target_school_name", "target_student_name", "read_at"),
+                name="student_notice_target_idx",
+            )
+        ]
+
+    @property
+    def delivery_state(self) -> str:
+        if self.read_at:
+            return "已读"
+        if self.delivered_at:
+            return "已送达"
+        return "待送达"
+
+
+# ==== doubao assignment_delivery begin ====
+class AssignmentVersion(models.Model):
+    """Immutable full-rule snapshot for one task_version of an Assignment.
+
+    Submissions made under a given task_version can always be reviewed against the
+    exact rule set that was live at that time, even after the teacher later revises
+    the assignment and bumps task_version.
+    """
+
+    assignment = models.ForeignKey(
+        Assignment,
+        on_delete=models.CASCADE,
+        related_name="versions",
+        verbose_name="作业",
+    )
+    task_version = models.PositiveIntegerField("任务版本")
+    rubric_version = models.CharField("量表版本", max_length=40, default="v1")
+    snapshot = models.JSONField("规则快照", default=dict)
+    # ==== v0.7.0 版本历史 begin ====
+    # 相对上一版本的人工可读差异，例如 [{"field": "截止时间", "before": "...", "after": "..."}]
+    change_summary = models.JSONField("变更摘要", default=list, blank=True)
+    change_reason = models.CharField("修订说明", max_length=240, blank=True)
+    # ==== v0.7.0 版本历史 end ====
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="assignment_versions",
+        null=True,
+        blank=True,
+        verbose_name="操作人",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-task_version", "-id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("assignment", "task_version"),
+                name="unique_assignment_task_version",
+            )
+        ]
+# ==== doubao assignment_delivery end ====
+
+
+# ==== v0.7.0 退回与补交流程 begin ====
+class RedoAttempt(models.Model):
+    """一次补做占用记录。
+
+    TeacherFeedback 上的 redo_* 字段描述"老师允许补做几次"，
+    本表记录"学生实际已经用掉第几次"。两者相减就是剩余次数。
+    这样补做次数不会因为学生换机、清缓存或重复上传而被刷回来。
+    """
+
+    feedback = models.ForeignKey(
+        TeacherFeedback,
+        on_delete=models.CASCADE,
+        related_name="redo_attempts",
+        verbose_name="退回记录",
+    )
+    student = models.ForeignKey(
+        "accounts.Profile",
+        on_delete=models.SET_NULL,
+        related_name="redo_attempts",
+        null=True,
+        blank=True,
+        verbose_name="学生",
+    )
+    student_ref = models.CharField("学生标识", max_length=128, blank=True)
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    student_name = models.CharField("学生", max_length=80, blank=True)
+    assignment_key = models.CharField("作业标识", max_length=256, blank=True)
+    learning_day_key = models.CharField("学习日", max_length=64, blank=True)
+    attempt_no = models.PositiveSmallIntegerField("第几次补做")
+    submission_id = models.CharField("补做提交编号", max_length=128, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("feedback", "attempt_no"),
+                name="unique_redo_attempt_no",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student_name or self.student_ref} · 补做 #{self.attempt_no}"
+# ==== v0.7.0 退回与补交流程 end ====
+
+
+# ==== v0.7.2 错题已掌握 begin ====
+class MasteredIssue(models.Model):
+    """学生把错题本里的某一条标记成「已掌握」。
+
+    v0.7.1 的这个标记只存在浏览器 localStorage 里，换机、清缓存、重装就全丢，
+    学习档案也带不走。这里把它落到服务端，键与学生端错题本同一套算法：
+
+    ``(student_ref, assignment_key, issue_key)`` 三件套唯一，
+    ``issue_key`` 就是 receiver ``review_hub._topic_key()`` 的归一结果。
+
+    安全边界：本表是「服务端只读原则」的唯一例外，只记录学生自己的标记，
+    不反过来影响成绩、评审、提交等任何既有数据。
+    """
+
+    student_ref = models.CharField("学生标识", max_length=128, blank=True)
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    student_name = models.CharField("学生", max_length=80, blank=True)
+    assignment_key = models.CharField("作业标识", max_length=256)
+    issue_key = models.CharField("错题键", max_length=256)
+    issue_message = models.TextField("错题原文", blank=True)
+    mastered_at = models.DateTimeField("标记时间")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-mastered_at", "-id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("student_ref", "assignment_key", "issue_key"),
+                name="unique_mastered_issue",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=("student_ref", "assignment_key"),
+                name="mastered_issue_student_idx",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student_name or self.student_ref} · {self.issue_key}"
+# ==== v0.7.2 错题已掌握 end ====
+
+
+# ==== v0.7.3 今日作业看板 begin ====
+class BoardSetting(models.Model):
+    """一份「作业 × 学习日」的看板属性：正式作业还是测试作业。
+
+    为什么单独一张表
+    ----------------
+    看板的键不是 ``dashboard_assignment.id``——学生在客户端上报的是
+    ``assignment_key``（他们本地那份 Markdown 的指纹），同一份作业每人一个，
+    教师端没法靠主键把它们认成一份。看板因此按
+    ``(作业名归并键, 学习日)`` 组织，键存在本表里。
+
+    线上历史数据里混着大量测试提交（`测试`、`111`、`自检任务`、`E2E` 等），
+    这些不能被当成正式作业去算应交人数，否则教师看到的永远是「几十人未交」。
+    本表只记录分类与归档状态，**不改写任何提交、评审记录**：
+
+    - ``kind=test`` 的看板默认不在看板页展示（可开关查看）；
+    - ``archived=True`` 表示教师已确认归档，随时可恢复。
+    """
+
+    class Kind(models.TextChoices):
+        FORMAL = "formal", "正式作业"
+        TEST = "test", "测试作业"
+
+    board_key = models.CharField("看板键", max_length=160, unique=True)
+    board_label = models.CharField("看板名称", max_length=200, blank=True)
+    kind = models.CharField("性质", max_length=8, choices=Kind.choices, default=Kind.TEST)
+    archived = models.BooleanField("已归档", default=False)
+    note = models.CharField("备注", max_length=240, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="board_settings", verbose_name="最后修改人",
+    )
+    updated_at = models.DateTimeField("最后修改时间", auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at",)
+        verbose_name = "看板设置"
+        verbose_name_plural = "看板设置"
+
+    def __str__(self):
+        return f"{self.board_label or self.board_key} · {self.get_kind_display()}"
+
+
+class BoardStudent(models.Model):
+    """看板名单上的一个人（即「应交」的分母）。
+
+    名单必须能人工定死：学生端的提交只证明「交了」，证明不了「谁该交」。
+    名单默认来自云端学习档案（谁领了这份作业），教师可以增删。
+    """
+
+    board_key = models.CharField("看板键", max_length=160, db_index=True)
+    student_name = models.CharField("学生", max_length=80)
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    is_active = models.BooleanField("在册", default=True)
+    note = models.CharField("备注", max_length=240, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("school_name", "student_name")
+        constraints = [
+            models.UniqueConstraint(fields=("board_key", "student_name"), name="unique_board_student")
+        ]
+        verbose_name = "看板名单"
+        verbose_name_plural = "看板名单"
+
+    def __str__(self):
+        return f"{self.student_name}（{self.school_name or '未填学校'}）"
+
+
+class StudentLeave(models.Model):
+    """某天某人请假。请假的人不算「未交」。"""
+
+    class Kind(models.TextChoices):
+        PERSONAL = "personal", "事假"
+        SICK = "sick", "病假"
+        GUARD = "guard", "国护/公假"
+        OTHER = "other", "其他"
+
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    student_name = models.CharField("学生", max_length=80)
+    leave_date = models.DateField("请假日期", db_index=True)
+    kind = models.CharField("类型", max_length=16, choices=Kind.choices, default=Kind.PERSONAL)
+    reason = models.CharField("说明", max_length=240, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="student_leaves", verbose_name="登记人",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-leave_date", "school_name", "student_name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("school_name", "student_name", "leave_date"), name="unique_student_leave_day"
+            )
+        ]
+        verbose_name = "请假登记"
+        verbose_name_plural = "请假登记"
+
+    def __str__(self):
+        return f"{self.student_name} · {self.leave_date} · {self.get_kind_display()}"
+
+
+class BoardDeadline(models.Model):
+    """看板的截止时间。没登记时按当天 22:00 兜底，并在页面上标明是默认值。"""
+
+    board_key = models.CharField("看板键", max_length=160, unique=True)
+    due_at = models.DateTimeField("截止时间", null=True, blank=True)
+    note = models.CharField("备注", max_length=240, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="board_deadlines", verbose_name="最后修改人",
+    )
+    updated_at = models.DateTimeField("最后修改时间", auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at",)
+        verbose_name = "看板截止时间"
+        verbose_name_plural = "看板截止时间"
+
+    def __str__(self):
+        return f"{self.board_key} · {self.due_at or '未设截止'}"
+# ==== v0.7.3 今日作业看板 end ====
+
+
+class StudentPurgeLog(models.Model):
+    """一次「开除并清除个人数据」的审计记录。
+
+    删除本身不可撤销，所以必须留下：删了谁、删了多少行、谁删的、为什么、
+    备份文件在哪。备份是一份 JSON，按表存了被删的原始行，误删时可以照着补回去。
+    """
+
+    student_name = models.CharField("学生", max_length=80, db_index=True)
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    counts = models.JSONField("清除行数", default=dict, blank=True)
+    backup_path = models.CharField("备份文件", max_length=400, blank=True)
+    reason = models.CharField("原因", max_length=240, blank=True)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="student_purges", verbose_name="操作人",
+    )
+    created_at = models.DateTimeField("操作时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "开除记录"
+        verbose_name_plural = "开除记录"
+
+    def __str__(self):
+        return f"{self.student_name} · {self.created_at:%Y-%m-%d %H:%M}"

@@ -1,0 +1,240 @@
+{
+ "time": "2026-11-01T20:21:35",
+ "mode": "apply",
+ "total": 21,
+ "updated": 21,
+ "failed": 0,
+ "items": [
+  {
+   "name": "郭铭恩",
+   "before": "26级|新华|郭铭恩",
+   "target": "郭铭恩",
+   "units": 6,
+   "source": "回滚：2023-11加好友，非新华26级",
+   "status": "updated",
+   "profile": "郭铭恩",
+   "profile_ok": true,
+   "seconds": 12.5
+  },
+  {
+   "name": "卢彦齐",
+   "before": "卢彦齐",
+   "target": "26级|新华|卢彦齐",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|卢彦齐",
+   "profile_ok": true,
+   "seconds": 11.9
+  },
+  {
+   "name": "林梓灏",
+   "before": "林梓灏",
+   "target": "26级|新华|林梓灏",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|林梓灏",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "李若楠",
+   "before": "李若楠",
+   "target": "26级|新华|李若楠",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|李若楠",
+   "profile_ok": true,
+   "seconds": 10.6
+  },
+  {
+   "name": "陈昊",
+   "before": "陈昊",
+   "target": "26级|新华|陈昊",
+   "units": 14,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|陈昊",
+   "profile_ok": true,
+   "seconds": 10.3
+  },
+  {
+   "name": "李敏君",
+   "before": "26计科 李敏君",
+   "target": "26级|新华|李敏君",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|李敏君",
+   "profile_ok": true,
+   "seconds": 10.3
+  },
+  {
+   "name": "林佩桦",
+   "before": "林佩桦",
+   "target": "26级|新华|林佩桦",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|林佩桦",
+   "profile_ok": true,
+   "seconds": 11.7
+  },
+  {
+   "name": "黄伊可",
+   "before": "26计科黄伊可",
+   "target": "26级|新华|黄伊可",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|黄伊可",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "林灿阳",
+   "before": "林灿阳",
+   "target": "26级|新华|林灿阳",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|林灿阳",
+   "profile_ok": true,
+   "seconds": 10.5
+  },
+  {
+   "name": "李智鑫",
+   "before": "李智鑫",
+   "target": "26级|新华|李智鑫",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|李智鑫",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "杨宇航",
+   "before": "杨宇航",
+   "target": "26级|新华|杨宇航",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|杨宇航",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "李琛诗",
+   "before": "26计科 李琛诗",
+   "target": "26级|新华|李琛诗",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|李琛诗",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "吴锌菲",
+   "before": "吴锌菲",
+   "target": "26级|新华|吴锌菲",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|吴锌菲",
+   "profile_ok": true,
+   "seconds": 13.0
+  },
+  {
+   "name": "陈志斌",
+   "before": "陈志斌",
+   "target": "26级|新华|陈志斌",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|陈志斌",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "王宣",
+   "before": "王宣",
+   "target": "26级|新华|王宣",
+   "units": 14,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|王宣",
+   "profile_ok": true,
+   "seconds": 10.2
+  },
+  {
+   "name": "黎天宇",
+   "before": "黎天宇",
+   "target": "26级|新华|黎天宇",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|黎天宇",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "李子楷",
+   "before": "李子楷",
+   "target": "26级|新华|李子楷",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|李子楷",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "刘瑞锋",
+   "before": "刘瑞锋",
+   "target": "26级|新华|刘瑞锋",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|刘瑞锋",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "马佳程",
+   "before": "马佳程",
+   "target": "26级|新华|马佳程",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|马佳程",
+   "profile_ok": true,
+   "seconds": 11.7
+  },
+  {
+   "name": "李江严",
+   "before": "李江严",
+   "target": "26级|新华|李江严",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|李江严",
+   "profile_ok": true,
+   "seconds": 10.5
+  },
+  {
+   "name": "黄炜佳",
+   "before": "黄炜佳 电子信息",
+   "target": "26级|新华|黄炜佳",
+   "units": 16,
+   "source": "姓名来自备注/自报；专业无名证据故不写",
+   "status": "updated",
+   "profile": "26级|新华|黄炜佳",
+   "profile_ok": true,
+   "seconds": 12.0
+  }
+ ]
+}

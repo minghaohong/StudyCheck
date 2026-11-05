@@ -1,0 +1,95 @@
+{
+ "time": "2026-11-01T18:21:42",
+ "name": "黄思曼",
+ "current": "新华26计科创卓 黄思曼/学习平台",
+ "target": "26级｜新华｜计科｜黄思曼｜【学习平台】",
+ "winner": "",
+ "events": [
+  {
+   "t": "18:21:31",
+   "kind": "P0",
+   "focus": {
+    "ok": true,
+    "thread": 15036,
+    "hwndFocus": 1843954,
+    "hwndActive": 1843954,
+    "hwndCaret": 0
+   },
+   "ime": {
+    "himc": 0,
+    "err": 0
+   },
+   "default_ime_wnd": 2759472,
+   "layouts": [
+    "0x08040804"
+   ],
+   "foreground": "设置备注和标签"
+  },
+  {
+   "t": "18:21:32",
+   "kind": "P1 IMM32",
+   "stage": "ImmGetContext",
+   "himc": 0,
+   "err": 0
+  },
+  {
+   "t": "18:21:33",
+   "kind": "P2 IMM32+STARTCOMPOSITION",
+   "stage": "ImmGetContext",
+   "himc": 0,
+   "err": 0
+  },
+  {
+   "t": "18:21:36",
+   "kind": "P3 WM_CHAR",
+   "hwnd_edit": 1843954,
+   "chars": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "readback": "26级｜新华｜计科｜黄思曼｜【学习",
+   "posted": 20,
+   "total": 20
+  },
+  {
+   "t": "18:21:38",
+   "kind": "P4 IME-OFF",
+   "old_himc": 0,
+   "err": 5,
+   "sent": 40,
+   "readback": "26级｜新华｜计科｜黄思曼｜【学习"
+  },
+  {
+   "t": "18:21:42",
+   "kind": "P5 LAYOUT",
+   "layouts": [
+    "0x08040804"
+   ],
+   "cur": "0x08040804",
+   "used": "0x08040804",
+   "sent": 40,
+   "readback": "26级｜新华｜计科｜黄思曼｜【学习"
+  }
+ ],
+ "foreground": "设置备注和标签",
+ "saved": false,
+ "status": "all-probes-failed"
+}

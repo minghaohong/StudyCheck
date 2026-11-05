@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}数据看板 | StudyCheck{% endblock %}
+{% block content %}
+<style>
+  .analytics-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+  .analytics-kpi{padding:16px 18px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+  .analytics-kpi small{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}
+  .analytics-kpi strong{font-size:24px;line-height:1.1}
+  .analytics-kpi span{display:block;font-size:11px;color:#9aa1b1;margin-top:4px}
+  .analytics-bar{height:8px;border-radius:999px;background:#eef0f6;overflow:hidden}
+  .analytics-bar i{display:block;height:100%;border-radius:999px;background:#2563eb}
+  .analytics-bar.warn i{background:#e09f3e}
+  .analytics-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .analytics-scope{font-size:12px;color:#6b7280;margin-top:6px}
+  .analytics-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3b4cca;font-size:11px}
+</style>
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">ANALYTICS</p>
+      <h1>数据看板</h1>
+      <p>按作业、分组或学校分别查看完成率、平均分和薄弱点，避免把不同范围的数据混在一起看。</p>
+      <p class="analytics-scope">当前口径：<span class="analytics-tag">{{ filters.scope_label }}</span></p>
+    </div>
+  </header>
+
+  {% if data_error %}<div class="empty-state-panel"><strong>数据读取不完整</strong><p>{{ data_error }}</p></div>{% endif %}
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">筛选</p><h2>选择查看范围</h2></div></div>
+    <form method="get" class="filter-form">
+      <div class="filter-field">
+        <label for="f-school">学校</label>
+        <select class="form-select" id="f-school" name="school">
+          <option value="">全部学校</option>
+          {% for item in options.schools %}<option value="{{ item }}"{% if item == filters.school_name %} selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-assignment">作业</label>
+        <select class="form-select" id="f-assignment" name="assignment">
+          <option value="">全部作业</option>
+          {% for item in options.assignments %}<option value="{{ item.key }}"{% if item.key == filters.assignment_key %} selected{% endif %}>{{ item.title }}（{{ item.school }}）</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-group">分组</label>
+        <select class="form-select" id="f-group" name="group">
+          <option value="">全部分组</option>
+          {% for item in options.groups %}<option value="{{ item.id }}"{% if item.id|stringformat:"s" == filters.group_id %} selected{% endif %}>{{ item.school }} · {{ item.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">查看数据</button><a class="btn" href="{% url 'teacher-analytics' %}">重置</a></div>
+    </form>
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">概览</p><h2>关键指标</h2></div></div>
+    <div class="analytics-kpis">
+      <div class="analytics-kpi"><small>目标学生</small><strong>{{ summary.target_count }}</strong><span>按当前筛选范围计算</span></div>
+      <div class="analytics-kpi"><small>已提交</small><strong>{{ summary.submitted_count }}</strong><span>未提交 {{ summary.missing_count }} 人</span></div>
+      <div class="analytics-kpi"><small>完成率</small><strong>{{ summary.completion_rate }}%</strong><span>已提交 / 目标学生</span></div>
+      <div class="analytics-kpi"><small>AI 平均分</small><strong>{% if summary.average_ai_score is not None %}{{ summary.average_ai_score }}{% else %}—{% endif %}</strong><span>百分制换算</span></div>
+      <div class="analytics-kpi"><small>教师平均分</small><strong>{% if summary.average_teacher_score is not None %}{{ summary.average_teacher_score }}{% else %}—{% endif %}</strong><span>仅统计已评分</span></div>
+      <div class="analytics-kpi"><small>最终平均分</small><strong>{% if summary.average_final_score is not None %}{{ summary.average_final_score }}{% else %}—{% endif %}</strong><span>AI 与教师复合</span></div>
+    </div>
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">作业对比</p><h2>每份作业的完成情况</h2></div></div>
+    {% if assignments %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table">
+        <thead><tr><th>作业</th><th>学校</th><th>状态</th><th class="num">目标</th><th class="num">已提交</th><th>完成率</th><th class="num">平均分</th></tr></thead>
+        <tbody>
+          {% for item in assignments %}
+          <tr{% if item.selected %} style="background:#f5f7ff"{% endif %}>
+            <td><a href="?assignment={{ item.assignment_key }}{% if filters.school_name %}&school={{ filters.school_name }}{% endif %}">{{ item.title }}</a></td>
+            <td>{{ item.school }}</td>
+            <td>{{ item.status }}</td>
+            <td class="num">{{ item.target_count }}</td>
+            <td class="num">{{ item.submitted_count }}</td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>还没有作业数据</strong><p>发布作业并收到提交后，这里会按作业列出完成率。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">分组对比</p><h2>各分组进度</h2></div></div>
+    {% if groups %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table">
+        <thead><tr><th>分组</th><th>学校</th><th class="num">成员</th><th class="num">已提交</th><th>完成率</th><th class="num">平均分</th></tr></thead>
+        <tbody>
+          {% for item in groups %}
+          <tr{% if item.selected %} style="background:#f5f7ff"{% endif %}>
+            <td><a href="?group={{ item.id }}{% if filters.assignment_key %}&assignment={{ filters.assignment_key }}{% endif %}">{{ item.name }}</a></td>
+            <td>{{ item.school }}</td>
+            <td class="num">{{ item.member_count }}</td>
+            <td class="num">{{ item.submitted_count }}</td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>还没有分组</strong><p>先到学生管理里建立分组，再按分组查看进度。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">趋势与薄弱点</p><h2>学习日进度与高频问题</h2></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px">
+      <div>
+        <h3>按学习日</h3>
+        {% if days %}
+        <table class="result-table analytics-table"><thead><tr><th>学习日</th><th class="num">提交</th><th class="num">平均分</th></tr></thead><tbody>
+          {% for item in days %}<tr><td>{{ item.label }}</td><td class="num">{{ item.count }}</td><td class="num">{{ item.average_score }}</td></tr>{% endfor %}
+        </tbody></table>
+        {% else %}<p>当前范围内还没有学习日记录。</p>{% endif %}
+      </div>
+      <div>
+        <h3>高频问题</h3>
+        {% if weak_points %}
+        <table class="result-table analytics-table"><thead><tr><th>问题</th><th class="num">出现次数</th></tr></thead><tbody>
+          {% for item in weak_points %}<tr><td>{{ item.text }}</td><td class="num">{{ item.count }}</td></tr>{% endfor %}
+        </tbody></table>
+        {% else %}<p>当前范围内没有记录到问题项。</p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">学生明细</p><h2>逐个学生查看进度</h2></div></div>
+    {% if students %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table">
+        <thead><tr><th>学生</th><th>学校</th><th>提交</th><th class="num">学习日</th><th class="num">AI</th><th class="num">教师</th><th class="num">最终</th><th>状态</th></tr></thead>
+        <tbody>
+          {% for item in students %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ item.school }}</td>
+            <td>{% if item.submitted %}已提交{% else %}未提交{% endif %}</td>
+            <td class="num">{{ item.days_done }}</td>
+            <td class="num">{% if item.ai_score is not None %}{{ item.ai_score }}{% else %}—{% endif %}</td>
+            <td class="num">{% if item.teacher_score is not None %}{{ item.teacher_score }}{% else %}—{% endif %}</td>
+            <td class="num">{% if item.final_score is not None %}{{ item.final_score }}{% else %}—{% endif %}</td>
+            <td>{{ item.status }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>当前筛选没有学生</strong><p>换一个作业或分组试试。</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

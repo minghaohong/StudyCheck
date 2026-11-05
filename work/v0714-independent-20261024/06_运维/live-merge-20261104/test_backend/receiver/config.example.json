@@ -1,0 +1,10 @@
+{
+  "host": "127.0.0.1",
+  "port": 8790,
+  "database_path": "../data/review_results.db",
+  "api_token": "",
+  "admin_token": "",
+  "auto_close_after_final": true,
+  "auto_close_time": "10:00",
+  "auto_close_check_interval_seconds": 300
+}

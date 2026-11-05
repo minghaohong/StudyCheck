@@ -1,0 +1,69 @@
+{% extends "collab_console/base.html" %}
+{% block title %}账号管理 - StudyCheck 测试后台{% endblock %}
+{% block content %}
+{% if created %}
+<div class="alert ok">
+  账号 <b>{{ created.username }}</b> 已创建。一次性初始密码（仅显示这一次，请立即交给本人并让其登录后修改）：
+  <div class="mono" style="font-size:16px; margin:8px 0; padding:8px; background:#f0f7ff; border-radius:6px;">{{ created.initial_password }}</div>
+  初始密码已哈希入库，7 天内未使用自动失效。
+</div>
+{% endif %}
+{% if error %}<div class="alert err">{{ error }}</div>{% endif %}
+
+<div class="panel">
+  <h2>创建后台账号</h2>
+  <form method="post" action="{% url 'collab:accounts' %}">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="create">
+    <div class="form-row"><label>用户名</label><input type="text" name="username" required placeholder="如 e_owner / admin"></div>
+    <div class="form-row"><label>显示姓名</label><input type="text" name="display_name" placeholder="如 E 板块负责人"></div>
+    <div class="form-row"><label>角色（可多选）</label>
+      {% for value, label in role_choices %}
+      <label style="font-weight:normal; display:inline-block; margin-right:12px;">
+        <input type="checkbox" name="roles" value="{{ value }}" {% if value == "member" %}checked{% endif %}> {{ value }}（{{ label }}）
+      </label>
+      {% endfor %}
+    </div>
+    <button class="btn primary" type="submit">创建账号并生成初始密码</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>现有后台账号</h2>
+  <table>
+    <tr><th>用户名</th><th>显示姓名</th><th>角色</th><th>状态</th><th>需改密</th><th>操作</th></tr>
+    {% for profile in profiles %}
+    <tr>
+      <td class="mono">{{ profile.user.username }}</td>
+      <td>{{ profile.display_name|default:"—" }}</td>
+      <td class="mono">{{ profile.roles }}</td>
+      <td>
+        {% if profile.user.is_active and profile.status == "active" %}<span class="pill ok">启用</span>
+        {% else %}<span class="pill bad">停用</span>{% endif %}
+      </td>
+      <td>{{ profile.must_change_password|yesno:"是,否" }}</td>
+      <td>
+        {% if profile.user != request.user %}
+        <form method="post" action="{% url 'collab:accounts' %}" style="display:inline;">
+          {% csrf_token %}
+          <input type="hidden" name="op" value="reset_password">
+          <input type="hidden" name="username" value="{{ profile.user.username }}">
+          <button class="btn" type="submit">重置初始密码</button>
+        </form>
+        <form method="post" action="{% url 'collab:accounts' %}" style="display:inline; margin-left:6px;">
+          {% csrf_token %}
+          <input type="hidden" name="op" value="disable">
+          <input type="hidden" name="username" value="{{ profile.user.username }}">
+          <button class="btn danger" type="submit">
+            {% if profile.user.is_active %}停用{% else %}启用{% endif %}
+          </button>
+        </form>
+        {% else %}<span class="muted">当前账号</span>{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="muted">暂无后台账号</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

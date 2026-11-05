@@ -1,0 +1,132 @@
+# AGENTS.md — StudyCheck 唯一开发源
+
+> 本文件面向所有参与本项目的 AI 工具（WorkBuddy / Codex / DS Hermes / Claude 等）。
+> **开工前必读，收工前必更新 PROJECT_STATE.md 和 CHANGELOG.md。**
+
+---
+
+## 0. 铁律（违反即为事故）
+
+1. **本目录是唯一真源。** 不要在 `C:\Users\hong2\WorkBuddy\*`、桌面、`D:\C盘迁移归档` 或任何其他路径下另建工程副本。历史副本已冻结为只读归档，见 §5。
+2. **动手前先读 `PROJECT_STATE.md`**，确认当前版本、线上 release、未完成项。不要凭记忆或猜测开工。
+3. **每次改动结束，必须追加一条 `CHANGELOG.md` 记录**，格式见 §4。没有记录的改动视为没做。
+4. **不要提交构建产物**：`dist/`、`build/`、`*.exe`、`*-portable.zip`、`node_modules/`、`.venv/`、`__pycache__/` 已在 `.gitignore` 中排除。
+5. **发布相关动作（改 update_manifest、切线上 release、动 GitHub Release）必须单独确认**，不要在批量重构里顺手做掉。
+
+---
+
+## 1. 项目是什么
+
+StudyCheck 是一个学习/作业管理平台，三端组成：
+
+| 端 | 技术 | 位置 |
+|---|---|---|
+| 学生端（桌面客户端） | Python + WebView UI | `03_前端/` |
+| 教师后台 | Django | `02_后端/homework_web/` |
+| 学生业务 API | Python HTTP 服务 | `02_后端/receiver/` |
+| 安装器 | Inno Setup | `03_前端/installer/StudyCheck.iss` |
+
+- 线上入口：`https://xn--0trse316ksta.top/`
+- 教师后台：`https://xn--0trse316ksta.top/teacher/`
+- 更新清单：`https://xn--0trse316ksta.top/updates/update_manifest.json`
+- GitHub：`https://github.com/minghaohong/StudyCheck`
+
+---
+
+## 2. 目录职责
+
+```text
+D:\Dev\StudyCheck\
+├─ AGENTS.md              ← 本文件（所有工具的公共约定）
+├─ CLAUDE.md              ← Claude/Codex 专用补充
+├─ PROJECT_STATE.md       ← 当前状态（版本/线上/未完成项）★开工必读
+├─ CHANGELOG.md           ← 改动流水账 ★收工必写
+├─ 01_处理过程/            ← 各版本说明、测试报告、根因分析
+├─ 02_后端/
+│   ├─ homework_web/      ← Django 项目（dashboard/accounts/…）
+│   └─ receiver/          ← 学生端业务后端（receiver_server.py / student_flow.py）
+├─ 03_前端/
+│   ├─ installer/         ← StudyCheck.iss
+│   ├─ web_ui_probe/      ← index.html / app.js / styles.css
+│   ├─ workflows/ services/ learning/ storage/ update/
+│   ├─ build_exe.ps1 build_installer.ps1
+│   └─ VERSION update_manifest.json
+├─ 04_测试与联调/
+├─ 05_产物清单/
+├─ 06_运维/               ← 上线与回滚说明
+└─ 07_其它/
+```
+
+`work/v074-full-audit-20261022` 和 `work/ui-integration-v020-20261008` 是指向
+`D:\C盘迁移归档\2026-10-27\学习实验平台开发\work\` 的目录联接（junction），
+**只读参考，不要在里面改代码**。
+
+---
+
+## 3. 三个工具的分工约定
+
+为了避免互相覆盖，按下面的边界工作；边界冲突时以 `PROJECT_STATE.md` 里的"当前任务归属"为准。
+
+| 工具 | 适合做的事 |
+|---|---|
+| WorkBuddy | 跨目录分析、批量重构、文档与交接材料、验收测试编排 |
+| Codex | 深度代码修改、多文件联动重构、构建脚本调整 |
+| DS Hermes | 单点修复、日志排查、线上运维脚本 |
+
+**接管前自查清单：**
+1. `git status` 干净吗？有未提交改动先查明来源。
+2. `PROJECT_STATE.md` 里的版本号和你看到的一致吗？
+3. 你要改的文件，`CHANGELOG.md` 最近 3 条里有人动过吗？
+
+---
+
+## 4. CHANGELOG 记录格式
+
+每次改动追加一行到 `CHANGELOG.md` 顶部表格：
+
+```markdown
+| 2026-11-05 03:40 | WorkBuddy | 迁移脚本 | 修复 video_resolve 回退逻辑 | 03_前端/learning/file_locator.py | 未构建 |
+```
+
+字段：时间 / 工具 / 类型（修复·功能·重构·文档·发布） / 摘要 / 涉及文件 / 验证状态。
+
+**验证状态**只能填：`未构建` / `单测通过` / `联调通过` / `已发版`。
+
+---
+
+## 5. 历史副本（冻结只读）
+
+发现新副本时**不要**合并覆盖，先记录到 `PROJECT_STATE.md` 的"副本登记"表。
+
+| 位置 | 说明 |
+|---|---|
+| `D:\C盘迁移归档\2026-10-27\学习实验平台开发\` | 10-27 从 C 盘迁出的归档，含 v0.7.4 全量交接包 |
+| `F:\ColdArchive\03_ToolSessions\WorkBuddy\` | 2026-10-30 前的 WorkBuddy 会话目录（29 个） |
+| `D:\StudyCheck_版本汇总_20261105\` | 历次安装包汇总（仅分发包，无源码） |
+| `E:\UserData\DesktopArchive\` | 桌面历史交付包 |
+
+---
+
+## 6. 构建与测试
+
+```powershell
+# 后端
+cd 02_后端\homework_web
+python manage.py check
+
+# 前端打包
+cd 03_前端
+.\build_exe.ps1
+.\build_installer.ps1
+```
+
+构建产物统一输出到 `05_产物清单/`，不要放桌面或用户目录。
+
+---
+
+## 7. 工作纪律
+
+- 改动前 `git pull`（如果有远端），改动后 `git add -p` 逐块确认再提交。
+- 提交信息格式：`<类型>: <一句话>`，例如 `fix: 修复下载后视频定位失效`。
+- 不认识的目录/文件，先问再动，不要"顺手清理"。
+- 磁盘空间见 `PROJECT_STATE.md` §存储，迁移相关改动不要动 junction 结构。

@@ -1,0 +1,20 @@
+[Unit]
+Description=StudyCheck E restricted test task runner
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/studycheck-backend-dev/source/cloud_services/homework_web
+Environment=DJANGO_DATABASE_PATH=/home/ubuntu/studycheck-backend-dev/runtime/data/db.sqlite3
+Environment=OPS_STATUS_DIR=/home/ubuntu/studycheck-mech/runtime-v2
+Environment=OPS_RELEASE_MANAGER_PATH=/home/ubuntu/studycheck-mech/StudyCheck-source/ops/release_manager/release_manager.py
+Environment=OPS_RUNNER_TIMEOUT=900
+ExecStart=/home/ubuntu/studycheck-backend-dev/venv/bin/python manage.py run_ops_tasks --loop --interval 10
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

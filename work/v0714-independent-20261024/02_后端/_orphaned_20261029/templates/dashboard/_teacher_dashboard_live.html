@@ -1,0 +1,114 @@
+<div id="teacher-live-region" class="teacher-live-region" aria-live="polite">
+  <div class="dashboard-syncbar">
+    <div>
+      <strong>教学数据概览</strong>
+      <span>最近同步：{% if synced_at %}{{ synced_at|date:"H:i:s" }}{% else %}尚未同步{% endif %}</span>
+    </div>
+    <button class="btn btn-outline-secondary btn-sm" id="teacher-live-refresh" type="button">刷新数据</button>
+  </div>
+
+  {% if data_error %}
+    <div class="sync-state sync-state--error" role="alert">
+      数据暂时无法同步。页面会保留上一次成功结果，请稍后重试。
+    </div>
+  {% else %}
+    <section class="command-metrics command-metrics--focused" aria-label="教学数据总览">
+      <article><span>有效提交</span><strong>{{ overview_metrics.submissions|default:0 }}</strong><small>按学生、作业和学习日取最新记录</small></article>
+      <article><span>参与学生</span><strong>{{ overview_metrics.students|default:0 }}</strong><small>当前有提交记录的学生</small></article>
+      <article><span>覆盖作业</span><strong>{{ overview_metrics.assignments|default:0 }}</strong><small>同名作业按逻辑作业合并</small></article>
+      <article class="command-metric--alert"><span>需要处理</span><strong>{{ overview_metrics.attention|default:0 }}</strong><small>异常、未通过或待人工复核</small></article>
+      <article><span>平均得分率</span><strong>{% if overview_metrics.average_score != None %}{{ overview_metrics.average_score|floatformat:1 }}%{% else %}—{% endif %}</strong><small>仅统计具有满分的最新记录</small></article>
+    </section>
+
+    <section class="ops-dashboard ops-dashboard--focused" aria-labelledby="ops-dashboard-title">
+      <div class="section-heading ops-dashboard__heading">
+        <div><p class="section-kicker">当前作业</p><h2 id="ops-dashboard-title">完成情况与提醒</h2></div>
+        {% if operations.selected_key %}
+          <div class="button-row">
+            {% if operations.missing %}
+              <form method="post" action="{% url 'teacher-reminder-send' %}">
+                {% csrf_token %}
+                <input type="hidden" name="assignment" value="{{ operations.selected_key }}">
+                <button class="btn btn-primary" type="submit">提醒未完成学生</button>
+              </form>
+            {% endif %}
+            <a class="btn btn-outline-secondary" href="{% url 'teacher-reminder-export' %}?assignment={{ operations.selected_key|urlencode }}">导出名单</a>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if operations.assignment_options %}
+        <form method="get" class="ops-assignment-picker" data-live-assignment-picker>
+          <label for="overview-assignment">统计作业</label>
+          <select id="overview-assignment" class="form-select" name="overview_assignment">
+            {% for item in operations.assignment_options %}<option value="{{ item.key }}"{% if item.key == operations.selected_key %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-outline-secondary" type="submit">查看</button>
+        </form>
+
+        <div class="ops-summary-grid ops-summary-grid--compact">
+          <article class="ops-metric ops-metric--complete"><span>已完成</span><strong>{{ operations.completed|length }}</strong><small>至少提交一个学习日</small></article>
+          <article class="ops-metric ops-metric--missing"><span>待完成</span><strong>{{ operations.missing|length }}</strong><small>基于当前任务目标名单</small></article>
+          <article class="ops-metric"><span>学习日</span><strong>{{ operations.day_matrix.columns|length }}</strong><small>完成率 {% if operations.day_matrix.completion_rate is not None %}{{ operations.day_matrix.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</small></article>
+          <article class="ops-metric"><span>提醒状态</span><strong>{{ operations.notice_stats.read }} / {{ operations.notice_stats.total }}</strong><small>已读 / 已发送</small></article>
+        </div>
+
+        <div class="dashboard-worklist">
+          <article class="ops-panel">
+            <div class="ops-panel__title"><h3>优先处理</h3><span>{{ operations.missing|length }} 人待完成</span></div>
+            {% if operations.missing %}
+              <ul class="ops-name-list">{% for item in operations.missing|slice:":8" %}<li><strong>{{ item.name }}</strong><span>{{ item.school }}</span></li>{% endfor %}</ul>
+              {% if operations.missing|length > 8 %}<p class="ops-note">另有 {{ operations.missing|length|add:"-8" }} 人，请进入提醒页面查看完整名单。</p>{% endif %}
+            {% else %}<p class="ops-empty">当前统计范围内没有待完成人员。</p>{% endif %}
+          </article>
+
+          <article class="ops-panel">
+            <div class="ops-panel__title"><h3>学习日进度</h3><span>{{ operations.day_matrix.rows|length }} 名学生</span></div>
+            {% if operations.missing_by_day %}
+              <ul class="ops-day-list">{% for day in operations.missing_by_day %}<li><div><strong>{{ day.label }}</strong>{% if day.count %}<span class="day-matrix__lack">欠交 {{ day.count }} 人</span>{% else %}<span class="day-matrix__ok">全部已交</span>{% endif %}</div>{% if day.count %}<p>{{ day.names_text }}</p>{% endif %}</li>{% endfor %}</ul>
+            {% else %}<p class="ops-empty">尚无可统计的学习日。</p>{% endif %}
+          </article>
+        </div>
+
+        <div class="ops-detail-grid">
+          <article class="ops-panel ops-panel--ranking">
+            <div class="ops-panel__title"><h3>总体 / 校内排名</h3><span>按平均得分率</span></div>
+            {% if operations.rankings %}
+              <div class="result-table-wrap">
+                <table class="result-table">
+                  <thead><tr><th>总榜</th><th>校榜</th><th>学生</th><th>学校</th><th>得分率</th></tr></thead>
+                  <tbody>{% for row in operations.rankings|slice:":10" %}<tr><td>#{{ row.overall_rank }}</td><td>#{{ row.school_rank }}</td><td class="result-table__primary">{{ row.name }}</td><td>{{ row.school }}</td><td>{{ row.score|floatformat:1 }}%</td></tr>{% endfor %}</tbody>
+                </table>
+              </div>
+            {% else %}<p class="ops-empty">尚无可排名成绩。</p>{% endif %}
+          </article>
+        </div>
+
+        {% if operations.day_matrix.columns %}
+          <article class="ops-panel ops-panel--matrix">
+            <div class="ops-panel__title">
+              <h3>按学习日完成情况</h3>
+              <span>{% if operations.day_matrix.multi_day %}多天作业 · {{ operations.day_matrix.incomplete_count }} 人有欠交{% else %}单学习日作业{% endif %}{% if operations.day_matrix.completion_rate is not None %} · 完成率 {{ operations.day_matrix.completion_rate|floatformat:1 }}%{% endif %}</span>
+            </div>
+            <div class="result-table-wrap">
+              <table class="result-table day-matrix">
+                <thead><tr><th>学生</th><th>学校</th>{% for column in operations.day_matrix.columns %}<th>{{ column.label }}</th>{% endfor %}<th>已交 / 应交</th></tr></thead>
+                <tbody>
+                  {% for row in operations.day_matrix.rows %}
+                    <tr>
+                      <td class="result-table__primary">{{ row.name }}</td><td>{{ row.school }}</td>
+                      {% for cell in row.cells %}<td class="day-matrix__cell{% if cell.done %} is-done{% else %} is-missing{% endif %}">{% if cell.done %}已交{% else %}未交{% endif %}</td>{% endfor %}
+                      <td>{% if row.done_count == row.total_days %}<strong>{{ row.done_count }} / {{ row.total_days }}</strong>{% else %}<span class="day-matrix__lack">{{ row.done_count }} / {{ row.total_days }}</span>{% endif %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        {% endif %}
+      {% else %}
+        <div class="empty-state-panel"><div><strong>暂无可统计作业</strong><p>学生产生第一份有效提交后，这里会显示完成情况。</p></div></div>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>

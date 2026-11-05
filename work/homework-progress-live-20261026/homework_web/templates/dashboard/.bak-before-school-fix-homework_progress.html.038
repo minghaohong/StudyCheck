@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}作业进度 | StudyCheck{% endblock %}
+{% block content %}
+<style>
+  .progress-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+  .progress-card{padding:16px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+  .progress-card small{display:block;color:#667085}.progress-card strong{display:block;font-size:25px;margin-top:4px}
+  .progress-note{padding:14px 16px;border:1px solid #f0d89b;border-radius:12px;background:#fff9e8;color:#604b1b}
+  .progress-note p{margin:5px 0 0}.progress-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .progress-filters .filter-field{min-width:0}.progress-filters select[multiple]{min-height:130px}
+  .progress-table td{vertical-align:top}.progress-table small{display:block;color:#667085}
+  .progress-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#34469c;font-size:12px}
+  .progress-muted{color:#667085}.progress-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .progress-meter{display:block;width:min(230px,100%);height:12px;margin:7px 0;accent-color:#405fc9}
+  .progress-count{font-weight:700;color:#213a85;font-size:17px}
+</style>
+<div class="workspace-shell page-stack">
+  <header class="page-heading"><div><p class="section-kicker">HOMEWORK PROGRESS</p><h1>作业进度</h1>
+    <p>选择学习任务，查看已提交学生各自的观看进度、作业填写状态和提交记录。</p></div>
+    {% if payload %}<a class="btn btn-primary" href="#progress-results">查看学生进度</a>{% endif %}</header>
+
+  <div class="progress-note" role="note"><strong>两个数字不能混用</strong>
+    <p>“提交次数”是上传尝试；“已提交任务”按同一任务去重。一次提交可能包含许多视频作业，当前上传记录没有视频卡号，因此不能据此计算已看完视频数，也不能判断重复提交是否属于同一视频。</p>
+  </div>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">本地导入任务</p><h2>查看已有提交</h2></div></div>
+    <form method="get" action="#progress-results" class="filter-form">
+      <input type="hidden" name="mode" value="imported">
+      <div class="progress-filters">
+        <div class="filter-field"><label for="imported-school">学校</label>
+          <input class="form-control" id="imported-school" name="school_name" value="{{ school }}" {% if not is_admin %}readonly{% endif %} required></div>
+        <div class="filter-field"><label for="imported-name">学习任务</label>
+          <select class="form-select" id="imported-name" name="assignment_name" required>
+            {% for name in imported_options %}<option value="{{ name }}"{% if name == selected_name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label for="imported-students">指定学生姓名（可选，逗号分隔）</label>
+          <input class="form-control" id="imported-students" name="student_names" value="{{ selected_student_names }}" placeholder="留空查看所有已有提交"></div>
+        <div class="filter-field"><label for="imported-page">页码</label>
+          <input class="form-control" id="imported-page" type="number" name="page" min="1" value="{{ request.GET.page|default:'1' }}"></div>
+      </div>
+      <div class="progress-actions"><button class="btn btn-primary" type="submit">查看已提交学生进度</button></div>
+    </form>
+    <p class="progress-muted">导入任务没有线上分发名单；仅列已有提交者，其他人不计为未提交。</p>
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">教师发布作业</p><h2>按作业、学生或小组查询</h2></div></div>
+    <form method="get" class="filter-form">
+      <input type="hidden" name="mode" value="assigned">
+      <div class="progress-filters">
+        <div class="filter-field"><label for="assigned-list">作业（可多选）</label>
+          <select class="form-select" id="assigned-list" name="assignment_ids" multiple size="5" required>
+            {% for item in assignment_options %}<option value="{{ item.pk }}"{% if item.pk|stringformat:"s" in selected_assignment_ids %} selected{% endif %}>{{ item.title }} · {{ item.school_name }}（#{{ item.pk }}）</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label for="assigned-students">学生（可选，可多选）</label>
+          <select class="form-select" id="assigned-students" name="student_ids" multiple size="5">
+            {% for item in student_options %}<option value="{{ item.pk }}"{% if item.pk|stringformat:"s" in selected_student_ids %} selected{% endif %}>{{ item.student_name }}（#{{ item.pk }}）</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label for="assigned-groups">小组（可选，可多选）</label>
+          <select class="form-select" id="assigned-groups" name="group_ids" multiple size="5">
+            {% for item in group_options %}<option value="{{ item.pk }}"{% if item.pk|stringformat:"s" in selected_group_ids %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label for="assigned-page">页码</label>
+          <input class="form-control" id="assigned-page" type="number" name="page" min="1" value="{{ request.GET.page|default:'1' }}"></div>
+      </div>
+      <div class="progress-actions"><button class="btn btn-primary" type="submit">查询发布作业</button></div>
+    </form>
+    <p class="progress-muted">学生与小组都选择时取交集。未分发的作业标为“不适用”，不计入应完成数。</p>
+  </section>
+
+  {% if error %}<div class="empty-state-panel empty-state-panel--error"><strong>查询失败</strong><p>{{ error }}</p></div>{% endif %}
+  {% if payload %}
+  <section class="data-section" id="progress-results">
+    <div class="section-heading"><div><p class="section-kicker">查询结果</p><h2>{% if mode == 'imported' %}已提交「{{ selected_name }}」的学生进度{% else %}发布作业 · {{ payload.total }} 人{% endif %}</h2></div></div>
+    <div class="progress-cards">
+      <div class="progress-card"><small>当前范围学生</small><strong>{{ payload.total }}</strong></div>
+      <div class="progress-card"><small>已提交的整份任务（非视频，去重）</small><strong>{{ payload.summary.submitted }}</strong></div>
+      {% if mode == 'imported' %}
+      <div class="progress-card"><small>原始提交次数</small><strong>{{ payload.summary.submission_attempts }}</strong></div>
+      <div class="progress-card"><small>每人应观看视频</small><strong>{{ payload.course_reference.required_videos_per_student|default:'未知' }}</strong></div>
+      <div class="progress-card"><small>有观看同步记录的学生</small><strong>{{ payload.summary.video_synced_students }}</strong></div>
+      <div class="progress-card"><small>尚无匹配同步记录的学生</small><strong>{{ payload.summary.video_unknown_students }}</strong></div>
+      {% else %}
+      <div class="progress-card"><small>应完成作业</small><strong>{{ payload.summary.required }}</strong></div>
+      <div class="progress-card"><small>未提交作业</small><strong>{{ payload.summary.missing }}</strong></div>
+      {% endif %}
+    </div>
+    <p class="progress-muted">视频进度取自个人账号最后一次同步，按 V11 自由安排版 121 条必看视频计算；12 条候选视频不计入。已填写作业不等于正式提交；无同步档案时显示未知。</p>
+    {% if payload.items %}
+    {% if mode == 'imported' %}
+    <div class="result-table-wrap"><table class="result-table progress-table"><thead><tr>
+      <th scope="col">学生</th><th scope="col">已看完视频</th><th scope="col">已填写视频作业</th>
+      <th scope="col">正式提交</th><th scope="col">最近学习与同步</th><th scope="col">批改状态</th>
+    </tr></thead><tbody>
+      {% for item in payload.items %}<tr>
+        <td><strong>{{ item.student_name }}</strong><small>{{ item.school_name }}</small></td>
+        <td>{% if item.video.status == 'synced' %}
+          <span class="progress-count">{{ item.video.completed }} / {{ item.video.total }}</span>
+          <progress class="progress-meter" max="{{ item.video.total }}" value="{{ item.video.completed }}" aria-label="{{ item.student_name }}已看完视频进度"></progress>
+          <small>观看进度 {{ item.video.progress_percent }}%</small>
+          {% else %}<strong>未知</strong><small>尚无匹配的个人云档案</small>{% endif %}</td>
+        <td>{% if item.video.status == 'synced' %}<strong>{{ item.video.homework_filled_count }} 张</strong><small>填写完成，未必已提交</small>{% else %}未知{% endif %}</td>
+        <td><strong>{{ item.submitted }} 份任务</strong><small>累计提交 {{ item.submission_attempts }} 次</small></td>
+        <td>{% if item.video.last_learning_at %}<small>最近学习：{{ item.video.last_learning_at }}</small>{% endif %}
+          {% if item.video.synced_at %}<small>档案同步：{{ item.video.synced_at }}</small>{% else %}<small>同步时间未知</small>{% endif %}</td>
+        <td>{% for detail in item.assignments %}
+          {% if detail.status == 'approved' %}已通过{% elif detail.status == 'needs_revision' %}需修改{% elif detail.status == 'pending_review' %}待批改{% else %}{{ detail.status }}{% endif %}
+          <small>{% if detail.submitted_at %}提交于 {{ detail.submitted_at }}{% endif %}</small>{% endfor %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="result-table-wrap"><table class="result-table progress-table"><thead><tr>
+      <th scope="col">学生</th><th scope="col">提交进度</th><th scope="col">作业明细</th>
+    </tr></thead><tbody>
+      {% for item in payload.items %}<tr>
+        <td><strong>{{ item.student_name }}</strong><small>{{ item.school_name }}{% if item.groups %} · {% for group in item.groups %}{{ group.name }}{% if not forloop.last %}、{% endif %}{% endfor %}{% endif %}</small></td>
+        <td><span class="progress-pill">{{ item.submitted }} / {{ item.required }}</span>
+          <small>未交 {{ item.missing }}；提交进度 {% if item.submission_progress_percent is not None %}{{ item.submission_progress_percent }}%{% else %}无任务{% endif %}</small></td>
+        <td>{% for detail in item.assignments %}<div>{% if detail.title %}{{ detail.title }}{% else %}{{ detail.assignment_key }}{% endif %}：
+          {% if detail.status == 'approved' %}已通过{% elif detail.status == 'needs_revision' %}需修改{% elif detail.status == 'pending_review' %}待批改{% elif detail.status == 'not_submitted' %}未提交{% elif detail.status == 'not_applicable' %}不适用{% else %}{{ detail.status }}{% endif %}
+          <small>{% if detail.submitted_at %}提交于 {{ detail.submitted_at }}{% endif %}</small></div>{% endfor %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    {% else %}<div class="empty-state-panel"><strong>当前范围没有记录</strong><p>请检查作业、学生或小组筛选。</p></div>{% endif %}
+    <p class="progress-muted">第 {{ payload.page }} / {{ payload.total_pages }} 页；每页 {{ payload.page_size }} 人。可在筛选区修改页码。</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

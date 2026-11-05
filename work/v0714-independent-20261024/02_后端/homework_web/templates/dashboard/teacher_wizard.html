@@ -1,0 +1,728 @@
+{% extends "base.html" %}
+{% block title %}发布作业向导 | StudyCheck{% endblock %}{% block content %}
+<div class="workspace-shell page-stack wiz-page">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">WIZARD</p>
+      <h1>{% if editing %}编辑作业{% else %}发布作业向导{% endif %}</h1>
+      <p>分六步完成发布：先填基本信息，再选目标学生、内容与规则，最后以学生视角确认实际下发的内容。</p>
+    </div>
+    <div class="wiz-heading-side">
+      <a class="btn" href="{% url 'teacher-assignments' %}">← 返回作业管理</a>
+      <span class="wiz-mode">{% if editing %}当前模式：编辑《{{ editing.title }}》{% else %}当前模式：新建作业{% endif %}</span>
+    </div>
+  </header>
+
+  <nav class="wiz-steps" aria-label="向导步骤">
+    {% for step in steps %}
+    <button type="button" class="wiz-step-tab" data-step-index="{{ forloop.counter0 }}">
+      <i>{{ forloop.counter }}</i>
+      <span><strong>{{ step.title }}</strong><small>{{ step.hint }}</small></span>
+    </button>
+    {% endfor %}
+  </nav>
+
+  <form method="post" enctype="multipart/form-data" action="{% url 'teacher-wizard' %}" id="wiz-form" novalidate>
+    {% csrf_token %}
+    {% if editing %}<input type="hidden" name="assignment_id" value="{{ editing.id }}">{% endif %}
+
+    <section class="wiz-step" data-step-key="basic">
+      <h2>1. 基本信息</h2>
+      <p class="wiz-step-hint">名称、学校与优先级。学校决定未选分组时的默认可见范围。</p>
+      <div class="wiz-grid">
+        <div class="wiz-field wiz-full">
+          <label for="wiz-title">作业名称</label>
+          <input class="form-control" id="wiz-title" name="title" maxlength="160" required placeholder="例如：光学第三章习题" value="{% if editing %}{{ editing.title }}{% endif %}">
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-school-select">学校（从已有学校选择）</label>
+          <select class="form-select" id="wiz-school-select">
+            <option value="">选择已有学校…</option>
+            {% for school in options.schools %}<option value="{{ school }}" {% if editing and editing.school_name == school %}selected{% endif %}>{{ school }}</option>{% endfor %}
+            <option value="__other">其他（手动输入）</option>
+          </select>
+          <small>选择后会自动填入右侧输入框。</small>
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-school-input">学校名称（提交字段）</label>
+          <input class="form-control" id="wiz-school-input" name="school_name" maxlength="120" required placeholder="学校名称" value="{% if editing %}{{ editing.school_name }}{% else %}{{ defaults.school_name }}{% endif %}">
+          <small>可在下拉里没有时手动填写。</small>
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-priority">优先级</label>
+          <select class="form-select" id="wiz-priority" name="priority">
+            <option value="20" {% if editing %}{% if editing.priority == 20 %}selected{% endif %}{% else %}{% if defaults.priority == 20 %}selected{% endif %}{% endif %}>低</option>
+            <option value="50" {% if editing %}{% if editing.priority == 50 %}selected{% endif %}{% else %}{% if defaults.priority == 50 %}selected{% endif %}{% endif %}>普通</option>
+            <option value="80" {% if editing %}{% if editing.priority == 80 %}selected{% endif %}{% else %}{% if defaults.priority == 80 %}selected{% endif %}{% endif %}>高</option>
+            <option value="100" {% if editing %}{% if editing.priority == 100 %}selected{% endif %}{% else %}{% if defaults.priority == 100 %}selected{% endif %}{% endif %}>紧急</option>
+          </select>
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-status">状态</label>
+          <select class="form-select" id="wiz-status" name="status">
+            <option value="draft" {% if editing %}{% if editing.status == 'draft' %}selected{% endif %}{% else %}{% if defaults.status == 'draft' %}selected{% endif %}{% endif %}>草稿</option>
+            <option value="published" {% if editing %}{% if editing.status == 'published' %}selected{% endif %}{% else %}{% if defaults.status == 'published' %}selected{% endif %}{% endif %}>已发布</option>
+            <option value="closed" {% if editing %}{% if editing.status == 'closed' %}selected{% endif %}{% else %}{% if defaults.status == 'closed' %}selected{% endif %}{% endif %}>已关闭</option>
+          </select>
+          <small>草稿不会下发到学生端；发布后即时生效。</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="wiz-step" data-step-key="audience">
+      <h2>2. 目标学生</h2>
+      <p class="wiz-step-hint">优先级：排除名单 &gt; 指定学生 &gt; 目标分组 &gt; 学校全体。每次勾选后右侧会实时刷新覆盖人数。</p>
+      <div class="wiz-audience">
+        <div class="wiz-audience__pools">
+          <div class="wiz-pool">
+            <div class="wiz-pool__head"><h3>目标分组</h3><span class="count-label">{{ options.groups|length }} 组</span></div>
+            <div class="wiz-pool__list">
+              {% for group in options.groups %}
+              <label class="wiz-pick"><input type="checkbox" name="group_ids" value="{{ group.id }}" {% if editing and group.id in editing.group_ids %}checked{% endif %}><span>{{ group.name }}</span><small>{{ group.school }} · {{ group.member_count }} 人</small></label>
+              {% empty %}<p class="wiz-pool__empty">暂无分组，可先到学生管理中创建；不选分组则按学校全体发送。</p>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="wiz-pool">
+            <div class="wiz-pool__head"><h3>指定学生 / 排除名单</h3><input type="search" id="wiz-student-filter" class="form-control" placeholder="按姓名过滤"></div>
+            <p class="wiz-pool__caption">指定学生：勾选后不向分组其他成员扩散。</p>
+            <div class="wiz-pool__list" id="wiz-student-list">
+              {% for student in options.students %}
+              <label class="wiz-pick" data-name="{{ student.name|lower }}"><input type="checkbox" name="student_ids" value="{{ student.id }}" {% if editing and student.id in editing.student_ids %}checked{% endif %}><span>{{ student.name }}</span><small>{{ student.school }}</small></label>
+              {% empty %}<p class="wiz-pool__empty">暂无在读学生。</p>
+              {% endfor %}
+            </div>
+            <p class="wiz-pool__caption">排除名单：勾选后一律不发送，即使在分组或指定学生里。</p>
+            <div class="wiz-pool__list" id="wiz-exclude-list">
+              {% for student in options.students %}
+              <label class="wiz-pick" data-name="{{ student.name|lower }}"><input type="checkbox" name="exclude_ids" value="{{ student.id }}" {% if editing and student.id in editing.exclude_ids %}checked{% endif %}><span>{{ student.name }}</span><small>{{ student.school }} · 排除</small></label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="wiz-field">
+            <label for="wiz-audience">适用对象（备注，可选）</label>
+            <input class="form-control" id="wiz-audience" name="audience" maxlength="160" value="{% if editing %}{{ editing.audience }}{% endif %}">
+          </div>
+        </div>
+        <aside class="wiz-coverage" id="wiz-coverage">
+          <div class="wiz-coverage__count"><strong id="wiz-cov-count">—</strong><span>覆盖人数</span></div>
+          <p class="wiz-coverage__note" id="wiz-cov-note">勾选分组、学生或调整学校后，这里会实时显示覆盖人数与统计口径。</p>
+          <div class="wiz-coverage__detail" id="wiz-cov-detail"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="wiz-step" data-step-key="content">
+      <h2>3. 内容</h2>
+      <p class="wiz-step-hint">学习要求与 Markdown 原文。上传文件优先于粘贴内容；下发前会自动剥离疑似答案片段。</p>
+      <div class="wiz-grid">
+        <div class="wiz-field wiz-full">
+          <label for="wiz-instructions">学习要求</label>
+          <textarea class="form-control" id="wiz-instructions" name="instructions" rows="5" maxlength="8000" placeholder="学习目标、提交方式与注意事项">{% if editing %}{{ editing.instructions }}{% endif %}</textarea>
+        </div>
+        <div class="wiz-field wiz-full">
+          <label for="wiz-markdown-file">上传作业 Markdown</label>
+          <input class="form-control" id="wiz-markdown-file" type="file" name="source_markdown" accept=".md,.markdown">
+          <small>UTF-8 编码，最大 2MB。</small>
+        </div>
+        <div class="wiz-field wiz-full">
+          <label for="wiz-markdown-text">或直接粘贴 Markdown 原文</label>
+          <textarea class="form-control" id="wiz-markdown-text" name="source_markdown" rows="10" placeholder="在此粘贴 Markdown 原文">{% if editing %}{{ editing.source_markdown }}{% endif %}</textarea>
+          <small>上传文件后，以文件内容为准。</small>
+          <input type="hidden" name="source_filename" id="wiz-source-filename" value="{% if editing %}{{ editing.source_filename }}{% endif %}">
+        </div>
+      </div>
+    </section>
+
+    <section class="wiz-step" data-step-key="rules">
+      <h2>4. 规则</h2>
+      <p class="wiz-step-hint">自查门槛、量表与学习时长。高级字段按需展开。</p>
+      <div class="wiz-grid">
+        <div class="wiz-field">
+          <label for="wiz-score">自查通过分数</label>
+          <input class="form-control" id="wiz-score" name="self_check_pass_score" type="number" min="0" max="100" value="{% if editing %}{{ editing.self_check_pass_score }}{% else %}{{ defaults.self_check_pass_score }}{% endif %}">
+          <small>0–100，学生自查达到该分数才可提交。</small>
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-rubric-version">量表版本</label>
+          <input class="form-control" id="wiz-rubric-version" name="rubric_version" maxlength="40" value="{% if editing %}{{ editing.rubric_version }}{% else %}{{ defaults.rubric_version }}{% endif %}">
+        </div>
+        <div class="wiz-field wiz-full">
+          <details class="wiz-advanced">
+            <summary>高级字段（视频、学习时长与 JSON 配置）</summary>
+            <div class="wiz-grid">
+              <div class="wiz-field wiz-full">
+                <label for="wiz-videos">必看视频 JSON（数组）</label>
+                <textarea class="form-control" id="wiz-videos" name="required_videos_json" rows="3" placeholder='["video-1", "video-2"]'></textarea>
+              </div>
+              <div class="wiz-field">
+                <label for="wiz-min-seconds">最低学习秒数</label>
+                <input class="form-control" id="wiz-min-seconds" name="min_learning_seconds" type="number" min="0" value="{% if editing %}{{ editing.min_learning_seconds }}{% endif %}">
+              </div>
+              <div class="wiz-field">
+                <label for="wiz-answer-minutes">答题分钟</label>
+                <input class="form-control" id="wiz-answer-minutes" name="answer_minutes" type="number" min="0" value="{{ defaults.answer_minutes }}">
+              </div>
+              <div class="wiz-field wiz-full">
+                <label for="wiz-fields">作业字段 JSON（对象）</label>
+                <textarea class="form-control" id="wiz-fields" name="fields_schema_json" rows="3"></textarea>
+              </div>
+              <div class="wiz-field wiz-full">
+                <label for="wiz-rubric">评分量表 JSON（对象）</label>
+                <textarea class="form-control" id="wiz-rubric" name="rubric_json" rows="3"></textarea>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="wiz-step" data-step-key="schedule">
+      <h2>5. 时间</h2>
+      <p class="wiz-step-hint">开放与截止时间、任务版本。截止时间必须晚于开放时间。</p>
+      <div class="wiz-grid">
+        <div class="wiz-field">
+          <label for="wiz-opens">开放时间</label>
+          <input class="form-control" id="wiz-opens" name="opens_at" type="datetime-local" value="{% if editing %}{{ editing.opens_at }}{% endif %}">
+          <small>留空表示开放即做。</small>
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-deadline">截止时间</label>
+          <input class="form-control" id="wiz-deadline" name="deadline_at" type="datetime-local" value="{% if editing %}{{ editing.deadline_at }}{% endif %}">
+          <small>留空表示长期有效。</small>
+        </div>
+        <div class="wiz-field">
+          <label for="wiz-task-version">任务版本</label>
+          <input class="form-control" id="wiz-task-version" name="task_version" type="number" min="1" value="{% if editing %}{{ editing.task_version }}{% else %}{{ defaults.task_version }}{% endif %}">
+          <small>修改规则并重新发布时递增版本号。</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="wiz-step" data-step-key="preview">
+      <h2>6. 学生视角</h2>
+      <p class="wiz-step-hint">确认学生实际看到的内容。答案片段已自动脱敏；风险提醒请逐条确认。</p>
+      <div class="wiz-preview-actions">
+        <button type="button" class="btn btn-primary" id="wiz-preview-btn">生成预览</button>
+        <button type="button" class="btn" id="wiz-api-submit">通过 API 提交</button>
+        <span class="wiz-preview-actions__hint">也可以直接点击底部「保存作业」以表单方式提交。</span>
+      </div>
+      <div class="wiz-preview-errors" id="wiz-preview-errors" hidden></div>
+      <div class="wiz-preview" id="wiz-preview-body">
+        <div class="wiz-preview__placeholder">点击「生成预览」查看学生端实际收到的作业内容。</div>
+      </div>
+      <div class="wiz-api-result" id="wiz-api-result" hidden></div>
+    </section>
+
+    <div class="wiz-nav">
+      <button type="button" class="btn" id="wiz-prev">上一步</button>
+      <span class="wiz-nav__progress" id="wiz-progress">第 1 / {{ steps|length }} 步</span>
+      <button type="button" class="btn" id="wiz-next">下一步</button>
+      <button type="submit" class="btn btn-primary">保存作业</button>
+    </div>
+  </form>
+
+  {{ editing.required_videos|json_script:"wiz-edit-videos" }}
+  {{ editing.fields_schema|json_script:"wiz-edit-fields" }}
+  {{ editing.rubric|json_script:"wiz-edit-rubric" }}
+  {{ coverage|json_script:"wiz-initial-coverage" }}
+</div>
+
+<style>
+.wiz-page{--ink:#28243b;--muted:#7b7492;--purple:#7557e8;--line:rgba(73,51,126,.13);--paper:#fff;--soft:#f8f7fc}
+.wiz-heading-side{display:grid;justify-items:end;gap:8px}
+.wiz-mode{padding:6px 12px;border-radius:99px;background:#f1ecff;color:#5b3fb0;font-size:12px;font-weight:700}
+.wiz-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.wiz-step-tab{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.wiz-step-tab i{flex:0 0 auto;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#efeaf9;color:var(--purple);font-style:normal;font-weight:800;font-size:13px}
+.wiz-step-tab span{min-width:0}
+.wiz-step-tab strong{display:block;font-size:13px}
+.wiz-step-tab small{display:block;overflow:hidden;color:var(--muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.wiz-step-tab:hover{border-color:rgba(117,87,232,.4)}
+.wiz-step-tab.is-active{border-color:var(--purple);box-shadow:0 8px 22px rgba(117,85,232,.16)}
+.wiz-step-tab.is-active i{background:var(--purple);color:#fff}
+.wiz-step-tab.is-done i{background:#e2f5ee;color:#14755c;font-size:0}
+.wiz-step-tab.is-done i::after{content:"✓";font-size:14px}
+.wiz-step{display:none;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:0 12px 34px rgba(61,41,112,.05)}
+.wiz-step.is-active{display:block}
+.wiz-step h2{margin:0 0 4px;font-size:1.15rem}
+.wiz-step-hint{margin:0 0 16px;color:var(--muted);font-size:13px}
+.wiz-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wiz-field{display:grid;gap:6px;align-content:start}
+.wiz-field label{color:#36414b;font-size:13px;font-weight:600}
+.wiz-field small{color:var(--muted);font-size:12px}
+.wiz-full{grid-column:1/-1}
+.wiz-advanced{border:1px dashed rgba(73,51,126,.25);border-radius:12px;padding:12px 14px;background:var(--soft)}
+.wiz-advanced summary{cursor:pointer;color:var(--purple);font-weight:700;font-size:13px}
+.wiz-advanced .wiz-grid{margin-top:12px}
+.wiz-audience{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.8fr);gap:16px;align-items:start}
+.wiz-audience__pools{display:grid;gap:14px}
+.wiz-pool{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.wiz-pool__head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.wiz-pool__head h3{margin:0;font-size:14px}
+.wiz-pool__head .form-control{max-width:180px}
+.wiz-pool__caption{margin:10px 0 6px;color:var(--muted);font-size:12px}
+.wiz-pool__list{max-height:220px;overflow:auto;display:grid;gap:6px}
+.wiz-pick{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px;cursor:pointer}
+.wiz-pick:hover{border-color:rgba(117,87,232,.4)}
+.wiz-pick input{flex:0 0 auto}
+.wiz-pick span{font-weight:600}
+.wiz-pick small{margin-left:auto;color:var(--muted);font-size:11px}
+.wiz-pool__empty{margin:0;color:var(--muted);font-size:12px}
+.wiz-coverage{position:sticky;top:14px;padding:16px;border:1px solid rgba(117,87,232,.22);border-radius:16px;background:linear-gradient(160deg,#f6f2ff,#fff)}
+.wiz-coverage__count{display:flex;align-items:baseline;gap:8px}
+.wiz-coverage__count strong{font-size:2.2rem;line-height:1;color:#4c2fae}
+.wiz-coverage__count span{color:var(--muted);font-size:12px}
+.wiz-coverage__note{margin:10px 0 12px;color:#4d4463;font-size:12px;line-height:1.6}
+.wiz-coverage__detail{display:grid;gap:10px}
+.wiz-cov-block h4{margin:0 0 6px;color:var(--muted);font-size:11px;letter-spacing:.08em}
+.wiz-cov-block ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.wiz-cov-block li{display:flex;justify-content:space-between;gap:10px;font-size:12px}
+.wiz-cov-block li b{color:#4c2fae}
+.wiz-cov-block p{margin:0;color:#4d4463;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.wiz-preview-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.wiz-preview-actions__hint{color:var(--muted);font-size:12px}
+.wiz-preview__placeholder{display:grid;place-items:center;min-height:180px;border:1px dashed #c9d0d5;border-radius:12px;color:var(--muted);font-size:13px}
+.wiz-preview__card{padding:18px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.wiz-preview__card h3{margin:0 0 4px;font-size:1.05rem}
+.wiz-preview__meta{margin:0;color:var(--purple);font-size:12px;font-weight:700}
+.wiz-preview__note{margin:6px 0 14px;color:var(--muted);font-size:12px}
+.wiz-preview__block{margin-bottom:14px}
+.wiz-preview__block h4{margin:0 0 6px;color:var(--muted);font-size:11px;letter-spacing:.08em}
+.wiz-preview__block p{margin:0;color:#3c3552;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.wiz-preview__block pre{margin:0;max-height:320px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.wiz-preview__rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.wiz-rule{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.wiz-rule span{color:var(--muted);font-size:11px}
+.wiz-rule strong{font-size:14px}
+.wiz-preview__schedule{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.wiz-preview__schedule span{padding:6px 10px;border-radius:99px;background:#eef2ff;color:#3b4cca;font-size:12px;font-weight:600}
+.wiz-preview__warnings{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.wiz-warn{padding:10px 12px;border-left:3px solid #7b8790;border-radius:8px;background:#f4f6f7;font-size:13px}
+.wiz-warn.is-block{border-left-color:#b42318;background:#fdf0ef;color:#8c1d16}
+.wiz-warn.is-warn{border-left-color:#d99a2b;background:#fdf6e9;color:#7a5410}
+.wiz-warn.is-info{border-left-color:#2f6fd0;background:#eef4fd;color:#1f4e8f}
+.wiz-alert{padding:12px 14px;border-left:3px solid #7b8790;border-radius:8px;background:#f4f6f7;font-size:13px}
+.wiz-alert strong{display:block;margin-bottom:4px}
+.wiz-alert ul{margin:6px 0 0;padding-left:18px}
+.wiz-alert.is-block{border-left-color:#b42318;background:#fdf0ef;color:#8c1d16}
+.wiz-alert.is-ok{border-left-color:#17855f;background:#edf9f3;color:#0f5c41}
+.wiz-err-step{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:99px;background:#f6d9d5;color:#8c1d16;font-size:11px;font-weight:700}
+.wiz-preview-errors,.wiz-api-result{margin-bottom:14px}
+.wiz-nav{display:flex;align-items:center;gap:10px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 12px 34px rgba(61,41,112,.05)}
+.wiz-nav__progress{margin-left:auto;color:var(--muted);font-size:13px}
+.wiz-nav .btn:disabled{opacity:.45;cursor:not-allowed}
+.is-invalid{border-color:#c0392b !important;box-shadow:0 0 0 3px rgba(192,57,43,.12) !important}
+@media(max-width:1100px){.wiz-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.wiz-audience{grid-template-columns:1fr}.wiz-coverage{position:static}.wiz-grid{grid-template-columns:1fr}.wiz-heading-side{justify-items:start}}
+@media(max-width:640px){.wiz-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.wiz-nav{flex-wrap:wrap}.wiz-nav__progress{margin-left:0;width:100%}}
+</style>
+
+<script>
+(function () {
+  "use strict";
+  var form = document.getElementById("wiz-form");
+  if (!form) return;
+  var stepSections = Array.prototype.slice.call(form.querySelectorAll(".wiz-step"));
+  var stepTabs = Array.prototype.slice.call(document.querySelectorAll(".wiz-step-tab"));
+  var prevBtn = document.getElementById("wiz-prev");
+  var nextBtn = document.getElementById("wiz-next");
+  var progress = document.getElementById("wiz-progress");
+  var covCount = document.getElementById("wiz-cov-count");
+  var covNote = document.getElementById("wiz-cov-note");
+  var covDetail = document.getElementById("wiz-cov-detail");
+  var previewBody = document.getElementById("wiz-preview-body");
+  var previewErrors = document.getElementById("wiz-preview-errors");
+  var previewBtn = document.getElementById("wiz-preview-btn");
+  var apiSubmitBtn = document.getElementById("wiz-api-submit");
+  var apiResult = document.getElementById("wiz-api-result");
+  var studentFilter = document.getElementById("wiz-student-filter");
+  var schoolSelect = document.getElementById("wiz-school-select");
+  var schoolInput = document.getElementById("wiz-school-input");
+  var markdownFile = document.getElementById("wiz-markdown-file");
+  var sourceFilename = document.getElementById("wiz-source-filename");
+
+  var COVERAGE_URL = "{% url 'teacher-api-wizard-coverage' %}";
+  var PREVIEW_URL = "{% url 'teacher-api-wizard-preview' %}";
+  var SUBMIT_URL = "{% url 'teacher-api-wizard-submit' %}";
+  /* 编辑模式：JSON 提交时 request.POST 为空，视图改从 GET 取 assignment */
+  var FORM_URL = "{% url 'teacher-wizard' %}"{% if editing %} + "?assignment={{ editing.id }}"{% endif %};
+  var ASSIGNMENTS_URL = "{% url 'teacher-assignments' %}";
+  var EDITING = {% if editing %}true{% else %}false{% endif %};
+  var STEP_TITLES = {};
+  {% for step in steps %}STEP_TITLES["{{ step.key }}"] = "{{ step.title }}";{% endfor %}
+
+  var state = {};
+  var uploadedMarkdown = null;
+  var coverageTimer = null;
+  var previewLoaded = false;
+  var current = 0;
+
+  function escapeHtml(text) {
+    return String(text == null ? "" : text).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function csrfToken() {
+    var input = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    return input ? input.value : "";
+  }
+  function toList(value) {
+    if (Array.isArray(value)) return value;
+    return value ? [value] : [];
+  }
+  function syncState() {
+    var data = new FormData(form);
+    var next = {};
+    var markdownFromTextarea = "";
+    data.forEach(function (value, key) {
+      if (key === "csrfmiddlewaretoken") return;
+      if (value instanceof File) return;
+      if (key === "source_markdown") { markdownFromTextarea = value; return; }
+      if (Object.prototype.hasOwnProperty.call(next, key)) {
+        if (!Array.isArray(next[key])) next[key] = [next[key]];
+        next[key].push(value);
+      } else {
+        next[key] = value;
+      }
+    });
+    next.source_markdown = uploadedMarkdown !== null ? uploadedMarkdown : markdownFromTextarea;
+    state = next;
+  }
+  function markInvalid(el, invalid) {
+    if (el) el.classList.toggle("is-invalid", !!invalid);
+  }
+  function show(index) {
+    current = Math.max(0, Math.min(stepSections.length - 1, index));
+    stepSections.forEach(function (section, i) { section.classList.toggle("is-active", i === current); });
+    stepTabs.forEach(function (tab, i) {
+      tab.classList.toggle("is-active", i === current);
+      tab.classList.toggle("is-done", i < current);
+    });
+    progress.textContent = "第 " + (current + 1) + " / " + stepSections.length + " 步";
+    prevBtn.disabled = current === 0;
+    if (current === stepSections.length - 1 && EDITING && !previewLoaded) {
+      previewLoaded = true;
+      requestPreview();
+    }
+  }
+  function validateStep(index) {
+    var ok = true;
+    if (index === 0) {
+      var title = form.querySelector('[name="title"]');
+      var school = form.querySelector('[name="school_name"]');
+      markInvalid(title, !title.value.trim());
+      markInvalid(school, !school.value.trim());
+      ok = !!(title.value.trim() && school.value.trim());
+    }
+    if (index === 4) {
+      var opens = form.querySelector('[name="opens_at"]').value;
+      var deadline = form.querySelector('[name="deadline_at"]').value;
+      if (opens && deadline && deadline <= opens) {
+        markInvalid(form.querySelector('[name="deadline_at"]'), true);
+        ok = false;
+      }
+    }
+    return ok;
+  }
+
+  /* ---------- 覆盖面（第 2 步，debounce 300ms） ---------- */
+  function renderCoverage(data) {
+    if (!data) return;
+    covCount.textContent = data.count;
+    covNote.textContent = data.scope_note || "";
+    var html = "";
+    if (data.groups && data.groups.length) {
+      html += '<div class="wiz-cov-block"><h4>各分组贡献</h4><ul>';
+      data.groups.forEach(function (g) {
+        html += "<li><span>" + escapeHtml(g.name) + "</span><b>" + escapeHtml(g.count) + " 人</b></li>";
+      });
+      html += "</ul></div>";
+    }
+    if (data.excluded && data.excluded.length) {
+      html += '<div class="wiz-cov-block"><h4>已排除（' + escapeHtml(data.excluded.length) + ' 人）</h4><p>'
+        + escapeHtml(data.excluded.map(function (x) { return x.name; }).join("、")) + "</p></div>";
+    }
+    if (data.names && data.names.length) {
+      html += '<div class="wiz-cov-block"><h4>名单预览</h4><p>' + escapeHtml(data.names.join("、"))
+        + (data.names_truncated ? " …等共 " + escapeHtml(data.count) + " 人" : "") + "</p></div>";
+    }
+    covDetail.innerHTML = html;
+  }
+  function fetchCoverage() {
+    var params = new URLSearchParams();
+    params.set("school_name", state.school_name || "");
+    params.set("group_ids", toList(state.group_ids).join(","));
+    params.set("student_ids", toList(state.student_ids).join(","));
+    params.set("exclude_ids", toList(state.exclude_ids).join(","));
+    fetch(COVERAGE_URL + "?" + params.toString(), { headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(function (r) { return r.json(); })
+      .then(renderCoverage)
+      .catch(function () { /* 网络异常时保留上一次结果 */ });
+  }
+  function scheduleCoverage() {
+    window.clearTimeout(coverageTimer);
+    coverageTimer = window.setTimeout(function () { syncState(); fetchCoverage(); }, 300);
+  }
+
+  /* ---------- 学生视角预览与 API 提交（第 6 步） ---------- */
+  function stepLabel(key) {
+    return STEP_TITLES[key] || key || "";
+  }
+  function ruleItem(label, value) {
+    return '<div class="wiz-rule"><span>' + escapeHtml(label) + "</span><strong>" + escapeHtml(value) + "</strong></div>";
+  }
+  function renderPreview(res) {
+    if (!res || !res.ok) {
+      previewErrors.hidden = false;
+      previewErrors.innerHTML = '<div class="wiz-alert is-block">' + escapeHtml((res && res.error) || "预览生成失败") + "</div>";
+      return;
+    }
+    if (res.valid === false) {
+      previewErrors.hidden = false;
+      var listHtml = (res.errors || []).map(function (e) {
+        return '<li><span class="wiz-err-step">' + escapeHtml(stepLabel(e.step)) + "</span>" + escapeHtml(e.text) + "</li>";
+      }).join("");
+      previewErrors.innerHTML = '<div class="wiz-alert is-block"><strong>以下内容需要修正：</strong><ul>' + listHtml + "</ul></div>";
+    } else {
+      previewErrors.hidden = true;
+      previewErrors.innerHTML = "";
+    }
+    var p = res.preview || {};
+    var rules = p.rules || {};
+    var schedule = p.schedule || {};
+    var warnings = (p.warnings || []).map(function (w) {
+      var cls = w.level === "block" ? "is-block" : w.level === "warn" ? "is-warn" : "is-info";
+      return '<li class="wiz-warn ' + cls + '">' + escapeHtml(w.text) + "</li>";
+    }).join("");
+    previewBody.innerHTML =
+      '<div class="wiz-preview__card">' +
+      "<h3>" + escapeHtml(p.title || "未命名作业") + "</h3>" +
+      '<p class="wiz-preview__meta">' + escapeHtml(p.school || "未填学校") + " · " + escapeHtml(p.audience_label || "")
+      + " · 覆盖 " + escapeHtml(p.audience_count || 0) + " 人</p>" +
+      '<p class="wiz-preview__note">' + escapeHtml(p.audience_note || "") + "</p>" +
+      (p.instructions ? '<div class="wiz-preview__block"><h4>学习要求</h4><p>' + escapeHtml(p.instructions) + "</p></div>" : "") +
+      '<div class="wiz-preview__block"><h4>作业内容（Markdown，已脱敏）'
+      + (p.source_filename ? " · " + escapeHtml(p.source_filename) : "") + "</h4><pre>" + escapeHtml(p.markdown || "") + "</pre></div>" +
+      '<div class="wiz-preview__rules">' +
+      ruleItem("自查通过分数", (rules.self_check_pass_score || 0) + " 分") +
+      ruleItem("最低学习", (rules.min_learning_minutes || 0) + " 分钟") +
+      ruleItem("答题时长", (rules.answer_minutes || 0) + " 分钟") +
+      ruleItem("必看视频", (rules.required_video_count || 0) + " 个") +
+      ruleItem("任务版本", "v" + (rules.task_version || 1)) +
+      ruleItem("量表版本", rules.rubric_version || "v1") +
+      "</div>" +
+      '<div class="wiz-preview__schedule"><span>开放：' + escapeHtml(schedule.open_label || "开放即做")
+      + "</span><span>截止：" + escapeHtml(schedule.deadline_label || "长期有效") + "</span></div>" +
+      (warnings ? '<ul class="wiz-preview__warnings">' + warnings + "</ul>" : "") +
+      "</div>";
+  }
+  function requestPreview() {
+    syncState();
+    previewBtn.disabled = true;
+    previewBtn.textContent = "生成中…";
+    fetch(PREVIEW_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+      body: JSON.stringify(state)
+    })
+      .then(function (r) { return r.json(); })
+      .then(renderPreview)
+      .catch(function () {
+        previewBody.innerHTML = '<div class="wiz-preview__placeholder">预览生成失败，请稍后重试。</div>';
+      })
+      .then(function () {
+        previewBtn.disabled = false;
+        previewBtn.textContent = "生成预览";
+      });
+  }
+  function submitViaApi() {
+    syncState();
+    apiSubmitBtn.disabled = true;
+    apiSubmitBtn.textContent = "提交中…";
+    fetch(SUBMIT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+      body: JSON.stringify(state)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        apiResult.hidden = false;
+        if (res && res.ok) {
+          apiResult.innerHTML = '<div class="wiz-alert is-ok">已保存《' + escapeHtml(res.title || "") + "》，正在返回作业管理…</div>";
+          window.setTimeout(function () { window.location.href = ASSIGNMENTS_URL; }, 800);
+        } else {
+          var errors = (res && res.errors) || [];
+          var html = errors.length
+            ? errors.map(function (e) { return "<li>" + escapeHtml(e.text || "") + "</li>"; }).join("")
+            : "<li>" + escapeHtml((res && res.error) || "提交失败") + "</li>";
+          apiResult.innerHTML = '<div class="wiz-alert is-block"><strong>提交未成功：</strong><ul>' + html + "</ul></div>";
+          apiSubmitBtn.disabled = false;
+          apiSubmitBtn.textContent = "通过 API 提交";
+        }
+      })
+      .catch(function () {
+        apiResult.hidden = false;
+        apiResult.innerHTML = '<div class="wiz-alert is-block">网络异常，提交未完成。</div>';
+        apiSubmitBtn.disabled = false;
+        apiSubmitBtn.textContent = "通过 API 提交";
+      });
+  }
+
+  /* ---------- 表单提交 ----------
+     表单保留原生 method="post" enctype="multipart/form-data"；
+     但 multipart 提交会被后端 _json_body 的 request.body 读取顺序问题击穿
+     （CSRF 中间件先解析 request.POST，视图再读 request.body 会抛
+     RawPostDataException）。因此这里在提交时把同一份 state 以 JSON  POST 到
+     同一个 URL（视图的 JSON 分支完全等价），再跟随服务端重定向。
+     没有 JS 时退化为原生提交。 */
+  var fileReadPending = false;
+  var fileReadResolver = null;
+  function whenFileReady(callback) {
+    if (!fileReadPending) { callback(); return; }
+    window.setTimeout(function () { whenFileReady(callback); }, 150);
+  }
+  function submitViaForm() {
+    syncState();
+    var submitButtons = form.querySelectorAll('button[type="submit"]');
+    Array.prototype.forEach.call(submitButtons, function (btn) { btn.disabled = true; });
+    whenFileReady(function () {
+      syncState();
+      fetch(FORM_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+        body: JSON.stringify(state)
+      })
+        .then(function (response) {
+          /* 成功时服务端 302 到作业管理页；校验失败时 302 回向导页并带消息 */
+          window.location.href = response.url || ASSIGNMENTS_URL;
+        })
+        .catch(function () {
+          apiResult.hidden = false;
+          apiResult.innerHTML = '<div class="wiz-alert is-block">网络异常，保存未完成。可以重试，或改用「通过 API 提交」。</div>';
+          Array.prototype.forEach.call(submitButtons, function (btn) { btn.disabled = false; });
+        });
+    });
+  }
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    submitViaForm();
+  });
+
+  /* ---------- 事件绑定 ---------- */
+  form.addEventListener("input", function (event) {
+    syncState();
+    var name = event.target && event.target.name;
+    if (name === "school_name" || name === "group_ids" || name === "student_ids" || name === "exclude_ids") {
+      scheduleCoverage();
+    }
+  });
+  form.addEventListener("change", function (event) {
+    syncState();
+    var name = event.target && event.target.name;
+    if (name === "school_name" || name === "group_ids" || name === "student_ids" || name === "exclude_ids") {
+      scheduleCoverage();
+    }
+  });
+  schoolSelect.addEventListener("change", function () {
+    var value = schoolSelect.value;
+    if (value && value !== "__other") {
+      schoolInput.value = value;
+    } else if (value === "__other") {
+      schoolInput.value = "";
+      schoolInput.focus();
+    }
+    syncState();
+    scheduleCoverage();
+  });
+  schoolInput.addEventListener("input", function () {
+    var matched = false;
+    for (var i = 0; i < schoolSelect.options.length; i++) {
+      if (schoolSelect.options[i].value === schoolInput.value) {
+        schoolSelect.selectedIndex = i;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) schoolSelect.value = "";
+  });
+  if (studentFilter) {
+    studentFilter.addEventListener("input", function () {
+      var q = studentFilter.value.trim().toLowerCase();
+      var labels = document.querySelectorAll("#wiz-student-list .wiz-pick, #wiz-exclude-list .wiz-pick");
+      Array.prototype.forEach.call(labels, function (label) {
+        var name = label.getAttribute("data-name") || "";
+        label.style.display = !q || name.indexOf(q) !== -1 ? "" : "none";
+      });
+    });
+  }
+  markdownFile.addEventListener("change", function () {
+    var file = markdownFile.files && markdownFile.files[0];
+    var finish = function () {
+      fileReadPending = false;
+      if (fileReadResolver) { fileReadResolver(); fileReadResolver = null; }
+    };
+    if (!file) {
+      uploadedMarkdown = null;
+      sourceFilename.value = "";
+      finish();
+      return;
+    }
+    sourceFilename.value = file.name;
+    fileReadPending = true;
+    fileReadResolver = null;
+    var reader = new FileReader();
+    reader.onload = function () {
+      uploadedMarkdown = String(reader.result || "");
+      syncState();
+      finish();
+    };
+    reader.onerror = function () {
+      uploadedMarkdown = null;
+      finish();
+    };
+    reader.readAsText(file, "utf-8");
+  });
+  nextBtn.addEventListener("click", function () {
+    if (!validateStep(current)) return;
+    show(current + 1);
+  });
+  prevBtn.addEventListener("click", function () { show(current - 1); });
+  stepTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      show(parseInt(tab.getAttribute("data-step-index"), 10));
+    });
+  });
+  previewBtn.addEventListener("click", requestPreview);
+  apiSubmitBtn.addEventListener("click", submitViaApi);
+
+  /* ---------- 初始化 ---------- */
+  function fillJsonTextarea(scriptId, textareaId, isArray) {
+    var node = document.getElementById(scriptId);
+    var textarea = document.getElementById(textareaId);
+    if (!node || !textarea) return;
+    try {
+      var value = JSON.parse(node.textContent);
+      if (isArray && Array.isArray(value) && value.length) {
+        textarea.value = JSON.stringify(value, null, 2);
+      } else if (!isArray && value && typeof value === "object" && Object.keys(value).length) {
+        textarea.value = JSON.stringify(value, null, 2);
+      }
+    } catch (e) { /* 非编辑模式或空值，忽略 */ }
+  }
+  fillJsonTextarea("wiz-edit-videos", "wiz-videos", true);
+  fillJsonTextarea("wiz-edit-fields", "wiz-fields", false);
+  fillJsonTextarea("wiz-edit-rubric", "wiz-rubric", false);
+
+  syncState();
+  show(0);
+  var initialCoverage = document.getElementById("wiz-initial-coverage");
+  if (initialCoverage) {
+    try {
+      var initial = JSON.parse(initialCoverage.textContent);
+      if (initial) renderCoverage(initial);
+    } catch (e) { /* 无初始覆盖数据 */ }
+  }
+})();
+</script>
+{% endblock %}

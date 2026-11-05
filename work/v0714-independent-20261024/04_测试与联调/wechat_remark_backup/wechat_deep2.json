@@ -1,0 +1,4350 @@
+{
+ "inferred": [
+  {
+   "username": "wxid_t6147hsfx25n22",
+   "昵称": "杨子杰.",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "林嘉轩",
+   "得分": 3,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 51,
+   "对方发言数": 26
+  },
+  {
+   "username": "wxid_cuammo3f1kv522",
+   "昵称": "zx",
+   "备注": "周子翔",
+   "原姓名": "周子翔",
+   "推断姓名": "牛逼",
+   "得分": 1,
+   "次数": 3,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 44
+  },
+  {
+   "username": "wxid_h51g3bw52fq222",
+   "昵称": "R",
+   "备注": "朱谢桁",
+   "原姓名": "朱谢桁",
+   "推断姓名": "谢谢哥",
+   "得分": 1,
+   "次数": 2,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 30
+  },
+  {
+   "username": "wxid_5ncb7jsrsoad12",
+   "昵称": "高档次",
+   "备注": "杜泽杰",
+   "原姓名": "杜泽杰",
+   "推断姓名": "谢了",
+   "得分": 1,
+   "次数": 2,
+   "身份": "学院同学(非平台)",
+   "消息数": 50,
+   "对方发言数": 18
+  },
+  {
+   "username": "wxid_i1q9w25j03gq12",
+   "昵称": "ʰ.",
+   "备注": "小学",
+   "原姓名": "小学",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 38
+  },
+  {
+   "username": "wxid_nrh57hqx8q7c12",
+   "昵称": "陈冠颖",
+   "备注": "陈冠颖",
+   "原姓名": "陈冠颖",
+   "推断姓名": "陈冠颖",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 8,
+   "对方发言数": 5
+  },
+  {
+   "username": "wxid_8zdtlao9mlgm12",
+   "昵称": ".",
+   "备注": "许育豪",
+   "原姓名": "许育豪",
+   "推断姓名": "莫意思",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 36
+  },
+  {
+   "username": "wxid_llb6ajx162k312",
+   "昵称": "对方正在输入中...",
+   "备注": "张凯润",
+   "原姓名": "张凯润",
+   "推断姓名": "张凯润",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 5,
+   "对方发言数": 3
+  },
+  {
+   "username": "wxid_76039cyhbwwb12",
+   "昵称": "揪心的冷笑话",
+   "备注": "蔡汀",
+   "原姓名": "蔡汀",
+   "推断姓名": "谢谢了",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 22,
+   "对方发言数": 12
+  },
+  {
+   "username": "wxid_nxcqzwgdqq8h02",
+   "昵称": "烁",
+   "备注": "余佳烁",
+   "原姓名": "余佳烁",
+   "推断姓名": "李朱睿",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 21
+  },
+  {
+   "username": "wxid_vm2rj8dvsvl922",
+   "昵称": "月鹅",
+   "备注": "卢悦儿",
+   "原姓名": "卢悦儿",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 18,
+   "对方发言数": 12
+  },
+  {
+   "username": "wxid_o13f4fmb5zsu22",
+   "昵称": "c",
+   "备注": "蔡凌云",
+   "原姓名": "蔡凌云",
+   "推断姓名": "孙子乖",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 20,
+   "对方发言数": 11
+  },
+  {
+   "username": "wxid_08wb99vw96j412",
+   "昵称": "0^0",
+   "备注": "郑霖霖",
+   "原姓名": "郑霖霖",
+   "推断姓名": "郑霖霖",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 18,
+   "对方发言数": 9
+  },
+  {
+   "username": "wxid_7o4zpgvltec512",
+   "昵称": "keep",
+   "备注": "郭灿佳",
+   "原姓名": "郭灿佳",
+   "推断姓名": "马大",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 24
+  },
+  {
+   "username": "wxid_9yqcbl4912tk12",
+   "昵称": "X1",
+   "备注": "蔡欣仪",
+   "原姓名": "蔡欣仪",
+   "推断姓名": "蔡欣仪",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 19,
+   "对方发言数": 11
+  },
+  {
+   "username": "wxid_e5t374c4gysk12",
+   "昵称": "😄",
+   "备注": "117许格语",
+   "原姓名": "许格语",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 29,
+   "对方发言数": 15
+  },
+  {
+   "username": "wxid_hx3x1au5uyyq12",
+   "昵称": "'x",
+   "备注": "许思欣",
+   "原姓名": "许思欣",
+   "推断姓名": "白白",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 55,
+   "对方发言数": 23
+  },
+  {
+   "username": "wxid_mzhh3x95j8e122",
+   "昵称": "社恐的白～乐",
+   "备注": "王宇烁",
+   "原姓名": "王宇烁",
+   "推断姓名": "王宇烁",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 8,
+   "对方发言数": 3
+  },
+  {
+   "username": "wxid_nixgcvwv5i9122",
+   "昵称": "Laity.",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "马上",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 37,
+   "对方发言数": 20
+  },
+  {
+   "username": "wxid_pfoothyx780x22",
+   "昵称": "🐟",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "谢谢🙏",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 20,
+   "对方发言数": 10
+  },
+  {
+   "username": "wxid_pi4tqy5my05q22",
+   "昵称": "史都不华德",
+   "备注": "郭子凡",
+   "原姓名": "郭子凡",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 6,
+   "对方发言数": 5
+  },
+  {
+   "username": "wxid_qlchg9y1chen32",
+   "昵称": "漏气了的Rn86",
+   "备注": "陈冬烨",
+   "原姓名": "陈冬烨",
+   "推断姓名": "雷霆",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 37
+  },
+  {
+   "username": "wxid_qmueuh9bqht012",
+   "昵称": "rx?",
+   "备注": "马焕鑫",
+   "原姓名": "马焕鑫",
+   "推断姓名": "马焕鑫",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 36,
+   "对方发言数": 21
+  },
+  {
+   "username": "wxid_vsph97nno6g612",
+   "昵称": "聪明人一个",
+   "备注": "许程越",
+   "原姓名": "许程越",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 28
+  },
+  {
+   "username": "wxid_nmieow3lxjfd12",
+   "昵称": "Thkl",
+   "备注": "103张羽仪",
+   "原姓名": "张羽仪",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 18,
+   "对方发言数": 8
+  },
+  {
+   "username": "wxid_jtxml4afm7ib22",
+   "昵称": "Lavender_z_z",
+   "备注": "22402陈易璋cs",
+   "原姓名": "陈易璋",
+   "推断姓名": "陈易璋",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 36
+  },
+  {
+   "username": "wxid_lanf9yq2lp8422",
+   "昵称": "🙃",
+   "备注": "陈嘉耀",
+   "原姓名": "陈嘉耀",
+   "推断姓名": "安哈",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 25
+  },
+  {
+   "username": "wxid_tt6rqr922zh112",
+   "昵称": "番茄哼哼",
+   "备注": "134范沁雅",
+   "原姓名": "范沁雅",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 23,
+   "对方发言数": 8
+  },
+  {
+   "username": "wxid_h3nt76kkap2o12",
+   "昵称": "ClimberKevin",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 35,
+   "对方发言数": 18
+  },
+  {
+   "username": "wxid_27lcgr0z0y9711",
+   "昵称": "茜茜",
+   "备注": "地理老师",
+   "原姓名": "",
+   "推断姓名": "高一",
+   "得分": 0,
+   "次数": 1,
+   "身份": "教师/校内职务",
+   "消息数": 60,
+   "对方发言数": 18
+  },
+  {
+   "username": "wxid_sylq3kv20rh822",
+   "昵称": ".",
+   "备注": "张益瑞",
+   "原姓名": "张益瑞",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 30
+  },
+  {
+   "username": "wxid_9hs2ymmoxm0622",
+   "昵称": "AAA苹果批发荣哥（不卖苹果）",
+   "备注": "高中乒乓球（mini拍",
+   "原姓名": "",
+   "推断姓名": "方震荣",
+   "得分": 0,
+   "次数": 1,
+   "身份": "商家/服务号",
+   "消息数": 40,
+   "对方发言数": 17
+  },
+  {
+   "username": "wxid_e1uudqwnyih221",
+   "昵称": "十二",
+   "备注": "李滢",
+   "原姓名": "李滢",
+   "推断姓名": "谢谢哥",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 35
+  },
+  {
+   "username": "wxid_5nmn38bip06t12",
+   "昵称": "糯糯",
+   "备注": "杨诺",
+   "原姓名": "杨诺",
+   "推断姓名": "杨诺",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 9,
+   "对方发言数": 4
+  },
+  {
+   "username": "wxid_4we50puef2eo22",
+   "昵称": "95",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 8,
+   "对方发言数": 5
+  },
+  {
+   "username": "wxid_8snru9g7vayu22",
+   "昵称": ".",
+   "备注": "子健",
+   "原姓名": "子健",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 23
+  },
+  {
+   "username": "wxid_eeie8iphaveu22",
+   "昵称": "一条青色的狗",
+   "备注": "纪梓清",
+   "原姓名": "纪梓清",
+   "推断姓名": "谢谢。",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 35,
+   "对方发言数": 16
+  },
+  {
+   "username": "wxid_ssw0n45nfsgp12",
+   "昵称": "CuO",
+   "备注": "肖昊潼",
+   "原姓名": "肖昊潼",
+   "推断姓名": "肖昊潼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 33,
+   "对方发言数": 17
+  },
+  {
+   "username": "wxid_9grs11eee0rf22",
+   "昵称": "Tang",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "高了",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 60,
+   "对方发言数": 28
+  },
+  {
+   "username": "wxid_wvuvhgj87v3y22",
+   "昵称": "Q",
+   "备注": "林尔涵",
+   "原姓名": "林尔涵",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 30
+  },
+  {
+   "username": "wxid_g1935k5t4nwy22",
+   "昵称": "👴 💤",
+   "备注": "炒面",
+   "原姓名": "炒面",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 31
+  },
+  {
+   "username": "wxid_tjdx2wh5kjd122",
+   "昵称": "Focus",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "谢谢！",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 38
+  },
+  {
+   "username": "wxid_4s554nnox0cz22",
+   "昵称": "圳Owen.",
+   "备注": "WJZ芝麻朋友",
+   "原姓名": "",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 60,
+   "对方发言数": 21
+  },
+  {
+   "username": "wxid_nevktaulaskw22",
+   "昵称": "Carmine Xu.",
+   "备注": "许宏凯",
+   "原姓名": "许宏凯",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 24
+  },
+  {
+   "username": "wxid_lj3db8h5d6yk12",
+   "昵称": "￴￴ ￴￴ ￴",
+   "备注": "刘嘉涛",
+   "原姓名": "刘嘉涛",
+   "推断姓名": "刘嘉涛",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 50,
+   "对方发言数": 27
+  },
+  {
+   "username": "wxid_5e2lrey1icj422",
+   "昵称": "R",
+   "备注": "郭嘉欣",
+   "原姓名": "郭嘉欣",
+   "推断姓名": "郭嘉欣",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 57,
+   "对方发言数": 28
+  },
+  {
+   "username": "wxid_kbd30kwbohlw22",
+   "昵称": "Sp",
+   "备注": "洪旸",
+   "原姓名": "洪旸",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 17
+  },
+  {
+   "username": "wxid_njqucs6fsc4r22",
+   "昵称": "INOAKAIKYN",
+   "备注": "陈怀锦",
+   "原姓名": "陈怀锦",
+   "推断姓名": "陈怀锦",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 46,
+   "对方发言数": 27
+  },
+  {
+   "username": "wxid_izpvbfwzdix112",
+   "昵称": "kiiiii",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 26,
+   "对方发言数": 11
+  },
+  {
+   "username": "wxid_yhjri46d9jwb12",
+   "昵称": "Destiny",
+   "备注": "陈冠良",
+   "原姓名": "陈冠良",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 22
+  },
+  {
+   "username": "wxid_j7fcctp25lgs22",
+   "昵称": "Rivn",
+   "备注": "刘浩锐",
+   "原姓名": "刘浩锐",
+   "推断姓名": "谢了",
+   "得分": 0,
+   "次数": 1,
+   "身份": "潮实高中",
+   "消息数": 60,
+   "对方发言数": 30
+  },
+  {
+   "username": "wxid_t22blegycbvj22",
+   "昵称": "李富贵",
+   "备注": "李富贵（摄影）",
+   "原姓名": "摄影",
+   "推断姓名": "江海大",
+   "得分": 0,
+   "次数": 1,
+   "身份": "商家/服务号",
+   "消息数": 60,
+   "对方发言数": 24
+  },
+  {
+   "username": "wxid_spkk5w8vbgvj22",
+   "昵称": "⁻³⁴_",
+   "备注": "潘安健",
+   "原姓名": "潘安健",
+   "推断姓名": "牛逼",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 60,
+   "对方发言数": 23
+  },
+  {
+   "username": "wxid_4xyi0lcdzt6c22",
+   "昵称": "Theyanwenz",
+   "备注": "张燕文",
+   "原姓名": "张燕文",
+   "推断姓名": "张燕雯",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 52,
+   "对方发言数": 19
+  },
+  {
+   "username": "wxid_8kmay0mqqe4k12",
+   "昵称": "Raphael-",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "刘之湃",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 15,
+   "对方发言数": 10
+  },
+  {
+   "username": "wxid_rjzf04r4jzw112",
+   "昵称": "希望（ztd）",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "高考",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 60,
+   "对方发言数": 34
+  },
+  {
+   "username": "wxid_fbbtuebe3icv22",
+   "昵称": "尚子超",
+   "备注": "尚子超（摄影网友a7m2）",
+   "原姓名": "",
+   "推断姓名": "沈阳",
+   "得分": 0,
+   "次数": 1,
+   "身份": "商家/服务号",
+   "消息数": 60,
+   "对方发言数": 24
+  },
+  {
+   "username": "wxid_7aums6v4hq5622",
+   "昵称": "o-O",
+   "备注": "卢佳楷",
+   "原姓名": "卢佳楷",
+   "推断姓名": "卢佳楷",
+   "得分": 0,
+   "次数": 1,
+   "身份": "真人(无归属证据)",
+   "消息数": 45,
+   "对方发言数": 21
+  },
+  {
+   "username": "wxid_nzv53a58bw2v12",
+   "昵称": "7",
+   "备注": "卢彦齐",
+   "原姓名": "卢彦齐",
+   "推断姓名": "卢彦齐",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 7,
+   "对方发言数": 5
+  },
+  {
+   "username": "Christy0329",
+   "昵称": "忧郁小蜜蜂",
+   "备注": "李若楠",
+   "原姓名": "李若楠",
+   "推断姓名": "牛仔裤",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 42,
+   "对方发言数": 25
+  },
+  {
+   "username": "wxid_68qde2z8ysio22",
+   "昵称": "。",
+   "备注": "陈志斌",
+   "原姓名": "陈志斌",
+   "推断姓名": "陈志斌",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 5,
+   "对方发言数": 3
+  },
+  {
+   "username": "wxid_v52cg0wf8dju22",
+   "昵称": "程艾影",
+   "备注": "王宣",
+   "原姓名": "王宣",
+   "推断姓名": "马佳程",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 60,
+   "对方发言数": 32
+  },
+  {
+   "username": "wxid_7pnpyeoymf5j12",
+   "昵称": "苏琴杨",
+   "备注": "刘瑞锋",
+   "原姓名": "刘瑞锋",
+   "推断姓名": "刘瑞锋",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 49,
+   "对方发言数": 17
+  },
+  {
+   "username": "wxid_sva5gntzs9mp12",
+   "昵称": "o_o",
+   "备注": "李江严",
+   "原姓名": "李江严",
+   "推断姓名": "李江严",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学院同学(非平台)",
+   "消息数": 32,
+   "对方发言数": 19
+  },
+  {
+   "username": "wxid_7qv11n4vuyhl22",
+   "昵称": "四夕",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "罗念勤",
+   "得分": 0,
+   "次数": 1,
+   "身份": "无法判定",
+   "消息数": 22,
+   "对方发言数": 12
+  },
+  {
+   "username": "wxid_9k38faj2848o22",
+   "昵称": "谢",
+   "备注": "",
+   "原姓名": "",
+   "推断姓名": "谢谢你",
+   "得分": 0,
+   "次数": 1,
+   "身份": "学习平台学生",
+   "消息数": 23,
+   "对方发言数": 10
+  }
+ ],
+ "activity": {
+  "wxid_39qw155l0crc21": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_221tpz84u5do29": {
+   "msgs": 29,
+   "mine": 15,
+   "days": 715
+  },
+  "wxid_z4ao95ujw3vz12": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 945
+  },
+  "wxid_91tkhluwakvj12": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 758
+  },
+  "wxid_zaf8jzi073f022": {
+   "msgs": 59,
+   "mine": 36,
+   "days": 144
+  },
+  "wxid_i1q9w25j03gq12": {
+   "msgs": 60,
+   "mine": 38,
+   "days": 1072
+  },
+  "wxid_uhmagizzezpp22": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 245
+  },
+  "jia017388": {
+   "msgs": 4,
+   "mine": 2,
+   "days": 210
+  },
+  "wxid_0z84rhqit48y12": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 36
+  },
+  "chenyanxian1988": {
+   "msgs": 10,
+   "mine": 3,
+   "days": 128
+  },
+  "wxid_2syhqxfl6wg222": {
+   "msgs": 23,
+   "mine": 23,
+   "days": 4
+  },
+  "wxid_9jwjiqogy3n122": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 128
+  },
+  "wxid_7b53wu6u729422": {
+   "msgs": 4,
+   "mine": 2,
+   "days": 128
+  },
+  "wxid_s8g8vvxx23t122": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 1201
+  },
+  "wxid_vd504m4zql8e21": {
+   "msgs": 9,
+   "mine": 3,
+   "days": 126
+  },
+  "wxid_yw3xr0fd35wf22": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 1175
+  },
+  "wxid_cl2nc4f8wseu22": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 255
+  },
+  "wxid_xg3n1j8qdzf322": {
+   "msgs": 20,
+   "mine": 12,
+   "days": 749
+  },
+  "wxid_ql80j10svkzw22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_ri4npc1wey6f22": {
+   "msgs": 8,
+   "mine": 3,
+   "days": 126
+  },
+  "wxid_eq9g6evdvv3111": {
+   "msgs": 10,
+   "mine": 7,
+   "days": 700
+  },
+  "wxid_v4lvsos8i98y22": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 701
+  },
+  "wxid_s2g30cexr1ug22": {
+   "msgs": 34,
+   "mine": 14,
+   "days": 85
+  },
+  "wxid_59pnzjnjbaud12": {
+   "msgs": 60,
+   "mine": 37,
+   "days": 1227
+  },
+  "wxid_16fgjeeh86eu22": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 79
+  },
+  "wxid_4i7wh5u0itxr29": {
+   "msgs": 9,
+   "mine": 8,
+   "days": 460
+  },
+  "wxid_kyo0hc8b2agm12": {
+   "msgs": 60,
+   "mine": 41,
+   "days": 74
+  },
+  "wxid_rtlmpos0yf3r22": {
+   "msgs": 42,
+   "mine": 22,
+   "days": 78
+  },
+  "wxid_ji99ysxoko9a12": {
+   "msgs": 9,
+   "mine": 3,
+   "days": 121
+  },
+  "wxid_nrh57hqx8q7c12": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 1064
+  },
+  "wxid_ur7qwzfe8wir22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 1051
+  },
+  "wxid_2xoweqkf9tio12": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 56
+  },
+  "wxid_anvmtpdeheya22": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 394
+  },
+  "wxid_rog75f1dpgdb22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 568
+  },
+  "wxid_56lb5zkb7m7v12": {
+   "msgs": 31,
+   "mine": 19,
+   "days": 196
+  },
+  "mcdonalds888": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_los4imsia3vz22": {
+   "msgs": 60,
+   "mine": 38,
+   "days": 58
+  },
+  "wxid_8zdtlao9mlgm12": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 118
+  },
+  "wxid_6tq91zvtxllw22": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 88
+  },
+  "wxid_ulipq46zbip922": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 457
+  },
+  "wxid_jij5ltx8elat22": {
+   "msgs": 13,
+   "mine": 11,
+   "days": 60
+  },
+  "wxid_bcgy96f2ggud22": {
+   "msgs": 39,
+   "mine": 8,
+   "days": 89
+  },
+  "wxid_qgigin3dnsy022": {
+   "msgs": 3,
+   "mine": 1,
+   "days": 576
+  },
+  "xiaoyuchidayu003": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 121
+  },
+  "wxid_0ypfabjqs5pn12": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 238
+  },
+  "wxid_8tzfwwwrqh4k12": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 111
+  },
+  "wxid_llb6ajx162k312": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 1005
+  },
+  "wxid_32uue9sxnfug22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_zeakcgvldsvs22": {
+   "msgs": 14,
+   "mine": 6,
+   "days": 700
+  },
+  "wxid_pity7br40s2s22": {
+   "msgs": 4,
+   "mine": 2,
+   "days": 118
+  },
+  "wxid_wr0fgt2n2jtn22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 1011
+  },
+  "wxid_uro2xwqypvqs22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_bhosg6oe0v3u22": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 795
+  },
+  "wxid_76039cyhbwwb12": {
+   "msgs": 22,
+   "mine": 12,
+   "days": 595
+  },
+  "wxid_k4ir3xwyki2522": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 721
+  },
+  "wxid_x4uzpzg9rcm512": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 567
+  },
+  "wxid_053dzqeqj4kn22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 538
+  },
+  "wxid_nxcqzwgdqq8h02": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 196
+  },
+  "wxid_46qirezduqxu22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 722
+  },
+  "wxid_k4nuv38wa5r522": {
+   "msgs": 60,
+   "mine": 60,
+   "days": 0
+  },
+  "wxid_ayixfy2q01rc22": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_vm2rj8dvsvl922": {
+   "msgs": 18,
+   "mine": 12,
+   "days": 1044
+  },
+  "wxid_6zhpabecswx119": {
+   "msgs": 25,
+   "mine": 15,
+   "days": 183
+  },
+  "wxid_9y8q5khx980n12": {
+   "msgs": 26,
+   "mine": 8,
+   "days": 591
+  },
+  "wxid_h51g3bw52fq222": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 89
+  },
+  "wxid_o13f4fmb5zsu22": {
+   "msgs": 20,
+   "mine": 11,
+   "days": 1220
+  },
+  "wxid_cuammo3f1kv522": {
+   "msgs": 60,
+   "mine": 44,
+   "days": 1201
+  },
+  "wxid_bpqvkm6nj59112": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 89
+  },
+  "yang244144790": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 511
+  },
+  "wxid_vmi0hyi4bjjx22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 364
+  },
+  "wxid_08wb99vw96j412": {
+   "msgs": 18,
+   "mine": 9,
+   "days": 700
+  },
+  "waini452387318": {
+   "msgs": 38,
+   "mine": 9,
+   "days": 1893
+  },
+  "wxid_3j6m1zh87lhi22": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 18
+  },
+  "wxid_zerdkamp4u0d12": {
+   "msgs": 9,
+   "mine": 2,
+   "days": 1753
+  },
+  "fj338457": {
+   "msgs": 60,
+   "mine": 16,
+   "days": 61
+  },
+  "wxid_tczvbppdm4j712": {
+   "msgs": 1,
+   "mine": 0,
+   "days": 1919
+  },
+  "wxid_4b45eo4rkqmv21": {
+   "msgs": 12,
+   "mine": 7,
+   "days": 1217
+  },
+  "fly8623": {
+   "msgs": 36,
+   "mine": 17,
+   "days": 1236
+  },
+  "wxid_4f60dsls02zn12": {
+   "msgs": 13,
+   "mine": 8,
+   "days": 1211
+  },
+  "wxid_c7kc3wpk8y2522": {
+   "msgs": 59,
+   "mine": 34,
+   "days": 1529
+  },
+  "wxid_d08un09z78w212": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_id0vvx7mrgkq22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_3y4hlvcaoxso19": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 428
+  },
+  "wxid_kmwxh2qghwg522": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 546
+  },
+  "wxid_wbbic7hnl8hv22": {
+   "msgs": 30,
+   "mine": 13,
+   "days": 1171
+  },
+  "wxid_9xle3yep1t2l12": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_ql8nffv1nj1912": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "Csg-shuguang": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 1006
+  },
+  "apple_YP888": {
+   "msgs": 2,
+   "mine": 1,
+   "days": 507
+  },
+  "chants": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 1093
+  },
+  "luluanjun": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 191
+  },
+  "wxid_0p9tb1y6vsod12": {
+   "msgs": 41,
+   "mine": 18,
+   "days": 1002
+  },
+  "wxid_0xxka8lcdxbm22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 569
+  },
+  "wxid_2l4hozzjhyv512": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_3mkc8hqjrf6j11": {
+   "msgs": 5,
+   "mine": 4,
+   "days": 701
+  },
+  "wxid_43qzpltehs6912": {
+   "msgs": 29,
+   "mine": 7,
+   "days": 121
+  },
+  "wxid_4tnchvjck1se21": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 244
+  },
+  "wxid_5bfdne4tsnzj22": {
+   "msgs": 4,
+   "mine": 2,
+   "days": 595
+  },
+  "wxid_5bn6kaygdcbt12": {
+   "msgs": 3,
+   "mine": 1,
+   "days": 464
+  },
+  "wxid_5bs2qpprsh8412": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 497
+  },
+  "wxid_5ncb7jsrsoad12": {
+   "msgs": 50,
+   "mine": 18,
+   "days": 1233
+  },
+  "wxid_5nt6u0miqrm522": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 1
+  },
+  "wxid_6dwnkzqx7s3e12": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 721
+  },
+  "wxid_6ge4kbi6dlad22": {
+   "msgs": 6,
+   "mine": 4,
+   "days": 405
+  },
+  "wxid_6lgiylsn7tkc29": {
+   "msgs": 23,
+   "mine": 12,
+   "days": 533
+  },
+  "wxid_6ob9xhydyvkq12": {
+   "msgs": 8,
+   "mine": 6,
+   "days": 553
+  },
+  "wxid_7o4zpgvltec512": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 75
+  },
+  "wxid_9150331503812": {
+   "msgs": 23,
+   "mine": 10,
+   "days": 1565
+  },
+  "wxid_9drp43s8d42f22": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 461
+  },
+  "wxid_9hwa4bsces5322": {
+   "msgs": 14,
+   "mine": 8,
+   "days": 1007
+  },
+  "wxid_9yqcbl4912tk12": {
+   "msgs": 19,
+   "mine": 11,
+   "days": 1166
+  },
+  "wxid_agh71ge2lrkt22": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 1092
+  },
+  "wxid_bt5rb6f0sqfd12": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 1429
+  },
+  "wxid_c0wn4ku4o4l911": {
+   "msgs": 8,
+   "mine": 4,
+   "days": 1792
+  },
+  "wxid_c3u98in1vmbp22": {
+   "msgs": 33,
+   "mine": 20,
+   "days": 878
+  },
+  "wxid_codvmbry58b621": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 111
+  },
+  "wxid_djfvt77rurtg22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_e5t374c4gysk12": {
+   "msgs": 29,
+   "mine": 15,
+   "days": 700
+  },
+  "wxid_e6sivxzionv522": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 721
+  },
+  "wxid_f7dc6egqazea12": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 1563
+  },
+  "wxid_fag5m9ibv93b21": {
+   "msgs": 20,
+   "mine": 13,
+   "days": 1561
+  },
+  "wxid_gu776m98krtn12": {
+   "msgs": 6,
+   "mine": 4,
+   "days": 799
+  },
+  "wxid_gz2ysxv8tmwb22": {
+   "msgs": 58,
+   "mine": 26,
+   "days": 1565
+  },
+  "wxid_h2dmn6qcpd9a22": {
+   "msgs": 11,
+   "mine": 7,
+   "days": 942
+  },
+  "wxid_hx3x1au5uyyq12": {
+   "msgs": 55,
+   "mine": 23,
+   "days": 182
+  },
+  "wxid_i7kb0obozc7z12": {
+   "msgs": 26,
+   "mine": 16,
+   "days": 449
+  },
+  "wxid_iy85rc8ukv5n22": {
+   "msgs": 9,
+   "mine": 4,
+   "days": 1422
+  },
+  "wxid_j1tpd5heta7812": {
+   "msgs": 60,
+   "mine": 17,
+   "days": 1050
+  },
+  "wxid_krgwh4eq8h1m32": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 456
+  },
+  "wxid_l32hlvbky9q622": {
+   "msgs": 60,
+   "mine": 1,
+   "days": 1010
+  },
+  "wxid_lb96wl67folw12": {
+   "msgs": 60,
+   "mine": 15,
+   "days": 0
+  },
+  "wxid_ml9465cwpazt22": {
+   "msgs": 32,
+   "mine": 16,
+   "days": 1187
+  },
+  "wxid_mzhh3x95j8e122": {
+   "msgs": 8,
+   "mine": 3,
+   "days": 760
+  },
+  "wxid_nan565ez3jxh12": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 64
+  },
+  "wxid_nixgcvwv5i9122": {
+   "msgs": 37,
+   "mine": 20,
+   "days": 603
+  },
+  "wxid_nve13c1tb8pt22": {
+   "msgs": 18,
+   "mine": 12,
+   "days": 913
+  },
+  "wxid_pfoothyx780x22": {
+   "msgs": 20,
+   "mine": 10,
+   "days": 124
+  },
+  "wxid_pi4tqy5my05q22": {
+   "msgs": 6,
+   "mine": 5,
+   "days": 903
+  },
+  "wxid_q4y1ii8f3ic522": {
+   "msgs": 17,
+   "mine": 11,
+   "days": 464
+  },
+  "wxid_qlchg9y1chen32": {
+   "msgs": 60,
+   "mine": 37,
+   "days": 0
+  },
+  "wxid_qmueuh9bqht012": {
+   "msgs": 36,
+   "mine": 21,
+   "days": 168
+  },
+  "wxid_qweu7m0ih74b32": {
+   "msgs": 10,
+   "mine": 5,
+   "days": 700
+  },
+  "wxid_rk9ahnk7cz7l22": {
+   "msgs": 28,
+   "mine": 17,
+   "days": 497
+  },
+  "wxid_s5b7mimqb60a22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 893
+  },
+  "wxid_t0ax1ll2gzhb12": {
+   "msgs": 53,
+   "mine": 32,
+   "days": 686
+  },
+  "wxid_t1r5ll5icztq22": {
+   "msgs": 10,
+   "mine": 7,
+   "days": 427
+  },
+  "wxid_te90sok5igml22": {
+   "msgs": 13,
+   "mine": 6,
+   "days": 1921
+  },
+  "wxid_thg1u6w9svco21": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 20
+  },
+  "wxid_vqdi9eil9r7i22": {
+   "msgs": 6,
+   "mine": 6,
+   "days": 1014
+  },
+  "wxid_vsph97nno6g612": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 819
+  },
+  "wxid_vvgx4durbk7v22": {
+   "msgs": 30,
+   "mine": 15,
+   "days": 187
+  },
+  "wxid_w2knidq1uwc522": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 1400
+  },
+  "wxid_uom8bq1kroc222": {
+   "msgs": 11,
+   "mine": 11,
+   "days": 2
+  },
+  "wxid_4172nkukph4h22": {
+   "msgs": 23,
+   "mine": 16,
+   "days": 525
+  },
+  "wxid_7jwhnj7i410k22": {
+   "msgs": 6,
+   "mine": 1,
+   "days": 110
+  },
+  "wxid_bj0suprqy7eh22": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 183
+  },
+  "wxid_zipb8ol1duod22": {
+   "msgs": 60,
+   "mine": 19,
+   "days": 461
+  },
+  "wxid_xnjarf5ypn2819": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 1
+  },
+  "wxid_0xmymsfgf8xb22": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 1455
+  },
+  "wxid_jkoz046irkpj21": {
+   "msgs": 44,
+   "mine": 22,
+   "days": 742
+  },
+  "wxid_bgla6jdhf9wi12": {
+   "msgs": 5,
+   "mine": 2,
+   "days": 959
+  },
+  "wxid_skf822hvr1mm22": {
+   "msgs": 32,
+   "mine": 15,
+   "days": 96
+  },
+  "wxid_5aogi5m9e54412": {
+   "msgs": 38,
+   "mine": 13,
+   "days": 77
+  },
+  "wxid_5qjosfv3q4h512": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 774
+  },
+  "yd131313": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 107
+  },
+  "wxid_63jdxkijg92c22": {
+   "msgs": 60,
+   "mine": 15,
+   "days": 128
+  },
+  "wxid_pc63yxxcvn9a22": {
+   "msgs": 17,
+   "mine": 9,
+   "days": 99
+  },
+  "wxid_1b4es3qjrupg12": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 428
+  },
+  "wxid_gnx0gslna34712": {
+   "msgs": 10,
+   "mine": 6,
+   "days": 1529
+  },
+  "wxid_7uacmrgo1oz612": {
+   "msgs": 60,
+   "mine": 37,
+   "days": 1176
+  },
+  "wxid_nmieow3lxjfd12": {
+   "msgs": 18,
+   "mine": 8,
+   "days": 700
+  },
+  "wxid_iv4f9ch5fu6z22": {
+   "msgs": 9,
+   "mine": 5,
+   "days": 635
+  },
+  "wxid_82c81tkkcqj022": {
+   "msgs": 39,
+   "mine": 20,
+   "days": 913
+  },
+  "wxid_a2z9r1dlyhd122": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 637
+  },
+  "wxid_rgtt302xwqie22": {
+   "msgs": 60,
+   "mine": 43,
+   "days": 64
+  },
+  "wxid_q9swvg0jmekd12": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 701
+  },
+  "wxid_lhkfmfmjsxs122": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 19
+  },
+  "linjiayuwo---": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 85
+  },
+  "QWERTY15888658910": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 105
+  },
+  "jiaxinxiaolai": {
+   "msgs": 31,
+   "mine": 16,
+   "days": 37
+  },
+  "wxid_6qbhysju26t122": {
+   "msgs": 29,
+   "mine": 15,
+   "days": 497
+  },
+  "cherrybaby": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 1216
+  },
+  "wxid_g3c2qr3hpdl911": {
+   "msgs": 50,
+   "mine": 23,
+   "days": 7
+  },
+  "wxid_d7zbn2try1gw12": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 168
+  },
+  "wxid_bkbneedyfjtu22": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 76
+  },
+  "wxid_b7yy1fjwnhs422": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 1005
+  },
+  "wxid_suzpv1vzh66922": {
+   "msgs": 9,
+   "mine": 5,
+   "days": 701
+  },
+  "wxid_11pe81ul1y6z22": {
+   "msgs": 60,
+   "mine": 37,
+   "days": 1000
+  },
+  "wxid_21spb0egttfw12": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 1099
+  },
+  "wxid_jtxml4afm7ib22": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 458
+  },
+  "wxid_c1jna2b0l17m22": {
+   "msgs": 53,
+   "mine": 36,
+   "days": 133
+  },
+  "wxid_89p3khxp008y12": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 196
+  },
+  "wxid_zyd40t3ik6hv12": {
+   "msgs": 3,
+   "mine": 3,
+   "days": 647
+  },
+  "wxid_jy70ubjyvd4x12": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 700
+  },
+  "wxid_6hgc95v3s0hi22": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 129
+  },
+  "wxid_imd2jzjhllbs22": {
+   "msgs": 23,
+   "mine": 10,
+   "days": 143
+  },
+  "wxid_vy0m7sskf3m822": {
+   "msgs": 58,
+   "mine": 17,
+   "days": 1192
+  },
+  "wxid_sl3hg9cyvdkd29": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 626
+  },
+  "wxid_d8x3p7h4ch6z22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "litaoaixiongyao": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 390
+  },
+  "wxid_2536885369511": {
+   "msgs": 25,
+   "mine": 9,
+   "days": 510
+  },
+  "wxid_e7i7ig5xhkvs32": {
+   "msgs": 9,
+   "mine": 4,
+   "days": 700
+  },
+  "wxid_k54h2rxcbid812": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_lanf9yq2lp8422": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 479
+  },
+  "wxid_qvxuv6q6gczg22": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 700
+  },
+  "wxid_zet2gd2cjvat22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 95
+  },
+  "wxid_epwqi1nxdcq922": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 168
+  },
+  "wxid_r5ix8rb0klt722": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 69
+  },
+  "wxid_f79r7l5ed9cl22": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 490
+  },
+  "wxid_qe8v7qj4b7zg11": {
+   "msgs": 11,
+   "mine": 5,
+   "days": 701
+  },
+  "wxid_vqerwwrrvfvz22": {
+   "msgs": 4,
+   "mine": 4,
+   "days": 510
+  },
+  "wxid_9elg61iqfdqc22": {
+   "msgs": 9,
+   "mine": 6,
+   "days": 700
+  },
+  "wxid_aqguonzs0bgw32": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 90
+  },
+  "wxid_9ilzyqz9xuek22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 496
+  },
+  "wxid_10f6r0ce0bpd22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 1064
+  },
+  "wxid_xujlanp3c5gq12": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 641
+  },
+  "wxid_ycrqzv22c53522": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 639
+  },
+  "wxid_ld9tj85wh6gw22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_h721r7w1yqwl12": {
+   "msgs": 10,
+   "mine": 6,
+   "days": 701
+  },
+  "wxid_ioy17ypjo2uq22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 13
+  },
+  "wxid_6g5er78lwzi412": {
+   "msgs": 60,
+   "mine": 17,
+   "days": 1196
+  },
+  "wxid_2egxsf7mooyd12": {
+   "msgs": 60,
+   "mine": 1,
+   "days": 0
+  },
+  "wxid_tt6rqr922zh112": {
+   "msgs": 23,
+   "mine": 8,
+   "days": 700
+  },
+  "wxid_h3nt76kkap2o12": {
+   "msgs": 35,
+   "mine": 18,
+   "days": 511
+  },
+  "wxid_vsq785eprhzw22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "junjun_2934": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_iwf94pm0dla622": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 575
+  },
+  "wxid_btk3gdmpuns112": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 2
+  },
+  "wxid_2ld5m7wu0kyu22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 644
+  },
+  "wxid_x38xonnppwkc22": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 775
+  },
+  "wxid_1yb7awis8zry22": {
+   "msgs": 60,
+   "mine": 20,
+   "days": 7
+  },
+  "wxid_oqu2ijeokgnr11": {
+   "msgs": 20,
+   "mine": 9,
+   "days": 1822
+  },
+  "wxid_ap8aytjzth1g21": {
+   "msgs": 13,
+   "mine": 5,
+   "days": 1513
+  },
+  "shukunlin": {
+   "msgs": 13,
+   "mine": 5,
+   "days": 1198
+  },
+  "wxid_cf58no6uj47v41": {
+   "msgs": 45,
+   "mine": 34,
+   "days": 108
+  },
+  "wxid_h1jm119rls9h22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 1513
+  },
+  "wxid_27lcgr0z0y9711": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 72
+  },
+  "wxid_rx8r49djckjk22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 133
+  },
+  "shizhongyoun": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 817
+  },
+  "wxid_1qllsde8knqm32": {
+   "msgs": 15,
+   "mine": 8,
+   "days": 261
+  },
+  "wxid_6ollu8lr1rat22": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 135
+  },
+  "wxid_fp05d413rds422": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 13
+  },
+  "wxid_yl6y046nna1w22": {
+   "msgs": 19,
+   "mine": 9,
+   "days": 712
+  },
+  "wxid_xvn6drn93qum21": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "weiguoxin014437": {
+   "msgs": 21,
+   "mine": 6,
+   "days": 679
+  },
+  "wxid_a5rx80unb5z312": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 1014
+  },
+  "wxid_9hv9vmo78q4d22": {
+   "msgs": 30,
+   "mine": 14,
+   "days": 647
+  },
+  "wxid_p95urkz1l86g12": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 633
+  },
+  "wxid_7n9i7nuef7nu22": {
+   "msgs": 2,
+   "mine": 1,
+   "days": 641
+  },
+  "wxid_xcfgfnerfn2f12": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 1557
+  },
+  "wxid_qp8ll04al37222": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 14
+  },
+  "jiar234": {
+   "msgs": 26,
+   "mine": 14,
+   "days": 88
+  },
+  "wxid_9dz62hsz68ou22": {
+   "msgs": 9,
+   "mine": 1,
+   "days": 1078
+  },
+  "lingyunjufeng": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 85
+  },
+  "wxid_7ln2ktkay8w522": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 225
+  },
+  "DavidWhong": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 1586
+  },
+  "wxid_vfacmxs8i0wi22": {
+   "msgs": 43,
+   "mine": 24,
+   "days": 1050
+  },
+  "hjd0207": {
+   "msgs": 18,
+   "mine": 8,
+   "days": 610
+  },
+  "wxid_zbo30twdbdu022": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 1013
+  },
+  "wxid_eneule92juz622": {
+   "msgs": 21,
+   "mine": 11,
+   "days": 196
+  },
+  "wxid_5r2nvd9ptd2812": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 1911
+  },
+  "wxid_47jc4ynw71z612": {
+   "msgs": 8,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_e1uyamcyvgkg22": {
+   "msgs": 19,
+   "mine": 8,
+   "days": 30
+  },
+  "wxid_aj56b4zo4eqp22": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 1422
+  },
+  "wxid_ga10uj319htu22": {
+   "msgs": 9,
+   "mine": 3,
+   "days": 617
+  },
+  "wxid_dbecj8ux57bg22": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 0
+  },
+  "wxid_sylq3kv20rh822": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 1392
+  },
+  "wxid_y0fsamxy44ci22": {
+   "msgs": 29,
+   "mine": 9,
+   "days": 15
+  },
+  "wxid_18ghe62xcayn22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_k2nhbr1uaat722": {
+   "msgs": 60,
+   "mine": 48,
+   "days": 639
+  },
+  "wxid_c9z6curizhl232": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 880
+  },
+  "wxid_crdhcyg7iyqz22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 133
+  },
+  "wxid_fax1igwo19q232": {
+   "msgs": 21,
+   "mine": 11,
+   "days": 700
+  },
+  "wxid_9hs2ymmoxm0622": {
+   "msgs": 40,
+   "mine": 17,
+   "days": 1567
+  },
+  "wxid_3xwtguoxal5a22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 833
+  },
+  "wxid_owl8i6akz10a12": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 12
+  },
+  "wxid_okt7k9kqe9cs22": {
+   "msgs": 13,
+   "mine": 7,
+   "days": 700
+  },
+  "wxid_r5vnl7tm42h922": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 95
+  },
+  "wxid_e3gxx2gyqacc12": {
+   "msgs": 55,
+   "mine": 28,
+   "days": 257
+  },
+  "wxid_26zh0ac9uimi12": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 700
+  },
+  "wxid_nssc788ld2di12": {
+   "msgs": 60,
+   "mine": 19,
+   "days": 480
+  },
+  "wxid_s05g3jmz4q6z22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_e1uudqwnyih221": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 993
+  },
+  "wxid_5nmn38bip06t12": {
+   "msgs": 9,
+   "mine": 4,
+   "days": 701
+  },
+  "wxid_e51v20zguae422": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 700
+  },
+  "wxid_4we50puef2eo22": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 694
+  },
+  "wxid_upusx5fpb43s19": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 390
+  },
+  "wxid_zojtver1gv4d12": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_ntcbh8ypohiu12": {
+   "msgs": 26,
+   "mine": 13,
+   "days": 287
+  },
+  "wxid_z94vf8frce2822": {
+   "msgs": 5,
+   "mine": 2,
+   "days": 700
+  },
+  "wxid_d0oamdjotq9n22": {
+   "msgs": 18,
+   "mine": 15,
+   "days": 94
+  },
+  "wxid_sgm2qvvl9pxo19": {
+   "msgs": 36,
+   "mine": 16,
+   "days": 471
+  },
+  "wxid_neodthk8w25x22": {
+   "msgs": 60,
+   "mine": 20,
+   "days": 390
+  },
+  "wxid_xwdbxyiitc1912": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 843
+  },
+  "wxid_8snru9g7vayu22": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 111
+  },
+  "wxid_civc8t14q4qj12": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 21
+  },
+  "wxid_8of4eu4fzd6212": {
+   "msgs": 12,
+   "mine": 7,
+   "days": 700
+  },
+  "wxid_n6oqq1h0ay0d22": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 116
+  },
+  "chenxiaoqiong588010": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 109
+  },
+  "wxid_ks7ituw5wdt719": {
+   "msgs": 12,
+   "mine": 7,
+   "days": 761
+  },
+  "wxid_b1zmq4xu4y1222": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 1197
+  },
+  "wxid_mnr7atrqzl9a12": {
+   "msgs": 9,
+   "mine": 4,
+   "days": 700
+  },
+  "wxid_lhwm8krs6eat22": {
+   "msgs": 60,
+   "mine": 19,
+   "days": 175
+  },
+  "wxid_olu41o3hy09k22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 841
+  },
+  "wxid_cnrcyogjj24r21": {
+   "msgs": 30,
+   "mine": 12,
+   "days": 579
+  },
+  "wxid_mlzk82h47cf322": {
+   "msgs": 9,
+   "mine": 5,
+   "days": 104
+  },
+  "wxid_eeie8iphaveu22": {
+   "msgs": 35,
+   "mine": 16,
+   "days": 156
+  },
+  "wxid_qzek39ueldvs22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 0
+  },
+  "wxid_re1lfeqw821622": {
+   "msgs": 5,
+   "mine": 5,
+   "days": 497
+  },
+  "wxid_8ndxt58z8wug32": {
+   "msgs": 37,
+   "mine": 20,
+   "days": 700
+  },
+  "wxid_kn9kyntv2mdh32": {
+   "msgs": 60,
+   "mine": 42,
+   "days": 39
+  },
+  "wxid_l2wm9q8k33kt12": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 1369
+  },
+  "wxid_ozsufxedr4pq12": {
+   "msgs": 44,
+   "mine": 19,
+   "days": 700
+  },
+  "wxid_hr4c55h7qc3812": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 1528
+  },
+  "wxid_ssw0n45nfsgp12": {
+   "msgs": 33,
+   "mine": 17,
+   "days": 832
+  },
+  "wxid_ijse52hmuwqf12": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 812
+  },
+  "wxid_asgy895fmytq21": {
+   "msgs": 56,
+   "mine": 23,
+   "days": 47
+  },
+  "wxid_c2wlgyuo3ywl22": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 109
+  },
+  "qiang627859": {
+   "msgs": 48,
+   "mine": 25,
+   "days": 1228
+  },
+  "wxid_7e3d36hstx7812": {
+   "msgs": 16,
+   "mine": 11,
+   "days": 196
+  },
+  "wxid_lcvs8lr0kqmv22": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 68
+  },
+  "wxid_lqvkzhoaj3vm22": {
+   "msgs": 13,
+   "mine": 5,
+   "days": 127
+  },
+  "wxid_ivv9ox5ab53y12": {
+   "msgs": 5,
+   "mine": 1,
+   "days": 91
+  },
+  "wxid_i2wpbst6qjpg22": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 196
+  },
+  "wxid_adoamt1ejqbm22": {
+   "msgs": 40,
+   "mine": 16,
+   "days": 1555
+  },
+  "wxid_07k7pkdregnl12": {
+   "msgs": 22,
+   "mine": 12,
+   "days": 83
+  },
+  "wxid_frmy7fv1fg3111": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 69
+  },
+  "wxid_sgueuxwmbdih22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_4mwnn10g43dy22": {
+   "msgs": 25,
+   "mine": 14,
+   "days": 466
+  },
+  "wxid_koqdptvx90kk22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 990
+  },
+  "wxid_li009d3xh3kk12": {
+   "msgs": 57,
+   "mine": 25,
+   "days": 641
+  },
+  "wxid_9j5y38vzb64h22": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 628
+  },
+  "wxid_m301ie44pevc12": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 1036
+  },
+  "wxid_m49iwthxgck022": {
+   "msgs": 14,
+   "mine": 7,
+   "days": 396
+  },
+  "wxid_frsnqyss5jp322": {
+   "msgs": 13,
+   "mine": 7,
+   "days": 403
+  },
+  "wxid_xz3g8i0f5npg11": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 513
+  },
+  "wxid_9grs11eee0rf22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 512
+  },
+  "wxid_v3u1h6j687w212": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 925
+  },
+  "wxid_qm3tbbf1vacc21": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 350
+  },
+  "wxid_phqerbyr7adr12": {
+   "msgs": 34,
+   "mine": 16,
+   "days": 497
+  },
+  "wxid_ux7oy3wiqegc22": {
+   "msgs": 23,
+   "mine": 11,
+   "days": 464
+  },
+  "lanjinbo23": {
+   "msgs": 9,
+   "mine": 4,
+   "days": 464
+  },
+  "wxid_t1qt5yzofv8k12": {
+   "msgs": 54,
+   "mine": 34,
+   "days": 591
+  },
+  "wxid_gtovc9orqlqm11": {
+   "msgs": 60,
+   "mine": 46,
+   "days": 35
+  },
+  "wxid_sc7k6kk9co0d42": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 25
+  },
+  "wxid_1gqymfedcllf22": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 404
+  },
+  "wxid_k1lak2fn7nb621": {
+   "msgs": 19,
+   "mine": 8,
+   "days": 642
+  },
+  "mai3515654": {
+   "msgs": 23,
+   "mine": 12,
+   "days": 1202
+  },
+  "wxid_1p35bzg4otq222": {
+   "msgs": 26,
+   "mine": 8,
+   "days": 137
+  },
+  "wxid_wbdgbn1vy1nl11": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 632
+  },
+  "wxid_wvuvhgj87v3y22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 1193
+  },
+  "wxid_x1rziuz1qkbp12": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 994
+  },
+  "wxid_xh6xva6i5i1g22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 128
+  },
+  "wxid_xs3jbkjeqi4x22": {
+   "msgs": 60,
+   "mine": 17,
+   "days": 1548
+  },
+  "wxid_ybtbn96mnl1c22": {
+   "msgs": 4,
+   "mine": 2,
+   "days": 665
+  },
+  "wxid_ykw9a4s6o8ws22": {
+   "msgs": 16,
+   "mine": 8,
+   "days": 1564
+  },
+  "yiguangcai": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 11
+  },
+  "zxcv12388": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 474
+  },
+  "wxid_kt7epp0ew81g22": {
+   "msgs": 13,
+   "mine": 9,
+   "days": 130
+  },
+  "wxid_uezxcujuayzc22": {
+   "msgs": 52,
+   "mine": 17,
+   "days": 298
+  },
+  "wxid_pltdcn60us4412": {
+   "msgs": 32,
+   "mine": 16,
+   "days": 206
+  },
+  "wxid_m2vz48mrryne22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 129
+  },
+  "wxid_1298perz2mtk12": {
+   "msgs": 34,
+   "mine": 19,
+   "days": 466
+  },
+  "wxid_8ta6ziqz4oan22": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 466
+  },
+  "wxid_euy702xhoqj711": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 1218
+  },
+  "wxid_2j646ocycj4422": {
+   "msgs": 19,
+   "mine": 14,
+   "days": 1452
+  },
+  "wxid_hkymtplhhem822": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 1735
+  },
+  "wxid_8203upcoqe5q22": {
+   "msgs": 35,
+   "mine": 16,
+   "days": 466
+  },
+  "xinqing835535": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 0
+  },
+  "wxid_8v0xry1v6qn412": {
+   "msgs": 53,
+   "mine": 29,
+   "days": 963
+  },
+  "wxid_p5kt6vcyml8422": {
+   "msgs": 17,
+   "mine": 8,
+   "days": 155
+  },
+  "jilin956979": {
+   "msgs": 60,
+   "mine": 19,
+   "days": 30
+  },
+  "wxid_q404rwx8juwi12": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 279
+  },
+  "wxid_ktfr5vpjmej022": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 9
+  },
+  "sz-baiguoyuan": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_g1935k5t4nwy22": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 48
+  },
+  "wxid_gjjljlx62lgc22": {
+   "msgs": 60,
+   "mine": 20,
+   "days": 135
+  },
+  "wxid_tjdx2wh5kjd122": {
+   "msgs": 60,
+   "mine": 38,
+   "days": 920
+  },
+  "wxid_rllyouf1ywx122": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 276
+  },
+  "wxid_5387dq60ojkw22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_3uivar0098521": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 464
+  },
+  "wxid_2dh8yzkdb45x12": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_4s554nnox0cz22": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 931
+  },
+  "wxid_egx1yjkamzlm22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 642
+  },
+  "wxid_rowuieyaualc22": {
+   "msgs": 25,
+   "mine": 12,
+   "days": 497
+  },
+  "wxid_karm1wcb371612": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_6fdzdrp2tbud22": {
+   "msgs": 26,
+   "mine": 24,
+   "days": 637
+  },
+  "wxid_dl6l3g9h18ih22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 1652
+  },
+  "wxid_lcgv7q4j4o5w12": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 926
+  },
+  "wxid_v7ttsesmum1c22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 461
+  },
+  "wxid_r9et73g0ingm22": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 701
+  },
+  "wxid_rtu72fepvo6w22": {
+   "msgs": 45,
+   "mine": 23,
+   "days": 700
+  },
+  "wxid_ifqsy30w6ehf22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 69
+  },
+  "wxid_jq1s5tpfyio712": {
+   "msgs": 3,
+   "mine": 1,
+   "days": 1365
+  },
+  "wxid_xe34h4jlir4q22": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 84
+  },
+  "shoujihh1452": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 1172
+  },
+  "wxid_b1h8uni862rf12": {
+   "msgs": 38,
+   "mine": 15,
+   "days": 256
+  },
+  "wxid_hd348nbo2t4q22": {
+   "msgs": 27,
+   "mine": 10,
+   "days": 60
+  },
+  "cchxm002": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_qpn41gb02b522": {
+   "msgs": 60,
+   "mine": 37,
+   "days": 889
+  },
+  "wxid_55567g59bedo22": {
+   "msgs": 7,
+   "mine": 6,
+   "days": 575
+  },
+  "qq5623980": {
+   "msgs": 15,
+   "mine": 12,
+   "days": 641
+  },
+  "dongdong836075292": {
+   "msgs": 56,
+   "mine": 23,
+   "days": 502
+  },
+  "wxid_dtw682c2choh21": {
+   "msgs": 48,
+   "mine": 16,
+   "days": 1196
+  },
+  "wo433710": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 0
+  },
+  "wxid_gy3iqifaqfw812": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 1127
+  },
+  "wxid_2qwgs8vwg2aa22": {
+   "msgs": 24,
+   "mine": 15,
+   "days": 24
+  },
+  "wxid_www1qfemyevs12": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 1202
+  },
+  "wxid_437arqhmbab621": {
+   "msgs": 20,
+   "mine": 7,
+   "days": 616
+  },
+  "wxid_ddgv94sfi2g322": {
+   "msgs": 30,
+   "mine": 16,
+   "days": 837
+  },
+  "wxid_n2b0wi7qco522": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 1379
+  },
+  "wxid_fsom3ovmxvs122": {
+   "msgs": 14,
+   "mine": 12,
+   "days": 1064
+  },
+  "wxid_nevktaulaskw22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 1129
+  },
+  "wxid_lj3db8h5d6yk12": {
+   "msgs": 50,
+   "mine": 27,
+   "days": 1537
+  },
+  "wxid_wxlc2nb06vzj12": {
+   "msgs": 37,
+   "mine": 14,
+   "days": 497
+  },
+  "wxid_ezd6x1clxbvf22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 458
+  },
+  "wxid_49s1zxhmal2212": {
+   "msgs": 10,
+   "mine": 6,
+   "days": 701
+  },
+  "wxid_n5vz93687zmy22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_je32d19to8hs22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 1550
+  },
+  "wxid_wu3p68qgnhox22": {
+   "msgs": 7,
+   "mine": 3,
+   "days": 1203
+  },
+  "wxid_3761307638112": {
+   "msgs": 60,
+   "mine": 21,
+   "days": 757
+  },
+  "wxid_tz4ho1uds26j22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 103
+  },
+  "wxid_mbcaf8cas7jh22": {
+   "msgs": 11,
+   "mine": 5,
+   "days": 700
+  },
+  "wxid_8s7g2oasorjn22": {
+   "msgs": 27,
+   "mine": 15,
+   "days": 700
+  },
+  "wxid_3737f6cpxg1921": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 428
+  },
+  "wxid_vixgj9ta7t0d29": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_ghmzrowunjv522": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 633
+  },
+  "wxid_5e2lrey1icj422": {
+   "msgs": 57,
+   "mine": 28,
+   "days": 1003
+  },
+  "wxid_tau53zbg9mzz22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 261
+  },
+  "wxid_726xrrecd13l22": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 700
+  },
+  "wxid_v1dde2y9026621": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 1546
+  },
+  "wxid_hg3cyu7uykcy22": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 61
+  },
+  "wxid_d7vces7zsgib22": {
+   "msgs": 60,
+   "mine": 38,
+   "days": 26
+  },
+  "wxid_5y50kj18yxyt22": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 95
+  },
+  "wxid_px0gmkodycv922": {
+   "msgs": 26,
+   "mine": 13,
+   "days": 1219
+  },
+  "wxid_kbd30kwbohlw22": {
+   "msgs": 60,
+   "mine": 17,
+   "days": 1531
+  },
+  "wxid_uhiis0xmtxm511": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 823
+  },
+  "wxid_8legewavgtx722": {
+   "msgs": 14,
+   "mine": 7,
+   "days": 87
+  },
+  "wxid_s7cc0lvnitj422": {
+   "msgs": 10,
+   "mine": 4,
+   "days": 701
+  },
+  "wxid_ulb1m7t2qp2o22": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 279
+  },
+  "wxid_njqucs6fsc4r22": {
+   "msgs": 46,
+   "mine": 27,
+   "days": 155
+  },
+  "wxid_goxd63pe66mv32": {
+   "msgs": 60,
+   "mine": 60,
+   "days": 55
+  },
+  "a29197049": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 0
+  },
+  "q535570121": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 52
+  },
+  "wxid_qdvcawkuu00q22": {
+   "msgs": 60,
+   "mine": 38,
+   "days": 0
+  },
+  "wxid_p3m037los5pa22": {
+   "msgs": 21,
+   "mine": 7,
+   "days": 113
+  },
+  "wxid_izpvbfwzdix112": {
+   "msgs": 26,
+   "mine": 11,
+   "days": 183
+  },
+  "wxid_y99skogojssh12": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 98
+  },
+  "wxid_fohg5amgbhlw12": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 497
+  },
+  "wxid_yhjri46d9jwb12": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 91
+  },
+  "wxid_p27d4o4cclzq12": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 27
+  },
+  "wxid_r2gwkkhe87oa12": {
+   "msgs": 19,
+   "mine": 13,
+   "days": 276
+  },
+  "wxid_o0kg47i6pq0j12": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 129
+  },
+  "wxid_j7fcctp25lgs22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 107
+  },
+  "wxid_s4kesyyxzypw12": {
+   "msgs": 38,
+   "mine": 21,
+   "days": 141
+  },
+  "wxid_j4i7962osuc212": {
+   "msgs": 60,
+   "mine": 38,
+   "days": 256
+  },
+  "wxid_1bi59q99pfgz12": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 7
+  },
+  "wxid_49kq8ue9279u12": {
+   "msgs": 28,
+   "mine": 17,
+   "days": 66
+  },
+  "dandan303768466": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 183
+  },
+  "wxid_hopdv4ylyocv12": {
+   "msgs": 29,
+   "mine": 11,
+   "days": 458
+  },
+  "wxid_32cc6mk3o4ax22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 146
+  },
+  "wxid_0ugbw69h603s22": {
+   "msgs": 27,
+   "mine": 27,
+   "days": 62
+  },
+  "wxid_i9u826nnyndr22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 648
+  },
+  "wxid_xwsw6gcg2bou22": {
+   "msgs": 34,
+   "mine": 13,
+   "days": 467
+  },
+  "wxid_t22blegycbvj22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 1553
+  },
+  "wxid_0639656397112": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 1429
+  },
+  "wxid_qwdfg7wgxk0g22": {
+   "msgs": 60,
+   "mine": 37,
+   "days": 81
+  },
+  "wxid_xfolz0qzx49k22": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 1113
+  },
+  "wxid_ds5duuajxmhl22": {
+   "msgs": 24,
+   "mine": 8,
+   "days": 323
+  },
+  "wxid_atq7pd98ikci22": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 1555
+  },
+  "wxid_abp5b9jg5ivs22": {
+   "msgs": 40,
+   "mine": 28,
+   "days": 209
+  },
+  "midnight_cat": {
+   "msgs": 49,
+   "mine": 18,
+   "days": 210
+  },
+  "wxid_1crrc4mgco6912": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 992
+  },
+  "wxid_spkk5w8vbgvj22": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 700
+  },
+  "wxid_yfq66vf1mah512": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 647
+  },
+  "wxid_4b51knn5l46622": {
+   "msgs": 25,
+   "mine": 10,
+   "days": 143
+  },
+  "suepeng": {
+   "msgs": 1,
+   "mine": 1,
+   "days": 792
+  },
+  "wxid_7mzfz9mr2i5n22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 288
+  },
+  "wxid_3se8xrmo6z1w12": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 145
+  },
+  "xinancao9940": {
+   "msgs": 47,
+   "mine": 27,
+   "days": 616
+  },
+  "cong13579": {
+   "msgs": 57,
+   "mine": 30,
+   "days": 404
+  },
+  "qq904255258": {
+   "msgs": 12,
+   "mine": 8,
+   "days": 820
+  },
+  "wxid_8v6uvlo2z44e12": {
+   "msgs": 12,
+   "mine": 5,
+   "days": 458
+  },
+  "wxid_4xyi0lcdzt6c22": {
+   "msgs": 52,
+   "mine": 19,
+   "days": 1169
+  },
+  "wxid_6t6dbsqnf8di12": {
+   "msgs": 7,
+   "mine": 5,
+   "days": 196
+  },
+  "wxid_pni77c7hqtb222": {
+   "msgs": 60,
+   "mine": 20,
+   "days": 128
+  },
+  "wxid_3y2w4ry6xkfq22": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 644
+  },
+  "wxid_uh74o5afnvp912": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 471
+  },
+  "wxid_xoik9wgo0ufg12": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 991
+  },
+  "wxid_dx92a3oh5c7512": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 777
+  },
+  "wxid_z44s0471896w22": {
+   "msgs": 42,
+   "mine": 23,
+   "days": 453
+  },
+  "wxid_lfpfhhp0phv222": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 1215
+  },
+  "wxid_7jtmpqcm306312": {
+   "msgs": 37,
+   "mine": 20,
+   "days": 32
+  },
+  "wxid_we12zhuz7sne22": {
+   "msgs": 26,
+   "mine": 12,
+   "days": 602
+  },
+  "wxid_4e9nq12564qj22": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 37
+  },
+  "wxid_4zgq0jsdq83v22": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 1202
+  },
+  "STBDSM": {
+   "msgs": 15,
+   "mine": 4,
+   "days": 707
+  },
+  "cinzychan": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 123
+  },
+  "wxid_8uc8mke2hep12": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 642
+  },
+  "wxid_k4s88427ox2o12": {
+   "msgs": 10,
+   "mine": 6,
+   "days": 700
+  },
+  "wxid_xhyo344cipjx12": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 1531
+  },
+  "wxid_ffw7bsiwh3do19": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 287
+  },
+  "miwumiaomiao": {
+   "msgs": 52,
+   "mine": 21,
+   "days": 1374
+  },
+  "wxid_hsb1p43p29ka22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 115
+  },
+  "wxid_7eu40lwvz1ea21": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 1642
+  },
+  "wxid_3mnzc8nf050t19": {
+   "msgs": 7,
+   "mine": 3,
+   "days": 286
+  },
+  "wxid_sdw75a4im7cc12": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 1191
+  },
+  "wxid_jgnal5f94xvi21": {
+   "msgs": 47,
+   "mine": 28,
+   "days": 641
+  },
+  "wxid_7eaw88mnmpcq1": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 952
+  },
+  "wxid_t8y8tc1b4q0g22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 459
+  },
+  "wxid_dpqa6es38yrr12": {
+   "msgs": 25,
+   "mine": 16,
+   "days": 150
+  },
+  "wxid_0744557444111": {
+   "msgs": 19,
+   "mine": 11,
+   "days": 679
+  },
+  "wxid_hbnmsh6eu8xr22": {
+   "msgs": 2,
+   "mine": 1,
+   "days": 1513
+  },
+  "wxid_n3tygp31pa4r22": {
+   "msgs": 16,
+   "mine": 7,
+   "days": 150
+  },
+  "wxid_gq8u9vr3jtm522": {
+   "msgs": 39,
+   "mine": 17,
+   "days": 209
+  },
+  "wxid_lffisqdk6jhv22": {
+   "msgs": 56,
+   "mine": 26,
+   "days": 26
+  },
+  "wxid_ow84ohuqaj9q12": {
+   "msgs": 2,
+   "mine": 1,
+   "days": 1557
+  },
+  "wxid_9bqeora56ia012": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 1035
+  },
+  "wxid_kv9r66ljjd6z22": {
+   "msgs": 9,
+   "mine": 4,
+   "days": 700
+  },
+  "wxid_r1ybjjqcjcvj22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 461
+  },
+  "wxid_g872ug165won22": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 700
+  },
+  "wxid_ux8ly87d2jgz22": {
+   "msgs": 15,
+   "mine": 8,
+   "days": 686
+  },
+  "wxid_8kmay0mqqe4k12": {
+   "msgs": 15,
+   "mine": 10,
+   "days": 641
+  },
+  "wxid_4d5l4g2rsxm522": {
+   "msgs": 42,
+   "mine": 21,
+   "days": 1279
+  },
+  "wxid_2482834828013": {
+   "msgs": 14,
+   "mine": 7,
+   "days": 982
+  },
+  "wxid_gavntcy7xhp612": {
+   "msgs": 26,
+   "mine": 15,
+   "days": 1176
+  },
+  "wxid_spndidmw24g612": {
+   "msgs": 60,
+   "mine": 11,
+   "days": 87
+  },
+  "wxid_rjzf04r4jzw112": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 31
+  },
+  "wxid_xdzipt8505fa22": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 1176
+  },
+  "wxid_j5jbbujnyeod12": {
+   "msgs": 16,
+   "mine": 11,
+   "days": 1064
+  },
+  "jihanshu": {
+   "msgs": 44,
+   "mine": 15,
+   "days": 108
+  },
+  "wxid_t7m5vjomfnxe22": {
+   "msgs": 11,
+   "mine": 7,
+   "days": 137
+  },
+  "a852242593": {
+   "msgs": 60,
+   "mine": 17,
+   "days": 831
+  },
+  "wxid_qb5ov5oqcab632": {
+   "msgs": 19,
+   "mine": 8,
+   "days": 1421
+  },
+  "wxid_w7mubm9izyd412": {
+   "msgs": 24,
+   "mine": 15,
+   "days": 135
+  },
+  "yingerlin": {
+   "msgs": 20,
+   "mine": 9,
+   "days": 876
+  },
+  "wxid_fmxivmpe2sli12": {
+   "msgs": 7,
+   "mine": 6,
+   "days": 135
+  },
+  "wxid_mg4gyeieh33l22": {
+   "msgs": 5,
+   "mine": 2,
+   "days": 701
+  },
+  "wxid_av0s42jc5qv211": {
+   "msgs": 13,
+   "mine": 7,
+   "days": 135
+  },
+  "wxid_dqju0egd7ha312": {
+   "msgs": 41,
+   "mine": 21,
+   "days": 1023
+  },
+  "wxid_2tvsscy2z2l622": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_wi_1d142z0zdj03": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_fbbtuebe3icv22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 1555
+  },
+  "cxc604405204": {
+   "msgs": 18,
+   "mine": 9,
+   "days": 434
+  },
+  "wxid_7aums6v4hq5622": {
+   "msgs": 45,
+   "mine": 21,
+   "days": 508
+  },
+  "wxid_3495t0rsg1d822": {
+   "msgs": 10,
+   "mine": 5,
+   "days": 966
+  },
+  "wxid_i8f3ojogkr6922": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 994
+  },
+  "mmo9cq803NuRmuJQH1Y8uhyWw11fok@weclaw": {
+   "msgs": 60,
+   "mine": 52,
+   "days": 10
+  },
+  "wxid_nzv53a58bw2v12": {
+   "msgs": 7,
+   "mine": 5,
+   "days": 15
+  },
+  "wxid_eijedixc4qea22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_xt6tbzbdqgx422": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 0
+  },
+  "wxid_v5c2xgllbm2v32": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 0
+  },
+  "wxid_kbcc1siwe7sb22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 0
+  },
+  "wxid_i5qc73ydceny22": {
+   "msgs": 12,
+   "mine": 4,
+   "days": 8
+  },
+  "wxid_eubtzws4duwv22": {
+   "msgs": 41,
+   "mine": 19,
+   "days": 0
+  },
+  "wxid_lg6ti4emrm5g22": {
+   "msgs": 45,
+   "mine": 15,
+   "days": 56
+  },
+  "wxid_pxf4ltp7mt5322": {
+   "msgs": 4,
+   "mine": 2,
+   "days": 16
+  },
+  "wxid_r5j72dqvncdr12": {
+   "msgs": 18,
+   "mine": 14,
+   "days": 3
+  },
+  "wxid_osy6tybskz7v22": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 1
+  },
+  "wxid_6wzasvktx89r22": {
+   "msgs": 2,
+   "mine": 2,
+   "days": 19
+  },
+  "wxid_4znlen173xxa22": {
+   "msgs": 7,
+   "mine": 3,
+   "days": 50
+  },
+  "Christy0329": {
+   "msgs": 42,
+   "mine": 25,
+   "days": 33
+  },
+  "wxid_l9pvsigch20022": {
+   "msgs": 60,
+   "mine": 43,
+   "days": 2
+  },
+  "wxid_ssmq90zah4th12": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "ddf102449": {
+   "msgs": 15,
+   "mine": 7,
+   "days": 68
+  },
+  "wxid_oizfy2666omo22": {
+   "msgs": 9,
+   "mine": 5,
+   "days": 64
+  },
+  "wxid_evcyih7c58n522": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 84
+  },
+  "wxid_bpozrnkxbg5q22": {
+   "msgs": 33,
+   "mine": 12,
+   "days": 46
+  },
+  "wxid_fhtzef5jvwgz22": {
+   "msgs": 60,
+   "mine": 24,
+   "days": 40
+  },
+  "wxid_moz4lj6r903122": {
+   "msgs": 17,
+   "mine": 11,
+   "days": 8
+  },
+  "wxid_fbdkfah1pc2i12": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 3
+  },
+  "wxid_t37259p1azuz22": {
+   "msgs": 33,
+   "mine": 14,
+   "days": 15
+  },
+  "wxid_v4tq0yvlr8d122": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 0
+  },
+  "wxid_7kdhzsqg1pyn22": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 0
+  },
+  "wxid_373j1a26f11922": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 0
+  },
+  "wxid_cuii1f581c5n22": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 1
+  },
+  "wxid_ae5wtetnbgud12": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 2
+  },
+  "wxid_kcazrpj76g4422": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 0
+  },
+  "wxid_9juhn0fqq2qj22": {
+   "msgs": 60,
+   "mine": 35,
+   "days": 25
+  },
+  "wxid_bll3w9t61qwy22": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 11
+  },
+  "wxid_jt6iit1skg9a22": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 4
+  },
+  "wxid_68qde2z8ysio22": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 16
+  },
+  "wxid_qdihrk02e4pn22": {
+   "msgs": 34,
+   "mine": 20,
+   "days": 2
+  },
+  "wxid_v52cg0wf8dju22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 0
+  },
+  "xiejianwei27": {
+   "msgs": 35,
+   "mine": 18,
+   "days": 81
+  },
+  "wxid_mqcoopg88c9u12": {
+   "msgs": 24,
+   "mine": 8,
+   "days": 4
+  },
+  "wxid_hjrekq1ygyk922": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 1
+  },
+  "wxid_t6147hsfx25n22": {
+   "msgs": 51,
+   "mine": 26,
+   "days": 13
+  },
+  "wxid_8lhicvyi4ja022": {
+   "msgs": 6,
+   "mine": 4,
+   "days": 79
+  },
+  "wxid_08bl6sdkznio22": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 0
+  },
+  "wxid_1zg09zdi83do12": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 33
+  },
+  "wxid_0njh0o4io1qg22": {
+   "msgs": 5,
+   "mine": 2,
+   "days": 76
+  },
+  "wxid_6sj5gqx3w5sy12": {
+   "msgs": 31,
+   "mine": 15,
+   "days": 76
+  },
+  "wxid_2ky19pfq2drl11": {
+   "msgs": 13,
+   "mine": 3,
+   "days": 75
+  },
+  "wxid_ymbkw4bhghie12": {
+   "msgs": 11,
+   "mine": 5,
+   "days": 75
+  },
+  "wxid_9h4plb0phx6m22": {
+   "msgs": 21,
+   "mine": 7,
+   "days": 36
+  },
+  "wxid_6q91lfn39bd412": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 74
+  },
+  "wxid_ak6olh3j7uc222": {
+   "msgs": 20,
+   "mine": 10,
+   "days": 15
+  },
+  "wxid_7pnpyeoymf5j12": {
+   "msgs": 49,
+   "mine": 17,
+   "days": 2
+  },
+  "wxid_j1uij62298uq22": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 73
+  },
+  "wxid_oyv1u6jp1crv22": {
+   "msgs": 14,
+   "mine": 11,
+   "days": 71
+  },
+  "wxid_m818fbb7hkgz22": {
+   "msgs": 4,
+   "mine": 1,
+   "days": 71
+  },
+  "wxid_mbkcig1nju9741": {
+   "msgs": 7,
+   "mine": 3,
+   "days": 71
+  },
+  "wxid_0nnuu4txmqtg12": {
+   "msgs": 11,
+   "mine": 3,
+   "days": 71
+  },
+  "wxid_ij4o3cnelzms12": {
+   "msgs": 14,
+   "mine": 7,
+   "days": 71
+  },
+  "wxid_l54exc0qyebj22": {
+   "msgs": 5,
+   "mine": 2,
+   "days": 71
+  },
+  "L382704956": {
+   "msgs": 12,
+   "mine": 3,
+   "days": 69
+  },
+  "wxid_008xzxwtsuqm22": {
+   "msgs": 59,
+   "mine": 24,
+   "days": 57
+  },
+  "wxid_cjytpf24wlod12": {
+   "msgs": 24,
+   "mine": 6,
+   "days": 70
+  },
+  "wxid_clavdgv8fwg911": {
+   "msgs": 13,
+   "mine": 6,
+   "days": 71
+  },
+  "wxid_cxpz4irtds1p22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_6igfnt9rnsj412": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_sbgfy7ejwn4412": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_86ellgaa7izj22": {
+   "msgs": 25,
+   "mine": 14,
+   "days": 67
+  },
+  "wxid_2lzc3u7t2nz312": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_pv4qkren195d11": {
+   "msgs": 27,
+   "mine": 7,
+   "days": 68
+  },
+  "wxid_6czcl2nrv5rv11": {
+   "msgs": 10,
+   "mine": 6,
+   "days": 69
+  },
+  "wxid_5t4cn2pj8be122": {
+   "msgs": 10,
+   "mine": 6,
+   "days": 68
+  },
+  "wxid_iyky5opikvfd22": {
+   "msgs": 6,
+   "mine": 3,
+   "days": 69
+  },
+  "wxid_ftwk7byjeiq222": {
+   "msgs": 43,
+   "mine": 16,
+   "days": 25
+  },
+  "wxid_m2mb5s22gzm122": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 9
+  },
+  "wxid_nzalkvya91sb19": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 0
+  },
+  "wxid_op0fvb1r3khi22": {
+   "msgs": 5,
+   "mine": 3,
+   "days": 50
+  },
+  "wxid_y4d3ozyfowqf22": {
+   "msgs": 11,
+   "mine": 7,
+   "days": 65
+  },
+  "wxid_9i8mpy3w0alj22": {
+   "msgs": 32,
+   "mine": 9,
+   "days": 63
+  },
+  "wxid_t2jp53cltfjk22": {
+   "msgs": 16,
+   "mine": 8,
+   "days": 51
+  },
+  "desperatecat": {
+   "msgs": 31,
+   "mine": 12,
+   "days": 62
+  },
+  "wxid_qf4nhd62ipmi22": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 19
+  },
+  "wxid_b87p4fx7z1ye22": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_pi7w047e596p22": {
+   "msgs": 56,
+   "mine": 28,
+   "days": 59
+  },
+  "wxid_qq8xswrqpaib22": {
+   "msgs": 44,
+   "mine": 18,
+   "days": 57
+  },
+  "wxid_w869nnac1sta22": {
+   "msgs": 6,
+   "mine": 2,
+   "days": 58
+  },
+  "wxid_rsl1m7p0xypp12": {
+   "msgs": 22,
+   "mine": 10,
+   "days": 58
+  },
+  "pi11ow": {
+   "msgs": 0,
+   "mine": 0,
+   "days": null
+  },
+  "wxid_n59knvzarlod12": {
+   "msgs": 23,
+   "mine": 11,
+   "days": 58
+  },
+  "ak448417724": {
+   "msgs": 14,
+   "mine": 9,
+   "days": 56
+  },
+  "wxid_4jdwk2ez4sod22": {
+   "msgs": 9,
+   "mine": 2,
+   "days": 55
+  },
+  "wxid_xpegp1947y8b22": {
+   "msgs": 60,
+   "mine": 25,
+   "days": 0
+  },
+  "wxid_wnx2hy6j1yg522": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 55
+  },
+  "wxid_46vwzsei3wek21": {
+   "msgs": 42,
+   "mine": 16,
+   "days": 2
+  },
+  "wxid_8op9xrv76mug21": {
+   "msgs": 29,
+   "mine": 15,
+   "days": 48
+  },
+  "cengweihao003": {
+   "msgs": 10,
+   "mine": 5,
+   "days": 36
+  },
+  "wxid_1ermsjm0pcgz12": {
+   "msgs": 35,
+   "mine": 16,
+   "days": 33
+  },
+  "wxid_4nd3xjd1x63l22": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 49
+  },
+  "wxid_s6jc602f740n22": {
+   "msgs": 6,
+   "mine": 5,
+   "days": 48
+  },
+  "wxid_ylyv1oua5ny022": {
+   "msgs": 14,
+   "mine": 7,
+   "days": 18
+  },
+  "wxid_sva5gntzs9mp12": {
+   "msgs": 32,
+   "mine": 19,
+   "days": 9
+  },
+  "wxid_7qv11n4vuyhl22": {
+   "msgs": 22,
+   "mine": 12,
+   "days": 40
+  },
+  "wxid_78hjc4otpj8122": {
+   "msgs": 28,
+   "mine": 11,
+   "days": 9
+  },
+  "CDMA-TA": {
+   "msgs": 7,
+   "mine": 4,
+   "days": 48
+  },
+  "q8882505": {
+   "msgs": 19,
+   "mine": 12,
+   "days": 47
+  },
+  "wxid_x25w5pz4l90a12": {
+   "msgs": 60,
+   "mine": 33,
+   "days": 5
+  },
+  "wxid_e45z02q8e7n822": {
+   "msgs": 60,
+   "mine": 23,
+   "days": 0
+  },
+  "wxid_e4czhnmeqez622": {
+   "msgs": 60,
+   "mine": 42,
+   "days": 34
+  },
+  "wxid_wh3uzctkrcn112": {
+   "msgs": 7,
+   "mine": 5,
+   "days": 0
+  },
+  "wxid_k6z1qugg290012": {
+   "msgs": 60,
+   "mine": 26,
+   "days": 4
+  },
+  "wxid_m5k7n12v9rf622": {
+   "msgs": 60,
+   "mine": 20,
+   "days": 0
+  },
+  "wxid_o68944oovzgs22": {
+   "msgs": 26,
+   "mine": 12,
+   "days": 19
+  },
+  "wxid_m9fylbx8e8ut22": {
+   "msgs": 60,
+   "mine": 22,
+   "days": 0
+  },
+  "wxid_2moq71q79k5q22": {
+   "msgs": 15,
+   "mine": 9,
+   "days": 0
+  },
+  "wxid_9ue3wd1lfhdr12": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 0
+  },
+  "wxid_9k38faj2848o22": {
+   "msgs": 23,
+   "mine": 10,
+   "days": 13
+  },
+  "wxid_qfy3zjysojzq22": {
+   "msgs": 15,
+   "mine": 9,
+   "days": 0
+  },
+  "wxid_17psckazb8y722": {
+   "msgs": 7,
+   "mine": 5,
+   "days": 7
+  },
+  "wxid_9rv5biqey5c222": {
+   "msgs": 10,
+   "mine": 7,
+   "days": 0
+  },
+  "wxid_tv0tx6mtwr0a22": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 35
+  },
+  "wxid_846huecsoqtu22": {
+   "msgs": 17,
+   "mine": 10,
+   "days": 23
+  },
+  "wxid_emzvb48ghr8122": {
+   "msgs": 60,
+   "mine": 31,
+   "days": 0
+  },
+  "wxid_13qhzqz3vtp322": {
+   "msgs": 41,
+   "mine": 21,
+   "days": 0
+  },
+  "wxid_vimsuwqd8r4422": {
+   "msgs": 26,
+   "mine": 16,
+   "days": 0
+  },
+  "wxid_1yah2ld4sr8422": {
+   "msgs": 10,
+   "mine": 7,
+   "days": 30
+  },
+  "wxid_0o31vrbltwxu22": {
+   "msgs": 3,
+   "mine": 2,
+   "days": 14
+  },
+  "wxid_wvd194lm61q622": {
+   "msgs": 60,
+   "mine": 27,
+   "days": 27
+  },
+  "wxid_51igc0bg1w9u41": {
+   "msgs": 6,
+   "mine": 5,
+   "days": 26
+  },
+  "wxid_thvry2g4dykc22": {
+   "msgs": 8,
+   "mine": 5,
+   "days": 20
+  },
+  "wxid_d1c2tws9h0t719": {
+   "msgs": 39,
+   "mine": 17,
+   "days": 0
+  },
+  "wxid_in40twlao6q912": {
+   "msgs": 34,
+   "mine": 17,
+   "days": 1
+  },
+  "wxid_lpzo1knry6ad22": {
+   "msgs": 26,
+   "mine": 15,
+   "days": 15
+  },
+  "wxid_bvyzpoi5e63b22": {
+   "msgs": 28,
+   "mine": 15,
+   "days": 0
+  },
+  "wxid_rw3sk272pfvc29": {
+   "msgs": 26,
+   "mine": 14,
+   "days": 0
+  },
+  "wxid_2qr3j6a7mz1i22": {
+   "msgs": 19,
+   "mine": 11,
+   "days": 0
+  },
+  "wxid_t1msjvniar6m22": {
+   "msgs": 49,
+   "mine": 28,
+   "days": 3
+  },
+  "wxid_zpb7s7uliq7l12": {
+   "msgs": 4,
+   "mine": 1,
+   "days": 18
+  },
+  "wxid_kbmkr6gnl7gz22": {
+   "msgs": 32,
+   "mine": 16,
+   "days": 16
+  },
+  "wxid_32trcad3qocb22": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 4
+  },
+  "wxid_5ib39qawol0j22": {
+   "msgs": 26,
+   "mine": 16,
+   "days": 10
+  },
+  "wxid_mmdie8kkovmb12": {
+   "msgs": 60,
+   "mine": 44,
+   "days": 0
+  },
+  "wxid_7lv6mpedsdwi22": {
+   "msgs": 60,
+   "mine": 18,
+   "days": 1
+  },
+  "wxid_gbugjbn0xdzg12": {
+   "msgs": 56,
+   "mine": 19,
+   "days": 9
+  },
+  "wxid_ce9vlopn829h22": {
+   "msgs": 60,
+   "mine": 30,
+   "days": 0
+  },
+  "wxid_inlnb599nt6z22": {
+   "msgs": 60,
+   "mine": 40,
+   "days": 0
+  },
+  "wxid_r7m13ol626jh12": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 0
+  },
+  "wxid_tdglgn29ezox22": {
+   "msgs": 60,
+   "mine": 32,
+   "days": 4
+  },
+  "wxid_kqf3kl2vitwv22": {
+   "msgs": 60,
+   "mine": 29,
+   "days": 3
+  },
+  "wxid_pjjoxpsngavc22": {
+   "msgs": 55,
+   "mine": 31,
+   "days": 4
+  },
+  "wxid_08h7l4d5r5bj22": {
+   "msgs": 10,
+   "mine": 7,
+   "days": 8
+  },
+  "wxid_o6fqsrppbx0622": {
+   "msgs": 18,
+   "mine": 8,
+   "days": 7
+  },
+  "wxid_mrhryxi8ey2s12": {
+   "msgs": 60,
+   "mine": 28,
+   "days": 7
+  },
+  "wxid_ntjl1kj8p44712": {
+   "msgs": 15,
+   "mine": 10,
+   "days": 7
+  },
+  "wxid_7wcf0kaq7c6922": {
+   "msgs": 10,
+   "mine": 7,
+   "days": 7
+  },
+  "wxid_auemb1w6cgml12": {
+   "msgs": 60,
+   "mine": 34,
+   "days": 0
+  },
+  "wxid_x9ua32bl5v2i22": {
+   "msgs": 22,
+   "mine": 12,
+   "days": 4
+  },
+  "wxid_kmst5qbgimsu22": {
+   "msgs": 47,
+   "mine": 24,
+   "days": 0
+  },
+  "wxid_fzb4affmsdpn22": {
+   "msgs": 15,
+   "mine": 8,
+   "days": 0
+  },
+  "wxid_qv2hxf8bdu5622": {
+   "msgs": 60,
+   "mine": 36,
+   "days": 0
+  },
+  "wxid_ivh9qv05nppt12": {
+   "msgs": 4,
+   "mine": 3,
+   "days": 0
+  },
+  "wxid_1pbcu2v0i2ag22": {
+   "msgs": 14,
+   "mine": 6,
+   "days": 0
+  },
+  "wxid_hwp3ewl7lout22": {
+   "msgs": 9,
+   "mine": 5,
+   "days": 0
+  },
+  "wxid_67owzr8bn3qg29": {
+   "msgs": 13,
+   "mine": 9,
+   "days": 0
+  }
+ },
+ "buckets": {
+  "无记录": 34,
+  "一年以上": 328,
+  "半年内": 175,
+  "一年内": 41,
+  "30天内": 131
+ }
+}

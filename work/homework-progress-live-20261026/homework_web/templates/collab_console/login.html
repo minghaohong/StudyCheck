@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 - StudyCheck 测试后台</title>
+  <style>
+    body{margin:0;background:#f5f7fa;font-family:"Microsoft YaHei",sans-serif;color:#1f2733}
+    .box{width:min(420px,calc(100% - 32px));margin:10vh auto;background:#fff;border:1px solid #dfe3ea;border-radius:10px;padding:28px}
+    h1{font-size:21px;margin:0 0 8px}.hint{color:#6b7280;font-size:13px;margin-bottom:20px}
+    label{display:block;margin:12px 0 5px;font-size:13px}input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #cfd5df;border-radius:6px}
+    button{width:100%;margin-top:18px;padding:10px;border:0;border-radius:6px;background:#1668dc;color:white;cursor:pointer}
+    .error{background:#fdecec;color:#b91c1c;padding:9px;border-radius:6px;font-size:13px}
+  </style>
+</head>
+<body><main class="box">
+  <h1>StudyCheck 测试后台</h1>
+  <div class="hint">仅限 E 负责人、管理员及授权测试人员。普通成员请使用协作上传入口。</div>
+  {% if form.non_field_errors %}<div class="error">账号或密码错误</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    <label for="{{ form.username.id_for_label }}">用户名</label>{{ form.username }}
+    <label for="{{ form.password.id_for_label }}">密码</label>{{ form.password }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button type="submit">登录</button>
+  </form>
+</main></body>
+</html>

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}我的作业 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">{{ user.profile.school_name|default:"学生工作台" }}</p>
+      <h1>我的作业</h1>
+    </div>
+    <div class="identity-block">
+      <span>{{ user.profile.student_name|default:user.username }}</span>
+      <span class="status-label status-label--student">学生</span>
+    </div>
+  </header>
+
+  <section class="data-section" aria-labelledby="submission-list-title">
+    <div class="section-heading">
+      <div><h2 id="submission-list-title">提交记录</h2><p class="section-helper">AI 初评不等于教师正式结论；点击详情查看教师确认或退回原因。</p></div>
+      <span class="count-label">{{ review_page.total_count|default:0 }} 项</span>
+    </div>
+
+    {% if profile_incomplete %}
+      <div class="empty-state-panel empty-state-panel--warning">
+        <div>
+          <strong>学生资料不完整</strong>
+          <p>当前账号缺少学校或姓名，暂时无法匹配提交记录。</p>
+        </div>
+      </div>
+    {% elif data_error %}
+      <div class="empty-state-panel empty-state-panel--error">
+        <div>
+          <strong>评审数据暂时不可用</strong>
+          <p>请稍后刷新页面；账号和已有评审结果不会受到影响。</p>
+        </div>
+      </div>
+    {% elif review_page.records %}
+      <div class="result-table-wrap">
+        <table class="result-table">
+          <thead>
+            <tr>
+              <th scope="col">作业</th>
+              <th scope="col">学习日</th>
+              <th scope="col">提交时间</th>
+              <th scope="col">得分</th>
+              <th scope="col">AI 初评状态</th>
+              <th scope="col">Codex 初评</th>
+              <th scope="col" aria-label="操作"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in review_page.records %}
+              <tr>
+                <td class="result-table__primary">{{ record.assignment_name|default:"未命名作业" }}</td>
+                <td>{{ record.learning_day_label }}</td>
+                <td class="result-table__nowrap">{{ record.checked_at_display }}</td>
+                <td class="result-table__nowrap">{{ record.score|floatformat:"-2" }} / {{ record.max_score|floatformat:"-2" }}</td>
+                <td>
+                  <span class="review-status{% if record.status == 'passed' %} review-status--passed{% elif record.status == 'warning' %} review-status--warning{% elif record.status == 'failed' %} review-status--failed{% else %} review-status--error{% endif %}">{{ record.status_label }}</span>
+                </td>
+                <td class="result-table__summary">{{ record.summary|default:"暂无评审摘要"|truncatechars:72 }}</td>
+                <td class="result-table__action"><a href="{% url 'submission-detail' record.id %}">查看详情</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if review_page.total_pages > 1 %}
+        <nav class="pagination-nav" aria-label="提交记录分页">
+          {% if review_page.has_previous %}<a href="?page={{ review_page.previous_page_number }}">上一页</a>{% else %}<span>上一页</span>{% endif %}
+          <strong>第 {{ review_page.page_number }} / {{ review_page.total_pages }} 页</strong>
+          {% if review_page.has_next %}<a href="?page={{ review_page.next_page_number }}">下一页</a>{% else %}<span>下一页</span>{% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-state-panel">
+        <div>
+          <strong>暂无提交记录</strong>
+          <p>完成作业提交并通过自动检查后，结果会显示在这里。</p>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

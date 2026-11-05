@@ -1,0 +1,37 @@
+{
+  "sources": {
+    "order": ["b_contract", "yt_dlp", "third_party_api"],
+    "yt_dlp": {
+      "enabled": true
+    },
+    "third_party_api": {
+      "enabled": false,
+      "endpoint": "",
+      "timeout_seconds": 15,
+      "url_param": "url",
+      "field_path": ["data", "video_url"]
+    }
+  },
+  "parse_api": {
+    "enabled": false,
+    "endpoint": "",
+    "api_key": "",
+    "api_key_header": "X-API-Key",
+    "api_key_param": "",
+    "url_param": "url",
+    "field_path": [],
+    "timeout_seconds": 8,
+    "cache_ttl_seconds": 1800,
+    "health_probe_every": 30,
+    "health_probe_url": "",
+    "cache_path": ""
+  },
+  "parse_chain": {
+    "order": ["parse_api", "b_fast", "a_plugin"]
+  },
+  "tasks": {
+    "concurrency": 2,
+    "default_timeout_seconds": 120,
+    "max_attempts": 2
+  }
+}

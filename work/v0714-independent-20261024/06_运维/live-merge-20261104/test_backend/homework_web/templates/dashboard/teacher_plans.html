@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}排期方案 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1120px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">STUDY PLANS</p>
+      <h1>排期方案</h1>
+      <p>草稿只有老师能看到；发布后学生端才显示自己的计划项。发布不会改动课表，也不改写已完成的学习记录。</p>
+    </div>
+    <div><a class="btn" href="{% url 'teacher-plan-preview' %}">新建排期</a></div>
+  </header>
+
+  {% if batches %}
+    <div style="display:grid;gap:14px;">
+      {% for batch in batches %}
+        <article class="card" style="padding:18px;">
+          <div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+            <div>
+              <h2 style="font-size:17px;margin:0 0 6px;">
+                <a href="?batch={{ batch.batch_id }}">{{ batch.title }}</a>
+              </h2>
+              <p style="margin:0;color:#64748b;font-size:13px;">
+                第 {{ batch.week }} 周 · {{ batch.student_count }} 人 · {{ batch.item_count }} 段 ·
+                {% if batch.unscheduled_count %}未排 {{ batch.unscheduled_count }} 个 · {% endif %}
+                创建于 {{ batch.created_at|slice:":16" }}
+              </p>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <strong>{% if batch.status == 'published' %}已发布{% elif batch.status == 'closed' %}已结束{% else %}草稿{% endif %}</strong>
+              <form method="post" action="{% url 'teacher-plan-status' batch.batch_id %}">
+                {% csrf_token %}
+                {% if batch.status == 'draft' %}
+                  <button class="btn btn-primary" name="status" value="published" type="submit">发布给{{ batch.student_count }}名学生</button>
+                {% elif batch.status == 'published' %}
+                  <button class="btn" name="status" value="closed" type="submit">结束方案</button>
+                {% else %}
+                  <button class="btn" name="status" value="published" type="submit">重新发布</button>
+                {% endif %}
+              </form>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state-panel">
+      <strong>还没有方案</strong>
+      <p>先到「排期预览」生成一份，再点「保存为方案」。</p>
+    </div>
+  {% endif %}
+
+  {% if detail %}
+    <section class="card" style="padding:20px;">
+      <h2 style="font-size:17px;margin:0 0 4px;">{{ detail.title }}</h2>
+      <p style="margin:0 0 12px;color:#64748b;font-size:13px;">
+        {{ detail.student_count }} 人 · {{ detail.item_count }} 段 ·
+        {% if detail.status == 'published' %}发布于 {{ detail.published_at|slice:":16" }}{% else %}尚未发布{% endif %}
+      </p>
+      <table style="border-collapse:collapse;width:100%;font-size:13px;">
+        <thead><tr style="text-align:left;color:#64748b;">
+          <th style="padding:6px 8px;">学校</th><th style="padding:6px 8px;">学生</th>
+          <th style="padding:6px 8px;">段数</th><th style="padding:6px 8px;">总分钟</th>
+          <th style="padding:6px 8px;">日期范围</th>
+        </tr></thead>
+        <tbody>
+          {% for student in detail.students %}
+            <tr style="border-top:1px solid #eef2f7;">
+              <td style="padding:6px 8px;">{{ student.school_name|default:"未填学校" }}</td>
+              <td style="padding:6px 8px;">{{ student.student_name }}</td>
+              <td style="padding:6px 8px;">{{ student.items }}</td>
+              <td style="padding:6px 8px;">{{ student.minutes }}</td>
+              <td style="padding:6px 8px;">{{ student.first_date }} → {{ student.last_date }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if detail.groups %}
+        <h3 style="font-size:15px;margin:20px 0 8px;">逐条微调</h3>
+        <p style="margin:0 0 12px;color:#64748b;font-size:13px;">
+          只能改时间；改完会同时检查「同一天不重叠」和「不撞学生课表」，冲突会直接拒绝。
+        </p>
+        {% for group in detail.groups %}
+          <div style="margin-bottom:14px;padding:12px;border:1px solid #eef2f7;border-radius:10px;">
+            <strong style="font-size:14px;">{{ group.school_name|default:"未填学校" }} · {{ group.student_name }}</strong>
+            {% for item in group.items %}
+              <form method="post" action="{% url 'teacher-plan-item-update' detail.batch_id item.item_id %}"
+                    style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;">
+                {% csrf_token %}
+                <span style="min-width:120px;">{{ item.title }}</span>
+                <input name="plan_date" type="date" value="{{ item.date }}" style="padding:4px;">
+                <input name="start" type="time" value="{{ item.start }}" style="padding:4px;">
+                <input name="end" type="time" value="{{ item.end }}" style="padding:4px;">
+                <span style="color:#64748b;">
+                  {% if item.status == 'done' %}已完成{% elif item.status == 'missed' %}未完成{% elif item.status == 'skipped' %}已跳过{% else %}待完成{% endif %}
+                </span>
+                <button class="btn" type="submit">保存时间</button>
+              </form>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

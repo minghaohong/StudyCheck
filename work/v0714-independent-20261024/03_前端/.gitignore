@@ -1,0 +1,71 @@
+# Runtime user data: keep only the clean skeleton and seed configs
+/user_data/*
+!/user_data/config/
+/user_data/config/*
+!/user_data/config/settings.json
+!/user_data/config/client_settings.json
+!/user_data/data/
+/user_data/data/*
+!/user_data/data/.gitkeep
+!/user_data/data/learning_task_configs/
+/user_data/data/learning_task_configs/*
+!/user_data/data/learning_task_configs/.gitkeep
+!/user_data/downloads/
+/user_data/downloads/*
+!/user_data/downloads/.gitkeep
+!/user_data/logs/
+/user_data/logs/*
+!/user_data/logs/.gitkeep
+!/user_data/reports/
+/user_data/reports/*
+!/user_data/reports/.gitkeep
+
+# Build outputs
+/build/
+/dist/
+/*.spec
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+/storage/_build_version.py
+
+# Local virtual environments
+.venv/
+venv/
+env/
+
+# Logs, reports, and temporary files
+*.log
+*.tmp
+*.bak
+*.bak-*
+*.debug.txt
+
+# Local secrets and browser cookies
+*.cookies.json
+cookies.json
+cookies.txt
+.env
+.env.*
+
+# Bundled vendor repository metadata/cache
+/system/vendor/**/.git/
+/system/vendor/**/__pycache__/
+/system/vendor/**/.pytest_cache/
+/system/vendor/**/tests/
+
+# Large local media/runtime artifacts
+*.mp4
+*.mkv
+*.webm
+*.flv
+*.mov
+*.avi
+*.m4v
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini

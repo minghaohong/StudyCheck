@@ -1,0 +1,21 @@
+{
+ "time": "2026-11-01T18:26:09",
+ "mode": "apply",
+ "total": 1,
+ "updated": 1,
+ "failed": 0,
+ "too_long": 0,
+ "items": [
+  {
+   "name": "利佳瑜",
+   "before": "广航26物联网 利佳瑜/学习平台",
+   "target": "26级|广航|物联网|利佳瑜|学习平台",
+   "units": 32,
+   "status": "updated",
+   "editor_value": "26级|广航|物联网|利佳瑜|学习平台",
+   "profile": "26级|广航|物联网|利佳瑜|学习平台",
+   "profile_ok": true,
+   "seconds": 11.9
+  }
+ ]
+}

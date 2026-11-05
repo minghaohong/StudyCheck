@@ -1,0 +1,17 @@
+[Unit]
+Description=StudyCheck E restricted testing web
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/studycheck-backend-dev/source/cloud_services/homework_web
+EnvironmentFile=/home/ubuntu/studycheck-backend-dev/runtime/config/web.env
+ExecStart=/home/ubuntu/studycheck-backend-dev/venv/bin/gunicorn homework_web.wsgi:application --bind 127.0.0.1:18820 --workers 1 --timeout 60
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

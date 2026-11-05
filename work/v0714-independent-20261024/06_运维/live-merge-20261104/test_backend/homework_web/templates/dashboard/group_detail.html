@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}{{ group.name }} | 学习分组{% endblock %}
+
+{% block content %}
+<style>
+  .gd-shell { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+  .gd-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+  .gd-kicker { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--app-muted); }
+  .gd-head h1 { margin: 0; font-size: 24px; line-height: 1.3; }
+  .gd-head p.gd-sub { margin: 8px 0 0; color: var(--app-muted); font-size: 13px; }
+  .gd-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--app-border); background: #fff; color: var(--app-ink); text-decoration: none; font-size: 13px; cursor: pointer; }
+  .gd-btn:hover { border-color: var(--app-accent); color: var(--app-accent); }
+  .gd-btn--primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+  .gd-btn--primary:hover { background: var(--app-accent-hover); color: #fff; }
+  .gd-btn--danger { border-color: #e6c9c6; color: #b3372f; }
+  .gd-btn--danger:hover { background: #fdf1f0; border-color: #b3372f; color: #b3372f; }
+  .gd-btn--mini { padding: 4px 10px; font-size: 12px; }
+
+  .gd-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  .gd-panel { background: #fff; border: 1px solid var(--app-border); border-radius: 14px; padding: 18px; box-shadow: var(--app-shadow); margin-bottom: 16px; }
+  .gd-panel h2 { margin: 0 0 4px; font-size: 15px; }
+  .gd-panel p.gd-hint { margin: 0 0 14px; font-size: 12px; color: var(--app-muted); line-height: 1.6; }
+  .gd-panel label { display: block; font-size: 12px; color: var(--app-muted); margin-bottom: 10px; }
+  .gd-panel input[type="text"], .gd-panel textarea {
+    display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 13px;
+    border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: var(--app-ink);
+  }
+  .gd-panel textarea { min-height: 110px; resize: vertical; font-family: inherit; }
+  .gd-check { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #4b5563; margin: 0 0 12px; }
+  .gd-check input { margin-top: 2px; }
+
+  table.gd-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.gd-table th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--app-muted); padding: 8px 10px; border-bottom: 1px solid var(--app-border); font-weight: 600; }
+  table.gd-table td { padding: 9px 10px; border-bottom: 1px solid #f2f3f5; vertical-align: middle; }
+  table.gd-table tr:last-child td { border-bottom: none; }
+  .gd-name { font-weight: 600; }
+  .gd-muted { color: var(--app-muted); font-size: 12px; }
+  .gd-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #eef7f1; color: #1f7a4d; border: 1px solid #cfe8da; }
+  .gd-chip--warn { background: #fdf6e6; color: #7a5410; border-color: #f0d9a8; }
+  .gd-chip--off { background: #f4f4f5; color: #6b7280; border-color: #e4e4e7; }
+  .gd-empty { border: 1px dashed var(--app-border); border-radius: 12px; padding: 28px; text-align: center; color: var(--app-muted); }
+  .gd-list { margin: 0; padding-left: 18px; font-size: 12px; color: #4b5563; line-height: 1.8; }
+
+  @media (max-width: 900px) {
+    .gd-cols { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<div class="gd-shell">
+  <div class="gd-head">
+    <div>
+      <p class="gd-kicker">GROUP · {{ group.school_name }}</p>
+      <h1>{{ group.name }}</h1>
+      <p class="gd-sub">
+        {{ member_count }} 人
+        {% if group.description %} · {{ group.description }}{% endif %}
+        · {% if group.is_active %}启用中{% else %}已停用{% endif %}
+        {% if group.created_by %} · 建立人 {{ group.created_by.get_username }}{% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="gd-btn" href="{% url 'teacher-groups' %}">← 全部分组</a>
+      <a class="gd-btn" href="{% url 'teacher-today' %}">今日看板</a>
+    </div>
+  </div>
+
+  <div class="gd-cols">
+    <div>
+      <section class="gd-panel">
+        <h2>成员（{{ members|length }}）</h2>
+        <p class="gd-hint">这里是下发作业的实际收件人。移出分组只是退出名单，学生的提交、评审和档案一条都不动。</p>
+        {% if members %}
+          <table class="gd-table">
+            <thead><tr><th>姓名</th><th>账号</th><th>状态</th><th style="width:88px;"></th></tr></thead>
+            <tbody>
+              {% for profile in members %}
+                <tr>
+                  <td class="gd-name">{{ profile.student_name|default:"（未填姓名）" }}</td>
+                  <td class="gd-muted">{{ profile.user.username }}</td>
+                  <td>
+                    {% if profile.user.has_usable_password %}
+                      <span class="gd-chip">可登录</span>
+                    {% else %}
+                      <span class="gd-chip gd-chip--warn">占位账号·未设密码</span>
+                    {% endif %}
+                    {% if not profile.user.is_active %}<span class="gd-chip gd-chip--off">已停用</span>{% endif %}
+                  </td>
+                  <td>
+                    <form method="post" action="{% url 'teacher-groups-member-remove' group.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="profile_id" value="{{ profile.pk }}">
+                      <button class="gd-btn gd-btn--mini" type="submit">移出</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <div class="gd-empty">这个组还没有成员。用右边的「批量导入」或「从本校学生里勾选」加人。</div>
+        {% endif %}
+      </section>
+
+      <section class="gd-panel">
+        <h2>从本校学生里勾选</h2>
+        <p class="gd-hint">只列出本校、尚未在组内的学生（共 {{ candidate_total }} 人{% if candidate_total > 200 %}，显示前 200{% endif %}）。</p>
+        <form method="get" style="display:flex;gap:8px;margin-bottom:12px;">
+          <input type="text" name="q" value="{{ keyword }}" placeholder="按姓名或账号搜索" style="flex:1;padding:8px 10px;border:1px solid var(--app-border);border-radius:8px;">
+          <button class="gd-btn" type="submit">搜索</button>
+          {% if keyword %}<a class="gd-btn" href="{% url 'teacher-groups-detail' group.pk %}">清除</a>{% endif %}
+        </form>
+        {% if candidates %}
+          <form method="post" action="{% url 'teacher-groups-member-add' group.pk %}">
+            {% csrf_token %}
+            <div style="max-height:320px;overflow:auto;border:1px solid var(--app-border);border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+              {% for profile in candidates %}
+                <label class="gd-check">
+                  <input type="checkbox" name="profile_id" value="{{ profile.pk }}">
+                  <span><b>{{ profile.student_name|default:profile.user.username }}</b> <span class="gd-muted">{{ profile.user.username }}</span></span>
+                </label>
+              {% endfor %}
+            </div>
+            <button class="gd-btn gd-btn--primary" type="submit">加入选中学生</button>
+          </form>
+        {% else %}
+          <div class="gd-empty">{% if keyword %}没有匹配的学生。{% else %}本校学生都在这个组里了。{% endif %}</div>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside>
+      <section class="gd-panel">
+        <h2>批量导入姓名</h2>
+        <p class="gd-hint">一行一个，或用逗号、顿号分隔。只按<b>本校</b>匹配，同名不同校不会误加。</p>
+        <form method="post" action="{% url 'teacher-groups-import' group.pk %}">
+          {% csrf_token %}
+          <textarea name="names" placeholder="梁培杰&#10;龙静怡&#10;许炜昊"></textarea>
+          <label class="gd-check">
+            <input type="checkbox" name="create_missing" value="1">
+            <span>为没有账号的姓名建占位账号（未设密码，学生需自行找回；会产生新账号，请先确认姓名没写错）</span>
+          </label>
+          <button class="gd-btn gd-btn--primary" type="submit">导入</button>
+        </form>
+      </section>
+
+      <section class="gd-panel">
+        <h2>分组设置</h2>
+        <form method="post" action="{% url 'teacher-groups-update' group.pk %}">
+          {% csrf_token %}
+          <label>分组名称
+            <input type="text" name="name" maxlength="80" value="{{ group.name }}" required>
+          </label>
+          <label>说明
+            <input type="text" name="description" maxlength="240" value="{{ group.description }}">
+          </label>
+          <label class="gd-check">
+            <input type="checkbox" name="is_active" value="1" {% if group.is_active %}checked{% endif %}>
+            <span>启用（停用后不再出现在下发作业的可选分组里）</span>
+          </label>
+          <button class="gd-btn gd-btn--primary" type="submit">保存设置</button>
+        </form>
+      </section>
+
+      <section class="gd-panel">
+        <h2>挂在这个组上的作业</h2>
+        {% if assignments %}
+          <ul class="gd-list">
+            {% for item in assignments %}
+              <li>{{ item.title }} <span class="gd-muted">· {{ item.get_status_display }}</span></li>
+            {% endfor %}
+          </ul>
+          <p class="gd-hint" style="margin-top:10px;">有作业引用时只能停用，不能删除。</p>
+        {% else %}
+          <p class="gd-hint">暂无作业引用。下发作业时在「发布给谁」里勾选本组即可。</p>
+        {% endif %}
+      </section>
+
+      {% if other_groups %}
+        <section class="gd-panel">
+          <h2>成员还分布在</h2>
+          <ul class="gd-list">
+            {% for item in other_groups %}
+              <li>{{ item.school_name }} · {{ item.name }}<span class="gd-muted">（{{ item.people }} 人）</span></li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="gd-panel">
+        <h2>删除分组</h2>
+        <p class="gd-hint">只删除分组与成员关系，学生的提交、评审、学习档案都不动。删除不可撤销。</p>
+        <form method="post" action="{% url 'teacher-groups-delete' group.pk %}">
+          {% csrf_token %}
+          <button class="gd-btn gd-btn--danger" type="submit">删除这个分组</button>
+        </form>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

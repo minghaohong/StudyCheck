@@ -1,0 +1,31 @@
+{% extends "collab_console/base.html" %}
+{% block title %}审计 - StudyCheck 测试后台{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>审计记录（只追加，不可编辑/删除）</h2>
+  <form method="get" style="margin-bottom:12px;">
+    <select name="action" onchange="this.form.submit()">
+      <option value="">全部动作</option>
+      {% for a in actions %}
+      <option value="{{ a }}" {% if selected_action == a %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <table>
+    <tr><th>时间</th><th>操作人</th><th>角色</th><th>动作</th><th>目标</th><th>结果</th><th>IP</th></tr>
+    {% for record in records %}
+    <tr>
+      <td class="muted">{{ record.request_time|date:"Y-m-d H:i:s" }}</td>
+      <td>{{ record.actor }}</td>
+      <td class="mono">{{ record.actor_role|default:"—" }}</td>
+      <td>{{ record.action }}</td>
+      <td class="mono">{{ record.target|default:"—" }}</td>
+      <td>{{ record.result|default:"—" }}</td>
+      <td class="muted">{{ record.ip|default:"—" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" class="muted">暂无审计记录</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

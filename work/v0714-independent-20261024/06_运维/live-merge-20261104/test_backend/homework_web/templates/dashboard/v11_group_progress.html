@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}自由安排作业组进度 | StudyCheck{% endblock %}
+{% block content %}
+<style>
+  .group-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+  .group-card{padding:16px;border:1px solid #e4e8f0;border-radius:12px;background:#fff}
+  .group-card small{display:block;color:#667085}.group-card strong{display:block;font-size:24px;margin-top:5px}
+  .group-note{padding:14px 16px;border-radius:12px;background:#fff9e8;border:1px solid #efd99d;color:#604b1b}
+  .group-table{overflow-x:auto}.group-table td{vertical-align:top}.group-table small{display:block;color:#667085}
+  .group-table .table{min-width:900px;width:100%;table-layout:fixed}.group-table td,.group-table th{overflow-wrap:anywhere}
+  .group-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}
+  .group-filter__field{flex:0 1 250px;min-width:180px}.group-filter__field label{display:block;margin-bottom:6px}
+  .group-filter .btn{flex:0 0 auto}
+  .group-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#34469c;font-size:12px}
+</style>
+<div class="workspace-shell page-stack">
+  <header class="page-heading"><div><p class="section-kicker">V11 FREE ARRANGEMENT</p><h1>自由安排作业组进度</h1>
+    <p>按已确认的 14 人名单查看第 1 周任务。每人应完成 121 条必修视频，12 条选修视频不计入。</p></div></header>
+  <div class="group-note" role="note">观看进度依据最近一次云端同步的播放凭据；“作业已填写”是本地档案状态，“正式提交”来自上传记录。三者分别统计。未同步的学生显示未知，不作为 0% 计入小组比例。</div>
+  {% if error %}<div class="alert alert-danger">读取进度失败：{{ error }}。请稍后重试。</div>{% elif payload %}
+  <section class="group-cards" aria-label="名单汇总">
+    <div class="group-card"><small>名单人数</small><strong>{{ payload.summary.student_count }}</strong></div>
+    <div class="group-card"><small>已有视频同步</small><strong>{{ payload.summary.synced_students }}</strong></div>
+    <div class="group-card"><small>尚无可靠视频数据</small><strong>{{ payload.summary.unknown_students }}</strong></div>
+    <div class="group-card"><small>正式提交人数</small><strong>{{ payload.summary.submitted_students }}</strong></div>
+    <div class="group-card"><small>提交次数</small><strong>{{ payload.summary.submission_attempts }}</strong></div>
+    <div class="group-card"><small>已知看完视频数</small><strong>{{ payload.summary.known_watched_count }}</strong><small>已同步 {{ payload.summary.synced_students }} 人；每人 121 条</small></div>
+  </section>
+  <section class="data-section"><div class="section-heading"><div><h2>名单内专业汇总</h2><p>专业来自本次名单，不改变系统中的原有小组。</p></div></div>
+    <form method="get" class="group-filter"><div class="group-filter__field"><label for="cohort">专业</label>
+      <select id="cohort" name="cohort" class="form-select"><option value="">全部</option>{% for cohort in cohort_options %}<option value="{{ cohort }}"{% if selected_cohort == cohort %} selected{% endif %}>{{ cohort }}</option>{% endfor %}</select></div>
+      <button type="submit" class="btn btn-primary">筛选</button></form>
+    <div class="group-table"><table class="table"><thead><tr><th>专业</th><th>人数</th><th>已同步</th><th>正式提交</th><th>观看进度</th></tr></thead><tbody>
+      {% for group in payload.groups %}<tr><td>{{ group.cohort }}</td><td>{{ group.student_count }}</td><td>{{ group.synced_students }}</td><td>{{ group.submitted_students }}</td><td>{% if group.progress_percent != None %}{{ group.progress_percent }}%{% else %}待同步 {{ group.unknown_students }} 人；已知看完 {{ group.known_watched_count }} 条{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="data-section"><div class="section-heading"><div><h2>个人明细</h2><p>当前筛选 {{ payload.total }} 人</p></div></div>
+    <div class="group-table"><table class="table"><thead><tr><th>序号</th><th>专业 / 学生</th><th>学校</th><th>观看进度</th><th>作业填写</th><th>正式提交</th><th>最近学习 / 同步</th></tr></thead><tbody>
+      {% for item in payload.items %}<tr>
+        <td>{{ item.roster_number }}</td><td>{{ item.cohort }}<strong style="display:block">{{ item.student_name }}</strong></td>
+        <td>{% if item.school_name %}{{ item.school_name }}{% else %}身份待确认{% endif %}</td>
+        <td>{% if item.video.status == 'synced' %}<strong>{{ item.video.completed }}/{{ item.video.total }}</strong><small>{{ item.video.progress_percent }}% · 仅观看完成</small>{% if item.video.completed_card_ids %}<small>已看完：{{ item.video.completed_card_ids|join:", " }}</small>{% endif %}{% else %}未知<small>尚无本任务完整云端视频档案</small>{% endif %}</td>
+        <td>{% if item.video.status == 'synced' %}{{ item.video.homework_filled_count }}/121{% if item.video.homework_filled_card_ids %}<small>卡号：{{ item.video.homework_filled_card_ids|join:", " }}</small>{% endif %}{% else %}未知{% endif %}</td>
+        <td>{% if item.submission_attempts %}<span class="group-pill">已提交 · {{ item.submission_attempts }} 次</span><small>{{ item.last_submitted_at }}</small>{% else %}未提交<small>尚无正式上传记录</small>{% endif %}</td>
+        <td>{% if item.video.last_learning_at %}{{ item.video.last_learning_at }}{% else %}未知{% endif %}<small>{% if item.video.synced_at %}同步：{{ item.video.synced_at }}{% endif %}</small></td>
+      </tr>{% empty %}<tr><td colspan="7">当前权限或筛选范围内没有成员。</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if payload.total_pages > 1 %}<nav aria-label="分页">第 {{ payload.page }} / {{ payload.total_pages }} 页。{% if payload.page > 1 %}<a href="?cohort={{ selected_cohort|urlencode }}&page=1">首页</a>{% endif %}</nav>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

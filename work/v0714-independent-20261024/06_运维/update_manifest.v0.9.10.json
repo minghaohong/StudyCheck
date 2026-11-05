@@ -1,0 +1,15 @@
+{
+  "version": "0.9.10",
+  "download_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.9.10.exe",
+  "fallback_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.10/StudyCheckSetup-v0.9.10.exe",
+  "file_name": "StudyCheckSetup-v0.9.10.exe",
+  "sha256": "afe041c2f7d6e391d5a2d0f8b510dba6e2e5a0c49f02571661de3331b8df663a",
+  "file_size_bytes": 137223907,
+  "changelog": "v0.9.1（试运营过渡版·自查放宽）：按学生难度下调自查口径 —— 每题 20-40 字即可、时间戳可不写、界面/操作类作业交截图算成果、只交一版也算完成、验收点做到两点即过；自查及格判定只看「题目有作答 + 作业文件能打开」，字数少/无时间戳不再作为不通过理由。同时修复自查输入里的错误分母（旧文案把每张卡写成「3 题 2 作业」，短卡实际 2 题 1 作业），改为按课程册实算（本册 133 张卡 / 292 题 / 127 项作业）。（以下为 v0.9.0 内容）v0.9.0（试运营过渡版）：做几个交几个 —— 完成任意 1 个视频的作业即可提交，不再要求本学习日全部视频做完、也不再要求每道题都填满；未做的视频算「还没开始」，不计缺交、不扣分，之后做完可再次提交覆盖。不设完成日期与提交截止，学习顺序与时间自行安排。提交材料会自动写明本次提交了几个视频、哪些未提交（标注不计入缺交）。保持不变：必须先通过自查才能提交（通过线由教师设定）；单视频 20 分钟只冻结作答保存，已保存内容照常可提交；已提交视频的观看时长仍需达标。（以下为 v0.8.7 内容）v0.8.7：调整 20 分钟口径 —— 20 分钟只限制「单个视频的作答保存」，超时后该视频答案冻结、不能再改；**不再限制提交**。多视频场景下先看完的视频早就超时，以前会被挡在提交门外，现在已保存的内容照常可以自查提交。前后端同步对齐：后端 ANSWER_WINDOW_EXPIRED 降级为提示（不再把 can_submit 置 false），前端诊断面板只按 block 级判定阻塞，warn 仍展示提示。（以下为 v0.8.6 内容）v0.8.6：修复课程手册卡尾评分文字误入作业题面；单视频作答窗口超时后可申请补交，由教师后台审批，批准后按服务器绝对时间再开放一次独立作答窗口（默认20分钟）；公开客户端提交统一待教师确认。更新以 GitHub Releases 为主，腾讯云为备用。",
+  "force_update": false,
+  "updated_at": "2026-10-29 09:20:28+08:00",
+  "portable_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.9.10-portable.zip",
+  "portable_fallback_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.10/StudyCheck-v0.9.10-portable.zip",
+  "portable_sha256": "3856a1a3cac2101a6b6c418f2cbce10f39f0ae808563ef3fe03ffabb92d21ef4",
+  "portable_size_bytes": 149459592
+}

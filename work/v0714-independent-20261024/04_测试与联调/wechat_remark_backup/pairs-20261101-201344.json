@@ -1,0 +1,133 @@
+{
+ "time": "2026-11-01T20:13:44",
+ "mode": "apply",
+ "total": 12,
+ "updated": 8,
+ "failed": 4,
+ "items": [
+  {
+   "name": "陈衍先",
+   "before": "陈衍先",
+   "target": "陈衍先",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "陈衍先",
+   "profile_ok": true,
+   "seconds": 13.8
+  },
+  {
+   "name": "杜紙",
+   "before": "杜紙",
+   "target": "杜紙",
+   "units": 4,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "卢銮君",
+   "before": "卢銮君",
+   "target": "卢銮君",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "赵春梅",
+   "before": "赵春梅",
+   "target": "赵春梅",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "赵春梅",
+   "profile_ok": true,
+   "seconds": 10.5
+  },
+  {
+   "name": "黄镇标",
+   "before": "黄镇标",
+   "target": "黄镇标",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "姚曼",
+   "before": "姚曼",
+   "target": "姚曼",
+   "units": 4,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "姚曼",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "王梓硕",
+   "before": "王梓硕",
+   "target": "王梓硕",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "王梓硕",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "张润锋",
+   "before": "张润锋",
+   "target": "张润锋",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "张润锋",
+   "profile_ok": true,
+   "seconds": 10.5
+  },
+  {
+   "name": "李晓斌",
+   "before": "李晓斌",
+   "target": "李晓斌",
+   "units": 6,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "李晓斌",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "陈纯",
+   "before": "陈纯",
+   "target": "陈纯",
+   "units": 4,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "陈纯",
+   "profile_ok": true,
+   "seconds": 10.5
+  },
+  {
+   "name": "马聪",
+   "before": "马聪",
+   "target": "马聪",
+   "units": 4,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "金羽",
+   "before": "金羽",
+   "target": "金羽",
+   "units": 4,
+   "source": "无备注；昵称为真实姓名，写入防昵称变更",
+   "status": "updated",
+   "profile": "金羽",
+   "profile_ok": true,
+   "seconds": 11.8
+  }
+ ]
+}

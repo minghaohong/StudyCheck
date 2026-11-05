@@ -1,0 +1,33 @@
+# Local configuration and secrets
+**/config*.json
+!**/config.example.json
+.env
+.env.*
+!.env.example
+
+# Runtime data and student information
+data/
+samples/student_roster.csv
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+media/
+reports/
+*.log
+
+# Python and Django artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+staticfiles/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,53 @@
+{
+ "time": "2026-11-02T01:22:02",
+ "mode": "apply",
+ "total": 4,
+ "updated": 4,
+ "failed": 0,
+ "items": [
+  {
+   "name": "王志铠",
+   "before": "新华软工 王志铠/学习平台",
+   "target": "26级|新华|软工|王志铠|学习平台",
+   "units": 30,
+   "source": "备注自带新华+软工+姓名",
+   "status": "updated",
+   "profile": "26级|新华|软工|王志铠|学习平台",
+   "profile_ok": true,
+   "seconds": 21.9
+  },
+  {
+   "name": "梁培杰",
+   "before": "26集成电路梁培杰/学习平台",
+   "target": "26级|新华|集成|梁培杰|学习平台",
+   "units": 30,
+   "source": "自报26集成电路；平台群31次共群+新华群信号",
+   "status": "updated",
+   "profile": "26级|新华|集成|梁培杰|学习平台",
+   "profile_ok": true,
+   "seconds": 11.7
+  },
+  {
+   "name": "廖晓熙",
+   "before": "26 智能制造专业廖晓熙/学习平台",
+   "target": "26级|新华|智造|廖晓熙|学习平台",
+   "units": 30,
+   "source": "自报26智能制造；平台群20次共群+新华群信号",
+   "status": "updated",
+   "profile": "26级|新华|智造|廖晓熙|学习平台",
+   "profile_ok": true,
+   "seconds": 12.4
+  },
+  {
+   "name": "黄宇",
+   "before": "广州新华学院计算机方向 黄宇",
+   "target": "26级|新华|计科|黄宇|学习平台",
+   "units": 28,
+   "source": "备注自带广州新华学院+计算机方向",
+   "status": "updated",
+   "profile": "26级|新华|计科|黄宇|学习平台",
+   "profile_ok": true,
+   "seconds": 11.9
+  }
+ ]
+}

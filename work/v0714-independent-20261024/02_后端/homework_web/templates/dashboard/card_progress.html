@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}逐卡明细 | StudyCheck{% endblock %}
+{% block content %}
+<style>
+  .card-note{padding:14px 16px;border:1px solid #f0d89b;border-radius:12px;background:#fff9e8;color:#604b1b}
+  .card-note p{margin:5px 0 0}
+  .card-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .card-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+  .card-summary .card{padding:16px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+  .card-summary small{display:block;color:#667085}.card-summary strong{display:block;font-size:25px;margin-top:4px}
+  .card-student{margin-top:22px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;padding:16px}
+  .card-student__head{display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+  .card-student__head h3{margin:0;font-size:18px}
+  .card-student__meta{color:#667085;font-size:13px}
+  .card-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#eef2ff;color:#34469c}
+  .card-pill--ok{background:#e7f6ec;color:#1c6b34}
+  .card-pill--warn{background:#fff3e0;color:#8a5300}
+  .card-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+  .card-table th,.card-table td{border-bottom:1px solid #eef0f6;padding:8px 10px;text-align:left;vertical-align:top}
+  .card-table th{color:#667085;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .card-table tr.is-latest{background:#f5f8ff}
+  .card-muted{color:#667085}
+  .card-answer{margin-top:10px;border:1px solid #eef0f6;border-radius:10px;padding:10px 12px;background:#fbfcff}
+  .card-answer summary{cursor:pointer;font-weight:600;color:#34469c;font-size:13px}
+  .card-answer__field{margin:8px 0 0;font-size:13px;line-height:1.6}
+  .card-answer__field b{display:inline-block;min-width:88px;color:#667085;font-weight:600;margin-right:8px}
+  .card-answer__field span{white-space:pre-wrap}
+</style>
+<div class="workspace-shell page-stack">
+  <header class="page-heading"><div><p class="section-kicker">CARD DETAIL</p><h1>逐卡明细</h1>
+    <p>按学生、任务、卡名查看每张卡的观看完成、作业保存、自查与提交状态。</p></div></header>
+
+  <div class="card-note" role="note"><strong>综合进度按学生上报的「第几集 / 共几集」校准</strong>
+    <p>学生每次上传作业都会带上「全部多少集、这次交的是第几集」，后台以此为准：
+      即使后台没有这几集的观看或提交记录，也算作已学到那一集（标「后台缺记录 · 已按上报校准」）；
+      后台若有更靠前的历史观看记录（导入的），不据它提高进度，只标出差异。</p>
+    <p>补交前面的卡是「补历史作业」，进度保持历史最高位置，不会倒退；此时会标「本次是补交第 N 集」。
+      没有上传记录的学生只显示逐卡状态，不做位置推断。</p>
+  </div>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">筛选</p><h2>选择学校与任务</h2></div></div>
+    <form method="get" class="filter-form">
+      <div class="card-filters">
+        <div class="filter-field"><label for="card-school">学校（可留空看全部）</label>
+          <select class="form-select" id="card-school" name="school_name">
+            <option value=""{% if not school %} selected{% endif %}>全部可见学校</option>
+            {% for name in school_options %}<option value="{{ name }}"{% if name == school %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label for="card-assignment">学习任务（可留空）</label>
+          <input class="form-control" id="card-assignment" name="assignment_name" value="{{ assignment_name }}" placeholder="文件名或作业名，可不带 .md"></div>
+        <div class="filter-field"><label for="card-student">学生姓名（可选）</label>
+          <input class="form-control" id="card-student" name="student_name" value="{{ student_name }}" placeholder="留空查看全部"></div>
+      </div>
+      <div class="progress-actions" style="margin-top:12px">
+        <button class="btn btn-primary" type="submit">查看逐卡明细</button>
+        <a class="btn" href="{% url 'teacher-card-progress-csv' %}?school_name={{ school|urlencode }}&amp;assignment_name={{ assignment_name|urlencode }}&amp;student_name={{ student_name|urlencode }}">导出 CSV</a>
+      </div>
+    </form>
+  </section>
+
+  {% if error %}<div class="empty-state-panel empty-state-panel--error"><strong>查询失败</strong><p>{{ error }}</p></div>{% endif %}
+  {% if payload %}
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">汇总</p><h2>当前范围</h2></div></div>
+    <div class="card-summary">
+      <div class="card"><small>学生</small><strong>{{ payload.summary.student_count }}</strong></div>
+      <div class="card"><small>有上传记录</small><strong>{{ payload.summary.submitted_students }}</strong></div>
+      <div class="card"><small>卡片总数</small><strong>{{ payload.summary.card_total }}</strong></div>
+      <div class="card"><small>已看完</small><strong>{{ payload.summary.completed_total }}</strong></div>
+      <div class="card"><small>已自查</small><strong>{{ payload.summary.self_checked_total }}</strong></div>
+    </div>
+    <p class="card-muted">{{ payload.note }}</p>
+
+    {% for student in payload.students %}
+    <div class="card-student">
+      <div class="card-student__head">
+        <div>
+          <h3>{{ student.student_name }} <span class="card-muted">· {{ student.school_name }}</span></h3>
+          <div class="card-student__meta">
+            卡片 {{ student.summary.card_count }} 张 ·
+            已看完 {{ student.summary.completed }} ·
+            已填作业 {{ student.summary.homework_saved }} ·
+            已自查 {{ student.summary.self_checked }}{% if student.latest_score is not None %} ·
+            最近评分 <b>{{ student.latest_score }}</b> / {{ student.latest_max_score }}{% endif %}{% if student.summary.self_check_stale %} ·
+            <span class="card-pill card-pill--warn">改了待重查 {{ student.summary.self_check_stale }}</span>{% endif %}
+          </div>
+        </div>
+        <div>
+          {% if student.position %}
+            <span class="card-pill card-pill--ok">综合进度 第 {{ student.calibration.episode }} / {{ student.calibration.total_episodes }} 集（{{ student.progress_percent }}%）</span>
+            {% if student.calibration.status == 'student_ahead' %}
+              <span class="card-pill">后台缺记录 · 已按上报校准</span>
+            {% elif student.calibration.status == 'backend_ahead' %}
+              <span class="card-pill card-pill--warn">后台多 {{ student.calibration.difference }} 集（历史导入）· 以上报为准</span>
+            {% elif student.calibration.status == 'needs_review' %}
+              <span class="card-pill card-pill--warn">待核对</span>
+            {% endif %}
+            <div class="card-student__meta">
+              最近上报：第 {{ student.calibration.reported_latest_episode }} 集{% if student.calibration.reported_latest_total %} / 共 {{ student.calibration.reported_latest_total }} 集{% endif %}
+              {% if student.calibration.reported_latest_at %}（{{ student.calibration.reported_latest_at }}）{% endif %}
+              · 后台已完成 {{ student.calibration.backend_completed }} 张
+            </div>
+            {% if student.calibration.is_backfill %}
+            <div class="card-student__meta">
+              本次是补交第 {{ student.calibration.reported_latest_episode }} 集，进度保持第 {{ student.calibration.episode }} 集
+            </div>
+            {% endif %}
+            {% if student.calibration.note %}
+            <div class="card-student__meta">{{ student.calibration.note }}</div>
+            {% endif %}
+            <div class="card-student__meta">
+              最新上传：{% if student.progress_marker.video_number %}卡 {{ student.progress_marker.video_number }} · {% endif %}
+              {{ student.progress_marker.card_title|default:"—" }}
+            </div>
+          {% else %}
+            <span class="card-pill">没有上传记录，不做位置推断</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="result-table-wrap">
+        <table class="card-table">
+          <thead><tr>
+            <th scope="col">卡号</th><th scope="col">卡名</th><th scope="col">学习日</th>
+            <th scope="col">看完</th><th scope="col">观看比例</th><th scope="col">作业</th>
+            <th scope="col">自查</th><th scope="col">保存/自查时间</th>
+          </tr></thead>
+          <tbody>
+            {% for card in student.cards %}
+            <tr{% if card.is_latest_uploaded %} class="is-latest"{% endif %}>
+              <td>{% if card.card_no %}{{ card.card_no }}{% else %}{{ card.video_number }}{% endif %}{% if card.is_latest_uploaded %} <span class="card-pill">最新上传</span>{% endif %}</td>
+              <td>{{ card.title|default:"—" }}</td>
+              <td>{{ card.day_label|default:card.day_key|default:"—" }}</td>
+              <td>{% if card.completed %}是{% else %}<span class="card-muted">否</span>{% endif %}</td>
+              <td>{{ card.watch_ratio }}</td>
+              <td>{% if card.homework_status == 'completed' %}已完成{% elif card.homework_status == 'saved' %}已保存{% elif card.homework_status == 'not_started' %}<span class="card-muted">未开始</span>{% else %}{{ card.homework_status }}{% endif %}</td>
+              <td>
+                {% if card.self_check_status == 'checked' %}<span class="card-pill card-pill--ok">已自查</span>
+                {% elif card.self_check_status == 'stale' %}<span class="card-pill card-pill--warn">改了待重查</span>
+                {% else %}<span class="card-muted">未自查</span>{% endif %}
+              </td>
+              <td class="card-muted">{{ card.homework_updated_at|default:"—" }}{% if card.self_check_updated_at %}<br>{{ card.self_check_updated_at }}{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% for card in student.cards %}{% if card.answers or card.answer_attachments %}
+      <details class="card-answer">
+        <summary>{% if card.card_no %}{{ card.card_no }} · {% endif %}{{ card.title|default:"未命名卡" }} — 查看学生答案</summary>
+        {% for key, value in card.answers.items %}
+        <p class="card-answer__field"><b>{{ key }}</b><span>{{ value }}</span></p>
+        {% empty %}
+        <p class="card-muted">这张卡没有文字答案，只有附件。</p>
+        {% endfor %}
+        {% if card.answer_attachments %}
+        <p class="card-muted">附件：
+          {% for item in card.answer_attachments %}{{ item.name }}（{{ item.size }} bytes）{% if not forloop.last %}、{% endif %}{% endfor %}
+        </p>
+        {% endif %}
+      </details>
+      {% endif %}{% endfor %}
+      {% if student.cards_truncated %}
+      <p class="card-muted">当前只显示前 {{ student.cards|length }} 张卡，共 {{ student.summary.card_count }} 张。
+        <a href="?school_name={{ school|urlencode }}&amp;assignment_name={{ assignment_name|urlencode }}&amp;student_name={{ student.student_name|urlencode }}&amp;cards=all">显示全部</a>
+        （卡片多时整页渲染会卡，导出 CSV 更稳）</p>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="empty-state-panel"><strong>当前范围没有逐卡记录</strong><p>学生可能还没有同步云档案，或学习任务名与档案里的文件名对不上。</p></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

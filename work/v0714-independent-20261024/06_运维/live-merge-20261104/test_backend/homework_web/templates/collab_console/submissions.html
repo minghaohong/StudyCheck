@@ -1,0 +1,40 @@
+{% extends "collab_console/base.html" %}
+{% block title %}全部提交 - StudyCheck 测试后台{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>全部板块提交（脱敏：不含包内容）</h2>
+  <form method="get" style="margin-bottom:12px;">
+    <select name="module" onchange="this.form.submit()">
+      <option value="">全部板块</option>
+      {% for mid, label in module_labels.items %}
+      <option value="{{ mid }}" {% if module_id == mid %}selected{% endif %}>{{ mid }} - {{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" onchange="this.form.submit()">
+      <option value="">全部状态</option>
+      {% for s in statuses %}
+      <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <table>
+    <tr><th>提交编号</th><th>板块</th><th>上传人</th><th>SHA-256</th><th>状态</th><th>接收时间</th></tr>
+    {% for record in records %}
+    <tr>
+      <td><a class="mono" href="{% url 'collab:submission-detail' record.submission_id %}">{{ record.submission_id }}</a></td>
+      <td>{{ record.module_id }}</td>
+      <td>{{ record.author|default:"—" }}</td>
+      <td class="mono">{{ record.archive_sha256|truncatechars:16 }}</td>
+      <td>
+        {% if record.status == "STABLE" %}<span class="pill ok">{{ record.status }}</span>
+        {% elif record.status == "REJECTED" %}<span class="pill bad">{{ record.status }}</span>
+        {% else %}<span class="pill">{{ record.status }}</span>{% endif %}
+      </td>
+      <td class="muted">{{ record.received_at|date:"Y-m-d H:i" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="muted">暂无提交记录</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
