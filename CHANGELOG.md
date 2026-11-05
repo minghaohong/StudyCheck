@@ -5,6 +5,7 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-05 17:22 | WorkBuddy | 文档 | 新增 HANDOVER.md AI 接手说明书，梳理最后任务状态与三个易错坑 | `HANDOVER.md` `README.md` `AGENTS.md` | 不适用 |
 | 2026-11-05 17:45 | WorkBuddy | 基建 | 正式建立 Git 仓库，首次提交 a710502，纳入 2257 个源码与文档文件 | `.gitignore` `.git/` | 不适用 |
 | 2026-11-05 03:45 | WorkBuddy | 文档 | 建立统一开发库，写入 AGENTS/PROJECT_STATE/CHANGELOG/CLAUDE | 根目录 4 个 md | 不适用 |
 | 2026-11-05 03:40 | WorkBuddy | 迁移 | 项目从 C:\Users\hong2\Documents\ChatGPT 迁至 D:\Dev\StudyCheck，原路径改为 junction | — | 不适用 |

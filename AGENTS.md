@@ -2,6 +2,9 @@
 
 > 本文件面向所有参与本项目的 AI 工具（WorkBuddy / Codex / DS Hermes / Claude 等）。
 > **开工前必读，收工前必更新 PROJECT_STATE.md 和 CHANGELOG.md。**
+>
+> 📌 **阅读顺序**：`HANDOVER.md`（我在哪、该干什么）→ 本文件（规则边界）→ `PROJECT_STATE.md`（状态）→ `CHANGELOG.md`（最近改动）
+> 只读本文件不看 HANDOVER，你会不知道当前进度和上次任务的遗留坑。
 
 ---
 
