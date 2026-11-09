@@ -166,8 +166,10 @@ receiver 本地启动需要 `PYTHONPATH=02_后端/homework_web;02_后端/receive
 ### 课程 MD 的三条硬规则（2026-11-09 起）
 
 1. **逐集 MD 必须带规格块**：生成脚本写 `<!--STUDYCHECK_MD_SPEC:...-->`（集数、URL、真实时长、
-   题面摘要）。导入前跑
-   `py -3.14 tools\verify\verify_md_spec.py <md>`，要求 `ok: true`。
+   题面摘要）。发放前跑
+   `py -3.14 tools\verify\check_episode_md.py <md 或目录>` 体检（要求 0 ERROR）；
+   只做规格对账可用 `tools\verify\verify_md_spec.py <md>`（要求 `ok: true`）。
+   格式规范全文见 `源码工作区\v0714-independent-20261024\05_文档\逐集作业MD格式规范_v1_20261109.md`。
 2. **观看门槛 = 该集真实时长**：`video_duration_seconds` / `watch_required_seconds` 由分集行
    `- P048 标题｜00:18:57｜url` 解析写入 task_config 与课程项；不允许再出现全局 1200 秒兜底，
    短片（例如 209 秒）必须按 209 秒判定。

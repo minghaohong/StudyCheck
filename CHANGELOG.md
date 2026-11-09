@@ -5,6 +5,12 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 22:30 | WorkBuddy | 基建 | 目录中文化改名同步 Git：磁盘已把 `work/` 改名成 `源码工作区/` 但索引没跟上（2305 删除 + 2268 未跟踪的错位状态），本次按内容相似度识别 2265 处重命名并分类提交；根目录 39 个散件退出跟踪（项目文档→文件库、非本项目杂物→`D:\Dev\个人归档`）；补 `.gitignore` 明文口令排除；打基线 tag `devlib-20261109` | `.gitignore` `AGENTS.md` `CLAUDE.md` `HANDOVER.md` `PROJECT_STATE.md` `README.md` | 工作区 `git status` 干净；`git log` 20 提交 |
+| 2026-11-09 22:30 | WorkBuddy | 功能 | 逐集 MD 标准格式落地：新增 `learning/md_spec.py`（规格块编解码/生成/对账），`md_parser` 认识 `STUDYCHECK_MD_SPEC` 并在导入期与解析结果对账（不一致写进导入摘要 `issues`）；逐集卡补 `duration_seconds`（分集行真实时长） | `03_前端/learning/md_spec.py` `03_前端/learning/md_parser.py` | 单测通过（新增 7 项契约测试） |
+| 2026-11-09 22:30 | WorkBuddy | 新增 | 统一逐集 MD 体检工具 `tools/verify/check_episode_md.py`：四部分（分集行/题面/评分块/规格块）逐项检查，支持单文件、目录批量、`--summary` 摘要模式、`--write-spec` 补写规格块，输出 Markdown + JSON 报告 | `03_前端/../tools/verify/check_episode_md.py` | 库内 288 份 md 批量体检 0 ERROR |
+| 2026-11-09 22:30 | WorkBuddy | 修复 | 学生包打包脚本在目录改名后失效（硬编码 `work/` 路径与 AI 会话目录产物位置）：改为仓库内相对路径、产物落到 `源码工作区/deliverable/`；生成端补写隐藏规格块；校验加入规格对账 | `tools/pack/build_student_packs.py` | 光学包 92 集 + Codex 周包 121/27/23/12 集全部通过（0 ERROR） |
+| 2026-11-09 22:30 | WorkBuddy | 修复 | 两份真实 MD 导入测试的 fixture 路径在统一开发库整理后失效（仍指向已搬走的 `output/`），改为解析文件库新位置并保留旧路径兼容；补回整理时漏归档的郑思洁 v2 母本（从发放 zip 解出） | `04_测试与联调/tests/test_v20261104_real_md_import.py` `04_测试与联调/tests/test_v20261104_episode_question_scope.py` | 单测通过 |
+| 2026-11-09 22:30 | WorkBuddy | 文档 | 写清逐集 MD 标准格式（分集行＋题面＋`STUDYCHECK_EVAL_V1` ＋可选 `STUDYCHECK_MD_SPEC`）：字段表、正反例、生成与校验流程、常见故障、版本兼容；另出全库体检结论（288 份 md 0 ERROR；仅 4 名学生现役包带题面与判分依据） | `05_文档/逐集作业MD格式规范_v1_20261109.md` `文件库/测试样例/20261109_逐集MD现状结论.md` | 不适用 |
 | 2026-11-09 14:55 | WorkBuddy | 修复 | 源码树缺 `web_ui_probe/app.js`（`index.html` 引用它，`api`/`showToast`/`loadLocalState`/`openHomework` 全局函数全在里面），页面能显示但作业弹窗、导入、自查、提交全部失效；从 0911 补丁恢复并首次纳入版本库 | `03_前端/web_ui_probe/app.js` | `node --check` 通过；112 处页面 id 引用零缺失；38 个前端 API 与后端路由全匹配；三包真实 HTTP 实测 PASS |
 | 2026-11-09 14:55 | WorkBuddy | 文档 | 核实「网页端答题」真实形态：本机 `127.0.0.1` 客户端窗口，非公网网站；三个学生包只含 MD，补写客户端前置条件与两个答题入口（作业弹窗 / 播放页），并修正「单集 20 分钟」易被误读成观看门槛的措辞；仅更新 00_ 说明后重打包，作业 MD 字节未变 | 桌面 `发放清单_三个学生包_20261109.md`、三个学生包 `00_…说明.md` | 三包隔离数据目录实测：弹窗题数 1/3/3、播放页题目框 1/3/3、答案保存回显全通过 |
 | 2026-11-09 14:40 | WorkBuddy | 修复 | 个人进度口径放宽：作业名含「逐集」/「逐视频」、或提交带 `progress_marker`/`answers` 任一命中即计入（原来只认「逐集个人作业」，光学包与 Codex 周包能提交却不进进度） | `02_后端/homework_web/dashboard/homework_baseline.py` `dashboard/tests_homework_baseline.py` | 后端 8 项测试通过；光学包实测 49/165 |

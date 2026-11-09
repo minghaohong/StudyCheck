@@ -37,13 +37,30 @@ from storage import path_context  # noqa: E402
 from workflows import import_md, runtime_context, task_config_generate  # noqa: E402
 import workflows.course_view as course_view  # noqa: E402
 
-NEW_MD_DIR = Path(r"C://Users//hong2//Documents//ChatGPT//学习实验平台开发//output//续学MD重制_20261104_v2")
+def _resolve_new_md_dir() -> Path:
+    """续学 MD 母本目录。
+
+    2026-11-09 统一开发库整理后，这批母本从 ``output\\续学MD重制_20261104_v2``
+    搬进了 ``文件库\\学生作业\\20261104_续学MD重制_v2``，子目录也加了日期前缀。
+    两个位置都留着兼容，哪边在用就用哪边。
+    """
+    candidates = [
+        Path(r"D:\Dev\StudyCheck\文件库\学生作业\20261104_续学MD重制_v2\20261105_01_可发放续学MD"),
+        Path(r"C:\Users\hong2\Documents\ChatGPT\学习实验平台开发\output\续学MD重制_20261104_v2\01_可发放续学MD"),
+    ]
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    raise FileNotFoundError("找不到续学 MD 母本目录：" + "、".join(str(item) for item in candidates))
+
+
+NEW_MD_DIR = _resolve_new_md_dir()
 # 适配版（2026-11-04）：基底是学生现役的「最新后端进度版」续学 md，
 # 集数按后端最新基线（李雅锐 26 集 → P27 起 28 集；郑思洁 9 集 → 64 集）。
 NEW_MDS = {
-    "26-GH-039_李雅锐_逐集个人作业_续学版.md": 28,
-    "26-XH-023_郑思洁_逐集个人作业_续学版.md": 64,
-    "26-GH-030_林梓佳_逐集个人作业_续学版.md": 69,
+    "20261104_26_GH_039_李雅锐_逐集个人作业_续学版.md": 28,
+    "20261104_26_XH_023_郑思洁_逐集个人作业_续学版.md": 64,
+    "20261104_26_GH_030_林梓佳_逐集个人作业_续学版.md": 69,
 }
 VIDEO_URL_RE = re.compile(r"^https://www\.bilibili\.com/video/BV[A-Za-z0-9]+/\?p=\d+$")
 
@@ -102,7 +119,7 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_all_four_new_mds_have_clean_structure() -> None:
     """四份新 md：链接形态全部合法，无一集缺链接，无非法 URL。"""
     for name, expected_count in NEW_MDS.items():
-        path = NEW_MD_DIR / "01_可发放续学MD" / name
+        path = NEW_MD_DIR / name
         assert path.exists(), f"缺少 md：{name}"
         analysis = md_parser.analyze_markdown_structure(path)
         assert analysis["invalid_url_count"] == 0, f"{name} 存在非法视频链接"
@@ -117,7 +134,7 @@ def test_real_import_each_new_md(name: str, expected_count: int, isolated: Path)
     # 复制进沙箱，避免任何代码意外回写源文件。
     sandbox_md = isolated / "imports" / name
     sandbox_md.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(NEW_MD_DIR / "01_可发放续学MD" / name, sandbox_md)
+    shutil.copyfile(NEW_MD_DIR / name, sandbox_md)
 
     result = import_md.initialize_course(sandbox_md)
 
@@ -189,7 +206,7 @@ def test_random_new_md_import_matches_expected_count(isolated: Path, capsys) -> 
     expected_count = NEW_MDS[name]
     sandbox_md = isolated / "imports" / name
     sandbox_md.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(NEW_MD_DIR / "01_可发放续学MD" / name, sandbox_md)
+    shutil.copyfile(NEW_MD_DIR / name, sandbox_md)
 
     result = import_md.initialize_course(sandbox_md)
     assert result["total_count"] == expected_count

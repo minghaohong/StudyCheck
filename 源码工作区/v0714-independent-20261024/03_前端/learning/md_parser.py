@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from learning import md_spec
 from learning import video_items
 from storage import runtime_utils
 
@@ -337,6 +338,23 @@ EPISODE_PLAIN_LINE_RE = re.compile(
     r"^\s*-\s+(?P<page>P\d{3})\s+(?P<title>.+?)｜(?P<dur>.+?)｜(?P<url>https?://\S+)\s*$"
 )
 EPISODE_ANSWER_TAG_RE = re.compile(r"STUDENT_ANSWER_(?:START|END):(T\d{3})")
+# 卡片形态的链接行尾部常带「（时长 23:06）」；裸 URL 形态的时长写在分集行中间。
+EPISODE_INLINE_DURATION_RE = re.compile(r"(?:(\d{1,2}):)?(\d{1,2}):(\d{2})")
+
+
+def parse_duration_text(text: str) -> int:
+    """把 ``00:18:57`` / ``30:09`` / ``6:29`` 解析成秒；解析不了返回 0。
+
+    观看门槛必须等于这一集的真实时长（见 ``workflows.task_config_generate``），
+    所以解析分集行时长用的是同一套口径，不能各写各的。
+    """
+    match = EPISODE_INLINE_DURATION_RE.search(str(text or ""))
+    if not match:
+        return 0
+    hours = int(match.group(1) or 0)
+    minutes = int(match.group(2))
+    seconds = int(match.group(3))
+    return hours * 3600 + minutes * 60 + seconds
 
 
 def decode_eval_payload(encoded: str) -> dict[str, Any]:
@@ -351,6 +369,19 @@ def decode_eval_payload(encoded: str) -> dict[str, Any]:
     except Exception:
         return {}
     return payload if isinstance(payload, dict) else {}
+
+
+def extract_md_spec(markdown_path: Path) -> dict[str, Any]:
+    """读出 md 里的隐藏规格块 ``STUDYCHECK_MD_SPEC``（可选；没有或坏了返回 {}）。
+
+    规格块记录生成端的真实意图（集数/URL/时长/题面摘要），导入期拿它跟本地解析
+    结果对账，防止「A 集的题挂到 B 集」和「短片退化成 1200 秒门槛」。
+    """
+    try:
+        text = runtime_utils.read_text_smart(markdown_path)
+    except Exception:
+        return {}
+    return md_spec.find_spec(text)
 
 
 def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
@@ -401,6 +432,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
                 "questions": ([{"kind": "题目", "text": question}] if question else []),
                 "homework": [],
                 "eval_payload": eval_payload,
+                "duration_seconds": parse_duration_text(plain.group("dur")),
                 "line_number": index + 1,
             }
         )
@@ -416,6 +448,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
         url = ""
         title = rest
         question = ""
+        duration_seconds = 0
         eval_payload: dict[str, Any] = {}
         for line in lines[index + 1:end]:
             video_match = EPISODE_VIDEO_LINE_RE.match(line)
@@ -423,6 +456,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
                 url = video_match.group(2).strip()
                 if not title:
                     title = video_match.group(1).strip()
+                duration_seconds = parse_duration_text(line)
                 continue
             question_match = EPISODE_QUESTION_RE.match(line)
             if question_match and not question:
@@ -442,6 +476,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
                 "questions": ([{"kind": "题目", "text": question}] if question else []),
                 "homework": [],
                 "eval_payload": eval_payload,
+                "duration_seconds": duration_seconds,
                 "line_number": index + 1,
             }
         )
@@ -676,6 +711,14 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
     # 它虽然没有「作业填写项」章节，但每集自带题目与评分口径，按课程册处理会得到
     # archive_cards=0、homework_fields=0，学生答题窗口全空（2026-11-09 实测）。
     episode_cards = extract_episode_cards(markdown_path)
+    # 隐藏规格块（可选，2026-11-09 起）：生成端写下的真实意图（集数/URL/时长/题面摘要）。
+    # 导入期拿它跟本地解析结果对账，「题挂错集」「短片门槛退化成 1200 秒」当场暴露。
+    md_spec_payload = extract_md_spec(markdown_path)
+    md_spec_problems: list[str] = []
+    if md_spec_payload:
+        spec_cards = episode_cards or cards
+        if spec_cards:
+            md_spec_problems = md_spec.reconcile(md_spec_payload, spec_cards)
     # D3：链接形态不合法的条目在导入期拦截并记账，和 video_count 对账。
     invalid_urls = collect_invalid_video_urls(markdown_path)
     card_video_urls: list[str] = []
@@ -743,6 +786,14 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
     elif link_count > LARGE_VIDEO_LINK_THRESHOLD:
         issues.append(f"该 md 含 {link_count} 个视频链接，可能包含多个专题。")
         suggestions.append("建议按专题拆分成多个 md 分别导入，避免一次导入过多任务。")
+    if md_spec_problems:
+        issues.append(
+            "md 里的隐藏规格块与本地解析结果不一致（"
+            + "；".join(md_spec_problems[:5])
+            + ("…" if len(md_spec_problems) > 5 else "")
+            + "）。请确认这份 md 没有在生成后被改动过。"
+        )
+        suggestions.append("可运行 tools\\verify\\check_episode_md.py 复核每一集，再重新导入。")
     return {
         "kind": kind,
         "ok": kind != "unsupported_structure",
@@ -758,6 +809,9 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
         "card_count": card_count,
         "archive_cards": cards,
         "episode_card_count": episode_card_count,
+        "md_spec": md_spec_payload,
+        "md_spec_episode_count": int(md_spec_payload.get("episode_count") or 0) if md_spec_payload else 0,
+        "md_spec_problems": md_spec_problems,
         "excluded_links": excluded_links,
         "invalid_url_count": len(invalid_urls),
         "invalid_urls": invalid_urls[:50],

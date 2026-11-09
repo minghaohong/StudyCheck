@@ -30,8 +30,20 @@ from storage import path_context  # noqa: E402
 from workflows import import_md, runtime_context, submit_review  # noqa: E402
 import workflows.course_view as course_view  # noqa: E402
 
-NEW_MD_DIR = Path(r"C://Users//hong2//Documents//ChatGPT//学习实验平台开发//output//续学MD重制_20261104_v2")
-SAMPLE_MD = NEW_MD_DIR / "01_可发放续学MD" / "26-GH-039_李雅锐_逐集个人作业_续学版.md"
+def _resolve_new_md_dir() -> Path:
+    """续学 MD 母本目录（2026-11-09 统一开发库整理后换了位置，见 real_md_import 测试）。"""
+    candidates = [
+        Path(r"D:\Dev\StudyCheck\文件库\学生作业\20261104_续学MD重制_v2\20261105_01_可发放续学MD"),
+        Path(r"C:\Users\hong2\Documents\ChatGPT\学习实验平台开发\output\续学MD重制_20261104_v2\01_可发放续学MD"),
+    ]
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    raise FileNotFoundError("找不到续学 MD 母本目录：" + "、".join(str(item) for item in candidates))
+
+
+NEW_MD_DIR = _resolve_new_md_dir()
+SAMPLE_MD = NEW_MD_DIR / "20261104_26_GH_039_李雅锐_逐集个人作业_续学版.md"
 EXPECTED_TASKS = 28
 
 
