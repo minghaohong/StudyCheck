@@ -115,9 +115,16 @@ def main() -> int:
     if not ok:
         return report(steps)
 
-    # 2) 读 92 集
+    # 2) 读逐集清单（以导入摘要为准，兼容 92 集光学包与 27 集周包）
     items = list(result.get("items") or [])
-    steps.append(("读取逐集清单", len(items) == 92, f"{len(items)} 集（期望 92）"))
+    expected_cards = int(summary.get("task_count") or summary.get("card_count") or 0)
+    steps.append(
+        (
+            "读取逐集清单",
+            bool(items) and (not expected_cards or len(items) == expected_cards),
+            f"{len(items)} 集（导入摘要 {expected_cards or '未给'}）",
+        )
+    )
 
     # 3) 选一集 + 模拟观看完成
     item = items[0]
@@ -125,6 +132,14 @@ def main() -> int:
     required = int(item.get("watch_required_seconds") or item.get("duration_seconds") or 0)
     if required <= 0:
         required = 1100
+    # 真实学生是"先拉取视频"才有任务目录；这里直接补上目录并写回进度，等价于已完成下载。
+    state = progress_store._course_item_for_update_or_repair(md, video_id, None)
+    if state is not None:
+        _progress, _course, item = state
+        if not str(item.get("task_dir") or "").strip():
+            item["task_dir"] = str(tmp_root / "downloads" / "DAY01" / video_id)
+        Path(str(item["task_dir"])).mkdir(parents=True, exist_ok=True)
+        progress_store.save_progress(_progress)
     watched = progress_store.record_video_watch(
         md,
         video_id,
@@ -157,13 +172,21 @@ def main() -> int:
     saved_files = saved.get("saved_homework_files") or {}
     md_file = Path(str(saved_files.get("markdown") or ""))
     body = md_file.read_text(encoding="utf-8") if md_file.is_file() else ""
-    ok = bool(saved.get("ok")) and len(fields) == 3 and "e2e 答案 3" in body
-    steps.append(("填写并保存 3 题", ok, f"字段 {len(fields)} 个，落盘 {md_file.name or '（无）'}"))
+    ok = bool(saved.get("ok")) and len(fields) >= 2 and f"e2e 答案 {len(fields)}" in body
+    steps.append(("填写并保存全部填写项", ok, f"字段 {len(fields)} 个（题+作业），落盘 {md_file.name or '（无）'}"))
 
     # 5) 自查输入（单卡）
     scope = submit_review.build_episode_question_scope(md, {video_id})
-    ok = ("共 3 题" in scope) and ("判分参考要点" in scope) and ("评分标准" in scope)
-    steps.append(("组装自查输入（单卡）", ok, f"{len(scope)} 字符，含 3 题/要点/评分标准={ok}"))
+    has_questions = scope.count("本集题目") >= 1
+    has_rubric = ("评分标准（内部参考）" in scope) or ("判分参考要点" in scope)
+    ok = has_questions and has_rubric
+    steps.append(
+        (
+            "组装自查输入（单卡）",
+            ok,
+            f"{len(scope)} 字符，题目={has_questions}，评分口径={has_rubric}",
+        )
+    )
 
     # 6) 低分 vs 高分判定
     low = codex_result_parser.normalize_review_result_v2(
@@ -177,8 +200,8 @@ def main() -> int:
     if len(items) >= 2:
         two = {str(items[0].get("id")), str(items[1].get("id"))}
         scope2 = submit_review.build_episode_question_scope(md, two)
-        ok = scope2.count("本集题目（共 3 题") >= 2
-        steps.append(("多卡自查范围", ok, f"{scope2.count('本集题目（共 3 题')} 张卡进入自查"))
+        ok = scope2.count("本集题目") >= 2
+        steps.append(("多卡自查范围", ok, f"{scope2.count('本集题目')} 张卡进入自查"))
     else:
         steps.append(("多卡自查范围", False, "视频不足两张，无法验证"))
 

@@ -5,6 +5,8 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 13:10 | WorkBuddy | 修复 | 课程册导入不再卡死：`ensure_task_config` 的 course_archive 分支原无条件调 Codex（未登录/额度用尽时会阻塞到 300 s），改为默认本地确定性解析并在 parse_warnings 说明，需模型复核时设 `STUDYCHECK_ARCHIVE_CODEX=1`；实测导入 92 卡从"卡住 >120 s"变为 1.1 s | `03_前端/workflows/task_config_generate.py` | 单测通过 |
+| 2026-11-09 13:10 | WorkBuddy | 文档 | 新增学生包打包脚本与端到端自检脚本（临时目录隔离，覆盖导入/观看/答题/自查/低分重做/多卡） | `tools/pack/build_student_packs.py` `tools/verify/e2e_student_flow.py` | 单测通过 |
 | 2026-11-09 12:50 | WorkBuddy | 基建 | 版本号收敛 + 提交前快跑集：构建脚本回写 `VERSION` 并在末尾调 `verify_version.py` 校验 manifest；新增 `tools/verify/verify_all.py`（版本+后端3组+前端3项，实测 52 s）；AGENTS 写明"VERSION 唯一入口"与"全量测试不作门槛" | `03_前端/build_exe.ps1` `03_前端/build_installer.ps1` `tools/verify/*` `AGENTS.md` | 单测通过 |
 | 2026-11-09 12:50 | WorkBuddy | 功能 | 服务端权威计时落地：新增 `learning/timer_client.py`（建立/恢复会话、心跳、结束，断网不伪造时长，重启跳过服务端已知 seq）；播放门槛抽成 `resolve_required_seconds`，云端规则与卡内声明取较小值，修掉 41 秒短片继承 1200 秒门槛；补 11 项测试 | `03_前端/learning/timer_client.py` `03_前端/desktop/playback_controller.py` `03_前端/workflows/task_config_generate.py` `04_测试与联调/tests/test_v20261109_learning_timer.py` | 单测通过 |
 | 2026-11-09 12:05 | WorkBuddy | 基建 | 版本三方对齐：`VERSION` 0.9.18→0.9.21；仓库 `update_manifest.json` 由 0.9.15 同步为线上 0.9.21 快照（sha256 `52ab113f…`、154786782 B、2026-11-05 00:52）。根因：`build_exe.ps1` 构建时只把版本写进 `storage/_build_version.py`（已是 0.9.21），没有回写 `VERSION` | `03_前端/VERSION` `03_前端/update_manifest.json` | 不适用 |

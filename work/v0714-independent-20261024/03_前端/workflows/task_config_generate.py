@@ -1730,12 +1730,44 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
             return config
         except Exception:
             pass
-        catalog = _generate_archive_with_codex(
-            markdown_path,
-            runtime_utils.read_text_smart(markdown_path),
-            analysis,
-            cancel_event=cancel_event,
-        )
+        # 课程册默认走本地确定性拆卡（2026-11-09）。原因：Codex 只有在"已登录且额度可用"
+        # 时才会返回；没登录/额度用尽时 run_codex_process 会阻塞到超时（默认 300 s），
+        # 学生侧表现为"导入 md 卡死不动"。本地拆卡的卡片/题目/隐藏评分块完全等价，
+        # Codex 只补课程级语义规则，因此改为按需启用：
+        #   STUDYCHECK_ARCHIVE_CODEX=1  -> 仍走模型解析
+        #   未设置（默认）              -> 本地解析 + 明确 warning
+        import os as _os
+
+        want_codex = _os.getenv("STUDYCHECK_ARCHIVE_CODEX", "").strip().lower() in {"1", "true", "yes", "on"}
+        catalog = None
+        codex_error: Exception | None = None
+        if want_codex:
+            try:
+                catalog = _generate_archive_with_codex(
+                    markdown_path,
+                    runtime_utils.read_text_smart(markdown_path),
+                    analysis,
+                    cancel_event=cancel_event,
+                )
+            except CodexProcessCancelled:
+                raise
+            except Exception as exc:  # 模型 404/额度/登录/网络/超时
+                codex_error = exc
+        else:
+            codex_error = RuntimeError("课程册默认本地解析（未启用 STUDYCHECK_ARCHIVE_CODEX）")
+        if catalog is None:
+            catalog = generate_catalog_config(markdown_path, analysis=analysis)
+            catalog["archive_codex_policy_version"] = ARCHIVE_CODEX_POLICY_VERSION
+            catalog[RUNTIME_SOURCE_KEY] = "local"
+            warnings = [str(item) for item in (catalog.get("parse_warnings") or []) if str(item).strip()]
+            warnings.insert(
+                0,
+                "已用本地解析器导入课程册（{}）：卡片、题目与隐藏评分块照常可用；"
+                "课程级语义规则未由模型复核，如需模型复核请设置 STUDYCHECK_ARCHIVE_CODEX=1 后重新导入。".format(
+                    (str(codex_error) or type(codex_error).__name__)[:80] if codex_error else "未启用模型解析"
+                ),
+            )
+            catalog["parse_warnings"] = warnings
         return write_task_config(markdown_path, catalog)
     if not prefer_codex:
         config = _load_cached_config_sanitized(markdown_path)
