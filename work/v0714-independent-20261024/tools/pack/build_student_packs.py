@@ -168,7 +168,9 @@ def enhance_week(path: Path, week: int, out_dir: Path) -> Path:
         block = block.rstrip() + "\n\n" + marker + "\n\n"
         rebuilt.append(block)
     out = out_dir / path.name.replace("_StudyCheck兼容版", "_学生版")
-    out.write_text("\n".join(rebuilt), encoding="utf-8")
+    # 源文件里有一个孤立的 NUL 字节（第2周），会让 grep/部分解析器把整份 md 当二进制；
+    # 打包时清掉，文字内容不变。
+    out.write_text("\n".join(rebuilt).replace("\x00", ""), encoding="utf-8")
     return out
 
 
@@ -202,6 +204,37 @@ def zip_dir(src: Path, target: Path) -> Path:
     return target
 
 
+SUBMIT_RULE = """## 提交方式：做几集交几集
+
+- 每一集都是独立任务：**一次只交 1 集也可以**，一次交 5 集、10 集也可以，没有“今天必须交几集”的要求。
+- 下面的 Day 分段与观看排期**只是顺序建议**，不是截止日期；没有按天解锁，也不会因为某天没交而扣分。
+- 想跳着做也行：先交后面会的，前面没交的以后再补，补交不扣分。
+- 唯一要求：在教师后台设置的截止日前，把这门课的任务交完。
+
+
+"""
+
+
+def insert_submit_rule(markdown_path: Path) -> bool:
+    """在分集任务前插入「做几集交几集」说明；已存在则不重复插入。"""
+    text = markdown_path.read_text(encoding="utf-8-sig")
+    if "提交方式：做几集交几集" in text:
+        return False
+    match = re.search(r"(?m)^## (逐集|逐视频)", text)
+    if match is not None:
+        index = match.start() - 1
+    else:
+        # 第1周那份没有「逐集/逐视频」小节标题，卡片直接从 ``L001 / ...`` 开始，
+        # 就插在第一张卡之前。
+        card = re.search(r"(?m)^(L\d{3} / |###\s*(?:T\d{3}|L\d{3})|- P\d{3} )", text)
+        if card is None:
+            return False
+        index = card.start() - 1
+    updated = text[: index + 1] + SUBMIT_RULE + text[index + 1 :]
+    markdown_path.write_text(updated, encoding="utf-8")
+    return True
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     results: list[str] = []
@@ -212,6 +245,7 @@ def main() -> int:
         shutil.rmtree(opt_dir)
     opt_dir.mkdir(parents=True)
     shutil.copy2(OPT_SRC / "01_学生发布版_2026级光学技术_路线B_逐集作业.md", opt_dir / "01_光学路线B_逐集作业_学生版.md")
+    insert_submit_rule(opt_dir / "01_光学路线B_逐集作业_学生版.md")
     if (OPT_SRC / "04_阶段成果任务.md").is_file():
         shutil.copy2(OPT_SRC / "04_阶段成果任务.md", opt_dir / "02_阶段成果任务.md")
     (opt_dir / "00_学生使用说明.md").write_text(
@@ -220,7 +254,8 @@ def main() -> int:
         "- `01_光学路线B_逐集作业_学生版.md`：92 集课件，一集一张卡，每卡三道题（概念 40 + 计算 40 + 选择 20），满分 100。\n"
         "- `02_阶段成果任务.md`：把课程目标落成四次可检查的成果。\n\n"
         "## 怎么用\n"
-        "1. 在 StudyCheck 里导入 `01_...md`；系统会拆成 92 个视频任务，按两周排程（工作日约 2 小时、周六约 5 小时）。\n"
+        "1. 在 StudyCheck 里导入 `01_...md`；系统会拆成 92 个视频任务，并给出观看排期（工作日约 2 小时、周六约 5 小时）。\n"
+        "   **排期只是建议**：一次只交 1 集也行，一次交多集也行，没有按天解锁，也不会因为今天没交而扣分。\n"
         "2. 先看完当集视频再看题；单集作答窗口 20 分钟，从该集看完后开始计时，不要求用满。\n"
         "3. 三题合计 100 分，低于 60 分标「待修改」，可以继续看下一集，阶段提交前补齐。\n"
         "4. 参考答案与评分细则在每张卡末尾的隐藏块里，由软件自查时读取，正文不显示答案。\n\n"
@@ -245,12 +280,14 @@ def main() -> int:
             continue
         week_no = int(key[1])
         target = enhance_week(week_file, week_no, pm_dir)
+        insert_submit_rule(target)
         ok, detail = verify(target, expect_cards=expected[key])
         results.append(f"{key}：{'通过' if ok else '失败'}（{detail}）")
     (pm_dir / "00_学生使用说明.md").write_text(
         "# Codex 课程（产品经理方向）学生包·分周版\n\n"
         "## 怎么用\n"
         "- 每周只导入当周那一份 MD（四周是四门独立周课程，进度分开统计，导入下一周不会覆盖上一周）。\n"
+        "- **做几集交几集**：一集也能交，一天交 1 集、5 集都行；卡里的 Day/周一 只是顺序建议，不是截止日期，没有按天解锁。\n"
         "- 每张卡 100 分＝题目 60（按题数等分）＋作业 40（按项数等分）；按题干逐条给分。\n"
         "- 先看完当集视频再答题；单集 20 分钟作答窗口，从该集看完后开始计时。\n"
         "- 单卡低于 60 分标「待修改」，可以继续学，阶段提交前补齐；做几个交几个，未做的不计缺交。\n\n"

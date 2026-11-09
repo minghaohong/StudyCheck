@@ -672,6 +672,10 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
     link_count = len(video_items)
     cards = extract_archive_cards(markdown_path)
     card_count = len(cards)
+    # 逐集作业卡（``- P048 标题｜00:18:57｜url`` + 卡尾隐藏评分块）必须按「逐集」导入：
+    # 它虽然没有「作业填写项」章节，但每集自带题目与评分口径，按课程册处理会得到
+    # archive_cards=0、homework_fields=0，学生答题窗口全空（2026-11-09 实测）。
+    episode_cards = extract_episode_cards(markdown_path)
     # D3：链接形态不合法的条目在导入期拦截并记账，和 video_count 对账。
     invalid_urls = collect_invalid_video_urls(markdown_path)
     card_video_urls: list[str] = []
@@ -698,7 +702,12 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
     issues: list[str] = []
     suggestions: list[str] = []
     has_task_sections = bool(task_sections)
+    episode_card_count = len(episode_cards)
     if has_task_sections:
+        kind = "single_card"
+    elif episode_card_count >= 2:
+        # 逐集形态优先于课程册：分集行 + 逐集题目是更强的结构证据，
+        # 课程册判定只看链接数量，会把逐集包误判成课程册。
         kind = "single_card"
     elif card_count >= ARCHIVE_MIN_CARDS or link_count > LARGE_VIDEO_LINK_THRESHOLD:
         kind = "course_archive"
@@ -748,6 +757,7 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
         "link_count": link_count,
         "card_count": card_count,
         "archive_cards": cards,
+        "episode_card_count": episode_card_count,
         "excluded_links": excluded_links,
         "invalid_url_count": len(invalid_urls),
         "invalid_urls": invalid_urls[:50],

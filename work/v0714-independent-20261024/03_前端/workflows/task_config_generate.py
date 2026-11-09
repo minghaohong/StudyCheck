@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -584,6 +585,7 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
         )
     if video_tasks:
         _assign_archive_task_days(video_tasks)
+        _apply_episode_durations(video_tasks, markdown_text)
 
     # 2026-11-04：逐集作业卡（### T001｜P016 标题 / 现役续学 md 的裸 URL 分集行）里的
     # 「本集题目」要进配置，并按 video_url 绑到那一集——这样每集的答题窗口只出现本集
@@ -616,7 +618,13 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
                 if str(entry.get("text") or "").strip()
             ]
             for index, question in enumerate(questions, start=1):
-                key = f"{card_id}_q{index}" if card_id else f"episode_q{index}"
+                # 没有 T### 卡号时用 URL 摘要做键：同一集重复导入仍落到同一字段，
+                # 不会因为都用 "episode_q1" 而被去重，导致后面几集的题丢字段。
+                key = (
+                    f"{card_id}_q{index}"
+                    if card_id
+                    else f"episode_{hashlib.sha1(url.encode('utf-8')).hexdigest()[:8]}_q{index}"
+                )
                 if key in existing_keys:
                     continue
                 existing_keys.add(key)
@@ -632,6 +640,11 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
                         "video_url": url,
                     }
                 )
+        # 逐集题已经一集一题挂在任务上，章节标题兜底产生的“答题项”会把
+        # “先看这里/课程进度/逐集任务/每日分段”塞成额外题目，学生每集都会看到。
+        # 有逐集题时只保留绑定了 video_url 的字段。
+        if any(str(field.get("video_url") or "").strip() for field in fields):
+            fields = [field for field in fields if str(field.get("video_url") or "").strip()]
     config: dict[str, Any] = {
         "schema_version": 2,
         "generated_by": "local",
@@ -1693,6 +1706,100 @@ def generate_with_codex(markdown_path: Path, *, cancel_event: Any | None = None)
         ) from exc
 
 
+EPISODE_TIMED_LINE_RE = re.compile(
+    r"^\s*-\s+P\d{3}\s+.+?｜(\d{1,2}):(\d{2}):(\d{2})｜(https?://\S+)\s*$",
+    re.MULTILINE,
+)
+
+
+def _episode_durations(markdown_text: str) -> dict[str, int]:
+    """从逐集分集行 ``- P048 标题｜00:18:57｜url`` 取每集的真实时长（秒）。"""
+    durations: dict[str, int] = {}
+    for match in EPISODE_TIMED_LINE_RE.finditer(markdown_text):
+        hours, minutes, seconds = (int(match.group(index)) for index in (1, 2, 3))
+        durations[str(match.group(4)).strip()] = hours * 3600 + minutes * 60 + seconds
+    return durations
+
+
+def _task_tier_for_seconds(seconds: int) -> tuple[str, int]:
+    if seconds <= 180:
+        return "short", 18
+    if seconds <= 900:
+        return "medium", 30
+    return "long", 45
+
+
+def _apply_episode_durations(video_tasks: list[dict[str, Any]], markdown_text: str) -> None:
+    """给逐集任务补上视频时长与观看门槛。
+
+    观看门槛必须等于这一集的实际时长：云端规则是统一下限（历史上是 1200 秒），
+    短片继承它会永远过不去。``playback_controller.resolve_required_seconds``
+    取 ``min(云端规则, 卡内声明)``，所以这里把声明值写对，短片就按自己的长度算。
+    """
+    durations = _episode_durations(markdown_text)
+    for task in video_tasks:
+        seconds = durations.get(str(task.get("url") or ""))
+        if not seconds:
+            continue
+        task.setdefault("video_duration_seconds", seconds)
+        task.setdefault("watch_required_seconds", seconds)
+        tier, estimated = _task_tier_for_seconds(seconds)
+        task.setdefault("task_tier", tier)
+        task.setdefault("estimated_task_minutes", estimated)
+        task.setdefault("answer_window_minutes", 20)
+
+
+def compare_task_configs(primary: dict[str, Any], local: dict[str, Any]) -> list[str]:
+    """对比模型解析与本地解析的「任务清单」，返回不一致项（空列表=一致）。
+
+    只比较会直接影响学生看到什么的三件事：任务数与顺序（URL 序列）、每集题目数量、
+    每集时长。任一项不一致就说明存在错配/误识别，调用方应退回本地解析，
+    不能把模型结果直接写进配置——否则题会挂到别的集上、观看门槛也会算错。
+    """
+    problems: list[str] = []
+    primary_tasks = [task for task in (primary.get("video_tasks") or []) if isinstance(task, dict)]
+    local_tasks = [task for task in (local.get("video_tasks") or []) if isinstance(task, dict)]
+    primary_urls = [str(task.get("url") or "").strip() for task in primary_tasks]
+    local_urls = [str(task.get("url") or "").strip() for task in local_tasks]
+    if primary_urls != local_urls:
+        problems.append(f"任务顺序或数量不一致（模型 {len(primary_urls)} 条 / 本地 {len(local_urls)} 条）")
+    else:
+        for index, (primary_task, local_task) in enumerate(zip(primary_tasks, local_tasks), start=1):
+            primary_duration = int(primary_task.get("video_duration_seconds") or 0)
+            local_duration = int(local_task.get("video_duration_seconds") or 0)
+            if local_duration and primary_duration and primary_duration != local_duration:
+                problems.append(
+                    f"第 {index} 集时长不一致（模型 {primary_duration}s / 本地 {local_duration}s，{local_task.get('url') or ''}）"
+                )
+    problems.extend(_compare_field_counts(primary, local))
+    return problems
+
+
+def _field_counts(config: dict[str, Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for field in config.get("homework_fields") or []:
+        if not isinstance(field, dict):
+            continue
+        url = str(field.get("video_url") or "").strip()
+        if url:
+            counts[url] = counts.get(url, 0) + 1
+    return counts
+
+
+def _compare_field_counts(primary: dict[str, Any], local: dict[str, Any]) -> list[str]:
+    primary_counts = _field_counts(primary)
+    local_counts = _field_counts(local)
+    if not local_counts:
+        return []
+    problems: list[str] = []
+    for url, count in local_counts.items():
+        if primary_counts.get(url, 0) != count:
+            problems.append(f"题目未挂到对应分集（{url} 本地 {count} 题 / 模型 {primary_counts.get(url, 0)} 题）")
+            if len(problems) >= 3:
+                break
+    return problems
+
+
 def write_task_config(markdown_path: Path, config: dict[str, Any]) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
     runtime_context.ensure_dirs()
@@ -1707,9 +1814,32 @@ def write_task_config(markdown_path: Path, config: dict[str, Any]) -> dict[str, 
     return result
 
 
+def _load_cached_config(markdown_path: Path) -> dict[str, Any]:
+    """读取 md 对应的有效 task_config 缓存；没有或损坏时抛异常。
+
+    2026-11-09 修：原实现对 ``_load_cached_config_sanitized`` 自调用，等于无限递归，
+    逐集 md 在没有缓存时导入会直接 RecursionError（学生侧表现为导入失败）。
+    """
+    ctx = runtime_context.task_store_context()
+    markdown_path = markdown_path.resolve()
+    for candidate_path in (
+        task_store.task_config_path_for_markdown(ctx, markdown_path),
+        task_store.task_config_sidecar_path_for_markdown(ctx, markdown_path),
+    ):
+        if not candidate_path.exists():
+            continue
+        try:
+            config = ctx.load_valid_task_config_cache(markdown_path, candidate_path)
+        except ValueError:
+            continue
+        if config:
+            return config
+    raise FileNotFoundError("缺少当前 md 对应的有效 task_config 缓存")
+
+
 def _load_cached_config_sanitized(markdown_path: Path) -> dict[str, Any]:
     """读缓存配置并清洗自查规则（老配置里可能带"必须先自查并修改过"的死循环）。"""
-    config = _load_cached_config_sanitized(markdown_path)
+    config = _load_cached_config(markdown_path)
     if isinstance(config, dict):
         config["student_check_rule"] = sanitize_check_rule(config.get("student_check_rule"))
     return config
@@ -1770,9 +1900,19 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
             catalog["parse_warnings"] = warnings
         return write_task_config(markdown_path, catalog)
     if not prefer_codex:
-        config = _load_cached_config_sanitized(markdown_path)
-        config[RUNTIME_SOURCE_KEY] = "cache"
-        return config
+        try:
+            config = _load_cached_config_sanitized(markdown_path)
+            config[RUNTIME_SOURCE_KEY] = "cache"
+            return config
+        except Exception:
+            # 没有缓存时不要抛给调用方：ensure_* 的语义是「确保有一份可用配置」。
+            local = generate_local_config(markdown_path)
+            if local is None:
+                raise RuntimeError(
+                    _structure_failure_message(analysis, RuntimeError("没有 task_config 缓存，本地解析也失败"))
+                )
+            local[RUNTIME_SOURCE_KEY] = "local"
+            return write_task_config(markdown_path, local)
     try:
         config = _load_cached_config_sanitized(markdown_path)
         config[RUNTIME_SOURCE_KEY] = "cache"
@@ -1781,7 +1921,19 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
     except Exception:
         pass
     try:
-        return write_task_config(markdown_path, generate_with_codex(markdown_path, cancel_event=cancel_event))
+        codex_config = generate_with_codex(markdown_path, cancel_event=cancel_event)
+        # 本地确定性解析是「同一份 md 应该得到什么」的基准：模型结果必须逐项对齐，
+        # 否则题会挂错集、时长会算错。不一致就退回本地，并在导入告警里写明原因。
+        basis = generate_local_config(markdown_path)
+        problems = compare_task_configs(codex_config, basis) if basis else []
+        if problems:
+            merged = dict(basis or {})
+            merged[RUNTIME_SOURCE_KEY] = "local"
+            warnings = [str(item) for item in (merged.get("parse_warnings") or []) if str(item).strip()]
+            warnings.insert(0, "模型解析与本地解析不一致，已改用本地解析：" + "；".join(problems[:5]))
+            merged["parse_warnings"] = warnings
+            return write_task_config(markdown_path, merged)
+        return write_task_config(markdown_path, codex_config)
     except CodexProcessCancelled:
         raise
     except Exception as codex_exc:

@@ -5,6 +5,9 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 13:30 | WorkBuddy | 修复 | 逐集 MD 被误判成课程册（`episode_card_count>=2` 现优先判 `single_card`），修 `_load_cached_config_sanitized` 自调用导致的无限递归，逐集任务补 `video_duration_seconds/watch_required_seconds`（按分集行真实时长），`course_view` 把时长投影到课程项与任务索引 | `03_前端/learning/md_parser.py` `03_前端/workflows/task_config_generate.py` `03_前端/workflows/course_view.py` `03_前端/workflows/import_md.py` | 单测通过（6 项新增） |
+| 2026-11-09 13:30 | WorkBuddy | 新增 | 模型/本地解析一致性对账 `compare_task_configs`（任务顺序、每集时长、题目绑定），不一致自动回退本地；新增 `tools/verify/verify_md_spec.py` 校验 MD 规格块与解析结果 | `03_前端/workflows/task_config_generate.py` `tools/verify/verify_md_spec.py` `AGENTS.md` | 单测通过 |
+| 2026-11-09 13:30 | WorkBuddy | 运维 | 新增学生基线对齐脚本 `align_personal_baseline_20261109.py`（manifest + 作业基线，幂等、自动备份、不改进度分界点），并生成吴金镇 26-FD-003 的补丁条目 | `06_运维/align_personal_baseline_20261109.py` | 本地演练通过 |
 | 2026-11-09 13:10 | WorkBuddy | 修复 | 课程册导入不再卡死：`ensure_task_config` 的 course_archive 分支原无条件调 Codex（未登录/额度用尽时会阻塞到 300 s），改为默认本地确定性解析并在 parse_warnings 说明，需模型复核时设 `STUDYCHECK_ARCHIVE_CODEX=1`；实测导入 92 卡从"卡住 >120 s"变为 1.1 s | `03_前端/workflows/task_config_generate.py` | 单测通过 |
 | 2026-11-09 13:10 | WorkBuddy | 文档 | 新增学生包打包脚本与端到端自检脚本（临时目录隔离，覆盖导入/观看/答题/自查/低分重做/多卡） | `tools/pack/build_student_packs.py` `tools/verify/e2e_student_flow.py` | 单测通过 |
 | 2026-11-09 12:50 | WorkBuddy | 基建 | 版本号收敛 + 提交前快跑集：构建脚本回写 `VERSION` 并在末尾调 `verify_version.py` 校验 manifest；新增 `tools/verify/verify_all.py`（版本+后端3组+前端3项，实测 52 s）；AGENTS 写明"VERSION 唯一入口"与"全量测试不作门槛" | `03_前端/build_exe.ps1` `03_前端/build_installer.ps1` `tools/verify/*` `AGENTS.md` | 单测通过 |

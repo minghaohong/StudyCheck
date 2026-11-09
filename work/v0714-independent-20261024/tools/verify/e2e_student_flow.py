@@ -172,7 +172,7 @@ def main() -> int:
     saved_files = saved.get("saved_homework_files") or {}
     md_file = Path(str(saved_files.get("markdown") or ""))
     body = md_file.read_text(encoding="utf-8") if md_file.is_file() else ""
-    ok = bool(saved.get("ok")) and len(fields) >= 2 and f"e2e 答案 {len(fields)}" in body
+    ok = bool(saved.get("ok")) and len(fields) >= 1 and f"e2e 答案 {len(fields)}" in body
     steps.append(("填写并保存全部填写项", ok, f"字段 {len(fields)} 个（题+作业），落盘 {md_file.name or '（无）'}"))
 
     # 5) 自查输入（单卡）

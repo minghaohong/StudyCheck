@@ -137,6 +137,17 @@ py -3.14 tools\verify\verify_all.py
 
 **全量 `manage.py test dashboard` 超过 5 分钟且含联网用例，不作为提交门槛**；需要时加 `--full`。
 
+### 课程 MD 的三条硬规则（2026-11-09 起）
+
+1. **逐集 MD 必须带规格块**：生成脚本写 `<!--STUDYCHECK_MD_SPEC:...-->`（集数、URL、真实时长、
+   题面摘要）。导入前跑
+   `py -3.14 tools\verify\verify_md_spec.py <md>`，要求 `ok: true`。
+2. **观看门槛 = 该集真实时长**：`video_duration_seconds` / `watch_required_seconds` 由分集行
+   `- P048 标题｜00:18:57｜url` 解析写入 task_config 与课程项；不允许再出现全局 1200 秒兜底，
+   短片（例如 209 秒）必须按 209 秒判定。
+3. **本地解析必须与模型解析逐项一致**：`compare_task_configs` 对任务顺序/URL、每集时长、
+   题目绑定做对账；任何一项不一致就退回本地解析并写 `parse_warnings`，禁止把模型结果直接入库。
+
 ### 版本号只有一个入口
 
 - 手改 `03_前端/VERSION`（X.Y.Z）。

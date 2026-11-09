@@ -198,6 +198,17 @@ def _ensure_course_progress_from_config(path: Path, task_config: dict[str, Any])
         if not current_title or current_title.startswith(("视频 ", "Video ")):
             item["title"] = detected_title
         item["video_number"] = int(video_item.get("video_number") or index)
+        # 时长与门槛必须落到课程项里：播放器判定看的是 item，不是 task_config。
+        for time_key in (
+            "video_duration_seconds",
+            "watch_required_seconds",
+            "task_tier",
+            "estimated_task_minutes",
+            "answer_window_minutes",
+        ):
+            value = video_item.get(time_key)
+            if value not in (None, "", 0):
+                item[time_key] = value
         if item.get("local_data_cleanup_pending") is True or (
             item.get("local_data_cleaned") is True and item.get("submission_status") == "submitted"
         ):

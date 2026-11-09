@@ -85,6 +85,13 @@ def configured_video_items(task_config: dict[str, Any] | None) -> list[dict[str,
                 "title": str(entry.get("title") or f"视频 {index}")[:120],
                 "video_number": int(entry.get("video_number") or index),
                 "card_id": str(entry.get("card_id") or ""),
+                # 观看门槛按这一集的实际时长走：缺了这几个字段，播放器只能退回云端
+                # 统一下限（1200 秒），3 分钟的短片会被判成“还没看完”。
+                "video_duration_seconds": int(entry.get("video_duration_seconds") or 0),
+                "watch_required_seconds": int(entry.get("watch_required_seconds") or 0),
+                "task_tier": str(entry.get("task_tier") or ""),
+                "estimated_task_minutes": int(entry.get("estimated_task_minutes") or 0),
+                "answer_window_minutes": int(entry.get("answer_window_minutes") or 0),
             }
         )
     return items
@@ -696,6 +703,12 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
                 "task_dir": str(task_dir),
                 "completed": bool(item.get("completed")),
                 "watch_summary": watch_summary,
+                # 播放器按 item 里的时长判定观看门槛；不投影出去就只能退回云端 1200 秒。
+                "video_duration_seconds": int(item.get("video_duration_seconds") or 0),
+                "watch_required_seconds": int(item.get("watch_required_seconds") or 0),
+                "task_tier": str(item.get("task_tier") or ""),
+                "estimated_task_minutes": int(item.get("estimated_task_minutes") or 0),
+                "answer_window_minutes": int(item.get("answer_window_minutes") or 0),
                 "homework_status": item.get("homework_status", "not_started"),
                 "homework_updated_at": item.get("homework_updated_at", ""),
                 "homework_files": item.get("homework_files", {}),
@@ -813,6 +826,11 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
                 "inactive_detail": item.get("inactive_detail", ""),
                 "inactive_suggestion": item.get("inactive_suggestion", ""),
                 "no_video": bool(item.get("no_video")),
+                "video_duration_seconds": int(item.get("video_duration_seconds") or 0),
+                "watch_required_seconds": int(item.get("watch_required_seconds") or 0),
+                "task_tier": str(item.get("task_tier") or ""),
+                "estimated_task_minutes": int(item.get("estimated_task_minutes") or 0),
+                "answer_window_minutes": int(item.get("answer_window_minutes") or 0),
             }
         )
     items.sort(key=lambda item: item["index"])
