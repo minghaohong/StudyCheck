@@ -125,6 +125,26 @@ cd 03_前端
 
 构建产物统一输出到 `05_产物清单/`，不要放桌面或用户目录。
 
+### 提交前必跑（< 2 分钟，2026-11-09 起）
+
+```powershell
+cd work\v0714-independent-20261024
+py -3.14 tools\verify\verify_all.py
+```
+
+四步：版本一致性、`manage.py check`、后端 3 组不联网测试（作业基线/卡片进度/分组）、
+前端 3 项回归（课程册导入/显式提交材料/权威计时）。当前实测约 52 s。
+
+**全量 `manage.py test dashboard` 超过 5 分钟且含联网用例，不作为提交门槛**；需要时加 `--full`。
+
+### 版本号只有一个入口
+
+- 手改 `03_前端/VERSION`（X.Y.Z）。
+- `build_exe.ps1` / `build_installer.ps1` 构建时回写 `VERSION` 并同步 `storage/_build_version.py`；
+  构建末尾调用 `tools\verify\verify_version.py --installer <包>` 校验 manifest 的 version / sha256 / size。
+- **不要**直接改 `storage/_build_version.py`（构建产物）或 `update_manifest.json`（发布产物）；
+  仓库里的 manifest 只是线上快照。
+
 ---
 
 ## 7. 工作纪律

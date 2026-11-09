@@ -32,6 +32,12 @@ $version = if ($env:STUDYCHECK_VERSION) {
 if (-not $version) {
   throw "StudyCheck version is empty."
 }
+# VERSION 是唯一手改入口（2026-11-09）：构建时以实际版本回写，避免文件长期落后于产物
+$versionOnDisk = if (Test-Path -LiteralPath $versionFile) { (Get-Content -LiteralPath $versionFile -Raw).Trim() } else { "" }
+if ($versionOnDisk -ne $version) {
+  [System.IO.File]::WriteAllText($versionFile, $version, (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host "VERSION synced to $version"
+}
 $buildVersionModule = Join-Path $PSScriptRoot "storage\_build_version.py"
 Set-Content -LiteralPath $buildVersionModule -Encoding UTF8 -Value "APP_VERSION = `"$version`""
 

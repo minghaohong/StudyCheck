@@ -5,9 +5,11 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 12:50 | WorkBuddy | 基建 | 版本号收敛 + 提交前快跑集：构建脚本回写 `VERSION` 并在末尾调 `verify_version.py` 校验 manifest；新增 `tools/verify/verify_all.py`（版本+后端3组+前端3项，实测 52 s）；AGENTS 写明"VERSION 唯一入口"与"全量测试不作门槛" | `03_前端/build_exe.ps1` `03_前端/build_installer.ps1` `tools/verify/*` `AGENTS.md` | 单测通过 |
+| 2026-11-09 12:50 | WorkBuddy | 功能 | 服务端权威计时落地：新增 `learning/timer_client.py`（建立/恢复会话、心跳、结束，断网不伪造时长，重启跳过服务端已知 seq）；播放门槛抽成 `resolve_required_seconds`，云端规则与卡内声明取较小值，修掉 41 秒短片继承 1200 秒门槛；补 11 项测试 | `03_前端/learning/timer_client.py` `03_前端/desktop/playback_controller.py` `03_前端/workflows/task_config_generate.py` `04_测试与联调/tests/test_v20261109_learning_timer.py` | 单测通过 |
 | 2026-11-09 12:05 | WorkBuddy | 基建 | 版本三方对齐：`VERSION` 0.9.18→0.9.21；仓库 `update_manifest.json` 由 0.9.15 同步为线上 0.9.21 快照（sha256 `52ab113f…`、154786782 B、2026-11-05 00:52）。根因：`build_exe.ps1` 构建时只把版本写进 `storage/_build_version.py`（已是 0.9.21），没有回写 `VERSION` | `03_前端/VERSION` `03_前端/update_manifest.json` | 不适用 |
-| 2026-11-09 11:00 | WorkBuddy | 修复 | 课程册形态也能读隐藏评分块：`_parse_archive_card` 解析 `STUDYCHECK_EVAL_V1` 块；`build_episode_question_scope` 在无逐集卡时回退到课程册卡，并支持一卡多题（原来只取第一题），自查输入现含三题＋参考要点＋评分标准 | `03_前端/learning/md_parser.py` `03_前端/workflows/submit_review.py` | 单测通过 |
 | 2026-11-09 11:52 | WorkBuddy | 文档 | 接管归档：把 11-06/11-07 已上线但未入库的源码与运维记录分组提交；新增 PII 与本地运行时忽略规则 | `CHANGELOG.md` `.gitignore` `dashboard/*` `03_前端/*` `06_运维/*` | 单测通过 |
+| 2026-11-09 11:00 | WorkBuddy | 修复 | 课程册形态也能读隐藏评分块：`_parse_archive_card` 解析 `STUDYCHECK_EVAL_V1` 块；`build_episode_question_scope` 在无逐集卡时回退到课程册卡，并支持一卡多题（原来只取第一题），自查输入现含三题＋参考要点＋评分标准 | `03_前端/learning/md_parser.py` `03_前端/workflows/submit_review.py` | 单测通过 |
 | 2026-11-07 23:48 | Codex | 运维 | 补入艾昱学生账号（服务器 accounts.sqlite3，含备份），并复核旧版 API 兼容入口；记录见 `work/chat-audit-aiyu-20261107/CHANGELOG_ENTRY.md` | 服务器数据 + 审计脚本 | 已发版 |
 | 2026-11-07 23:18 | Codex | 修复 | 公网 apex Caddy 新增旧客户端 `/api/*` 兼容分流（仅带 `X-Homework-Token` 才转 Receiver），修掉旧版客户端 404 | 服务器 Caddy 配置 + `work/server-connectivity-fix-20261107/` | 已发版 |
 | 2026-11-06 23:41 | Codex | 功能 | 导入 62 人作业进度基线并按作业卡接续累计；教师端"个人逐集续学进度"新增作业接续表；批量提交按卡数量累计、重复提交去重 | `dashboard/homework_baseline.py` `dashboard/personal_lineage.py` `homework_web/settings.py` `templates/dashboard/personal_lineage.html` | 已发版 |

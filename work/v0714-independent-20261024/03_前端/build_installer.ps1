@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
 $versionFile = Join-Path $PSScriptRoot "VERSION"
@@ -11,6 +11,12 @@ $version = if ($env:STUDYCHECK_VERSION) {
 }
 if (-not $version) {
   throw "StudyCheck version is empty."
+}
+# VERSION 是唯一手改入口（2026-11-09）：构建时以实际版本回写，避免文件长期落后于产物
+$versionOnDisk = if (Test-Path -LiteralPath $versionFile) { (Get-Content -LiteralPath $versionFile -Raw).Trim() } else { "" }
+if ($versionOnDisk -ne $version) {
+  [System.IO.File]::WriteAllText($versionFile, $version, (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host "VERSION synced to $version"
 }
 $env:STUDYCHECK_VERSION = $version
 
@@ -224,5 +230,14 @@ if ($script:portableZip) {
     $manifestJson = $manifest | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText($manifestPath, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Updated manifest with portable package fields: $manifestPath"
+  }
+}
+
+# 构建后自检（2026-11-09）：版本号三处必须一致，否则明确告警，避免再出现"源码/清单/线上各一个版本"
+$verifyScript = Join-Path (Split-Path -Parent $PSScriptRoot) "tools\verify\verify_version.py"
+if ((Test-Path -LiteralPath $verifyScript) -and (Get-Command py -ErrorAction SilentlyContinue)) {
+  & py -3.14 $verifyScript --installer $installer
+  if ($LASTEXITCODE -ne 0) {
+    Write-Warning "版本一致性自检未通过（exit $LASTEXITCODE）：请检查 VERSION / storage\_build_version.py / update_manifest.json"
   }
 }
