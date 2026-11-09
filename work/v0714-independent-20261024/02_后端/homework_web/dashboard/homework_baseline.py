@@ -63,8 +63,30 @@ def load_homework_baseline(path: Path) -> dict[str, Any]:
     return payload
 
 
+def _extra(row: dict[str, Any]) -> dict[str, Any]:
+    try:
+        extra = json.loads(str(row.get("extra_json") or "{}"))
+    except (TypeError, ValueError):
+        return {}
+    return extra if isinstance(extra, dict) else {}
+
+
 def _is_personal_homework(row: dict[str, Any]) -> bool:
-    return "逐集个人作业" in str(row.get("assignment_name") or "")
+    """这条提交算不算「个人逐集进度」。
+
+    2026-11-09：原来只认作业名里带「逐集个人作业」，导致
+    「…_逐集作业_学生版」（光学包）和「…逐视频作业_学生版」（Codex 周包）
+    虽然能提交、能入库，却一条都不进个人进度。现在按三个信号任一命中即计入：
+    1) 作业名带「逐集」或「逐视频」（覆盖各包的命名）；
+    2) 提交里带 ``progress_marker``（学到第几张）——新客户端都会带；
+    3) 提交里带逐卡答案。
+    同一集在不同作业名下重复提交仍按 video/集号去重，不会重复计数。
+    """
+    name = str(row.get("assignment_name") or "")
+    if "逐集" in name or "逐视频" in name:
+        return True
+    extra = _extra(row)
+    return bool(extra.get("progress_marker") or extra.get("answers"))
 
 
 def _logical_units(row: dict[str, Any]) -> set[str]:

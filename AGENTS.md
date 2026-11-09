@@ -152,6 +152,17 @@ Codex 没有额度时，`allow_submit_when_codex_unavailable=True` 才允许「�
 receiver 本地启动需要 `PYTHONPATH=02_后端/homework_web;02_后端/receiver`
 （`dashboard` 包与 `student_profile_store` 分别来自这两处）。
 
+### 每次提交都必须带进度（2026-11-09 起）
+
+无论网页端还是桌面端、有无 Codex，提交载荷都必须带两样东西：
+
+- `progress_marker`：这次交到第几集 / 一共多少集（教师端综合进度以它为准）；
+- `answers`：`{video_id: {answers, attachments}}`，逐卡答案正文。
+
+后端口径（`dashboard/homework_baseline._is_personal_homework`）认三种信号之一：
+作业名含「逐集」/「逐视频」、带 `progress_marker`、带 `answers`。
+新增课程/新包时不要让作业名落到规则之外，否则会出现「交成功了但进度不走」。
+
 ### 课程 MD 的三条硬规则（2026-11-09 起）
 
 1. **逐集 MD 必须带规格块**：生成脚本写 `<!--STUDYCHECK_MD_SPEC:...-->`（集数、URL、真实时长、

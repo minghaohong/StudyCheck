@@ -42,6 +42,38 @@ class HomeworkBaselineTest(SimpleTestCase):
         self.assertEqual(row["new_assignment_count"], 2)
         self.assertEqual(row["current_assignment_progress"], 5)
 
+    def test_pack_assignments_also_count(self):
+        """光学包「…_逐集作业_学生版」与 Codex 周包「…逐视频作业_学生版」也要计入。
+
+        2026-11-09 前只认「逐集个人作业」，这两个包能提交却一条都不进个人进度。
+        """
+        reviews = [
+            {"id": 1, "school_name": "广州新华学院", "student_name": "测试学生",
+             "assignment_name": "01_光学路线B_逐集作业_学生版", "checked_at": "2026-11-06T15:20:00+00:00",
+             "extra_json": json.dumps({"progress_marker": {"video_id": "opt-1"}})},
+            {"id": 2, "school_name": "广州新华学院", "student_name": "测试学生",
+             "assignment_name": "第2周_Codex产品经理逐视频作业_学生版", "checked_at": "2026-11-06T15:30:00+00:00",
+             "extra_json": json.dumps({"progress_marker": {"video_id": "pm-1"}})},
+        ]
+        row = build_homework_tracking(self.baseline(), reviews)["students"][0]
+        self.assertEqual(row["new_assignment_count"], 2)
+
+    def test_assignment_without_episode_hint_but_with_marker_counts(self):
+        """作业名不含「逐集」时，只要带进度标记（学到第几张）也计入。"""
+        reviews = [{"id": 1, "school_name": "广州新华学院", "student_name": "测试学生",
+                    "assignment_name": "26-FD-003_吴金镇_逐集个人作业_续学版",
+                    "checked_at": "2026-11-06T15:20:00+00:00",
+                    "extra_json": json.dumps({"progress_marker": {"video_id": "v-1"}})}]
+        row = build_homework_tracking(self.baseline(), reviews)["students"][0]
+        self.assertEqual(row["new_assignment_count"], 1)
+
+    def test_unrelated_assignment_still_ignored(self):
+        reviews = [{"id": 1, "school_name": "广州新华学院", "student_name": "测试学生",
+                    "assignment_name": "StudyCheck_自检任务_导入自查提交_20261024",
+                    "checked_at": "2026-11-06T15:20:00+00:00", "extra_json": "{}"}]
+        row = build_homework_tracking(self.baseline(), reviews)["students"][0]
+        self.assertEqual(row["new_assignment_count"], 0)
+
     def test_rows_at_or_before_cutoff_do_not_increment(self):
         reviews = [{"id": 1, "school_name": "广州新华学院", "student_name": "测试学生",
                     "assignment_name": "逐集个人作业", "checked_at": "2026-11-06T15:14:31+00:00",

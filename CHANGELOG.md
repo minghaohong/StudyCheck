@@ -5,6 +5,8 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 14:40 | WorkBuddy | 修复 | 个人进度口径放宽：作业名含「逐集」/「逐视频」、或提交带 `progress_marker`/`answers` 任一命中即计入（原来只认「逐集个人作业」，光学包与 Codex 周包能提交却不进进度） | `02_后端/homework_web/dashboard/homework_baseline.py` `dashboard/tests_homework_baseline.py` | 后端 8 项测试通过；光学包实测 49/165 |
+| 2026-11-09 14:40 | WorkBuddy | 修复 | 桌面端提交补进度与答案：新增 `day_submit_store.submission_extras()`，自查成功与「无 Codex 直接提交」两条路径都写 `progress_marker`/`answers`（原来桌面记录里永远为空） | `03_前端/learning/day_submit_store.py` `03_前端/workflows/day_submit.py` `03_前端/desktop/submit_controller.py` | tk 桩下实测，标记与答案均写入 |
 | 2026-11-09 14:20 | WorkBuddy | 修复 | 源码树缺 `learning/day_submit_store.py` 与 `learning/file_locator.py`，`web_desktop.actions` 一 import 就 ImportError（学生端 Web 界面/自查/提交全不可用）；从 0911 补丁包恢复，并补 `video_ids` 多选、`progress_marker`、逐卡答案结构 | `03_前端/learning/day_submit_store.py` `03_前端/learning/file_locator.py` | 真实链路通过 |
 | 2026-11-09 14:20 | WorkBuddy | 功能 | Codex 无额度时允许“跳过自查直接提交”：Web 端 `run_self_check` 与桌面端一致，按 `allow_submit_when_codex_unavailable` 走 unavailable 报告 + 本地提交 + 上云待人工复核；载荷带 submission_version、进度标记、逐卡答案 | `03_前端/web_desktop/actions.py` `03_前端/workflows/submit_review.py` | 真实 receiver 入库 needs_manual_review |
 | 2026-11-09 14:20 | WorkBuddy | 修复 | `codex_service.unavailable_result` 文案“作业不会提交”与事实相反（已提交待复核时教师端会误判）；receiver 源码缺 `student_profile_store.py` 导致本地起不来，已补 | `03_前端/services/codex_service.py` `02_后端/receiver/student_profile_store.py` | 真实链路通过 |

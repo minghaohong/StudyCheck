@@ -13,6 +13,48 @@ from storage import path_context
 from storage import runtime_utils
 
 
+def submission_extras(
+    markdown_path: Path,
+    day_key: str,
+    video_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """给「桌面向导提交」补上进度标记与逐卡答案。
+
+    桌面端的提交流程（`desktop/submit_controller`）不像网页端会拿到
+    `regenerate_day_submission()` 的完整 bundle，于是历史上桌面提交的载荷里
+    `progress_marker`、`answers` 全是空的：教师端只能看到「交了一次」，
+    看不到学到第几集、每题答了什么。这里按同一套口径现场算一份。
+    """
+    try:
+        markdown_path = markdown_path.resolve()
+        course = _course_for_markdown(markdown_path)
+        task_config = _task_config_for_course(markdown_path, course)
+        items_dict = course.get("items") if isinstance(course.get("items"), dict) else {}
+        id_by_item = {id(value): str(value.get("id") or key) for key, value in items_dict.items() if isinstance(value, dict)}
+        day_items = [
+            item for item in items_dict.values()
+            if isinstance(item, dict) and str(item.get("day_key") or "") == day_key
+        ]
+        selected = {str(value).strip() for value in (video_ids or []) if str(value).strip()}
+        if selected:
+            day_items = [item for item in day_items if id_by_item.get(id(item), "") in selected]
+        fields = list(task_config.get("homework_fields") or [])
+        field_days = homework_field_scope.resolve_field_days(
+            homework_field_scope.read_markdown_text(markdown_path),
+            fields,
+            default_day_key=day_key,
+        )
+        day_fields = homework_field_scope.fields_for_day(fields, day_key, field_days)
+        submitted = _submitted_items(day_items, task_config, day_fields)
+        return {
+            "progress_marker": _progress_marker(submitted, id_by_item, len(items_dict)),
+            "submitted_answers": _submitted_answers(submitted, task_config, id_by_item),
+            "submitted_video_ids": [id_by_item.get(id(item), "") for item in submitted if id_by_item.get(id(item), "")],
+        }
+    except Exception:
+        return {"progress_marker": {}, "submitted_answers": {}, "submitted_video_ids": []}
+
+
 def _progress_marker(
     submitted: list[dict[str, Any]],
     id_by_item: dict[int, str],

@@ -23,6 +23,15 @@ def mark_day_self_check_passed(markdown_path: Path, day_key: str, video_ids: lis
     return day_submit_store.mark_day_self_check_passed(markdown_path, day_key, video_ids, submission_id)
 
 
+def submission_extras(
+    markdown_path: Path,
+    day_key: str,
+    video_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """桌面端提交用：现场算进度标记与逐卡答案（口径与网页端一致）。"""
+    return day_submit_store.submission_extras(markdown_path, day_key, video_ids)
+
+
 def remember_progress_marker(markdown_path: Path, marker: dict[str, Any]) -> bool:
     """记住这次上传的最新卡位置，供云端与教师端核对综合进度。"""
     return day_submit_store.remember_progress_marker(markdown_path, marker)

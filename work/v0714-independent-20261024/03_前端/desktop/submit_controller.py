@@ -12,6 +12,21 @@ from learning import video_items
 from workflows import assignment_sync, cloud_submit, codex_setup, course_view, day_submit, submission_bus, submit_review
 
 
+def _progress_extras(fields: dict[str, str]) -> dict[str, Any]:
+    """桌面提交也要带「学到第几张」和「每题答了什么」。
+
+    网页端从 `regenerate_day_submission()` 拿到这两样；桌面端只有 fields，
+    历史上因此提交记录里始终缺这两块。这里按同一口径现场算一份。
+    """
+    markdown_text = str(fields.get("learning_md_path") or "").strip()
+    day_key = str(fields.get("learning_day_key") or "").strip()
+    if not markdown_text or not day_key:
+        return {}
+    raw_ids = str(fields.get("learning_submitted_video_ids") or "")
+    video_ids = [item.strip() for item in raw_ids.split(",") if item.strip()]
+    return day_submit.submission_extras(Path(markdown_text), day_key, video_ids or None)
+
+
 def apply_self_check_threshold(result: dict, threshold: object) -> tuple[bool, int]:
     """Apply the teacher's score gate without bypassing technical/manual errors."""
     try:
@@ -292,6 +307,11 @@ class SubmitController:
         app = self.app
         submit_fields = dict(fields)
         submit_fields["submission_version"] = str(int(result.get("submission_version") or 0))
+        extras = _progress_extras(submit_fields)
+        if extras.get("progress_marker") and not result.get("progress_marker"):
+            result["progress_marker"] = extras["progress_marker"]
+        if extras.get("submitted_answers") and not result.get("answers"):
+            result["answers"] = extras["submitted_answers"]
         try:
             submission, _replaced = submit_review.save_local_submission(
                 submission_id, submit_fields, result, source_path, review_path, upload_json_path
@@ -415,6 +435,13 @@ class SubmitController:
                 app._append_user_log("本次 Codex 自查已取消，没有提交云端。")
                 app._show_info("已取消自查", "本次 Codex 自查已取消，没有生成提交记录，也没有上传云端。")
                 return
+            # 正常自查路径也补上进度与答案：桌面端原来只交分数与总结，
+            # 教师端看不到「学到第几集」「每题怎么答」。
+            extras = _progress_extras(fields)
+            if extras.get("progress_marker") and not result.get("progress_marker"):
+                result["progress_marker"] = extras["progress_marker"]
+            if extras.get("submitted_answers") and not result.get("answers"):
+                result["answers"] = extras["submitted_answers"]
             app._set_codex_progress(90, "Codex 已返回结果，正在生成报告和评审结果 JSON...")
             output_paths = submit_review.save_review_outputs(submission_id, fields, result, review_path)
             report_path = output_paths["report_path"]

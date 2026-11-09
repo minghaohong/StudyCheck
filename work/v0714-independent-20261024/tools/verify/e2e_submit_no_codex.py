@@ -432,12 +432,14 @@ def run_checks(md: Path, cards: int, tmp_root: Path, steps: list[tuple[str, bool
     tracking = build_homework_tracking(load_homework_baseline(baseline_path), [review_row])
     tracked = tracking["students"][0]
     assignment_name = str(row_db.get("assignment_name") or "")
-    if "逐集个人作业" not in assignment_name:
+    countable = "逐集" in assignment_name or "逐视频" in assignment_name or bool(marker)
+    if not countable:
+        # 既不是逐集/逐视频作业，也没有进度标记：按后端口径不属于个人进度，跳过。
         steps.append(
             (
                 "云端口径总进度",
                 True,
-                f"跳过：作业名「{assignment_name[:28]}」不含「逐集个人作业」，按后端口径不计入个人基线",
+                f"跳过：作业名「{assignment_name[:28]}」与提交内容都不含逐集/逐视频/进度标记",
             )
         )
     else:
