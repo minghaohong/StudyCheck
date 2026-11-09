@@ -356,7 +356,7 @@ def run_checks(md: Path, cards: int, tmp_root: Path, steps: list[tuple[str, bool
     ok = (
         row_db.get("school_name") == STUDENT["school"]
         and row_db.get("student_name") == STUDENT["name"]
-        and "逐集" in str(row_db.get("assignment_name") or "")
+        and ("逐集" in str(row_db.get("assignment_name") or "") or "逐视频" in str(row_db.get("assignment_name") or ""))
         and bool(row_db.get("checked_at"))
         and version >= 1
         and bool(marker.get("video_id"))
