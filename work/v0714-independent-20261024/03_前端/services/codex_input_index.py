@@ -398,7 +398,15 @@ def _collect_submission_files(work_dir: Path, meta: dict[str, str]) -> list[Path
                 continue
         if _is_submission_scope_file(relative, file_path, day_prefix):
             selected.append(file_path)
-    return selected
+    # 单卡自查时 work_dir 可能是 ``DayXX/VideoXXX``，而程序生成的正式提交
+    # Markdown 位于相邻的 ``05_submit``，不在 work_dir 的递归范围内。它是本次
+    # 自查最权威的答案快照，必须显式加入；不存在/不是允许文档则安全忽略。
+    explicit_submit = str(meta.get("learning_submit_markdown") or "").strip()
+    if explicit_submit:
+        submit_path = Path(explicit_submit).resolve(strict=False)
+        if submit_path.is_file() and submit_path.suffix.lower() in CODEX_DOCUMENT_EXTENSIONS:
+            selected.append(submit_path)
+    return sorted(set(selected), key=lambda path: str(path).casefold())
 
 
 def build_input_index(

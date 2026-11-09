@@ -1333,6 +1333,13 @@ def run_self_check(
     submitted_dirs = [str(value) for value in (bundle.get("submitted_task_dirs") or []) if str(value)]
     if submitted_dirs:
         fields["learning_submitted_task_dirs"] = ";".join(submitted_dirs)
+    # 正式提交材料可能位于当前视频目录的同级/上级 ``05_submit`` 中。
+    # 过去只让索引器从 source_path 递归扫描；单卡自查时 source_path 往往就是
+    # ``DayXX/VideoXXX``，因此明明已经生成了正式材料，Codex 看到的文件清单仍为空。
+    # 显式传入本次生成文件，避免再依赖目录层级和扫描范围猜测。
+    submit_markdown = str(bundle.get("submit_markdown") or "").strip()
+    if submit_markdown:
+        fields["learning_submit_markdown"] = submit_markdown
     requirements_path = runtime_context.ensure_review_requirements(markdown_path)
     fields["review_requirements_path"] = str(requirements_path)
     fields["review_docs"] = "\n".join([requirements_path.name, *submit_review.find_review_documents(course_dir)][:20])
