@@ -5,6 +5,8 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 14:55 | WorkBuddy | 修复 | 源码树缺 `web_ui_probe/app.js`（`index.html` 引用它，`api`/`showToast`/`loadLocalState`/`openHomework` 全局函数全在里面），页面能显示但作业弹窗、导入、自查、提交全部失效；从 0911 补丁恢复并首次纳入版本库 | `03_前端/web_ui_probe/app.js` | `node --check` 通过；112 处页面 id 引用零缺失；38 个前端 API 与后端路由全匹配；三包真实 HTTP 实测 PASS |
+| 2026-11-09 14:55 | WorkBuddy | 文档 | 核实「网页端答题」真实形态：本机 `127.0.0.1` 客户端窗口，非公网网站；三个学生包只含 MD，补写客户端前置条件与两个答题入口（作业弹窗 / 播放页），并修正「单集 20 分钟」易被误读成观看门槛的措辞；仅更新 00_ 说明后重打包，作业 MD 字节未变 | 桌面 `发放清单_三个学生包_20261109.md`、三个学生包 `00_…说明.md` | 三包隔离数据目录实测：弹窗题数 1/3/3、播放页题目框 1/3/3、答案保存回显全通过 |
 | 2026-11-09 14:40 | WorkBuddy | 修复 | 个人进度口径放宽：作业名含「逐集」/「逐视频」、或提交带 `progress_marker`/`answers` 任一命中即计入（原来只认「逐集个人作业」，光学包与 Codex 周包能提交却不进进度） | `02_后端/homework_web/dashboard/homework_baseline.py` `dashboard/tests_homework_baseline.py` | 后端 8 项测试通过；光学包实测 49/165 |
 | 2026-11-09 14:40 | WorkBuddy | 修复 | 桌面端提交补进度与答案：新增 `day_submit_store.submission_extras()`，自查成功与「无 Codex 直接提交」两条路径都写 `progress_marker`/`answers`（原来桌面记录里永远为空） | `03_前端/learning/day_submit_store.py` `03_前端/workflows/day_submit.py` `03_前端/desktop/submit_controller.py` | tk 桩下实测，标记与答案均写入 |
 | 2026-11-09 14:20 | WorkBuddy | 修复 | 源码树缺 `learning/day_submit_store.py` 与 `learning/file_locator.py`，`web_desktop.actions` 一 import 就 ImportError（学生端 Web 界面/自查/提交全不可用）；从 0911 补丁包恢复，并补 `video_ids` 多选、`progress_marker`、逐卡答案结构 | `03_前端/learning/day_submit_store.py` `03_前端/learning/file_locator.py` | 真实链路通过 |
