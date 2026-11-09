@@ -137,6 +137,21 @@ py -3.14 tools\verify\verify_all.py
 
 **全量 `manage.py test dashboard` 超过 5 分钟且含联网用例，不作为提交门槛**；需要时加 `--full`。
 
+### 提交链路自检（2026-11-09 起）
+
+```text
+cd work\v0714-independent-20261024
+py -3.14 tools\verify\verify_all.py --with-submit
+```
+
+会临时起一个 receiver（独立库、不碰正式数据），跑
+导入 → 进度 → 题目绑定 → 识别 → 模拟观看 → 作答 → 跳过自查 → 提交 → 入库 → 云端计数。
+Codex 没有额度时，`allow_submit_when_codex_unavailable=True` 才允许「跳过自查直接提交」，
+提交状态落到 `needs_manual_review`；没开这个开关会明确提示怎么打开，不会静默失败。
+
+receiver 本地启动需要 `PYTHONPATH=02_后端/homework_web;02_后端/receiver`
+（`dashboard` 包与 `student_profile_store` 分别来自这两处）。
+
 ### 课程 MD 的三条硬规则（2026-11-09 起）
 
 1. **逐集 MD 必须带规格块**：生成脚本写 `<!--STUDYCHECK_MD_SPEC:...-->`（集数、URL、真实时长、

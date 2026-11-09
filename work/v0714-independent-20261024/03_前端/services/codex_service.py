@@ -196,7 +196,9 @@ def unavailable_result(status: dict[str, Any]) -> dict[str, Any]:
     return {
         "passed": False,
         "status": "error",
-        "summary": "本机 Codex 自查未启动，作业不会提交。",
+        # 2026-11-09：这条结果也可能出现在「已跳过 AI 自查、提交待人工复核」的载荷里，
+        # 原文案「作业不会提交」与事实相反，教师端会误判。改成中性描述。
+        "summary": "本机 Codex 不可用，本次没有进行 AI 自查。",
         "issues": [str(issue)],
         "suggestions": [str(suggestion)],
         "evidence": [f"检测命令：{command_text}"],

@@ -5,6 +5,10 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 14:20 | WorkBuddy | 修复 | 源码树缺 `learning/day_submit_store.py` 与 `learning/file_locator.py`，`web_desktop.actions` 一 import 就 ImportError（学生端 Web 界面/自查/提交全不可用）；从 0911 补丁包恢复，并补 `video_ids` 多选、`progress_marker`、逐卡答案结构 | `03_前端/learning/day_submit_store.py` `03_前端/learning/file_locator.py` | 真实链路通过 |
+| 2026-11-09 14:20 | WorkBuddy | 功能 | Codex 无额度时允许“跳过自查直接提交”：Web 端 `run_self_check` 与桌面端一致，按 `allow_submit_when_codex_unavailable` 走 unavailable 报告 + 本地提交 + 上云待人工复核；载荷带 submission_version、进度标记、逐卡答案 | `03_前端/web_desktop/actions.py` `03_前端/workflows/submit_review.py` | 真实 receiver 入库 needs_manual_review |
+| 2026-11-09 14:20 | WorkBuddy | 修复 | `codex_service.unavailable_result` 文案“作业不会提交”与事实相反（已提交待复核时教师端会误判）；receiver 源码缺 `student_profile_store.py` 导致本地起不来，已补 | `03_前端/services/codex_service.py` `02_后端/receiver/student_profile_store.py` | 真实链路通过 |
+| 2026-11-09 14:20 | WorkBuddy | 新增 | 真实提交链路自检 `tools/verify/e2e_submit_no_codex.py`（起临时 receiver，导入→进度→题目→识别→跳过自查→提交→入库→云端计数），并接进 `verify_all.py --with-submit` | `tools/verify/e2e_submit_no_codex.py` `tools/verify/verify_all.py` | 65.7s 全绿 |
 | 2026-11-09 13:30 | WorkBuddy | 修复 | 逐集 MD 被误判成课程册（`episode_card_count>=2` 现优先判 `single_card`），修 `_load_cached_config_sanitized` 自调用导致的无限递归，逐集任务补 `video_duration_seconds/watch_required_seconds`（按分集行真实时长），`course_view` 把时长投影到课程项与任务索引 | `03_前端/learning/md_parser.py` `03_前端/workflows/task_config_generate.py` `03_前端/workflows/course_view.py` `03_前端/workflows/import_md.py` | 单测通过（6 项新增） |
 | 2026-11-09 13:30 | WorkBuddy | 新增 | 模型/本地解析一致性对账 `compare_task_configs`（任务顺序、每集时长、题目绑定），不一致自动回退本地；新增 `tools/verify/verify_md_spec.py` 校验 MD 规格块与解析结果 | `03_前端/workflows/task_config_generate.py` `tools/verify/verify_md_spec.py` `AGENTS.md` | 单测通过 |
 | 2026-11-09 13:30 | WorkBuddy | 运维 | 新增学生基线对齐脚本 `align_personal_baseline_20261109.py`（manifest + 作业基线，幂等、自动备份、不改进度分界点），并生成吴金镇 26-FD-003 的补丁条目 | `06_运维/align_personal_baseline_20261109.py` | 本地演练通过 |

@@ -515,9 +515,27 @@ def codex_unavailable_submit_allowed() -> bool:
 
 
 def save_unavailable_report(
-    submission_id: str, fields: dict[str, str], command_status: dict[str, Any]
+    submission_id: str,
+    fields: dict[str, str],
+    command_status: dict[str, Any],
+    *,
+    progress_marker: dict[str, Any] | None = None,
+    answers: dict[str, str] | None = None,
+    summary: str = "",
 ) -> tuple[dict[str, Any], Path, Path]:
+    """生成「Codex 不可用」的结果与上传载荷。
+
+    跳过 AI 自查也要把「学到第几张」和「每题答了什么」带上：这两个字段必须在
+    **生成上传 JSON 之前**塞进 result，否则载荷里永远是空的（教师端只能看到一条
+    self_check_error，看不到任何作答内容）。
+    """
     result = codex_service.unavailable_result(command_status)
+    if progress_marker:
+        result["progress_marker"] = dict(progress_marker)
+    if answers:
+        result["answers"] = dict(answers)
+    if summary:
+        result["summary"] = summary
     fields = dict(fields)
     bind_unavailable_attempt(fields, result)
     report_path = report_store.save_self_check_report(runtime_context.report_context(), submission_id, fields, result)

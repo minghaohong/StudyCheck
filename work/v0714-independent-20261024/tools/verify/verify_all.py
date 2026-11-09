@@ -4,7 +4,8 @@
 一次跑完三件事，目标 < 2 分钟：
 1. 版本一致性（`verify_version.py`）；
 2. 后端 Django 自检 + 3 组不联网测试（作业基线 / 卡片进度 / 分组）；
-3. 前端 3 项回归（课程册导入、显式提交材料、权威计时）。
+3. 前端 3 项回归（课程册导入、显式提交材料、权威计时）；
+4. 可选：真实提交链路（`--with-submit`，起一个临时 receiver，跑「跳过自查直接提交」）。
 
 全量 `manage.py test dashboard` 超过 5 分钟且含联网用例，**不作为提交门槛**；
 需要跑全量时用 `--full`（会明确提示耗时）。
@@ -70,6 +71,8 @@ def run(label: str, args: list[str], cwd: Path, env_extra: dict[str, str] | None
 def main() -> int:
     parser = argparse.ArgumentParser(description="StudyCheck 快速自检")
     parser.add_argument("--full", action="store_true", help="额外跑后端全量测试（较慢，含联网用例）")
+    parser.add_argument("--with-submit", action="store_true", help="额外跑真实提交链路（起临时 receiver，约 15s）")
+    parser.add_argument("--submit-md", default="", help="配合 --with-submit 指定作业 MD；留空用脚本默认值")
     args = parser.parse_args()
 
     py = sys.executable or "python"
@@ -94,6 +97,12 @@ def main() -> int:
             run("前端 3 项回归", [py, "-m", "pytest", *FRONTEND_FILES, "-q"], FRONTEND_TESTS, timeout=240),
         )
     )
+    if args.with_submit:
+        submit_script = Path(__file__).with_name("e2e_submit_no_codex.py")
+        submit_args = [py, str(submit_script), "--cards", "1"]
+        if args.submit_md:
+            submit_args += ["--md", args.submit_md]
+        results.append(("提交链路（真实 receiver）", run("提交链路（真实 receiver）", submit_args, WORKSPACE, timeout=300)))
     if args.full:
         print("\n[提示] --full 会跑后端全量测试，可能超过 5 分钟并访问网络")
         results.append(

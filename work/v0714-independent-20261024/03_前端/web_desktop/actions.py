@@ -1307,9 +1307,6 @@ def run_self_check(
     ready, reason = _validate_submit_bundle(bundle)
     if not ready:
         raise ValueError(reason)
-    check = codex_setup.check_cli()
-    if not check.get("ok"):
-        raise ValueError(str(check.get("user_message") or "Codex CLI 当前不可用，请先完成检测。"))
     fields = {
         "student_name": student_name,
         "student_id": student_name,
@@ -1346,6 +1343,51 @@ def run_self_check(
     fields, _requirements_log = submit_review.attach_learning_requirements(fields)
     if progress_callback:
         progress_callback("Codex 正在检查作业，可能需要几分钟……")
+    # Codex 没额度/未登录时不能把学生卡死：按配置可以「跳过 AI 自查」直接提交，
+    # 交上去标成待老师人工复核；没开这个配置才明确报错并给出开启方式。
+    check = codex_setup.check_cli()
+    if not check.get("ok"):
+        user_message = str(check.get("user_message") or "Codex CLI 当前不可用，请先完成检测。")
+        if not submit_review.codex_unavailable_submit_allowed():
+            raise ValueError(
+                f"{user_message} 当前设置为「不自查不提交」；"
+                "如需先把作业交给老师人工复核，请在设置中打开「Codex 不可用时仍可提交」。"
+            )
+        submission_id = uuid.uuid4().hex[:12]
+        # 没有 AI 评分，但「学到第几张」「每题答了什么」仍要带给老师：
+        # 这两个字段必须在上传 JSON 生成前写进结果，否则载荷里是空的。
+        unavailable_result, report_path, upload_json_path = submit_review.save_unavailable_report(
+            submission_id,
+            fields,
+            check.get("command_status") or {},
+            progress_marker=bundle.get("progress_marker") if isinstance(bundle.get("progress_marker"), dict) else None,
+            answers=bundle.get("submitted_answers") if isinstance(bundle.get("submitted_answers"), dict) else None,
+            summary="本机 Codex 不可用，已跳过 AI 自查提交，等待老师人工复核。",
+        )
+        submission, replaced = submit_review.save_local_submission(
+            submission_id,
+            fields,
+            unavailable_result,
+            source_path,
+            source_path,
+            upload_json_path,
+        )
+        remote = dict(submission_bus.deliver(submission))
+        return {
+            "passed": False,
+            "check_status": str(unavailable_result.get("status") or "self_check_error"),
+            "summary": "Codex 不可用，已跳过 AI 自查并提交，等待老师人工复核。",
+            "technical_error": None,
+            "issues": [],
+            "suggestions": [],
+            "report_path": str(report_path),
+            "cloud": remote,
+            "replaced": replaced,
+            "deadline": bundle.get("deadline") or {},
+            "overdue": bool((bundle.get("deadline") or {}).get("overdue")),
+            "self_check_state_error": "",
+            "codex_unavailable": True,
+        }
     result = submit_review.run_student_codex_check(source_path, fields)
     result["answer_window_evidence"] = answer_window_evidence(markdown_path, day_key, submitted_ids)
     # 综合进度口径：以学生这次上传的最新一张卡为准。把它一起交给自查结果，
