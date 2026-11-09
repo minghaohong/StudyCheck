@@ -95,6 +95,9 @@ PERSONAL_LINEAGE_MANIFEST_PATH = Path(
 PERSONAL_LINEAGE_SCHEDULE_PATH = Path(
     os.getenv("PERSONAL_LINEAGE_SCHEDULE_PATH", REVIEW_DATABASE_PATH.parent / "personal_episode_schedule.sqlite3")
 )
+PERSONAL_HOMEWORK_BASELINE_PATH = Path(
+    os.getenv("PERSONAL_HOMEWORK_BASELINE_PATH", REVIEW_DATABASE_PATH.parent / "personal_homework_baseline.json")
+)
 SUBMISSION_FILES_DIR = Path(
     os.getenv("SUBMISSION_FILES_DIR", REVIEW_DATABASE_PATH.parent / "submission_files")
 )

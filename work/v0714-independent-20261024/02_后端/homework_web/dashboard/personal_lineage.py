@@ -15,6 +15,7 @@ from django.utils import timezone
 from accounts.models import Profile, role_for_user
 from .access import roles_required
 from .course_lineage import summarize_student_lineage
+from .homework_baseline import HomeworkBaselineError, build_homework_tracking, load_homework_baseline
 from .personal_schedule import load_plans, pacing, set_plan
 from .review_repository import ReviewDataError, _readonly_connection
 from .roster_progress import _managed_identities
@@ -35,6 +36,10 @@ def _build(request):
     manifest = _load_manifest()
     if manifest is None:
         return {"ok": False, "error": "lineage_manifest_unavailable"}
+    try:
+        homework_baseline = load_homework_baseline(settings.PERSONAL_HOMEWORK_BASELINE_PATH)
+    except HomeworkBaselineError as error:
+        return {"ok": False, "error": str(error)}
     selected_group = str(request.GET.get("group") or "").strip()
     if selected_group not in ("", "计算机学习小组", "电子学习小组"):
         return {"ok": False, "error": "invalid_group"}
@@ -44,11 +49,24 @@ def _build(request):
                 if (not selected_group or student.get("group") == selected_group)
                 and (not selected_name or student.get("name") == selected_name)
                 and (allowed is None or (student.get("school"), student.get("name")) in allowed)]
-    if not students:
-        return {"ok": True, "students": [], "today": timezone.localdate().isoformat(),
+    manifest_group = {
+        (str(student.get("school") or "").strip(), str(student.get("name") or "").strip()): student.get("group")
+        for student in manifest["students"]
+    }
+    homework_identities = {
+        (str(row.get("school_name") or "").strip(), str(row.get("student_name") or "").strip())
+        for row in homework_baseline["students"]
+        if (not selected_name or str(row.get("student_name") or "").strip() == selected_name)
+        and (not selected_group or manifest_group.get((str(row.get("school_name") or "").strip(), str(row.get("student_name") or "").strip())) == selected_group)
+        and (allowed is None or (str(row.get("school_name") or "").strip(), str(row.get("student_name") or "").strip()) in allowed)
+    }
+    names = sorted({student["name"] for student in students} | {name for _school, name in homework_identities})
+    if not names:
+        empty_homework = build_homework_tracking(homework_baseline, [], identities=set())
+        return {"ok": True, "students": [], "homework_students": [], "homework_summary": empty_homework["summary"],
+                "homework_cutoff_at": empty_homework["cutoff_at"], "today": timezone.localdate().isoformat(),
                 "summary": {"people": 0, "target": 0, "baseline": 0,
-                                                           "pending_baseline": 0, "measured_watch": 0, "filled": 0, "remaining": 0}}
-    names = sorted({student["name"] for student in students})
+                            "pending_baseline": 0, "measured_watch": 0, "filled": 0, "remaining": 0}}
     placeholders = ",".join("?" for _ in names)
     try:
         with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
@@ -57,7 +75,8 @@ def _build(request):
                 names,
             ).fetchall()
             review_rows = connection.execute(
-                f"SELECT student_name, school_name, assignment_name, learning_day_key, upload_id FROM review_results "
+                f"SELECT id, student_name, school_name, assignment_name, learning_day_key, upload_id, "
+                f"checked_at, created_at, extra_json FROM review_results "
                 f"WHERE student_name IN ({placeholders}) AND assignment_name LIKE '%逐集个人作业%'",
                 names,
             ).fetchall()
@@ -70,6 +89,11 @@ def _build(request):
     for row in review_rows:
         reviews[(row["school_name"], row["student_name"])].append(dict(row))
     output = []
+    homework_tracking = build_homework_tracking(
+        homework_baseline,
+        [dict(row) for row in review_rows],
+        identities=homework_identities,
+    )
     plans = load_plans(settings.PERSONAL_LINEAGE_SCHEDULE_PATH)
     today = timezone.localdate()
     for student in students:
@@ -88,7 +112,12 @@ def _build(request):
                                   result["recognized_unique_count"], today)
         result.pop("unmatched_video_keys", None)
         output.append(result)
-    return {"ok": True, "students": output, "today": today.isoformat(),
+    return {"ok": True, "students": output,
+            "homework_students": homework_tracking["students"],
+            "homework_summary": homework_tracking["summary"],
+            "homework_cutoff_at": homework_tracking["cutoff_at"],
+            "homework_source_file": homework_tracking["source_file"],
+            "today": today.isoformat(),
             "summary": {"people": len(output), "target": sum(row["target_video_count"] for row in output),
                         "baseline": sum(row["student_report_or_cloud_baseline_count"] for row in output),
                         "pending_baseline": sum(row["pending_review_baseline_count"] for row in output),

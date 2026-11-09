@@ -43,6 +43,32 @@
     <article><span>已填写</span><strong>{{ summary.filled }}</strong></article>
     <article><span>仍未认定</span><strong>{{ summary.remaining }}</strong></article>
   </section>
+  <section class="panel-card page-stack" aria-labelledby="homework-continuation-title">
+    <header class="section-heading section-heading--compact">
+      <div><h2 id="homework-continuation-title">作业接续进度</h2>
+        <p>以 {{ homework_source_file }} 的“作业提交进度”为冻结基线。{{ homework_cutoff_at }} 后每个新逻辑作业回执加 1；同一视频重复提交只计一次。</p></div>
+    </header>
+    <section class="command-metrics" aria-label="作业接续总览">
+      <article><span>基线学生</span><strong>{{ homework_summary.people }}</strong></article>
+      <article><span>作业目标</span><strong>{{ homework_summary.target }}</strong></article>
+      <article><span>表格基线</span><strong>{{ homework_summary.baseline|floatformat:-2 }}</strong></article>
+      <article><span>新增有效提交</span><strong>{{ homework_summary.new }}</strong></article>
+      <article><span>当前作业进度</span><strong>{{ homework_summary.current|floatformat:-2 }}</strong><small>{{ homework_summary.progress_percent }}%</small></article>
+      <article><span>剩余</span><strong>{{ homework_summary.remaining|floatformat:-2 }}</strong></article>
+    </section>
+    <div class="result-table-wrap"><table class="result-table"><thead><tr>
+      <th>学生</th><th>视频总数</th><th>表内观看</th><th>作业基线</th><th>新增有效提交</th><th>当前作业进度</th><th>完成率</th><th>最近增加</th>
+    </tr></thead><tbody>
+      {% for row in homework_students %}<tr>
+        <td class="result-table__primary">{{ row.student_name }}<small>{{ row.school_name }}</small></td>
+        <td>{{ row.video_total }}</td><td>{{ row.workbook_video_progress|floatformat:-2 }}</td>
+        <td>{{ row.baseline_assignment_progress|floatformat:-2 }}{% if row.baseline_source == 'blank_treated_as_zero' %}<small>原表为空，按 0 起算</small>{% endif %}</td>
+        <td>+{{ row.new_assignment_count }}</td>
+        <td>{{ row.current_assignment_progress|floatformat:-2 }}{% if row.is_capped %}<small>已按视频总数封顶</small>{% endif %}</td>
+        <td>{{ row.progress_percent }}%</td><td>{{ row.last_increment_at|default:'—' }}</td>
+      </tr>{% empty %}<tr><td colspan="8">该范围暂无基线记录。</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
   <div class="result-table-wrap"><table class="result-table"><thead><tr>
     <th>学生</th><th>小组</th><th>原目标</th><th>基线</th><th>实测观看</th><th>已填写</th><th>今天建议</th><th>明天建议</th><th>截至今天超前/差</th><th>截止日</th><th>仍未认定</th><th>提交回执</th><th>续学 MD</th>
   </tr></thead><tbody>
