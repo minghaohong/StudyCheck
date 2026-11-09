@@ -97,6 +97,43 @@ def build_review_input_summary(review_path: Path, fields: dict[str, str]) -> str
     return "\n".join(lines)
 
 
+def _reference_points_from_payload(payload: dict[str, Any]) -> list[str]:
+    """把隐藏评分块摊平成参考要点：兼容扁平的 reference_points 与逐题 questions[]。"""
+    points = [str(point) for point in (payload.get("reference_points") or []) if str(point).strip()]
+    if points:
+        return points
+    flattened: list[str] = []
+    for entry in payload.get("questions") or []:
+        if not isinstance(entry, dict):
+            continue
+        kind = str(entry.get("kind") or f"题{entry.get('no')}").strip()
+        answer = str(entry.get("reference_answer") or entry.get("answer") or "").strip()
+        if answer:
+            flattened.append(f"{kind}（{entry.get('points')} 分）参考答案：{answer}")
+    return flattened
+
+
+def _rubric_lines_from_payload(payload: dict[str, Any]) -> list[str]:
+    """把隐藏评分块摊平成评分标准行：兼容扁平 rubric 与逐题 rubric。"""
+    lines = [str(item) for item in (payload.get("rubric") or []) if str(item).strip()]
+    if lines:
+        return lines
+    flattened: list[str] = []
+    for entry in payload.get("questions") or []:
+        if not isinstance(entry, dict):
+            continue
+        parts: list[str] = []
+        for item in entry.get("rubric") or []:
+            if isinstance(item, dict):
+                parts.append(f"{item.get('point')} {item.get('score')} 分")
+            else:
+                parts.append(str(item))
+        if parts:
+            kind = str(entry.get("kind") or f"题{entry.get('no')}").strip()
+            flattened.append(f"{kind}{entry.get('points')} 分：" + "；".join(parts))
+    return flattened
+
+
 def build_episode_question_scope(
     markdown_path: Path,
     submitted_ids: set[str] | None,
@@ -106,6 +143,10 @@ def build_episode_question_scope(
     逐集作业 md 里每集有专属题目，卡尾还有一段隐藏评分块（参考要点 + 评分标准）。
     这两样必须在自查输入里，否则 AI 只能按通用规则判分，既不知道这一集问了什么，
     也不知道「参考答案与评分标准」藏在 md 里——隐藏块就等于白藏。
+
+    同时兼容两种 md 形态（2026-11-09）：
+    * 逐集形态：``- P026 标题｜23:18｜url`` + ``- 题目：`` + 隐藏块，一集一题；
+    * 课程册形态：``L001 / 标题`` + ``1./2./3.`` 三道题 + 卡尾隐藏块，一卡多题。
 
     评分口径**只在这里现场从 md 解析**，不写进 task_config：task_config 会随课程
     视图返回前端，落进去等于把参考答案摆到学生眼前。
@@ -117,9 +158,14 @@ def build_episode_question_scope(
     except Exception:
         cards = []
     if not cards:
+        try:
+            cards = md_parser.extract_archive_cards(markdown_path)
+        except Exception:
+            cards = []
+    if not cards:
         return ""
     rubric_by_url: dict[str, dict[str, Any]] = {}
-    question_by_url: dict[str, str] = {}
+    question_by_url: dict[str, list[str]] = {}
     for card in cards:
         urls = [str(url) for url in (card.get("urls") or []) if str(url).strip()]
         if not urls:
@@ -131,15 +177,15 @@ def build_episode_question_scope(
             if str(entry.get("text") or "").strip()
         ]
         if questions:
-            question_by_url.setdefault(url, questions[0])
+            question_by_url.setdefault(url, questions)
         payload = card.get("eval_payload") if isinstance(card.get("eval_payload"), dict) else {}
         if payload:
             rubric_by_url[url] = {
                 "card_id": str(card.get("card_id") or ""),
-                "episode_label": str(card.get("episode_label") or ""),
+                "episode_label": str(card.get("episode_label") or card.get("card_id") or ""),
                 "title": str(card.get("title") or "")[:120],
-                "reference_points": [str(point) for point in (payload.get("reference_points") or [])],
-                "rubric": [str(item) for item in (payload.get("rubric") or [])],
+                "reference_points": _reference_points_from_payload(payload),
+                "rubric": _rubric_lines_from_payload(payload),
                 "total": payload.get("total"),
             }
     if not question_by_url and not rubric_by_url:
@@ -161,14 +207,17 @@ def build_episode_question_scope(
     for item in items:
         url = str(item.get("url") or "").strip()
         rubric = rubric_by_url.get(url)
-        question = question_by_url.get(url, "")
-        if not question and not rubric:
+        question_list = question_by_url.get(url) or []
+        if not question_list and not rubric:
             continue
         number = item.get("video_number") or item.get("index") or ""
         title = str(item.get("title") or url or "未命名视频")
         lines.append(f"- 视频 {number}《{title}》")
-        if question:
-            lines.append(f"  本集题目：{question}")
+        if len(question_list) == 1:
+            lines.append(f"  本集题目：{question_list[0]}")
+        elif question_list:
+            lines.append(f"  本集题目（共 {len(question_list)} 题，逐题判分）：")
+            lines.extend(f"    {index}. {text}" for index, text in enumerate(question_list, 1))
         if rubric:
             points = [str(point) for point in (rubric.get("reference_points") or [])]
             if points:

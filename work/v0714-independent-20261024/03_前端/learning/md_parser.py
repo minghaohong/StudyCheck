@@ -525,10 +525,20 @@ def _parse_archive_card(
     url_records: list[dict[str, Any]] = []
     homework: list[dict[str, str]] = []
     questions: list[dict[str, str]] = []
+    eval_payload: dict[str, Any] = {}
     index = 1
     while index < len(block):
         line = block[index].strip()
-        if not line or line.startswith("<!--"):
+        if line.startswith("<!--"):
+            # 课程册形态的卡也能带 STUDYCHECK_EVAL_V1 隐藏评分块（2026-11-09）：
+            # 不带这个分支时，逐集形态能自查、课程册形态的自查只能按通用规则判分。
+            if not eval_payload:
+                eval_match = EVAL_BLOCK_RE.search(line)
+                if eval_match:
+                    eval_payload = decode_eval_payload(eval_match.group(1))
+            index += 1
+            continue
+        if not line:
             index += 1
             continue
         if not meta:
@@ -619,6 +629,7 @@ def _parse_archive_card(
         ],
         "homework": homework,
         "questions": questions,
+        "eval_payload": eval_payload,
         "line_number": line_number,
     }
 
