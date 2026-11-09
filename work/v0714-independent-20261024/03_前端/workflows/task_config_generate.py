@@ -732,6 +732,22 @@ def _archive_video_tasks(markdown_path: Path, analysis: dict[str, Any]) -> tuple
         if not url:
             continue
         seen.add(url)
+        duration_text = str(card.get("duration") or "").strip()
+        duration_seconds = 0
+        try:
+            hours, minutes, seconds = (int(part) for part in duration_text.split(":"))
+            duration_seconds = max(0, hours * 3600 + minutes * 60 + seconds)
+        except (TypeError, ValueError):
+            pass
+        # V11 uses the real video length to select the amount of work.  Keep
+        # this metadata in the generated config so a short clip can never be
+        # mistaken for a fixed 20-minute video requirement.
+        if duration_seconds <= 180:
+            task_tier, estimated_minutes = "short", 18
+        elif duration_seconds <= 900:
+            task_tier, estimated_minutes = "medium", 30
+        else:
+            task_tier, estimated_minutes = "long", 45
         tasks.append(
             {
                 "url": url,
@@ -743,6 +759,11 @@ def _archive_video_tasks(markdown_path: Path, analysis: dict[str, Any]) -> tuple
                 "topic": str(card.get("topic") or ""),
                 "series": str(card.get("series") or ""),
                 "duration": str(card.get("duration") or ""),
+                "video_duration_seconds": duration_seconds,
+                "watch_required_seconds": duration_seconds,
+                "estimated_task_minutes": estimated_minutes,
+                "task_tier": task_tier,
+                "answer_window_minutes": 20,
                 "author": str(card.get("author") or ""),
                 "homework_count": len(card.get("homework") or []),
                 "question_count": len(card.get("questions") or []),

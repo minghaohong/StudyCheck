@@ -12,6 +12,26 @@ from services import douyin_online, playback_http_service, playback_page_service
 from workflows import assignment_sync, cloud_profile, learning_progress, learning_timer, playback_page
 
 
+def resolve_required_seconds(item: dict[str, Any], rule: dict[str, Any] | None) -> tuple[int, int]:
+    """算这张卡的观看门槛，返回 ``(required_seconds, declared_video_duration_seconds)``。
+
+    - ``required_seconds``：云端要求与卡内声明的观看时长取较小者。云端规则可以比长视频宽松，
+      但不能比卡里声明的视频还长——否则 41 秒的短片会继承 1200 秒门槛，永远过不去。
+    - 任一侧缺失（为 0）时保留云端值；云端也没有时交给在线兜底逻辑处理，本地播放器进度门槛仍然生效。
+    - ``declared_video_duration_seconds`` 只用于展示与诊断，不参与判定。
+    """
+    rule = rule or {}
+    declared_required = max(0, int(item.get("watch_required_seconds") or 0))
+    teacher_required = max(0, int(rule.get("min_learning_seconds") or 0))
+    declared_duration = max(0, int(item.get("video_duration_seconds") or declared_required))
+    required = (
+        min(teacher_required, declared_required)
+        if teacher_required > 0 and declared_required > 0
+        else teacher_required
+    )
+    return required, declared_duration
+
+
 class PlaybackController:
     def __init__(
         self,
@@ -83,7 +103,11 @@ class PlaybackController:
         rule = assignment_sync.cached_rule_for_assignment(assignment_name)
         record["student_id"] = student_id
         record["assignment_key"] = str(rule.get("assignment_id") or assignment_name)
-        record["required_seconds"] = int(rule.get("min_learning_seconds") or 0)
+        # 云端规则与卡内声明取较小者，避免短片继承不可能的 1200 秒门槛；
+        # 判据集中在 resolve_required_seconds，便于单测与复用。
+        required_seconds, declared_duration = resolve_required_seconds(item, rule)
+        record["required_seconds"] = required_seconds
+        record["declared_video_duration_seconds"] = declared_duration
         # The official Douyin page cannot expose media duration.  When the
         # teacher has not supplied a cloud-side minimum, use the MD's explicit
         # answer window (20 minutes by default) as a real low-supervision gate;
