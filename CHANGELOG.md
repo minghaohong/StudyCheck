@@ -5,6 +5,7 @@
 
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-11-09 12:05 | WorkBuddy | 基建 | 版本三方对齐：`VERSION` 0.9.18→0.9.21；仓库 `update_manifest.json` 由 0.9.15 同步为线上 0.9.21 快照（sha256 `52ab113f…`、154786782 B、2026-11-05 00:52）。根因：`build_exe.ps1` 构建时只把版本写进 `storage/_build_version.py`（已是 0.9.21），没有回写 `VERSION` | `03_前端/VERSION` `03_前端/update_manifest.json` | 不适用 |
 | 2026-11-09 11:00 | WorkBuddy | 修复 | 课程册形态也能读隐藏评分块：`_parse_archive_card` 解析 `STUDYCHECK_EVAL_V1` 块；`build_episode_question_scope` 在无逐集卡时回退到课程册卡，并支持一卡多题（原来只取第一题），自查输入现含三题＋参考要点＋评分标准 | `03_前端/learning/md_parser.py` `03_前端/workflows/submit_review.py` | 单测通过 |
 | 2026-11-09 11:52 | WorkBuddy | 文档 | 接管归档：把 11-06/11-07 已上线但未入库的源码与运维记录分组提交；新增 PII 与本地运行时忽略规则 | `CHANGELOG.md` `.gitignore` `dashboard/*` `03_前端/*` `06_运维/*` | 单测通过 |
 | 2026-11-07 23:48 | Codex | 运维 | 补入艾昱学生账号（服务器 accounts.sqlite3，含备份），并复核旧版 API 兼容入口；记录见 `work/chat-audit-aiyu-20261107/CHANGELOG_ENTRY.md` | 服务器数据 + 审计脚本 | 已发版 |
