@@ -60,7 +60,7 @@ D:\Dev\StudyCheck\
 └─ 07_其它/
 ```
 
-`work/v074-full-audit-20261022` 和 `work/ui-integration-v020-20261008` 是指向
+`源码工作区/v074-full-audit-20261022` 和 `源码工作区/ui-integration-v020-20261008` 是指向
 `D:\C盘迁移归档\2026-10-27\学习实验平台开发\work\` 的目录联接（junction），
 **只读参考，不要在里面改代码**。
 
@@ -128,7 +128,7 @@ cd 03_前端
 ### 提交前必跑（< 2 分钟，2026-11-09 起）
 
 ```powershell
-cd work\v0714-independent-20261024
+cd 源码工作区\v0714-independent-20261024
 py -3.14 tools\verify\verify_all.py
 ```
 
@@ -140,7 +140,7 @@ py -3.14 tools\verify\verify_all.py
 ### 提交链路自检（2026-11-09 起）
 
 ```text
-cd work\v0714-independent-20261024
+cd 源码工作区\v0714-independent-20261024
 py -3.14 tools\verify\verify_all.py --with-submit
 ```
 

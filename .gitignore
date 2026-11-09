@@ -28,17 +28,17 @@ yt_dlp_test_runtime/
 .testdeps/
 
 # ---------- 跨盘目录联接（junction，不可跟踪） ----------
-work/ui-integration-v020-20261008/
-work/v074-full-audit-20261022/
+源码工作区/ui-integration-v020-20261008/
+源码工作区/v074-full-audit-20261022/
 .git-codex-backup/
 
 # ---------- 历史工作区快照（各含一份完整旧副本，重复，只读归档） ----------
-work/audit-v26-20261007/
-work/incoming-theme-preview-20261021/
-work/integration-v051-20261020/
-work/server-config-20261007/
-work/ui-handover-20261007/
-work/deepseek-bilibili-series/
+源码工作区/audit-v26-20261007/
+源码工作区/incoming-theme-preview-20261021/
+源码工作区/integration-v051-20261020/
+源码工作区/server-config-20261007/
+源码工作区/ui-handover-20261007/
+源码工作区/deepseek-bilibili-series/
 
 # ---------- 运行时与自动生成 ----------
 **/system/runtime/
@@ -59,11 +59,11 @@ tmp-leftover-after-move-20261027/
 RouterLab/
 .private-wechat-analysis/
 原生聊天验证/
-integration/
-packaging/
-handover/
-docs/
-downloads/
+联调工作区/
+打包交付区/
+历史交接包/
+项目文档/
+下载器模块/
 MasqProbe/
 student_grade_system/
 wim_inspect/
@@ -74,7 +74,7 @@ input_bundle_20261104_后端进度版/
 output/
 pdf_extract_20261104/
 human-intent-memory/
-github-integration/
+GitHub对接/
 个人链接清单_20261104/
 学习平台聊天资料/
 学生端学习任务_20261009/
@@ -184,14 +184,20 @@ auth.json
 
 # ---------- 个人信息与临时备份（2026-11-09 接管时加入，勿入库）----------
 # 学生/家长聊天记录原文与媒体，属个人信息；脚本与变更说明仍可入库
-work/chat-audit-*/聊天记录*
-work/chat-audit-*/**/聊天记录*
-work/hosts.before-*
+源码工作区/chat-audit-*/聊天记录*
+源码工作区/chat-audit-*/**/聊天记录*
+源码工作区/hosts.before-*
+# 明文口令脚本：账号创建脚本里写着学生初始密码，禁止入库（2026-11-09 收口时发现）
+源码工作区/chat-audit-*/create_aiyu_account.py
 
 # ---------- 本地工具运行时与生成产物 ----------
 # tools/ 下的 skill 自带 node/python 运行时，单份 130 MB，不入库
-work/*/tools/**/node_modules/
-work/*/tools/**/.venv/
-work/*/06_运维/generated/
+源码工作区/*/tools/**/node_modules/
+源码工作区/*/tools/**/.venv/
+源码工作区/*/06_运维/generated/
 # 逐人生成清单（1.8 MB，可由 lineage-calibration-20261107/build_calibrated_manifest.py 重建）
-work/*/06_运维/lineage-calibration-*/personal_episode_lineage.json
+源码工作区/*/06_运维/lineage-calibration-*/personal_episode_lineage.json
+
+# ---------- 统一开发库汇集区（2026-11-09 建库）----------
+# 全盘散落件汇集：安装包/课程包/续学MD/历史版本/交接文档，含学生PII，禁止入库
+文件库/

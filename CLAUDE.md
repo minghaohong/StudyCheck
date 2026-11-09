@@ -13,8 +13,8 @@
 
 - **中文路径很多**：`02_后端`、`03_前端`、`01_处理过程` 都是中文目录名。
   Windows 下用 PowerShell 时注意编码，Bash 下路径要加引号。
-- **存在 junction**：`work/v074-full-audit-20261022` 和
-  `work/ui-integration-v020-20261008` 是目录联接，指向 `D:\C盘迁移归档\`。
+- **存在 junction**：`源码工作区/v074-full-audit-20261022` 和
+  `源码工作区/ui-integration-v020-20261008` 是目录联接，指向 `D:\C盘迁移归档\`。
   它们**只读**。`git` 对 junction 内文件可能报错，`.gitignore` 已排除。
 - **不要把根目录那堆 `wx_*.py` / `pairs_*.json` 当源码**：那些是历史调试脚本，
   后续应移入 `07_其它/scratch/`。改动核心逻辑时不要碰它们。

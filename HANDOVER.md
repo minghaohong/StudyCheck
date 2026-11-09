@@ -2,9 +2,13 @@
 
 > **这是你在本项目应该读的第一个文件。**
 > 读完后你应该能在 15 分钟内开始干活，不需要问任何人。
+> 本项目属于 `D:\Dev` 统一开发项目本地库，库级约定见 `D:\Dev\AI_HANDOVER_PROTOCOL.md`。
 >
-> 最后更新：2026-11-05 17:20
-> 更新者：WorkBuddy（夜间存储整理 + Git 建仓）
+> 最后更新：2026-11-09 18:30
+> 更新者：WorkBuddy（统一开发库整理 + 吸收当日接管报告）
+>
+> **收工铁律**：离开前更新 `PROJECT_STATE.md` + 追加本文件 + 追加 `CHANGELOG.md`；
+> 会话生成的一切产物自己归档进库（协议见上述链接），不要留在桌面/下载/主目录。
 
 ---
 
@@ -13,9 +17,10 @@
 **StudyCheck 是一个学习/作业管理平台**，服务高校实训课程。三部分组成：
 学生端桌面客户端（Python + WebView）、教师后台（Django）、学生业务 API（Python）。
 
-代码在 `D:\Dev\StudyCheck`，Git 仓库 2026-11-05 刚建立，**两个提交，2258 个文件**。
+代码在 `D:\Dev\StudyCheck`，Git 仓库，main 分支，源码真实版本 **v0.9.21**（已与线上对齐）。
+🔒 **基线锁定 v0.9.21（2026-11-09 用户指定）**：后续开发/测试/回归一律以 0.9.21 为基准，升版须经用户确认，接管 AI 不得自行抬版。
 
-**上文（2026-11-04）刚完成的任务**：为 4 名学生重制逐集续学作业 MD，已验收通过。
+**上文（2026-11-09）刚完成**：接管核实（版本三处对齐）+ 建立 `D:\Dev` 统一开发库（全盘散落件已汇集到 `文件库\`）+ **基线锁定 v0.9.21** + C++/逐集 MD 内容体检与真实导入测试（见 `文件库\历史脚本\导入真实性测试*`）。
 **下文该做什么**：见 §5。
 
 ---
@@ -49,7 +54,7 @@ D:\Dev\StudyCheck\
 ├─ PROJECT_STATE.md     ← 版本、线上状态、副本登记
 ├─ CHANGELOG.md         ← 改动流水账（改完必须追加）
 ├─ README.md            ← 项目介绍
-└─ work\
+└─ 源码工作区\
    └─ v0714-independent-20261024\   ← ★ 当前主工作区，所有开发在这里
       ├─ 02_后端\                    Django 教师后台 + receiver（学生 API）
       ├─ 03_前端\                    学生端客户端 + 安装器
@@ -60,31 +65,23 @@ D:\Dev\StudyCheck\
 ```
 
 **不要去的目录**（都是历史快照，已在 .gitignore 排除）：
-`work/audit-v26-*`、`work/incoming-theme-preview-*`、`work/integration-v051-*`、
-`work/v074-full-audit-*`、`work/ui-integration-v020-*`
+`源码工作区/audit-v26-*`、`源码工作区/incoming-theme-preview-*`、`联调工作区/integration-v051-*`、
+`源码工作区/v074-full-audit-*`、`源码工作区/ui-integration-v020-*`
 
 ---
 
-## 3. 当前状态（截至 2026-11-05）
+## 3. 当前状态（截至 2026-11-09）
 
-### 3.1 版本
+### 3.1 版本（2026-11-09 已核实，详见 `PROJECT_STATE.md` §2）
 
 | 项 | 值 | 可靠性 |
 |---|---|---|
-| 客户端最新构建 | v0.9.21（"进度接续与更新修复版"） | 来自安装包文件名 |
-| **客户端线上版本** | **未知**，最后一次确认是 v0.7.12（2026-10-23） | ⚠️ **待核实** |
-| 后端 current release | `sc-20261022-011`（v0.7.8-backend） | ⚠️ 10-23 的记录，之后可能变过 |
+| 源码真实版本 | v0.9.21（`storage/_build_version.py`，构建时写入） | ✅ 已核实 |
+| 客户端线上版本 | v0.9.21（更新通道 `updated_at 2026-11-05 00:52`） | ✅ 已核实 |
+| 后端 current release | `sc-20261106-067-homework-batch-count`（Codex 记录） | ⚠️ 待核实（需 SSH） |
 
-**接手第一件事应该是核实这两个数**：
-
-```powershell
-# 拉更新清单看线上真实版本
-Invoke-RestMethod 'https://xn--0trse316ksta.top/updates/update_manifest.json' | ConvertTo-Json
-# 对比源码版本
-Get-Content 'work\v0714-independent-20261024\03_前端\VERSION'
-```
-
-不一致就先弄清楚差在哪，**别急着改功能**。
+**教训**：真实版本在 `storage/_build_version.py`，`VERSION` 和仓库 `update_manifest.json`
+是易过期的副本（11-09 刚修过一次漂移，commit `a73c0f8`）。改动版本三处对齐，一次只抬一个。
 
 ### 3.2 仓库
 
@@ -109,7 +106,24 @@ Get-Content 'work\v0714-independent-20261024\03_前端\VERSION'
 
 ---
 
-## 4. 上文（2026-11-04）完成了什么
+## 4. 上文（2026-11-09）完成了什么
+
+### 4.1 接管核实（11:50 接管报告，全文见 `文件库\交接记录\`）
+
+- 版本三处对齐到 0.9.21（`storage/_build_version.py` / `VERSION` / 仓库 `update_manifest.json`）
+- 留下 `takeover_snapshot\` 兜底（patch、git status、影子 commit `0712590e`、untracked tgz）
+- 确认 29 项未入库改动属于"线上在跑但没进 git"，六条线状态见 `PROJECT_STATE.md` §5
+- 风险清单 R1~R6（并发写入/PII/无远端/测试基线/交接文档过期）见接管报告 §4
+
+### 4.2 统一开发库建立（本次）
+
+- `D:\Dev\` 定位为统一开发项目本地库：`README.md`（人读入口）、`AI_HANDOVER_PROTOCOL.md`（AI 接管协议）、`INDEX.md`（全盘台账）
+- 全盘散落件（桌面/下载/主目录/两处失败汇集尝试）汇集到 `文件库\`（已 gitignore）
+- **收工规则（用户明确要求）**：AI 生成的东西必须自己归档进库；整理散落件 = 复制进库核对后删原副本
+
+---
+
+## 5. 更早（2026-11-04）完成了什么
 
 ### 任务：四位学生逐集续学 MD 重制
 
@@ -162,43 +176,43 @@ Get-Content 'work\v0714-independent-20261024\03_前端\VERSION'
 
 ---
 
-## 5. 下一步该做什么
+## 6. 下一步该做什么
 
 按优先级排列，**从上往下做，做完一项回来划掉**。
 
-### P0 — 核实线上状态（半小时）
+### P0 — 冻结与分类提交（接管报告 §6，需用户点头）
 
-1. 拉 `update_manifest.json` 看线上真实版本，对比 `03_前端\VERSION`
-2. 登录服务器看后端 current release（SSH 到 `cloud-prod`，偶发超时，等 1-3 分钟重试）
-3. 把核实结果写进 `PROJECT_STATE.md` §2，把"待核实"改掉
+1. 确认无并发会话（连续 2 分钟无新 mtime），尤其第 6 条线的三个文件
+2. 分类提交：①源码与测试 ②运维脚本与变更说明 ③PII 与产物进 `.gitignore` 不入库
+3. 打 tag `takeover-20261109`，作为回归基线
 
-### P1 — 确认续学 MD 是否已发放（10 分钟）
+### P1 — 服务端权威计时收尾（第 6 条线，进行中勿动）
 
-问用户：v2 那 4 份发出去了吗？学生反馈如何？
-如果已发放 → 这项结案；如果没发 → 问清楚卡在哪。
+`timer_client.py` + 播放门槛读 MD 时间字段，`estimated_task_minutes`/`task_tier` 未参与判断。
+先确认做这条的会话是否已停，再决定接手或等待。
 
-### P2 — 源码与杂物分离（半天）
+### P2 — 确认续学 MD 是否已发放（10 分钟）
 
-现在仓库 2258 个文件里混了大量一次性脚本：
+问用户：11-04 重制的 4 份 v2 发出去了吗？学生反馈如何？
+已发放 → 结案；没发 → 问清楚卡在哪。
 
-- 根目录 40+ 个 `wx_*.py`、`diag_*.py`、`pairs_*.json`
-- `04_测试与联调` 下 1023 个文件，多数是历史探测脚本
+### P3 — 源码与杂物分离（半天）
 
-建议：产品代码留在原位，一次性脚本移到 `scratch/` 并加进 `.gitignore`。
-**动之前先 `git tag` 打个标记**，方便回退。
+仓库里混着一次性脚本和非本项目杂物（见 `PROJECT_STATE.md` §3.2）。
+动手前先 `git tag`，产品代码留原位，一次性脚本进 `scratch/` 并 gitignore。
 
-### P3 — 客户端升级（等用户决定）
+### P4 — 客户端升级（等用户决定）
 
-坑 3 说的：逐集题目要生效必须先升级客户端。这是产品决策，问用户。
+逐集题目要生效必须先升级学生客户端（坑 3）。这是产品决策，问用户。
 
 ---
 
-## 6. 环境怎么起
+## 7. 环境怎么起
 
 ### 后端
 
 ```powershell
-cd D:\Dev\StudyCheck\work\v0714-independent-20261024\02_后端\homework_web
+cd D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\02_后端\homework_web
 python manage.py check          # 先自检
 python manage.py runserver      # 本地起服务
 ```
@@ -206,7 +220,7 @@ python manage.py runserver      # 本地起服务
 ### 前端打包
 
 ```powershell
-cd D:\Dev\StudyCheck\work\v0714-independent-20261024\03_前端
+cd D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\03_前端
 .\build_exe.ps1
 .\build_installer.ps1
 ```
@@ -221,7 +235,7 @@ cd D:\Dev\StudyCheck\work\v0714-independent-20261024\03_前端
 
 ---
 
-## 7. 干活前必读的三条铁律
+## 8. 干活前必读的三条铁律
 
 摘自 `AGENTS.md`，完整版去那里看：
 
@@ -232,15 +246,23 @@ cd D:\Dev\StudyCheck\work\v0714-independent-20261024\03_前端
 
 ---
 
-## 8. 如何保持这份文件不过期
+## 9. 如何保持这份文件不过期
 
 **每次做完一项实质工作，更新 §3 和 §4，并把顶部日期改成当天。**
 
+收工三件套 + 归档（缺一不可）：
+1. `PROJECT_STATE.md` 改成当前事实；
+2. 本文件追加/更新 §4；
+3. `CHANGELOG.md` 追加一行；
+4. **生成的产物自己归档进库**（`文件库\` 对应类目或项目目录），不要留在桌面/下载/主目录；
+5. 整理进库的散落件，核对后删掉原副本（进回收站）。
+
+完整协议：`D:\Dev\AI_HANDOVER_PROTOCOL.md`。
 如果距顶部日期超过 7 天，下个 AI 应该假定本项目状态已变化，先核实再动手。
 
 ---
 
-## 9. 紧急联系与外部资源
+## 10. 紧急联系与外部资源
 
 | 资源 | 地址 |
 |---|---|

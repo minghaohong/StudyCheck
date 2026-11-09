@@ -2,6 +2,7 @@
 
 > ## 🤖 如果你是 AI，请先读 [`HANDOVER.md`](HANDOVER.md)
 > 那份文件写了"上一个 AI 干到哪、你从哪接、有哪些坑"，读完直接能开工。
+> 本项目属于 `D:\Dev` 统一开发项目本地库，库级协议见 [`D:\Dev\AI_HANDOVER_PROTOCOL.md`](../AI_HANDOVER_PROTOCOL.md)。
 > 本 README 只是项目介绍，不含接手所需的状态信息。
 
 学习/作业管理平台。学生端桌面客户端 + 教师后台 + 学生业务 API 三部分组成。
@@ -33,8 +34,9 @@
 ```
 D:\Dev\StudyCheck\
 ├─ AGENTS.md / PROJECT_STATE.md / CHANGELOG.md / CLAUDE.md   交接体系
-├─ .gitignore                                                  排除 24.6GB 产物
-└─ work\
+├─ .gitignore                                                  排除 24.6GB 产物 + _archive
+├─ 文件库\                   ← 散落文件汇集区（安装包/课程/续学/历史版本/交接文档，不入库）
+└─ 源码工作区\
    └─ v0714-independent-20261024\        ← 当前主工作区
       ├─ 01_处理过程\                     各版本说明、测试报告、根因分析
       ├─ 02_后端\                         Django 教师后台 + receiver（学生 API）
@@ -46,7 +48,7 @@ D:\Dev\StudyCheck\
       └─ 00_*.md                          历次交接文档（START_HERE 系列）
 ```
 
-> `work/` 下另有几个历史工作区（`audit-v26`、`incoming-theme-preview` 等），
+> `源码工作区/` 下另有几个历史工作区（`audit-v26`、`incoming-theme-preview` 等），
 > 都是旧快照，**已在 .gitignore 中排除，不要在那边改代码**。
 
 ---
@@ -67,16 +69,16 @@ D:\Dev\StudyCheck\
 
 ```powershell
 # 后端自检
-cd work\v0714-independent-20261024\02_后端\homework_web
+cd 源码工作区\v0714-independent-20261024\02_后端\homework_web
 python manage.py check
 
 # 前端打包
-cd work\v0714-independent-20261024\03_前端
+cd 源码工作区\v0714-independent-20261024\03_前端
 .\build_exe.ps1
 .\build_installer.ps1
 
 # 查看版本
-Get-Content work\v0714-independent-20261024\03_前端\VERSION
+Get-Content 源码工作区\v0714-independent-20261024\03_前端\VERSION
 ```
 
 > 构建产物统一输出到 `05_产物清单/`，不要放桌面或用户目录。
