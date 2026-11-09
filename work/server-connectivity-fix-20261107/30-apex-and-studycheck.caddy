@@ -1,0 +1,106 @@
+# Official apex entrance. StudyCheck's published routes are matched first;
+# all remaining paths stay with the Heimei website.
+xn--0trse316ksta.top {
+    tls {
+        key_type rsa2048
+    }
+    encode gzip
+
+    handle /ops-test/* {
+        reverse_proxy 127.0.0.1:18820
+    }
+    handle /studycheck-api/api/assignments/close {
+        uri strip_prefix /studycheck-api
+        reverse_proxy 127.0.0.1:18790
+    }
+    handle /studycheck-api/api/assignments/* {
+        uri strip_prefix /studycheck-api
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle_path /studycheck-api/* {
+        reverse_proxy 127.0.0.1:18790
+    }
+    # Backward compatibility for clients released before the dedicated
+    # /studycheck-api prefix.  The StudyCheck token header prevents these
+    # requests from stealing the company website's unrelated /api routes.
+    @studycheckLegacyApi {
+        path /api/*
+        header X-Homework-Token *
+    }
+    handle @studycheckLegacyApi {
+        reverse_proxy 127.0.0.1:18790
+    }
+    handle /api/health {
+        reverse_proxy 127.0.0.1:18790
+    }
+    handle_path /updates/* {
+        root * /opt/studycheck-updates
+        file_server
+    }
+    handle /collaboration/* {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /login/ {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /register/ {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /accounts/manage/ {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /student/* {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /teacher/* {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /submissions/* {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /health/ {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /logout/ {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle_path /static/* {
+        root * /var/www/studycheck-static
+        file_server
+    }
+
+    @heimeiAdmin path /admin /admin/*
+    handle @heimeiAdmin {
+        reverse_proxy localhost:5001
+    }
+    handle /api/* {
+        reverse_proxy localhost:5001
+    }
+    handle {
+        root * /opt/heimei-website
+        @productWebp path /products/hd/*.webp /products/thumbs/*.webp
+        header @productWebp Cache-Control "public, max-age=86400"
+        respond /data/logs.json 404
+        file_server
+    }
+}
+
+# Alternate HTTPS port to bypass port-443 filtering (2026-11-07)
+xn--0trse316ksta.top:8443 {
+    tls {
+        key_type rsa2048
+    }
+    encode gzip
+    handle /teacher/* {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle /api/* {
+        reverse_proxy 127.0.0.1:18790
+    }
+    handle /health/ {
+        reverse_proxy 127.0.0.1:18800
+    }
+    handle {
+        reverse_proxy 127.0.0.1:18800
+    }
+}
