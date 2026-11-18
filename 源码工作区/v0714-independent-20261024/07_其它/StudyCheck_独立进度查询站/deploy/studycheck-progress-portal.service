@@ -1,0 +1,22 @@
+[Unit]
+Description=StudyCheck independent student progress portal
+After=network.target
+
+[Service]
+Type=simple
+User=studycheck-deploy
+Group=studycheck-deploy
+WorkingDirectory=/srv/studycheck/progress-portal
+EnvironmentFile=/srv/studycheck/secrets/progress-portal.env
+ExecStart=/srv/studycheck/runtime/venv/bin/gunicorn progress_portal.wsgi:application --bind 127.0.0.1:18830 --workers 2 --timeout 45 --access-logfile /srv/studycheck/runtime/logs/progress-portal-access.log --error-logfile /srv/studycheck/runtime/logs/progress-portal-error.log
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/srv/studycheck/runtime/data
+ReadWritePaths=/srv/studycheck/runtime/logs
+
+[Install]
+WantedBy=multi-user.target
