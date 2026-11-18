@@ -29,7 +29,7 @@
             <a href="{% url 'teacher-grading' %}" {% if request.resolver_match.url_name == 'teacher-grading' %}aria-current="page"{% endif %}>批量评分</a>
             <a href="{% url 'teacher-resubmit-requests' %}" {% if request.resolver_match.url_name == 'teacher-resubmit-requests' %}aria-current="page"{% endif %}>补交审批</a>
             <a href="{% url 'teacher-schedules' %}" {% if request.resolver_match.url_name == 'teacher-schedules' %}aria-current="page"{% endif %}>课表汇总</a>
-            <a href="{% url 'teacher-analytics' %}" {% if request.resolver_match.url_name == 'teacher-analytics' %}aria-current="page"{% endif %}>数据看板</a>
+            <a href="{% url 'teacher-analytics' %}" {% if request.resolver_match.url_name == 'teacher-analytics' or request.resolver_match.url_name == 'teacher-advanced-analytics' %}aria-current="page"{% endif %}>数据看板</a>
             <a href="{% url 'teacher-homework-progress' %}" {% if request.resolver_match.url_name == 'teacher-homework-progress' %}aria-current="page"{% endif %}>作业进度</a>
             <a href="{% url 'teacher-v11-group-progress' %}" {% if request.resolver_match.url_name == 'teacher-v11-group-progress' %}aria-current="page"{% endif %}>分组进度</a>
             <a href="{% url 'teacher-reports' %}" {% if request.resolver_match.url_name == 'teacher-reports' %}aria-current="page"{% endif %}>教学报表</a>

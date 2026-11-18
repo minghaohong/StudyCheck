@@ -1,8 +1,18 @@
-from django.urls import path
+from django.urls import path, re_path
 
-from . import group_admin, personal_lineage, progress, roster_progress, student_purge, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, group_admin, personal_lineage, progress, roster_progress, student_purge, today_board, updates, views, wechat_delivery
 
 urlpatterns = [
+    # Loopback-only source contract consumed by analytics v2.4.1.  Caddy does
+    # not publish /internal/*; every request additionally requires a bearer token.
+    path("internal/analytics-source/health", analytics_source.health),
+    path("internal/analytics-source/v1/teacher/homework-analytics/options", analytics_source.options),
+    path("internal/analytics-source/v1/courses/<path:course_id>/assignments/<str:assignment_id>", analytics_source.assignment_context),
+    path("internal/analytics-source/v1/courses/<path:course_id>/students", analytics_source.students),
+    path("internal/analytics-source/v1/assignments/<str:assignment_id>/submissions", analytics_source.submissions),
+    path("internal/analytics-source/v1/leave-periods", analytics_source.leave_periods),
+    path("teacher/advanced-analytics/", analytics_bridge.proxy, name="teacher-advanced-analytics"),
+    re_path(r"^teacher/advanced-analytics/(?P<path>.*)$", analytics_bridge.proxy),
     path("api/wechat-executor/claim", wechat_delivery.claim, name="wechat-executor-claim"),
     path("api/wechat-executor/tasks/<int:task_id>/complete", wechat_delivery.complete, name="wechat-executor-complete"),
     path("teacher/wechat-delivery/", wechat_delivery.status_page, name="teacher-wechat-delivery"),

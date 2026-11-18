@@ -32,7 +32,7 @@ def _load_manifest():
     return data
 
 
-def _build(request):
+def _build(request, *, selected_group_override=None, selected_name_override=None):
     manifest = _load_manifest()
     if manifest is None:
         return {"ok": False, "error": "lineage_manifest_unavailable"}
@@ -40,10 +40,18 @@ def _build(request):
         homework_baseline = load_homework_baseline(settings.PERSONAL_HOMEWORK_BASELINE_PATH)
     except HomeworkBaselineError as error:
         return {"ok": False, "error": str(error)}
-    selected_group = str(request.GET.get("group") or "").strip()
-    if selected_group not in ("", "计算机学习小组", "电子学习小组"):
+    selected_group = str(
+        selected_group_override
+        if selected_group_override is not None
+        else request.GET.get("group") or ""
+    ).strip()
+    if selected_group not in ("", "计算机学习小组", "电子学习小组", "产品经理学习小组"):
         return {"ok": False, "error": "invalid_group"}
-    selected_name = str(request.GET.get("name") or "").strip()
+    selected_name = str(
+        selected_name_override
+        if selected_name_override is not None
+        else request.GET.get("name") or ""
+    ).strip()
     allowed = None if role_for_user(request.user) == Profile.Role.ADMIN else _managed_identities(request.user)
     students = [student for student in manifest["students"]
                 if (not selected_group or student.get("group") == selected_group)
@@ -66,7 +74,7 @@ def _build(request):
         return {"ok": True, "students": [], "homework_students": [], "homework_summary": empty_homework["summary"],
                 "homework_cutoff_at": empty_homework["cutoff_at"], "today": timezone.localdate().isoformat(),
                 "summary": {"people": 0, "target": 0, "baseline": 0,
-                            "pending_baseline": 0, "measured_watch": 0, "filled": 0, "remaining": 0}}
+                            "report_calibration": 0, "pending_baseline": 0, "measured_watch": 0, "filled": 0, "remaining": 0}}
     placeholders = ",".join("?" for _ in names)
     try:
         with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
@@ -77,7 +85,7 @@ def _build(request):
             review_rows = connection.execute(
                 f"SELECT id, student_name, school_name, assignment_name, learning_day_key, upload_id, "
                 f"checked_at, created_at, extra_json FROM review_results "
-                f"WHERE student_name IN ({placeholders}) AND assignment_name LIKE '%逐集个人作业%'",
+                f"WHERE student_name IN ({placeholders})",
                 names,
             ).fetchall()
     except ReviewDataError:
@@ -120,6 +128,7 @@ def _build(request):
             "today": today.isoformat(),
             "summary": {"people": len(output), "target": sum(row["target_video_count"] for row in output),
                         "baseline": sum(row["student_report_or_cloud_baseline_count"] for row in output),
+                        "report_calibration": sum(row["report_calibration_count"] for row in output),
                         "pending_baseline": sum(row["pending_review_baseline_count"] for row in output),
                         "measured_watch": sum(row["measured_watch_count"] for row in output),
                         "filled": sum(row["filled_count"] for row in output),

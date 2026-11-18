@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -97,6 +98,32 @@ class HomeworkBaselineTest(SimpleTestCase):
         row = build_homework_tracking(self.baseline(), reviews)["students"][0]
         self.assertEqual(row["new_assignment_count"], 4)
         self.assertEqual(row["current_assignment_progress"], 7)
+
+    def test_same_bilibili_episode_across_md_url_variants_counts_once(self):
+        first = "https://www.bilibili.com/video/BV1ABC?p=2"
+        second = "https://www.bilibili.com/video/BV1ABC/?p=2"
+        reviews = []
+        for index, url in enumerate((first, second), 1):
+            video_id = hashlib.sha1(url.encode()).hexdigest()[:10]
+            reviews.append({
+                "id": index, "school_name": "广州新华学院", "student_name": "测试学生",
+                "assignment_name": "逐视频作业", "checked_at": f"2026-11-06T15:{20+index}:00+00:00",
+                "extra_json": json.dumps({"answer_window_evidence": [
+                    {"video_id": video_id, "video_url": url}]})})
+        row = build_homework_tracking(self.baseline(), reviews)["students"][0]
+        self.assertEqual(row["new_assignment_count"], 1)
+
+    def test_unverified_episode_url_does_not_merge_distinct_local_ids(self):
+        url = "https://www.bilibili.com/video/BV1ABC?p=2"
+        reviews = []
+        for index, video_id in enumerate(("old-1", "old-2"), 1):
+            reviews.append({
+                "id": index, "school_name": "广州新华学院", "student_name": "测试学生",
+                "assignment_name": "逐视频作业", "checked_at": f"2026-11-06T15:{20+index}:00+00:00",
+                "extra_json": json.dumps({"answer_window_evidence": [
+                    {"video_id": video_id, "video_url": url}]})})
+        row = build_homework_tracking(self.baseline(), reviews)["students"][0]
+        self.assertEqual(row["new_assignment_count"], 2)
 
     def test_legacy_batch_uses_contiguous_episode_range(self):
         reviews = [{"id": 20, "school_name": "广州新华学院", "student_name": "测试学生",

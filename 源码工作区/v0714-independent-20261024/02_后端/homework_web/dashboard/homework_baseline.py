@@ -9,9 +9,13 @@ fall back to the unique review row id.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Iterable
+
+from .course_lineage import episode_key
+
 
 
 class HomeworkBaselineError(ValueError):
@@ -89,7 +93,21 @@ def _is_personal_homework(row: dict[str, Any]) -> bool:
     return bool(extra.get("progress_marker") or extra.get("answers"))
 
 
-def _logical_units(row: dict[str, Any]) -> set[str]:
+def _verified_episode_aliases(row: dict[str, Any]) -> dict[str, str]:
+    """Map a local URL hash to a stable Bilibili episode only with matching evidence."""
+    aliases = {}
+    for item in _extra(row).get("answer_window_evidence") or []:
+        if not isinstance(item, dict):
+            continue
+        video_id = str(item.get("video_id") or "").strip()
+        url = str(item.get("video_url") or "").strip()
+        key = episode_key(url)
+        if video_id and key and video_id == hashlib.sha1(url.encode("utf-8", errors="ignore")).hexdigest()[:10]:
+            aliases[video_id] = key
+    return aliases
+
+
+def _logical_units(row: dict[str, Any], aliases: dict[str, str] | None = None) -> set[str]:
     try:
         extra = json.loads(str(row.get("extra_json") or "{}"))
     except ValueError:
@@ -104,7 +122,8 @@ def _logical_units(row: dict[str, Any]) -> set[str]:
     if isinstance(answers, dict):
         explicit_video_ids.update(str(key).strip() for key in answers if str(key).strip())
     if explicit_video_ids:
-        return {f"video:{video_id}" for video_id in explicit_video_ids}
+        return {f"episode:{aliases[video_id]}" if aliases and video_id in aliases else f"video:{video_id}"
+                for video_id in explicit_video_ids}
     if isinstance(marker, dict):
         video_id = str(marker.get("video_id") or "").strip()
         try:
@@ -120,7 +139,7 @@ def _logical_units(row: dict[str, Any]) -> set[str]:
             course = str(marker.get("course_card_count") or marker.get("total_episodes") or "").strip()
             return {f"episode:{course}:{index}" for index in range(episode - count + 1, episode + 1)}
         if video_id:
-            return {f"video:{video_id}"}
+            return {f"episode:{aliases[video_id]}" if aliases and video_id in aliases else f"video:{video_id}"}
     # review_results.id is stable across submission retries linked to that review.
     review_id = str(row.get("id") or "").strip()
     if review_id:
@@ -147,9 +166,25 @@ def build_homework_tracking(
         if identities is None or identity in identities:
             baseline_rows[identity] = source
 
+    review_rows = [dict(raw) for raw in reviews]
+    aliases_by_identity: dict[tuple[str, str], dict[str, str]] = {identity: {} for identity in baseline_rows}
+    ambiguous_by_identity: dict[tuple[str, str], set[str]] = {identity: set() for identity in baseline_rows}
+    for row in review_rows:
+        identity = (str(row.get("school_name") or "").strip(), str(row.get("student_name") or "").strip())
+        if identity not in baseline_rows:
+            continue
+        for video_id, key in _verified_episode_aliases(row).items():
+            if video_id in ambiguous_by_identity[identity]:
+                continue
+            previous = aliases_by_identity[identity].get(video_id)
+            if previous is not None and previous != key:
+                aliases_by_identity[identity].pop(video_id, None)
+                ambiguous_by_identity[identity].add(video_id)
+            else:
+                aliases_by_identity[identity][video_id] = key
+
     units: dict[tuple[str, str], dict[str, str]] = {identity: {} for identity in baseline_rows}
-    for raw in reviews:
-        row = dict(raw)
+    for row in review_rows:
         identity = (
             str(row.get("school_name") or "").strip(),
             str(row.get("student_name") or "").strip(),
@@ -160,7 +195,7 @@ def build_homework_tracking(
         if checked is None or checked <= cutoff:
             continue
         stamp = checked.isoformat(timespec="seconds")
-        for unit in _logical_units(row):
+        for unit in _logical_units(row, aliases_by_identity[identity]):
             previous = units[identity].get(unit)
             if previous is None or stamp > previous:
                 units[identity][unit] = stamp

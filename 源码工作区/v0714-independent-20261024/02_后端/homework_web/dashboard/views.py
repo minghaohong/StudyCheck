@@ -639,6 +639,11 @@ def teacher_analytics(request):
         assignment_key=str(request.GET.get("assignment") or "").strip(),
         group_id=str(request.GET.get("group") or "").strip(),
     )
+    from .group_learning_analytics import build_group_learning_analytics
+    context["learning_groups"] = build_group_learning_analytics(
+        request,
+        selected_group_id=str(request.GET.get("group") or "").strip(),
+    )
     return render(request, "dashboard/teacher_analytics.html", context)
 
 
@@ -650,6 +655,11 @@ def teacher_api_analytics(request):
         school_name=str(request.GET.get("school") or "").strip(),
         assignment_key=str(request.GET.get("assignment") or "").strip(),
         group_id=str(request.GET.get("group") or "").strip(),
+    )
+    from .group_learning_analytics import build_group_learning_analytics
+    payload["learning_groups"] = build_group_learning_analytics(
+        request,
+        selected_group_id=str(request.GET.get("group") or "").strip(),
     )
     return JsonResponse({"ok": True, "data": payload})
 

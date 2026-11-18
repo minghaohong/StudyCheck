@@ -13,7 +13,7 @@
     {% csrf_token %}
     <label for="schedule-group">批量设置小组</label>
     <select id="schedule-group" name="group" class="form-select">
-      <option value="">选择小组</option><option value="计算机学习小组">计算机学习小组</option><option value="电子学习小组">电子学习小组</option>
+      <option value="">选择小组</option><option value="计算机学习小组">计算机学习小组</option><option value="电子学习小组">电子学习小组</option><option value="产品经理学习小组">产品经理学习小组</option>
     </select>
     <label for="schedule-student">或单独设置学生</label>
     <select id="schedule-student" name="student_id" class="form-select">
@@ -31,6 +31,7 @@
       <option value="">全部</option>
       <option value="计算机学习小组" {% if request.GET.group == '计算机学习小组' %}selected{% endif %}>计算机学习小组</option>
       <option value="电子学习小组" {% if request.GET.group == '电子学习小组' %}selected{% endif %}>电子学习小组</option>
+      <option value="产品经理学习小组" {% if request.GET.group == '产品经理学习小组' %}selected{% endif %}>产品经理学习小组</option>
     </select>
     <label for="lineage-name">姓名</label><input id="lineage-name" name="name" value="{{ request.GET.name|default:'' }}" class="form-control">
     <button type="submit" class="btn btn-primary">查询</button>
@@ -38,6 +39,7 @@
   <section class="command-metrics" aria-label="续学总览">
     <article><span>学生</span><strong>{{ summary.people }}</strong></article>
     <article><span>原目标视频</span><strong>{{ summary.target }}</strong></article>
+    <article><span>统计表校准</span><strong>{{ summary.report_calibration }}</strong><small>2026-11-06 冻结基线</small></article>
     <article><span>已核对基线</span><strong>{{ summary.baseline }}</strong><small>另有 {{ summary.pending_baseline }} 集待核对</small></article>
     <article><span>实测观看</span><strong>{{ summary.measured_watch }}</strong></article>
     <article><span>已填写</span><strong>{{ summary.filled }}</strong></article>
@@ -70,18 +72,18 @@
     </tbody></table></div>
   </section>
   <div class="result-table-wrap"><table class="result-table"><thead><tr>
-    <th>学生</th><th>小组</th><th>原目标</th><th>基线</th><th>实测观看</th><th>已填写</th><th>今天建议</th><th>明天建议</th><th>截至今天超前/差</th><th>截止日</th><th>仍未认定</th><th>提交回执</th><th>续学 MD</th>
+    <th>学生</th><th>小组</th><th>原目标</th><th>基线</th><th>实测观看</th><th>已填写</th><th>确认提交卡</th><th>待核对提交</th><th>今天建议</th><th>明天建议</th><th>截至今天超前/差</th><th>截止日</th><th>仍未认定</th><th>提交回执</th><th>续学 MD</th>
   </tr></thead><tbody>
     {% for row in students %}<tr><td class="result-table__primary">{{ row.name }}<small>{{ row.school }}</small></td>
-      <td>{{ row.group }}</td><td>{{ row.target_video_count }}</td><td>{{ row.student_report_or_cloud_baseline_count }}<small>{% if row.pending_review_baseline_count %}另有 {{ row.pending_review_baseline_count }} 集待核对{% endif %} {{ row.baseline_basis }}</small></td>
-      <td>{{ row.measured_watch_count }}</td><td>{{ row.filled_count }}</td>
+      <td>{{ row.group }}</td><td>{{ row.target_video_count }}</td><td>{{ row.student_report_or_cloud_baseline_count }}<small>统计表校准 {{ row.report_calibration_count }}{% if row.pending_review_baseline_count %}另有 {{ row.pending_review_baseline_count }} 集待核对{% endif %} {{ row.baseline_basis }}</small></td>
+      <td>{{ row.measured_watch_count }}</td><td>{{ row.filled_count }}</td><td>{{ row.submitted_video_count }}</td><td>{{ row.unmatched_submission_count }}</td>
       <td>{% if row.pacing.active %}{{ row.pacing.today_suggested }}{% else %}待启用{% endif %}</td>
       <td>{% if row.pacing.active %}{{ row.pacing.tomorrow_suggested }}{% else %}—{% endif %}</td>
       <td>{% if row.pacing.active %}{% if row.pacing.ahead_count %}超前 {{ row.pacing.ahead_count }}{% elif row.pacing.behind_count %}差 {{ row.pacing.behind_count }}{% else %}正好达标{% endif %}{% else %}—{% endif %}</td>
       <td>{{ row.pacing.due_date|default:'待设置' }}</td><td>{{ row.remaining_video_count }}</td>
       <td>{{ row.receipt_count }}<small>{{ row.submitted_day_keys|join:', ' }}</small></td>
-      <td>{% if row.candidate_status == 'ready' %}候选待发放{% elif row.candidate_status == 'review_required' %}待核对{% else %}原版不改{% endif %}
-        {% if row.issues %}<small>{{ row.issues|join:'；' }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="13">该范围暂无记录。</td></tr>{% endfor %}
+      <td>{% if row.candidate_status == 'ready' %}候选待发放{% elif row.candidate_status == 'review_required' %}待核对{% elif row.candidate_status == 'report_only' %}统计口径接续{% else %}原版不改{% endif %}
+        {% if row.issues %}<small>{{ row.issues|join:'；' }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="15">该范围暂无记录。</td></tr>{% endfor %}
   </tbody></table></div>
   <p>自报基线仅用于续学安排；云端无记录不等于没有学习。观看、填写和正式提交各有独立证据，不能互相替代。</p>
   {% else %}<p>续学档案暂不可用：{{ error }}</p>{% endif %}
