@@ -78,9 +78,10 @@ def test_local_config_binds_question_and_real_duration(sample_md: Path) -> None:
 def test_short_episode_gate_uses_actual_duration_not_global_rule(sample_md: Path) -> None:
     config = config_mod.generate_local_config(sample_md)
     short = config["video_tasks"][1]
-    required, declared = resolve_required_seconds(short, {"min_learning_seconds": 1200})
+    required, declared, source = resolve_required_seconds(short, {"min_learning_seconds": 1200})
     assert required == 209
     assert declared == 209
+    assert source == "declared"  # 取自卡内声明时长，未被 1200 秒云端规则抬高
 
 
 def test_compare_configs_flags_url_mismatch(sample_md: Path) -> None:

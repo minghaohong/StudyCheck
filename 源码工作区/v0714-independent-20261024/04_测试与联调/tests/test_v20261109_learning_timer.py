@@ -2,8 +2,9 @@
 
 对应改动：
 - `learning/timer_client.py`（新）：会话建立/恢复、心跳、结束，断网不得伪造时长；
-- `desktop/playback_controller.resolve_required_seconds`：云端规则与卡内声明取较小值，
-  避免短片继承不可能的 1200 秒门槛。
+- `desktop/playback_controller.resolve_required_seconds`：返回 `(required, duration, source)`，
+  云端规则只作上限（只许往下压，不许把短片门槛抬高），避免短片继承不可能的 1200 秒门槛；
+  卡内既无门槛也无片长之外的兜底为 0.85 倍片长，防止本地卡在进度门槛上永远过不去。
 
 不联网、不依赖 Codex CLI：用本机 ThreadingHTTPServer 扮演 receiver。
 """
@@ -239,17 +240,20 @@ def test_offline_never_fakes_time(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("item", "rule", "expected"),
     [
-        # 41 秒短片不能被 1200 秒云端规则卡死
-        ({"watch_required_seconds": 41, "video_duration_seconds": 41}, {"min_learning_seconds": 1200}, (41, 41)),
+        # 41 秒短片不能被 1200 秒云端规则卡死（云端只能往下压，门槛也不得超过片长）
+        ({"watch_required_seconds": 41, "video_duration_seconds": 41}, {"min_learning_seconds": 1200}, (41, 41, "declared")),
         # 云端比卡内宽松时保留云端
-        ({"watch_required_seconds": 1800, "video_duration_seconds": 1800}, {"min_learning_seconds": 300}, (300, 1800)),
+        ({"watch_required_seconds": 1800, "video_duration_seconds": 1800}, {"min_learning_seconds": 300}, (300, 1800, "declared")),
         # 卡内没声明时用云端
-        ({}, {"min_learning_seconds": 600}, (600, 0)),
-        # 云端没规则时保留 0，交给在线兜底
-        ({"video_duration_seconds": 90}, {}, (0, 90)),
-        # 只声明 watch_required 时，声明时长同上
-        ({"watch_required_seconds": 240}, None, (0, 240)),
+        ({}, {"min_learning_seconds": 600}, (600, 0, "course_floor")),
+        # 没有门槛但有片长 → 0.85 倍兜底（不再直接给 0，否则本地卡在进度门槛上永远过不去）
+        ({"video_duration_seconds": 90}, {}, (76, 90, "duration_ratio")),
+        # 只声明 watch_required 时直接用声明门槛；片长未知记 0
+        ({"watch_required_seconds": 240}, None, (240, 0, "declared")),
+        # 三者皆无 → 全 0，交给下游「跳过闸门」
+        ({}, None, (0, 0, "unknown")),
     ],
 )
-def test_resolve_required_seconds(item: dict, rule: dict | None, expected: tuple[int, int]) -> None:
+def test_resolve_required_seconds(item: dict, rule: dict | None, expected: tuple[int, int, str]) -> None:
+    """0.11.4 起返回 ``(required, duration, source)``：多一个来源标记，且缺门槛时用 0.85 片长兜底。"""
     assert resolve_required_seconds(item, rule) == expected
