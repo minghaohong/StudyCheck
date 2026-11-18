@@ -48,6 +48,13 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; 关闭 RedirectionGuard：本程序是「非管理员安装（lowest）」且面向学生，
+; 学生常把安装目录（AppData\Local\StudyCheck）做成 junction/符号链接映射到
+; 别的盘（C 盘空间不足）。Inno Setup 6 默认的 RedirectionGuard 会拒绝遍历
+; 这类「不受信任的装入点」，报「错误 448 无法遍历该路径」导致安装中断。
+; 该防护主要防「非特权用户利用 junction 提权」，对本程序的 lowest 安装场景
+; 收益有限，故关闭以允许映射安装目录。
+RedirectionGuard=no
 SetupLogging=yes
 CloseApplications=yes
 CloseApplicationsFilter=StudyCheck.exe

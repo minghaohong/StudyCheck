@@ -68,12 +68,57 @@ def learning_course_key(markdown_path: Path) -> str:
     return f"{safe_filename(markdown_path.stem)}_{short_hash(resolved)}"
 
 
+_CONTENT_KEY_CACHE: dict[tuple[str, int, int], str] = {}
+_CONTENT_KEY_CACHE_LOCK = threading.Lock()
+
+
 def learning_course_content_key(markdown_path: Path, file_sha256: Callable[[Path], str]) -> str:
+    """内容指纹 = 文件名 + md 正文 sha256[:12]。
+
+    这个函数在「每 10 秒一次」的观看上报链路上也会被调用（写入侧要用它按内容认领
+    课程），每次重算 sha256 是没必要的整文件读。这里按 ``(路径, mtime_ns, size)``
+    记忆化：md 一改 mtime/size 必变，缓存自动失效；文件不存在时不缓存，导入后
+    还能重新算出来。
+    """
+    path = Path(markdown_path)
+    stamp: tuple[str, int, int] | None = None
     try:
-        digest = file_sha256(markdown_path)
+        stat = path.stat()
+        stamp = (str(path.resolve()).lower(), stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        stamp = None
+    if stamp is not None:
+        with _CONTENT_KEY_CACHE_LOCK:
+            cached = _CONTENT_KEY_CACHE.get(stamp)
+        if cached:
+            return cached
+    try:
+        digest = file_sha256(path)
     except Exception:
-        digest = short_hash(str(markdown_path.resolve()).lower())
-    return f"{safe_filename(markdown_path.stem)}_{digest[:12]}"
+        digest = short_hash(str(path.resolve()).lower())
+    key = f"{safe_filename(path.stem)}_{digest[:12]}"
+    if stamp is not None:
+        with _CONTENT_KEY_CACHE_LOCK:
+            if len(_CONTENT_KEY_CACHE) > 512:
+                _CONTENT_KEY_CACHE.clear()
+            _CONTENT_KEY_CACHE[stamp] = key
+    return key
+
+
+_NATURAL_CHUNK_RE = re.compile(r"(\d+)")
+
+
+def natural_sort_key(value: str) -> tuple[Any, ...]:
+    """把 ``L2`` < ``L10`` 这种自然顺序排出来，避免纯字符串排序把第 10 个排到第 2 个前面。"""
+    text = str(value or "")
+    parts = _NATURAL_CHUNK_RE.split(text)
+    key: list[Any] = []
+    for index, part in enumerate(parts):
+        if index % 2:
+            key.append((1, int(part), ""))
+        else:
+            key.append((0, 0, part))
+    return tuple(key)
 
 
 def learning_video_id(url: str) -> str:

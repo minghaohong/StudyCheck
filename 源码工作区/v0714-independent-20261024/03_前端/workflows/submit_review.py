@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from services import codex_service, playback_service
-from storage import report_store, runtime_utils, submission_store
+from storage import report_store, runtime_utils, submission_store, write_guard
 from workflows import course_view, runtime_context
 
 
@@ -339,13 +339,19 @@ def _relative_path_text(path: Path, start: Path) -> str:
         return "无法生成稳定相对路径；请以本文件中的规则正文快照为准。"
 
 
-def write_rules_index(review_path: Path, fields: dict[str, str]) -> Path:
-    """Write a small rule entry file inside the current Codex review directory."""
+def write_rules_index(review_path: Path, fields: dict[str, str]) -> Path | None:
+    """在当前自查目录里写一个「规则入口文件」，让 Codex 在沙箱内也能读到规则。
+
+    2026-11-09：这个方法以前有任何一处写不进去就抛异常，直接把整次自查拦死。
+    但它是**提示物**——真正的规则正文已经由 prompt 全文快照带入
+    （见 ``codex_input_index`` 的「老师规则书正文快照」「学习任务结构化要求快照」）。
+    课程目录只读（md 从微信/共享盘导入）时，跳过这个文件不影响 Codex 判分，
+    因此现在改成尽力而为：写失败只记 warning 并返回 ``None``。
+    """
     if not review_path.exists() or not review_path.is_dir():
         raise RuntimeError("自查目录不存在，无法生成 Codex 规则入口文件。")
 
     rules_dir = review_path / ".codex_self_check"
-    rules_dir.mkdir(parents=True, exist_ok=True)
     index_path = rules_dir / "rules_index.md"
 
     learning_md_path = Path(fields["learning_md_path"]) if fields.get("learning_md_path") else None
@@ -389,7 +395,11 @@ def write_rules_index(review_path: Path, fields: dict[str, str]) -> Path:
             "",
         ]
     )
-    index_path.write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
+    try:
+        write_guard.write_text(index_path, "\n".join(lines).strip() + "\n", what="自查规则入口文件")
+    except write_guard.WriteGuardError as exc:
+        write_guard.note_warning(f"自查规则入口文件写入失败，已跳过（不影响判分）：{exc}")
+        return None
     return index_path
 
 
@@ -565,25 +575,32 @@ def save_review_outputs(
     result: dict[str, Any],
     review_path: Path,
 ) -> dict[str, Any]:
-    report_path = report_store.save_self_check_report(runtime_context.report_context(), submission_id, fields, result)
-    markdown_path = Path(fields["learning_md_path"]) if fields.get("learning_md_path") else None
-    fields = dict(fields)
-    fields["submission_version"] = str(int(result.get("submission_version") or 0))
-    fields["parent_submission_id"] = last_submitted_submission_id(
-        runtime_context.DB_PATH,
-        str(fields.get("student_id") or ""),
-        str(fields.get("assignment_name") or ""),
-        str(fields.get("learning_day_key") or ""),
-    )
-    upload_json_path = report_store.save_review_result_upload_payload(
-        runtime_context.report_context(),
-        submission_id,
-        fields,
-        result,
-        review_path,
-        markdown_path=markdown_path,
-        report_path=report_path,
-    )
+    # 报告目录属于「必然可写」的 user_data，写不进去说明数据目录整体有问题：
+    # 这时必须让学生看到**具体路径**，而不是一句 Permission denied。
+    try:
+        report_path = report_store.save_self_check_report(
+            runtime_context.report_context(), submission_id, fields, result
+        )
+        markdown_path = Path(fields["learning_md_path"]) if fields.get("learning_md_path") else None
+        fields = dict(fields)
+        fields["submission_version"] = str(int(result.get("submission_version") or 0))
+        fields["parent_submission_id"] = last_submitted_submission_id(
+            runtime_context.DB_PATH,
+            str(fields.get("student_id") or ""),
+            str(fields.get("assignment_name") or ""),
+            str(fields.get("learning_day_key") or ""),
+        )
+        upload_json_path = report_store.save_review_result_upload_payload(
+            runtime_context.report_context(),
+            submission_id,
+            fields,
+            result,
+            review_path,
+            markdown_path=markdown_path,
+            report_path=report_path,
+        )
+    except OSError as exc:
+        raise write_guard.from_oserror(exc, runtime_context.REPORTS_DIR, what="自查报告") from exc
     return {
         "report_path": report_path,
         "upload_json_path": upload_json_path,

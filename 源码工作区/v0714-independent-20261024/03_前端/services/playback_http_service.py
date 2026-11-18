@@ -28,6 +28,10 @@ class PlaybackCallbacks:
     complete_video: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
     request_resubmit: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
     resubmit_status: Callable[[dict[str, Any]], dict[str, Any]]
+    # 单卡删除 / 重新下载：默认 None，未绑定时路由返回 404「暂不可用」而非 500。
+    # 绑定方（desktop/playback_controller.py）用 `callbacks.delete_video = ...` 动态赋值。
+    delete_video: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    redownload_video: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 def _send_json(handler: BaseHTTPRequestHandler, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
@@ -36,6 +40,8 @@ def _send_json(handler: BaseHTTPRequestHandler, data: dict[str, Any], status: HT
     handler.send_header("Content-Type", "application/json; charset=utf-8")
     handler.send_header("Content-Length", str(len(payload)))
     handler.end_headers()
+    if str(getattr(handler, "command", "GET")).upper() == "HEAD":
+        return
     handler.wfile.write(payload)
 
 
@@ -87,8 +93,16 @@ def _read_multipart_body(handler: BaseHTTPRequestHandler, max_bytes: int = 21 * 
 
 def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]:
     class PlaybackHandler(BaseHTTPRequestHandler):
+        # 默认是 HTTP/1.0：每个 206 分段响应完就关连接，视频边播边重连，
+        # 表现为"一卡一卡"。所有分支都已显式写 Content-Length，可安全升到 1.1。
+        protocol_version = "HTTP/1.1"
+
         def log_message(self, _format: str, *_args: Any) -> None:
             return
+
+        def do_HEAD(self) -> None:
+            # 与 GET 共用同一套响应头（长度/Range/416 语义一致），只是不写 body。
+            self.do_GET()
 
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
@@ -115,16 +129,23 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
 
         def do_POST(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
-            if parsed.path not in {"/progress", "/complete", "/homework-save", "/attachment-upload", "/attachment-delete", "/resubmit-request", "/resubmit-status", "/resubmit-activate"}:
+            if parsed.path not in {"/progress", "/complete", "/homework-save", "/attachment-upload", "/attachment-delete", "/resubmit-request", "/resubmit-status", "/resubmit-activate", "/redownload", "/delete-video"}:
+                # HTTP/1.1 长连接下，请求体没读完就回响应会把剩余字节当成下一个请求解析，
+                # 这两条早退分支直接关连接最安全。
+                self.close_connection = True
                 self.send_error(HTTPStatus.NOT_FOUND, "Not found")
                 return
             token = urllib.parse.parse_qs(parsed.query).get("token", [""])[0]
             record = callbacks.record_for_token(token)
             if not record:
+                self.close_connection = True
                 _send_json(self, {"ok": False, "error": callbacks.expired_message()}, HTTPStatus.GONE)
                 return
             if parsed.path == "/attachment-upload":
                 self._handle_attachment_upload(record)
+                return
+            if parsed.path in {"/redownload", "/delete-video"}:
+                self._handle_video_file_action(record, parsed.path)
                 return
             event_payload = _read_json_body(self)
             if parsed.path in {"/resubmit-request", "/resubmit-status", "/resubmit-activate"}:
@@ -203,6 +224,25 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
             except Exception as exc:
                 _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
+        def _handle_video_file_action(self, record: dict[str, Any], path: str) -> None:
+            # 单卡「删除文件 / 重新下载」：回调未绑定时返回 404 语义（功能未上线），
+            # 绑定后由 desktop/playback_controller 落到 video_service 的两个纯函数。
+            # 删除/重下都是慢操作，但这里直接同步返回结果：删除已做了软删（秒级），
+            # 重下由 controller 内部丢线程池后立刻返回 {"started": True}，不阻塞轮询。
+            handler = callbacks.delete_video if path == "/delete-video" else callbacks.redownload_video
+            if handler is None:
+                _send_json(self, {"ok": False, "error": "这个功能在当前版本还不可用。"}, HTTPStatus.NOT_FOUND)
+                return
+            try:
+                result = handler(record)
+                if path == "/delete-video":
+                    callbacks.refresh_learning_list()
+                _send_json(self, {"ok": True, **result} if isinstance(result, dict) else {"ok": True, "result": result})
+            except ValueError as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:
+                _send_json(self, {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
         def _handle_complete(self, record: dict[str, Any], event_payload: dict[str, Any]) -> None:
             event_payload["event"] = "complete"
             try:
@@ -230,6 +270,8 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
                 result = callbacks.record_progress(record, event_payload)
             except Exception as exc:
                 callbacks.log(f"学习证据记录失败：{exc}")
+                _send_json(self, {"ok": False, "error": "学习记录暂时保存失败，请稍后重试。"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
             timer = None
             if isinstance(result, dict):
                 timer = result.get("authoritative_timer")
@@ -241,6 +283,8 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
+            if str(getattr(self, "command", "GET")).upper() == "HEAD":
+                return
             self.wfile.write(payload)
 
         def _send_expired_player(self) -> None:
@@ -249,6 +293,8 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
+            if str(getattr(self, "command", "GET")).upper() == "HEAD":
+                return
             self.wfile.write(payload)
 
     return PlaybackHandler

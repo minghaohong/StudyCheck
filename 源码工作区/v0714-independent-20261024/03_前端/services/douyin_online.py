@@ -43,6 +43,8 @@ DEFAULT_TIMEOUT = 15
 MAX_PROXY_BYTES = 512 * 1024 * 1024  # 单次播放安全上限（512 MiB）
 # 独立 Edge 抓流插件（与下载同一源）解析直链的正常耗时 2~5s，给足冷启动余量。
 PUBLIC_BROWSER_TIMEOUT = 25
+# 空 ProxyHandler = 强制直连；opener 无会话状态，提成单例避免每次请求重建。
+_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def _failure(
@@ -130,7 +132,7 @@ def _fetch_page(url: str, *, cookies: dict[str, str] | None = None, timeout: flo
     )
     if cookies:
         request.add_header("Cookie", "; ".join(f"{k}={v}" for k, v in cookies.items()))
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = _DIRECT_OPENER
     with opener.open(request, timeout=timeout) as response:
         return response.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
 
@@ -396,7 +398,7 @@ def stream_remote_video(handler: Any, stream_url: str, *, cookies: dict[str, str
     if cookies:
         headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
     request = urllib.request.Request(stream_url, headers=headers)
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = _DIRECT_OPENER
     try:
         remote = opener.open(request, timeout=DEFAULT_TIMEOUT)
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
@@ -419,6 +421,24 @@ def stream_remote_video(handler: Any, stream_url: str, *, cookies: dict[str, str
         content_length = remote.headers.get("Content-Length")
         content_range = remote.headers.get("Content-Range")
         accept_ranges = remote.headers.get("Accept-Ranges")
+        declared_bytes = 0
+        try:
+            declared_bytes = int(content_length or 0)
+        except (TypeError, ValueError):
+            declared_bytes = 0
+        if declared_bytes > MAX_PROXY_BYTES and not content_range:
+            # 超限必须**明确失败**：先回 502，别等头发完才发现装不下，
+            # 否则浏览器按 Content-Length 一直等 EOF，播放页永远转圈。
+            payload = json.dumps(
+                {"ok": False, "error": "该在线视频文件超过在线播放上限，请使用软件内下载后再播放。"},
+                ensure_ascii=False,
+            ).encode("utf-8")
+            handler.send_response(HTTPStatus.BAD_GATEWAY)
+            handler.send_header("Content-Type", "application/json; charset=utf-8")
+            handler.send_header("Content-Length", str(len(payload)))
+            handler.end_headers()
+            handler.wfile.write(payload)
+            return
         handler.send_response(status)
         handler.send_header("Content-Type", content_type)
         if content_length:
@@ -427,16 +447,22 @@ def stream_remote_video(handler: Any, stream_url: str, *, cookies: dict[str, str
             handler.send_header("Content-Range", content_range)
         if accept_ranges:
             handler.send_header("Accept-Ranges", accept_ranges)
-        handler.send_header("Cache-Control", "no-store")
+        # 抖音直链带签名、有效期有限，10 分钟内可复用，避免每次 seek 都回源。
+        handler.send_header("Cache-Control", "private, max-age=600")
         handler.end_headers()
+        if str(getattr(handler, "command", "GET")).upper() == "HEAD":
+            return
         total = 0
         while True:
-            chunk = remote.read(256 * 1024)
+            chunk = remote.read(512 * 1024)
             if not chunk:
                 break
             total += len(chunk)
             if total > MAX_PROXY_BYTES:
-                break
+                # 已经发出的 Content-Length 无法撤回：直接掐断连接，让浏览器立刻
+                # 报「视频加载失败」，而不是等一个永远不会来的 EOF（表现为卡死）。
+                handler.close_connection = True
+                return
             handler.wfile.write(chunk)
     finally:
         try:

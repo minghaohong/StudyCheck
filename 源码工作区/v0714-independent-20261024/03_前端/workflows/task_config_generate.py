@@ -29,6 +29,10 @@ CODEX_PROMPT_EXCERPT_CHARS = 11000
 CODEX_PROMPT_MIN_COVERAGE = 0.5
 CODEX_FULL_TEXT_MAX_CHARS = int(CODEX_PROMPT_EXCERPT_CHARS / CODEX_PROMPT_MIN_COVERAGE)
 ARCHIVE_CODEX_POLICY_VERSION = 1
+# 解析器语义版本：单一真源在 md_parser.MD_PARSER_VERSION。
+# 缓存判据必须带上它——否则解析器修好了，旧 task_config.json 仍被原样复用，
+# 学生端看到的时长/门槛还是老样子（改了等于没改）。
+ARCHIVE_PARSER_VERSION = md_parser.MD_PARSER_VERSION
 
 
 def _verify_full_read(markdown_path: Path, markdown_text: str) -> None:
@@ -586,6 +590,7 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
     if video_tasks:
         _assign_archive_task_days(video_tasks)
         _apply_episode_durations(video_tasks, markdown_text)
+        _apply_archive_card_durations(markdown_path, video_tasks)
 
     # 2026-11-04：逐集作业卡（### T001｜P016 标题 / 现役续学 md 的裸 URL 分集行）里的
     # 「本集题目」要进配置，并按 video_url 绑到那一集——这样每集的答题窗口只出现本集
@@ -737,6 +742,10 @@ def _archive_video_tasks(markdown_path: Path, analysis: dict[str, Any]) -> tuple
     # optional candidate cards. Only scheduled cards are student tasks.
     if any(isinstance(card, dict) and card.get("day_key") for card in cards):
         cards = [card for card in cards if isinstance(card, dict) and card.get("day_key")]
+    # 候选备用卡在 md 里明写「不作为必看、不计 64 小时、时长未取得」，
+    # 过去照样被排成任务：时长未知 → 观看门槛回退 1200 秒 → 学生永远交不了。
+    # 解析器已把它们标成 optional，这里必须一并排除出必看任务。
+    cards = [card for card in cards if isinstance(card, dict) and not card.get("optional")]
     for card in cards:
         if not isinstance(card, dict):
             continue
@@ -746,12 +755,10 @@ def _archive_video_tasks(markdown_path: Path, analysis: dict[str, Any]) -> tuple
             continue
         seen.add(url)
         duration_text = str(card.get("duration") or "").strip()
-        duration_seconds = 0
-        try:
-            hours, minutes, seconds = (int(part) for part in duration_text.split(":"))
-            duration_seconds = max(0, hours * 3600 + minutes * 60 + seconds)
-        except (TypeError, ValueError):
-            pass
+        # 时长统一走 md_parser.parse_duration_text：它同时认 ``00:18:57`` / ``30:09``
+        # / ``6:29`` 三种写法。这里手写 ``split(":")`` 只认 3 段，会把两段式 ``mm:ss``
+        # 静默丢成 0（解析器说合法、生成器丢 0 的两层口径不一致，观看门槛随之失效）。
+        duration_seconds = max(0, md_parser.parse_duration_text(duration_text))
         # V11 uses the real video length to select the amount of work.  Keep
         # this metadata in the generated config so a short clip can never be
         # mistaken for a fixed 20-minute video requirement.
@@ -845,14 +852,26 @@ def generate_catalog_config(markdown_path: Path, *, analysis: dict[str, Any] | N
     video_count = len(tasks)
     day_count = int(day_meta.get("day_count") or 1)
     auto_days = bool(day_meta.get("auto_assigned_days"))
-    warnings = [
-        (
-            f"已识别为完整课程册：{card_count} 张作业卡、{video_count} 个视频任务；"
-            f"已按视频拆分为独立任务并分配到 {day_count} 个学习日，不会自动下载全部视频。"
-        ),
-        "下载前请确认数量，避免一次下载整本课程册；建议先按专题或单卡筛选再下载。",
-    ]
-    if auto_days:
+    # 单日（含 md 自己写「不分学习日」的课程册）不能写「分配到 1 个学习日」：
+    # 那是把「没分天」伪装成「分了 1 天」，学生看到「第 1 天 / 共 1 天」更困惑。
+    if day_count <= 1:
+        warnings = [
+            (
+                f"已识别为完整课程册：{card_count} 张作业卡、{video_count} 个视频任务；"
+                f"本册 md 未分天，全部 {video_count} 张卡按一次连续作业完成，不会自动下载全部视频。"
+            ),
+            "下载前请确认数量，避免一次下载整本课程册；建议先按专题或单卡筛选再下载。",
+        ]
+    else:
+        warnings = [
+            (
+                f"已识别为完整课程册：{card_count} 张作业卡、{video_count} 个视频任务；"
+                f"已按视频拆分为独立任务并分配到 {day_count} 个学习日，不会自动下载全部视频。"
+            ),
+            "下载前请确认数量，避免一次下载整本课程册；建议先按专题或单卡筛选再下载。",
+        ]
+    # 单日本身已经说明清楚了，再说「未发现 Day 结构，自动分配 1 天」是自相矛盾。
+    if auto_days and day_count > 1:
         warnings.append(
             f"未发现 Day/第X天 结构，已按卡片顺序自动分配 {day_count} 天"
             f"（每天最多 {ARCHIVE_AUTO_DAY_MAX_TASKS} 个视频任务）；"
@@ -909,7 +928,7 @@ def generate_catalog_config(markdown_path: Path, *, analysis: dict[str, Any] | N
     config: dict[str, Any] = {
         "schema_version": 2,
         "generated_by": "local-archive",
-        "archive_parser_version": 2,
+        "archive_parser_version": ARCHIVE_PARSER_VERSION,
         RUNTIME_SOURCE_KEY: "local-archive",
         "source_policy": runtime_context.LEARNING_TASK_CONFIG_SOURCE_POLICY,
         "source_markdown_path": str(markdown_path),
@@ -1729,6 +1748,81 @@ def _task_tier_for_seconds(seconds: int) -> tuple[str, int]:
     return "long", 45
 
 
+def _apply_archive_card_durations(markdown_path: Path, video_tasks: list[dict[str, Any]]) -> None:
+    """把课程册卡片行里的真实片长补进 ``generate_local_config`` 的 video_tasks。
+
+    ``_apply_episode_durations`` 只认 ``- P048 标题｜00:18:57｜url`` 逐集行，
+    不认 V11 课程册的 ``01 设置｜第1周｜L001｜00:00:41｜主责A`` 卡片行。
+    走本地降级路径时（Codex 不可用 / 单卡判定）这两类都拿不到时长 →
+    video_tasks 全无 ``video_duration_seconds`` → 播放器回退 1200 秒门槛，
+    「看完了永远到不了 90%」。这里按 url 把卡片时长投影进去，堵死最后一条漏网路径。
+
+    两级来源：① ``extract_archive_cards`` 的结构化卡片（最准）；
+    ② 扫描 md 文本「含 HH:MM:SS 的元信息行 + 其后第一个视频 URL」的通用兜底，
+    覆盖卡片块结构没被识别出来的其它教材写法。
+    """
+    seconds_by_url: dict[str, int] = {}
+    try:
+        cards = md_parser.extract_archive_cards(markdown_path)
+    except Exception:
+        cards = []
+    for card in cards:
+        seconds = max(0, md_parser.parse_duration_text(str(card.get("duration") or "")))
+        if seconds <= 0:
+            continue
+        for url in card.get("urls") or []:
+            key = str(url or "").strip()
+            if key and key not in seconds_by_url:
+                seconds_by_url[key] = seconds
+
+    # ② 文本兜底：元信息行里最后一个 HH:MM:SS token 当作该卡时长，
+    #    关联其后 12 行内出现的第一个受支持视频 URL。
+    try:
+        text = runtime_utils.read_text_smart(markdown_path)
+    except Exception:
+        text = ""
+    if text:
+        lines = text.splitlines()
+        duration_token = re.compile(r"(?<!\d)(?:\d{1,2}:)?\d{1,2}:\d{2}(?!\d)")
+        url_token = re.compile(r"https?://[^\s<>\]\"'`，。;；、)）]+")
+        known_urls = {str(t.get("url") or "").strip() for t in video_tasks if t.get("url")}
+        for index, line in enumerate(lines):
+            # 只看含分隔符（｜|）的元信息行，避免把「观看 00:00:00-00:00:41」这类
+            # 区间说明、题目正文里的冒号数字误当片长。
+            if "｜" not in line and "|" not in line:
+                continue
+            tokens = duration_token.findall(line)
+            if not tokens:
+                continue
+            seconds = max(0, md_parser.parse_duration_text(tokens[-1]))
+            if seconds <= 0:
+                continue
+            found = False
+            for follow in lines[index + 1: index + 13]:
+                for raw_url in url_token.findall(follow):
+                    url = raw_url.strip().rstrip(").,，。;；、）")
+                    if url in known_urls and url not in seconds_by_url:
+                        seconds_by_url[url] = seconds
+                        found = True
+                        break
+                if found:
+                    break
+
+    if not seconds_by_url:
+        return
+    for task in video_tasks:
+        seconds = seconds_by_url.get(str(task.get("url") or "").strip())
+        if not seconds:
+            continue
+        task.setdefault("duration", "")
+        task.setdefault("video_duration_seconds", seconds)
+        task.setdefault("watch_required_seconds", seconds)
+        tier, estimated = _task_tier_for_seconds(seconds)
+        task.setdefault("task_tier", tier)
+        task.setdefault("estimated_task_minutes", estimated)
+        task.setdefault("answer_window_minutes", 20)
+
+
 def _apply_episode_durations(video_tasks: list[dict[str, Any]], markdown_text: str) -> None:
     """给逐集任务补上视频时长与观看门槛。
 
@@ -1853,8 +1947,12 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
         # 完整课程册必须既有全量确定性拆卡，也有 Codex 语义规则解析。
         try:
             config = _load_cached_config_sanitized(markdown_path)
-            if not (config.get("video_tasks") or []) or int(config.get("archive_codex_policy_version") or 0) < ARCHIVE_CODEX_POLICY_VERSION:
-                raise ValueError("旧配置未经 Codex 课程规则解析，需要重新生成。")
+            if (
+                not (config.get("video_tasks") or [])
+                or int(config.get("archive_codex_policy_version") or 0) < ARCHIVE_CODEX_POLICY_VERSION
+                or int(config.get("archive_parser_version") or 0) < ARCHIVE_PARSER_VERSION
+            ):
+                raise ValueError("旧配置未经当前解析器版本重建，需要重新生成。")
             config[RUNTIME_SOURCE_KEY] = "cache"
             runtime_context.ensure_review_requirements(markdown_path)
             return config

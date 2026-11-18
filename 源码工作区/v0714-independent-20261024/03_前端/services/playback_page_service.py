@@ -45,6 +45,7 @@ def render_player_page(page: dict[str, Any]) -> str:
     initial_completed = page["initial_completed"]
     learning_session_expires_at = page.get("learning_session_expires_at", "null")
     learning_session_duration_seconds = page.get("learning_session_duration_seconds", "0")
+    declared_video_duration_seconds = page.get("declared_video_duration_seconds", "0")
     initial_window_granted = page.get("initial_window_granted", "false")
     # 只剩上一个自然日的旧窗口时，允许重新看完视频开启今天的窗口（每天最多一次）。
     window_reopenable = page.get("window_reopenable", "false")
@@ -75,13 +76,13 @@ def render_player_page(page: dict[str, Any]) -> str:
         linear-gradient(180deg, #0f1714 0%, #101816 100%);
       color: #f4f0e6;
     }}
-    main {{ max-width: 1500px; margin: 0 auto; padding: 24px; }}
+    main {{ max-width: 1680px; margin: 0 auto; padding: 18px 24px 24px; }}
     .page-head {{ margin-bottom: 14px; }}
     .page-head h2 {{ margin: 0; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.2; letter-spacing: .02em; }}
     .page-head p {{ margin: 8px 0 0; color: #9fb0a6; line-height: 1.6; }}
     .layout {{
       display: grid;
-      grid-template-columns: minmax(420px, 1.05fr) minmax(520px, 1fr);
+      grid-template-columns: minmax(560px, 1.62fr) minmax(430px, 1fr);
       gap: 16px;
       align-items: start;
     }}
@@ -197,8 +198,15 @@ def render_player_page(page: dict[str, Any]) -> str:
       cursor: pointer;
     }}
     .pc-btn:hover {{ background: rgba(255, 255, 255, .16); }}
+    /* 指针事件必须落在 <button> 上，不能落在里面的 <svg>/<path> 上。
+       播放/暂停图标随播放状态重绘（timeupdate 每秒 4 次），如果 mousedown 打在
+       path 上、mouseup 之前 path 被 innerHTML 换掉，这次 click 就不会派发到按钮——
+       现场「暂停要按好几次」正是这么来的。让图标对指针透明即可根治。 */
+    .pc-btn svg, .pc-btn svg * {{ pointer-events: none; }}
     .pc-btn svg {{ width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }}
     .pc-btn#playerPlay svg {{ fill: currentColor; stroke: none; }}
+    .pc-btn.pc-rate {{ width: auto; padding: 0 9px; font-size: 12px; font-weight: 600; letter-spacing: .2px; }}
+
     .pc-time {{ font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .92); }}
     .pc-spacer {{ flex: 1; }}
     .online-panel {{
@@ -812,15 +820,15 @@ def render_player_page(page: dict[str, Any]) -> str:
     .save-toast {{ background: #181a25; }}
     /* Desktop learning split: give video and answers comparable working space,
        while keeping only the answer list scrollable. */
-    .layout {{ grid-template-columns: minmax(420px, 1.05fr) minmax(520px, 1fr); gap: 16px; }}
+    .layout {{ grid-template-columns: minmax(560px, 1.62fr) minmax(430px, 1fr); gap: 16px; }}
     .page-head {{ padding: 14px 18px; margin-bottom: 14px; }}
     .page-head p {{ margin-top: 5px; line-height: 1.45; }}
-    .video-shell video, .online-panel {{ max-height: min(66vh, 680px); }}
+    .video-shell video, .online-panel {{ max-height: clamp(340px, calc(100vh - 168px), 880px); }}
     .homework-head {{ padding: 12px 14px 9px; }}
     .homework-head h3 {{ font-size: 20px; }}
     @media (max-width: 1180px) {{
       .layout {{ grid-template-columns: 1fr; }}
-      .video-shell video, .online-panel {{ max-height: 62vh; }}
+      .video-shell video, .online-panel {{ max-height: clamp(340px, calc(100vh - 230px), 880px); }}
     }}
     .resubmit-panel {{ margin: 12px 0; padding: 16px; border: 1px solid #e5b3b3; border-radius: 14px; background: #fff7f6; color: #7c2f2f; }}
     .resubmit-panel[hidden] {{ display: none; }}
@@ -838,6 +846,12 @@ def render_player_page(page: dict[str, Any]) -> str:
     /* 全屏时统一黑底、视频居中：不给播放器留浅色缝隙，也不会出现上下两条白边。 */
     video:fullscreen {{ width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; background: #000; }}
     video:fullscreen::backdrop {{ background: #000; }}
+    /* 全屏按钮对的是 .video-shell（不是 <video>），原来只有 video:fullscreen
+       一条规则，选择器对不上 → 进全屏只把外壳撑大、里面仍是 680px 的视频。 */
+    .video-shell:fullscreen {{ width: 100vw; height: 100vh; max-width: none; max-height: none; border-radius: 0; background: #000; }}
+    .video-shell:fullscreen video {{ width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; background: #000; }}
+    .video-shell:fullscreen .player-controls {{ padding: 34px 24px 18px; }}
+    .video-shell:fullscreen .online-panel {{ max-height: none; height: 100%; }}
     html:fullscreen, body:fullscreen {{ background: #000; }}
   </style>
 </head>
@@ -865,6 +879,7 @@ def render_player_page(page: dict[str, Any]) -> str:
                 <button class="pc-btn" type="button" id="playerPlay" aria-label="播放"><svg viewBox="0 0 24 24" id="playerPlayIcon"><path d="M8 5v14l11-7z"/></svg></button>
                 <span class="pc-time" id="playerTime">0:00 / 0:00</span>
                 <span class="pc-spacer"></span>
+                <button class="pc-btn pc-rate" type="button" id="playerRate" aria-label="倍速" title="点击切换播放速度">1.0x</button>
                 <button class="pc-btn" type="button" id="playerMute" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM17 9l4 6m0-6-4 6"/></svg></button>
                 <button class="pc-btn" type="button" id="playerFullscreen" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg></button>
               </div>
@@ -904,6 +919,8 @@ def render_player_page(page: dict[str, Any]) -> str:
                 <button class="secondary" type="button" id="retryPlaybackButton">重试本地播放</button>
                 <button class="secondary" type="button" id="openExternalButton" hidden>用系统播放器打开</button>
                 <button class="secondary" type="button" id="copyDiagnosticsButton">复制诊断</button>
+                <button class="secondary" type="button" id="redownloadVideoButton" hidden>重新下载这条</button>
+                <button class="secondary" type="button" id="deleteVideoButton" hidden>删除文件</button>
               </div>
               <p class="playback-help__note" id="playbackHelpNote" hidden></p>
               <textarea class="playback-help__diagnostics" id="diagnosticsBox" readonly hidden aria-label="诊断信息"></textarea>
@@ -1004,6 +1021,7 @@ def render_player_page(page: dict[str, Any]) -> str:
     const onlineUrl = {online_url};
     let learningSessionExpiresAt = {learning_session_expires_at};
     let learningSessionDurationSeconds = {learning_session_duration_seconds};
+    const declaredDuration = Number({declared_video_duration_seconds}) || 0;
     let teacherWindowGranted = {initial_window_granted};
     let grantNeedsActivation = {initial_grant_pending};
     let pendingGrantSeconds = Number({pending_window_seconds}) || 0;
@@ -1022,6 +1040,10 @@ def render_player_page(page: dict[str, Any]) -> str:
     const maxAttachmentBytes = 20 * 1024 * 1024;
     const maxWatchCreditSeconds = 30;
     const seekJumpToleranceSeconds = 2.5;
+    // 观看证据上报节流：30 秒一次，且累计秒数至少涨 5 秒才发。
+    // 两次都写进常量，避免以后又在两个地方各写一个魔法数字。
+    const REPORT_INTERVAL_SECONDS = 30;
+    const REPORT_MIN_GROWTH_SECONDS = 5;
     let sessionWatched = 0;
     let lastTime = 0;
     let lastTick = 0;
@@ -1029,6 +1051,8 @@ def render_player_page(page: dict[str, Any]) -> str:
     // 所以这里不能因为「以前完成过」就跳过核验上报——否则学生隔天回来永远解不开。
     let sent = initialCompleted && !windowReopenable;
     let lastReport = 0;
+    // 上一次成功上报时的「累计有效观看秒数」，用于「没涨够就不发」的增量门槛。
+    let lastReportWatched = initialWatchedSeconds;
     let completeError = '';
     let completeRetryAt = 0;
     let draftTimer = null;
@@ -1505,10 +1529,18 @@ def render_player_page(page: dict[str, Any]) -> str:
       return {{ ...state, now }};
     }}
     function maybeReportProgress(now) {{
-      if (now - lastReport >= 10) {{
-        lastReport = now;
-        sendEvidence('progress');
-      }}
+      // 两层节流缺一不可：
+      //  1) 时间间隔：原来 10 秒一次，每次都会让后端写 watch_log.json / task.json，
+      //     长片看两小时就是 720 次小文件写盘，和视频读盘抢 I/O（现场「一卡一卡」）。
+      //     现在 30 秒，与后端进度落盘的节流口径一致。
+      //  2) 增量门槛：暂停、缓冲、后台标签页时累计秒数根本不涨，以前照样每 10 秒
+      //     发一次空上报；涨不够 5 秒就不发，空转的上报直接归零。
+      if (now - lastReport < REPORT_INTERVAL_SECONDS) return;
+      const totalWatchedNow = initialWatchedSeconds + sessionWatched;
+      if (totalWatchedNow - lastReportWatched < REPORT_MIN_GROWTH_SECONDS) return;
+      lastReport = now;
+      lastReportWatched = totalWatchedNow;
+      sendEvidence('progress');
     }}
     function sendEvidence(eventName, useBeacon = false) {{
       const payload = JSON.stringify(evidencePayload(eventName));
@@ -1577,7 +1609,7 @@ def render_player_page(page: dict[str, Any]) -> str:
             learningSessionDurationSeconds = Number(result.learning_session_duration_seconds || 0);
             refreshLearningSession();
           }}
-          // 核验完成即开始 20 分钟作答窗口，这里立刻把倒计时显示出来。
+          // 核验完成即开启作答窗口（时长以后端返回为准），这里立刻把倒计时显示出来。
           if (result && result.answer_window && result.answer_window.enabled) {{
             learningSessionExpiresAt = Number(result.answer_window.expires_at);
             learningSessionDurationSeconds = Number(result.answer_window.duration_seconds || 0);
@@ -1662,6 +1694,14 @@ def render_player_page(page: dict[str, Any]) -> str:
       homeworkStatus.textContent = '本地草稿已清空。';
     }});
     goSelfCheckButton.addEventListener('click', () => {{
+      // 播放页通常是嵌在主界面 <iframe> 里打开的，通知父窗口关掉播放器并切到
+      // 「结果反馈」（自查）视图；独立打开（如系统浏览器）时退化为提示 + 关窗。
+      try {{
+        if (window.parent && window.parent !== window) {{
+          window.parent.postMessage({{ type: 'studycheck-go-selfcheck' }}, '*');
+          return;
+        }}
+      }} catch (_) {{ /* 跨域时走下面的兜底 */ }}
       showToast('作业已保存。请回到 StudyCheck 主界面，在“作业与自查”中点击“自查并提交”。');
       window.close();
     }});
@@ -1693,8 +1733,12 @@ def render_player_page(page: dict[str, Any]) -> str:
         markSavedDraftSynced();
         const windowState = (data && data.answer_window) ? data.answer_window : {{}};
         if (windowState.pending) {{
-          homeworkStatus.textContent = '作业已暂存。请先看完视频通过核验，系统会自动开启 20 分钟作答窗口，窗口内还能继续修改。';
-          showToast('作业已暂存\\n请先看完视频并通过核验，之后会开启 20 分钟作答窗口。');
+          const pendingWindowSeconds = Number(windowState.duration_seconds || learningSessionDurationSeconds || 0);
+          const pendingWindowPhrase = pendingWindowSeconds > 0
+            ? ('开启 ' + Math.round(pendingWindowSeconds / 60) + ' 分钟作答窗口')
+            : '开启作答窗口';
+          homeworkStatus.textContent = '作业已暂存。请先看完视频通过核验，系统会自动' + pendingWindowPhrase + '，窗口内还能继续修改。';
+          showToast('作业已暂存\\n请先看完视频并通过核验，之后会' + pendingWindowPhrase + '。');
         }} else {{
           homeworkStatus.textContent = '作业保存成功。可返回主界面进行自查与提交。';
           showToast('作业保存成功。');
@@ -1718,7 +1762,21 @@ def render_player_page(page: dict[str, Any]) -> str:
     const playerPlayIcon = document.getElementById('playerPlayIcon');
     const playerMute = document.getElementById('playerMute');
     const playerFullscreen = document.getElementById('playerFullscreen');
+    const playerRate = document.getElementById('playerRate');
     let playerDragging = false;
+    let playerSeekWidth = 0;
+    let lastMarkerX = '';
+    function measurePlayerSeek() {{
+      playerSeekWidth = playerSeek ? playerSeek.clientWidth : 0;
+    }}
+    measurePlayerSeek();
+    if (playerSeek && typeof ResizeObserver === 'function') {{
+      new ResizeObserver(measurePlayerSeek).observe(playerSeek);
+    }}
+    window.addEventListener('resize', measurePlayerSeek);
+    document.addEventListener('fullscreenchange', measurePlayerSeek);
+    // 上一次渲染的「是否暂停」。null 表示还没渲染过，第一次必须画。
+    let lastPausedRendered = null;
     if (onlineMode && playerControls) {{
       playerControls.hidden = true;
     }}
@@ -1728,13 +1786,16 @@ def render_player_page(page: dict[str, Any]) -> str:
     }}
     function positionPlayerMarker(ratio) {{
       if (!playerSeek) return;
-      const width = playerSeek.clientWidth || 0;
+      const width = playerSeekWidth;
       const half = 11;
       const usable = Math.max(1, width - half * 2);
       const clamped = Math.max(0, Math.min(1, ratio));
       const cx = half + usable * clamped;
-      playerMarker.style.left = cx.toFixed(1) + 'px';
-      playerFill.style.width = cx.toFixed(1) + 'px';
+      const markerX = cx.toFixed(1) + 'px';
+      if (markerX === lastMarkerX) return;
+      lastMarkerX = markerX;
+      playerMarker.style.left = markerX;
+      playerFill.style.width = markerX;
       const pcCat = playerMarker.querySelector('.cat-wrap');
       if (pcCat) {{
         pcCat.style.opacity = String(Math.max(0, Math.min(1, (cx - 65) / 26)));
@@ -1745,15 +1806,23 @@ def render_player_page(page: dict[str, Any]) -> str:
       const ratio = duration > 0 ? (video.currentTime || 0) / duration : 0;
       positionPlayerMarker(ratio);
       if (playerTime) {{
-        playerTime.textContent = formatClock(video.currentTime) + ' / ' + formatClock(duration);
+        const clock = formatClock(video.currentTime) + ' / ' + formatClock(duration);
+        if (playerTime.textContent !== clock) playerTime.textContent = clock;
       }}
       if (playerSeek) {{
-        playerSeek.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+        const percent = String(Math.round(ratio * 100));
+        if (playerSeek.getAttribute('aria-valuenow') !== percent) playerSeek.setAttribute('aria-valuenow', percent);
       }}
       if (playerPlayIcon) {{
-        playerPlayIcon.innerHTML = video.paused
-          ? '<path d="M8 5v14l11-7z"/>'
-          : '<path d="M7 5h4v14H7zM15 5h4v14h-4z"/>';
+        // 只在状态真的变了才重绘：timeupdate 每秒触发约 4 次，以前每次都换
+        // innerHTML，等于每秒把按钮里的节点销毁重建 4 次（点击会被吞、还费性能）。
+        const pausedNow = Boolean(video.paused);
+        if (pausedNow !== lastPausedRendered) {{
+          lastPausedRendered = pausedNow;
+          playerPlayIcon.innerHTML = pausedNow
+            ? '<path d="M8 5v14l11-7z"/>'
+            : '<path d="M7 5h4v14H7zM15 5h4v14h-4z"/>';
+        }}
       }}
     }}
     function seekPlayerFromPointer(event) {{
@@ -1801,6 +1870,22 @@ def render_player_page(page: dict[str, Any]) -> str:
         playerMute.setAttribute('aria-label', video.muted ? '取消静音' : '静音');
       }});
     }}
+    if (playerRate) {{
+      // 倍速：1.0 → 1.25 → 1.5 → 2.0 → 循环。计时侧用 min(墙钟, 视频前进)
+      // 累计有效观看，所以倍速不会把有效时长放大——2 倍速看 1 分钟仍只记 1 分钟。
+      const RATES = [1.0, 1.25, 1.5, 2.0];
+      playerRate.addEventListener('click', () => {{
+        // 改倍速前先用「旧倍率」把这一段的观看结算掉。否则 2.0x→1.0x 时，
+        // 上一次 tick 到现在的 deltaVideo 会被新倍率的 maxExpectedVideo 判成
+        // seek 越界而整段丢弃（页面卡顿/后台节流 >2.5s 时必现）。
+        settleWatchCredit();
+        const current = Number.isFinite(video.playbackRate) && video.playbackRate > 0 ? video.playbackRate : 1;
+        const next = RATES[(RATES.indexOf(current) + 1 + RATES.length) % RATES.length] ?? 1.0;
+        video.playbackRate = next;
+        playerRate.textContent = (Number.isInteger(next) ? next.toFixed(1) : String(next)) + 'x';
+        playerRate.setAttribute('aria-label', '当前 ' + next + ' 倍速');
+      }});
+    }}
     if (playerFullscreen) {{
       playerFullscreen.addEventListener('click', () => {{
         const shell = document.querySelector('.video-shell');
@@ -1811,6 +1896,12 @@ def render_player_page(page: dict[str, Any]) -> str:
         }}
       }});
     }}
+    document.addEventListener('fullscreenchange', () => {{
+      if (playerFullscreen) {{
+        playerFullscreen.setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '全屏');
+      }}
+      syncPlayerControls();
+    }});
     ['timeupdate', 'loadedmetadata', 'play', 'pause', 'ended', 'seeked'].forEach((eventName) => {{
       video.addEventListener(eventName, syncPlayerControls);
     }});
@@ -1824,6 +1915,7 @@ def render_player_page(page: dict[str, Any]) -> str:
     const CAT_IDLE_ALT_FRAME = 6;    // 暂停交叉淡入时用的另一条腿姿势
     const catFrameBoxes = [];
     const catAltBoxes = [];
+    const catSpriteWidths = new WeakMap();
     document.querySelectorAll('.cat-frames').forEach((box) => {{
       box.style.backgroundImage = 'url("' + CAT_SHEET_URI + '")';
       if (box.classList.contains('cat-alt')) catAltBoxes.push(box);
@@ -1838,6 +1930,7 @@ def render_player_page(page: dict[str, Any]) -> str:
         const width = box.clientWidth || 0;
         const height = box.clientHeight || 0;
         if (!width || !height) return;
+        catSpriteWidths.set(box, width);
         box.style.backgroundSize = (width * CAT_FRAME_COUNT) + 'px ' + height + 'px';
         box.style.backgroundPositionX = (-Math.max(0, catFrameIndex) * width) + 'px';
       }});
@@ -1845,6 +1938,7 @@ def render_player_page(page: dict[str, Any]) -> str:
         const width = box.clientWidth || 0;
         const height = box.clientHeight || 0;
         if (!width || !height) return;
+        catSpriteWidths.set(box, width);
         box.style.backgroundSize = (width * CAT_FRAME_COUNT) + 'px ' + height + 'px';
         box.style.backgroundPositionX = (-CAT_IDLE_ALT_FRAME * width) + 'px';
       }});
@@ -1855,7 +1949,7 @@ def render_player_page(page: dict[str, Any]) -> str:
       if (next === catFrameIndex) return;
       catFrameIndex = next;
       catFrameBoxes.forEach((box) => {{
-        const width = box.clientWidth || 0;
+        const width = catSpriteWidths.get(box) || 0;
         box.style.backgroundPositionX = (-next * width) + 'px';
       }});
     }}
@@ -1910,12 +2004,13 @@ def render_player_page(page: dict[str, Any]) -> str:
     const retryPlaybackButton = document.getElementById('retryPlaybackButton');
     const openExternalButton = document.getElementById('openExternalButton');
     const copyDiagnosticsButton = document.getElementById('copyDiagnosticsButton');
+    const redownloadVideoButton = document.getElementById('redownloadVideoButton');
+    const deleteVideoButton = document.getElementById('deleteVideoButton');
     const playbackItemId = {item_id_json};
     let stallTimer = null;
     let stallCount = 0;
-    // 2026-11-04：内置播放器卡住/解码失败时，不能让学生无路可走——
-    // 媒体时间不再可信，但服务端权威墙钟还在走。此时把本集标记为「降级播放」，
-    // 后端改用低监管证据（服务端计时）累计观看时长，观看闸门照常可用。
+    // 卡顿/解码失败仅标记播放不可用，不能改用墙钟补足本地视频的观看时长。
+    // 恢复实际播放后，继续按媒体进度累计有效观看。
     let degradedPlayback = false;
     function markDegradedPlayback(reasonText) {{
       if (degradedPlayback) return;
@@ -1937,6 +2032,8 @@ def render_player_page(page: dict[str, Any]) -> str:
       if (playbackHelpTitle) playbackHelpTitle.textContent = titleText;
       if (playbackHelpDetail) playbackHelpDetail.textContent = detailText;
       if (openExternalButton) openExternalButton.hidden = !opts.allowExternal;
+      if (redownloadVideoButton) redownloadVideoButton.hidden = !opts.allowVideoActions;
+      if (deleteVideoButton) deleteVideoButton.hidden = !opts.allowVideoActions;
       if (playbackHelpNote) {{
         playbackHelpNote.hidden = !opts.note;
         playbackHelpNote.textContent = opts.note || '';
@@ -1946,48 +2043,161 @@ def render_player_page(page: dict[str, Any]) -> str:
       if (playbackHelp) playbackHelp.hidden = true;
       if (playbackHelpNote) playbackHelpNote.hidden = true;
     }}
+    // 时长对不上时给学生的两条自救路径：重新下载这条 / 删除文件。
+    // 服务端接口还没上线时要安静降级，不能白屏、不能抛未捕获异常。
+    async function postVideoFileAction(path) {{
+      try {{
+        const response = await fetch(path, {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: JSON.stringify({{ video_id: playbackItemId, force: true }})
+        }});
+        if (response.status === 404) return {{ ok: false }};
+        let data = null;
+        try {{ data = await response.json(); }} catch (jsonError) {{ data = null; }}
+        return data || {{ ok: false }};
+      }} catch (error) {{
+        return {{ ok: false }};
+      }}
+    }}
+    function showVideoFileActionNote(text) {{
+      if (!playbackHelpNote) return;
+      playbackHelpNote.hidden = false;
+      playbackHelpNote.textContent = text;
+    }}
+    if (redownloadVideoButton) {{
+      redownloadVideoButton.addEventListener('click', async () => {{
+        redownloadVideoButton.disabled = true;
+        const result = await postVideoFileAction('/api/playback/redownload');
+        redownloadVideoButton.disabled = false;
+        if (!result || !result.ok) {{
+          showVideoFileActionNote('暂不可用，请回软件里重新下载这条视频');
+          return;
+        }}
+        showVideoFileActionNote('已开始重新下载这条视频，下载完成后刷新本页即可。');
+      }});
+    }}
+    if (deleteVideoButton) {{
+      deleteVideoButton.addEventListener('click', async () => {{
+        // confirm 是原生模态、阻塞 JS 事件循环，视频仍在媒体线程上播，下一拍 credit 会被
+        // maxWatchCreditSeconds 截断，学生白亏观看时长。先暂停再弹窗；确认后不自动恢复
+        // （自动 play() 会被自动播放策略拦成 NotAllowedError，等于再造一个未捕获异常）。
+        if (!video.paused) {{ video.pause(); }}
+        if (!window.confirm('确定删除这条视频的下载文件吗？你的答题内容不会丢，删除后需要重新下载才能继续观看。')) return;
+        deleteVideoButton.disabled = true;
+        const result = await postVideoFileAction('/api/playback/delete-video');
+        deleteVideoButton.disabled = false;
+        if (!result || !result.ok) {{
+          showVideoFileActionNote('暂不可用，请回软件里重新下载这条视频');
+          return;
+        }}
+        showVideoFileActionNote('文件已删除，请回软件里重新下载这条视频后再继续观看。');
+      }});
+    }}
+    // 时长探针：浏览器读到的时长和课程卡声明差太多，基本是下载到了错误的选集。
+    let durationMismatchNotified = false;
+    function checkDurationMismatch() {{
+      if (durationMismatchNotified) return;
+      if (onlineMode) return;
+      if (!video.src) return;
+      if (!(declaredDuration > 0)) return;
+      const fileDuration = Number(video.duration) || 0;
+      if (!(fileDuration > 0)) return;
+      const deviation = Math.abs(fileDuration - declaredDuration) / declaredDuration;
+      if (deviation <= 0.25) return;
+      durationMismatchNotified = true;
+      showPlaybackHelp(
+        '这个视频文件和课程卡对不上',
+        '课程卡声明 ' + Math.round(declaredDuration / 60) + ' 分钟，浏览器读到 ' + Math.round(fileDuration / 60) + ' 分钟，'
+          + '大概率下载到了错误的选集；完成判定按实际文件时长计算，请重新下载这条视频。',
+        {{ allowExternal: false, allowVideoActions: true, note: '重新下载会替换当前文件，已填写的作业内容不受影响。' }}
+      );
+    }}
+    video.addEventListener('loadedmetadata', checkDurationMismatch);
+    let stallHelpVisible = false;
+    let retryMetadataHandler = null;
+    let retryResumeAt = null;
+    let retryGeneration = 0;
+    function playbackHasStopped() {{
+      return video.paused || video.ended || video.seeking || onlineMode;
+    }}
     function beginStallWatch() {{
-      if (stallTimer || video.ended) return;
+      if (stallTimer || playbackHasStopped()) return;
+      const positionAtStart = Number(video.currentTime) || 0;
       stallTimer = setTimeout(() => {{
         stallTimer = null;
-        // 已经缓冲好且没暂停说明只是短暂抖动，不打扰学生。
-        if (video.readyState >= 3 && !video.paused) return;
+        // A waiting/stalled event alone is not evidence of a frozen picture.
+        // Pausing, seeking, or making media progress cancels this incident.
+        if (playbackHasStopped()) return;
+        if ((Number(video.currentTime) || 0) - positionAtStart > 0.15) return;
         stallCount += 1;
+        stallHelpVisible = true;
         showPlaybackHelp(
           '播放停住了',
           stallCount >= 2
-            ? '已经连续卡住 ' + stallCount + ' 次。可以重试本地播放；还是不行就用系统播放器继续看，作业照常能保存。'
-            : '画面跟不上来了。先试试重试本地播放；如果反复出现，用系统播放器打开这个文件。',
-          {{ allowExternal: !onlineMode, note: '系统播放器打开只看画面，这段时长不会计入软件内的观看记录。' }}
+            ? '视频时间连续没有前进。请重试本地播放；仍不能恢复时可复制诊断。'
+            : '视频时间已停止前进。请点「重试本地播放」从当前位置继续。',
+          {{ allowExternal: !onlineMode, note: '卡住期间不累计有效观看时长；恢复后继续累计。系统播放器观看不计入软件记录。' }}
         );
         if (stallCount >= 2) {{
-          markDegradedPlayback('当前画面停住，学习计时已暂停；重试并恢复播放后继续累计。');
+          markDegradedPlayback('当前画面停住，学习计时已暂停；恢复播放后继续累计。');
         }}
       }}, 4000);
     }}
     function endStallWatch() {{
       if (stallTimer) {{ clearTimeout(stallTimer); stallTimer = null; }}
     }}
+    let lastRecoveryPosition = Number(video.currentTime) || 0;
+    function clearRecoveredStall() {{
+      const position = Number(video.currentTime) || 0;
+      if (!playbackHasStopped() && position - lastRecoveryPosition > 0.15) {{
+        endStallWatch();
+        if (stallHelpVisible) {{
+          stallHelpVisible = false;
+          stallCount = 0;
+          degradedPlayback = false;
+          if (!durationMismatchNotified) hidePlaybackHelp();
+        }}
+      }}
+      lastRecoveryPosition = position;
+    }}
     ['waiting', 'stalled'].forEach(name => video.addEventListener(name, beginStallWatch));
-    ['playing', 'canplay', 'seeked'].forEach(name => video.addEventListener(name, endStallWatch));
+    ['playing', 'canplay', 'seeked', 'pause', 'seeking', 'ended', 'emptied', 'abort'].forEach(name => video.addEventListener(name, endStallWatch));
+    video.addEventListener('timeupdate', clearRecoveredStall);
     video.addEventListener('error', () => {{
+      endStallWatch();
       markDegradedPlayback('这个文件播放出错，学习计时已暂停；请重试本地播放。系统播放器观看不计入软件记录。');
     }});
     if (retryPlaybackButton) retryPlaybackButton.addEventListener('click', () => {{
-      const resumeAt = video.currentTime || 0;
+      const observedPosition = Number(video.currentTime) || 0;
+      // load() 会把 currentTime 重置为 0；连续重试时保留尚未恢复的原位置。
+      const resumeAt = observedPosition > 0 ? observedPosition : (retryResumeAt ?? observedPosition);
+      retryResumeAt = resumeAt;
+      const generation = ++retryGeneration;
+      endStallWatch();
+      if (retryMetadataHandler) video.removeEventListener('loadedmetadata', retryMetadataHandler);
       hidePlaybackHelp();
+      stallHelpVisible = false;
       stallCount = 0;
+      retryMetadataHandler = function restoreRetryPosition() {{
+        video.removeEventListener('loadedmetadata', restoreRetryPosition);
+        if (generation !== retryGeneration) return;
+        retryMetadataHandler = null;
+        retryResumeAt = null;
+        if (Number.isFinite(video.duration) && resumeAt < video.duration - 1) {{
+          try {{ video.currentTime = resumeAt; }} catch (error) {{ /* The browser may not be ready to seek yet. */ }}
+        }}
+        video.play().catch(() => {{
+          showPlaybackHelp('点击播放继续', '文件已重新加载。请点击视频下方的播放按钮继续观看。', {{ allowExternal: !onlineMode }});
+        }});
+      }};
+      video.addEventListener('loadedmetadata', retryMetadataHandler);
       try {{
         video.load();
-        video.addEventListener('loadedmetadata', function once() {{
-          video.removeEventListener('loadedmetadata', once);
-          if (Number.isFinite(video.duration) && resumeAt < video.duration - 1) {{
-            try {{ video.currentTime = resumeAt; }} catch (error) {{ /* 允许忽略 */ }}
-          }}
-          video.play().catch(() => {{}});
-        }});
       }} catch (error) {{
-        showPlaybackHelp('重试失败', '播放器无法重新加载这个文件，请复制诊断发给老师。', {{ allowExternal: !onlineMode }});
+        video.removeEventListener('loadedmetadata', retryMetadataHandler);
+        retryMetadataHandler = null;
+        showPlaybackHelp('重试失败', '播放器无法重新加载这个文件，请复制诊断。', {{ allowExternal: !onlineMode }});
       }}
     }});
     if (openExternalButton) openExternalButton.addEventListener('click', async () => {{
@@ -2037,6 +2247,12 @@ def render_player_page(page: dict[str, Any]) -> str:
           '文件：' + (file.path || '无'),
           '文件存在：' + (file.exists ? '是' : '否') + '，大小 ' + (file.size_bytes || 0) + ' bytes',
           '媒体：' + mediaLine,
+          '时长一致性：文件 ' + fmt(media.duration) + 's / 浏览器 '
+            + fmt(Number(video.duration) > 0 ? Number(video.duration).toFixed(1) : '') + 's / 卡内声明 '
+            + (declaredDuration > 0 ? declaredDuration + 's' : '未知') + '，偏差 '
+            + ((declaredDuration > 0 && Number(video.duration) > 0)
+              ? (Math.round(Math.abs(Number(video.duration) - declaredDuration) / declaredDuration * 100) + '%')
+              : '无法计算'),
           '音画时间戳：视频起点 ' + fmt(timing.video_start) + 's，音频起点 ' + fmt(timing.audio_start)
             + 's，差 ' + fmt(timing.offset_seconds) + 's（容器时间戳，不等同播放错位）',
           '流时长：视频 ' + fmt(timing.video_stream_duration) + 's，音频 ' + fmt(timing.audio_stream_duration) + 's',

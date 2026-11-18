@@ -71,7 +71,18 @@ ARCHIVE_META_RE = re.compile(
     r"(?P<position>[^｜|]{0,40})[｜|](?P<duration>\d{2}:\d{2}:\d{2})[｜|](?P<author>.+?)\s*$"
 )
 ARCHIVE_TIME_RE = re.compile(r"\d{2}:\d{2}:\d{2}")
-ARCHIVE_HOMEWORK_RE = re.compile(r"^\s*作业\s*([12])\s*[｜|]\s*(.*)$")
+# 元信息行的分隔符与「纯时长段」判定，供 _parse_meta_line 在不依赖段位时定位时长。
+ARCHIVE_SEP_RE = re.compile(r"[｜|]")
+ARCHIVE_DURATION_TOKEN_RE = re.compile(r"^(?:\d{1,2}:)?\d{1,2}:\d{2}$")
+
+# md 解析口径版本（单一真源）。任何会影响 task_config 里「时长 / 观看门槛 /
+# 卡集合」的解析变化都必须 +1：
+#   3 = 元信息行不再依赖段位（V11 的时长在第 3 段也能取到）+ 候选备用卡打 optional
+# runtime_context.load_valid_task_config_cache 用它让旧缓存失效，
+# 于是升级后第一次打开就会重新解析成正确值——**学习记录不受影响**，
+# 重解析只重建 task_config 与 item 上的度量字段，不碰答案/附件/自查结论。
+MD_PARSER_VERSION = 3
+ARCHIVE_HOMEWORK_RE = re.compile(r"^\s*作业\s*([12])\s*[｜|：:]\s*(.*)$")
 ARCHIVE_QUESTION_RE = re.compile(r"^\s*([123])\s*[.、)]\s*(.+)$")
 ARCHIVE_WEEKDAY_RE = re.compile(r"观看[：:]\s*([1-4])\s*/\s*周([一二三四五六])")
 _ARCHIVE_STOP_PREFIXES = (
@@ -134,9 +145,45 @@ def douyin_item_id(url: str) -> str:
     return match.group(1) if match else ""
 
 
+def _ensure_scheme(url: str) -> str:
+    """无 scheme 的链接（``www.bilibili.com/...``）补上 https://，方便 urlparse 认出 host。
+
+    md 里偶尔手写省略 ``https://``，直接 urlparse 会把整串当 path、hostname=None，
+    于是这条链接被静默跳过。补齐 scheme 后按正常链接处理。
+    """
+    text = str(url or "").strip()
+    if text and "://" not in text:
+        return "https://" + text
+    return text
+
+
+def _url_dedup_key(url: str) -> str:
+    """URL 去重的规范化键：同一视频的 ``https/http``、host 大小写、尾斜杠 6 种写法归一成一个 key。
+
+    **只用于去重判断**，不改变 ``learning_video_id(url)``（那是 sha1(精确字符串)，
+    改了会让存量学生的进度对不上）。所以这里是「导入时别把同一视频拆成多条任务」，
+    而不是「把不同写法合并成同一个 id」。
+
+    保留 query（``?p=1`` 和 ``?p=2`` 是不同分 P，不能合并）。
+    """
+    text = _ensure_scheme(url)
+    if not text:
+        return ""
+    try:
+        parsed = urlparse(text)
+        # scheme 归一：http/https 指向同一资源（平台会 301 到 https），不再区分。
+        scheme = "https" if str(parsed.scheme or "").lower() in {"http", "https"} else str(parsed.scheme or "").lower()
+        host = str(parsed.hostname or "").lower()
+        path = str(parsed.path or "").rstrip("/")
+        query = str(parsed.query or "")
+    except Exception:
+        return text
+    return f"{scheme}://{host}{path}{('?' + query) if query else ''}"
+
+
 def is_supported_video_url(url: str) -> bool:
     """是否可作为学习任务链接：支持的平台 + 平台内必须是作品页。"""
-    text = str(url or "").strip()
+    text = _ensure_scheme(url)
     if not text:
         return False
     try:
@@ -211,9 +258,10 @@ def extract_video_items(markdown_path: Path) -> list[dict[str, Any]]:
             url = raw_url.strip().rstrip(").,，。;；、）")
             if not is_supported_video_url(url):
                 continue
-            if url in seen:
+            dedup_key = _url_dedup_key(url)
+            if dedup_key in seen:
                 continue
-            seen.add(url)
+            seen.add(dedup_key)
             title = video_items.line_title_from_video_url(line, url, len(items) + 1)
             items.append(
                 {
@@ -232,13 +280,14 @@ def _items_from_archive_cards(cards: list[dict[str, Any]]) -> list[dict[str, Any
     items: list[dict[str, Any]] = []
     seen: set[str] = set()
     for card in cards:
-        if not isinstance(card, dict):
+        if not isinstance(card, dict) or card.get("optional"):
             continue
         for url in card.get("urls") or []:
             text = str(url or "").strip()
-            if not text or text in seen:
+            dedup_key = _url_dedup_key(text)
+            if not text or dedup_key in seen:
                 continue
-            seen.add(text)
+            seen.add(dedup_key)
             title = str(card.get("title") or "").strip() or f"作业卡 {card.get('card_id') or len(items) + 1}"
             items.append(
                 {
@@ -354,6 +403,10 @@ def parse_duration_text(text: str) -> int:
     hours = int(match.group(1) or 0)
     minutes = int(match.group(2))
     seconds = int(match.group(3))
+    # 分钟/秒必须 < 60：``00:60:00`` / ``00:00:60`` 这类手误写出的非法时长会污染
+    # 观看门槛分母（60 分钟的卡要看到 51 分钟才达标），直接按 0 处理。
+    if minutes >= 60 or seconds >= 60:
+        return 0
     return hours * 3600 + minutes * 60 + seconds
 
 
@@ -480,6 +533,15 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
                 "line_number": index + 1,
             }
         )
+    # 卡片必须按「卡号自然序」输出：md 里有时把加餐/补充卡写成 L117，正文却排在
+    # L022 后面（老师后补的），解析顺序照抄文件顺序就会让首页顺序乱掉。
+    # extract_archive_cards 早就这么排了，这里漏了一处 → P09「md 排序会乱」。
+    # 只有「所有卡都带卡号」时才按卡号排，避免两种卡片形态混排时把顺序打得更乱。
+    if cards and all(str(card.get("card_id") or "").strip() for card in cards):
+        cards.sort(key=lambda card: (
+            runtime_utils.natural_sort_key(str(card.get("card_id") or "")),
+            int(card.get("line_number") or 0),
+        ))
     return cards
 
 
@@ -548,6 +610,55 @@ def extract_archive_cards(markdown_path: Path) -> list[dict[str, Any]]:
     return sorted(best.values(), key=lambda item: item["line_number"])
 
 
+def _parse_meta_line(line: str) -> dict[str, str] | None:
+    """把一条元信息行拆成 topic / series / position / duration / author。
+
+    历史上同一门课存在两种写法，**时长所在的段位不同**：
+
+        分周版：01 设置与界面｜第1周｜L001｜00:00:41｜主责A、复核F   → 时长在第 4 段
+        V11 版：01 设置与界面｜标题｜00:00:41｜原位置1｜主责A、复核F → 时长在第 3 段
+
+    ``ARCHIVE_META_RE`` 把时长写死在固定段位，V11 版整份解析失败，
+    ``duration`` 落成空串 → ``task_config_generate`` 拿到 0 秒 →
+    ``watch_required_seconds`` 变成 0 → 播放侧回退 1200 秒观看门槛 →
+    学生把 41 秒的片子看完了也永远到不了 90%。
+
+    这里改成「先按严格格式匹配；失败则按内容定位时长段」，不再依赖段位。
+    """
+    match = ARCHIVE_META_RE.match(line)
+    if match and ARCHIVE_TIME_RE.search(line):
+        return {
+            "topic": match.group("topic").strip(),
+            "series": match.group("series").strip(),
+            "position": match.group("position").strip(),
+            "duration": match.group("duration").strip(),
+            "author": match.group("author").strip(),
+        }
+
+    raw = line.strip()
+    if not raw or ("｜" not in raw and "|" not in raw):
+        return None
+    parts = [part.strip() for part in ARCHIVE_SEP_RE.split(raw)]
+    duration_indexes = [
+        index for index, part in enumerate(parts) if ARCHIVE_DURATION_TOKEN_RE.match(part)
+    ]
+    # 必须恰好有一段是纯时长，且不在首段：多段命中说明这行不是元信息行，宁可不猜。
+    if len(duration_indexes) != 1:
+        return None
+    index = duration_indexes[0]
+    if index == 0:
+        return None
+    before = [part for part in parts[:index] if part]
+    after = [part for part in parts[index + 1:] if part]
+    return {
+        "topic": before[0] if before else "",
+        "series": before[1] if len(before) > 1 else "",
+        "position": after[0] if after else "",
+        "duration": parts[index],
+        "author": after[-1] if len(after) > 1 else (after[0] if after else ""),
+    }
+
+
 def _parse_archive_card(
     prefix: str,
     number: int,
@@ -577,15 +688,9 @@ def _parse_archive_card(
             index += 1
             continue
         if not meta:
-            meta_match = ARCHIVE_META_RE.match(line)
-            if meta_match and ARCHIVE_TIME_RE.search(line):
-                meta = {
-                    "topic": meta_match.group("topic").strip(),
-                    "series": meta_match.group("series").strip(),
-                    "position": meta_match.group("position").strip(),
-                    "duration": meta_match.group("duration").strip(),
-                    "author": meta_match.group("author").strip(),
-                }
+            parsed_meta = _parse_meta_line(line)
+            if parsed_meta:
+                meta = parsed_meta
                 index += 1
                 continue
             if (
@@ -643,10 +748,18 @@ def _parse_archive_card(
     ]
     if not url_records:
         return None
+    # 「候选备用卡」在 md 里明写「不作为必看、不计 64 小时、时长未取得」。
+    # 过去照样被排进任务列表，而且因为时长未知落到 1200 秒观看门槛 →
+    # 学生怎么都交不了。这里标记出来，下游不再计入必看任务。
+    optional = any(
+        ("候选备用卡" in line) or ("不作为必看" in line)
+        for line in block[:8]
+    )
     return {
         "card_id": f"{prefix}{number:03d}",
         "card_prefix": prefix,
         "card_number": number,
+        "optional": optional,
         "title": title or f"作业卡 {prefix}{number}",
         "topic": meta.get("topic", ""),
         "series": meta.get("series", ""),
@@ -746,7 +859,7 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
     suggestions: list[str] = []
     has_task_sections = bool(task_sections)
     episode_card_count = len(episode_cards)
-    if has_task_sections:
+    if has_task_sections and video_count:
         kind = "single_card"
     elif episode_card_count >= 2:
         # 逐集形态优先于课程册：分集行 + 逐集题目是更强的结构证据，
@@ -775,14 +888,19 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
                 "已在导入期拦截，不会生成任务。"
             )
     elif kind == "unsupported_structure":
-        issues.append("没有在 md 中找到可识别的视频链接，也没有找到「作业 / 任务要求」等任务章节。")
-        suggestions.extend(
-            [
-                "如果这是单卡任务：请在 md 中补上「## 学习目标 / ## 必做任务 / ## 作业填写项」等章节后重试。",
-                "如果这是完整课程册：请确认每张卡的视频网址单独成行，或按专题拆分后再导入。",
-                "也可以先导入只含一个视频的 md，确认基础导入流程正常。",
-            ]
-        )
+        if has_task_sections:
+            # 有任务章节但没有任何视频链接：多半是老师传了空模板 / 只写了要求没附视频。
+            issues.append("md 里有「学习目标 / 必做任务」等任务章节，但没找到任何可识别的视频链接。")
+            suggestions.append("请确认这份 md 已经填入了要看的视频网址；只写章节不附视频会导入成一个空课程。")
+        else:
+            issues.append("没有在 md 中找到可识别的视频链接，也没有找到「作业 / 任务要求」等任务章节。")
+            suggestions.extend(
+                [
+                    "如果这是单卡任务：请在 md 中补上「## 学习目标 / ## 必做任务 / ## 作业填写项」等章节后重试。",
+                    "如果这是完整课程册：请确认每张卡的视频网址单独成行，或按专题拆分后再导入。",
+                    "也可以先导入只含一个视频的 md，确认基础导入流程正常。",
+                ]
+            )
     elif link_count > LARGE_VIDEO_LINK_THRESHOLD:
         issues.append(f"该 md 含 {link_count} 个视频链接，可能包含多个专题。")
         suggestions.append("建议按专题拆分成多个 md 分别导入，避免一次导入过多任务。")

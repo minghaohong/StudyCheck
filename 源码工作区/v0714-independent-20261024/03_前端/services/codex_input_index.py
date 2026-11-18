@@ -366,6 +366,31 @@ def _submitted_dir_filter(meta: dict[str, str]) -> list[Path]:
     return [Path(part).resolve(strict=False) for part in raw.split(";") if part.strip()]
 
 
+def _safe_submitted_roots(work_dir: Path, meta: dict[str, str]) -> list[Path]:
+    """Return submitted task roots that are confined to the active course.
+
+    A multi-day submission can run Codex from ``Day06`` while the selected
+    task and its attachments live in ``Day01/Video002``.  The old collector
+    only walked ``work_dir`` and then used submitted roots as a filter, so an
+    out-of-day root could never contribute files.  Scan those roots directly,
+    but only after proving they are inside the current course directory.
+    """
+    raw_roots = _submitted_dir_filter(meta)
+    if not raw_roots:
+        return []
+    course_text = str(meta.get("course_source_path") or "").strip()
+    course_root = Path(course_text).resolve(strict=False) if course_text else work_dir.resolve(strict=False)
+    safe: list[Path] = []
+    for root in raw_roots:
+        try:
+            root.relative_to(course_root)
+        except ValueError:
+            continue
+        if root.exists():
+            safe.append(root)
+    return sorted(set(safe), key=lambda path: str(path).casefold())
+
+
 def _inside_any(path: Path, roots: list[Path]) -> bool:
     resolved = path.resolve(strict=False)
     for root in roots:
@@ -382,9 +407,17 @@ def _collect_submission_files(work_dir: Path, meta: dict[str, str]) -> list[Path
         return [work_dir]
 
     day_prefix = _day_prefix_from_meta(meta)
-    submitted_roots = _submitted_dir_filter(meta)
+    submitted_roots = _safe_submitted_roots(work_dir, meta)
     selected: list[Path] = []
-    for file_path in sorted(path for path in work_dir.rglob("*") if path.is_file()):
+    scan_roots = [work_dir, *submitted_roots]
+    candidates: set[Path] = set()
+    for scan_root in scan_roots:
+        if scan_root.is_file():
+            candidates.add(scan_root)
+            continue
+        if scan_root.is_dir():
+            candidates.update(path for path in scan_root.rglob("*") if path.is_file())
+    for file_path in sorted(candidates, key=lambda path: str(path).casefold()):
         relative = _relative_path(file_path, work_dir)
         if ".git" in file_path.parts or ".omx" in file_path.parts:
             continue
@@ -589,12 +622,11 @@ def build_input_index(
         if file_path.suffix.lower() not in CODEX_DOCUMENT_EXTENSIONS:
             skipped_count += 1
             continue
+        relative = _relative_path(file_path, work_dir)
         try:
-            relative = file_path.relative_to(work_dir).as_posix() if work_dir.is_dir() else file_path.name
             text = extract_document_text(file_path, min(5000, remaining))
         except Exception as exc:
             text = f"提取失败：{exc}"
-            relative = str(file_path)
         if not text.strip():
             skipped_count += 1
             continue

@@ -1,0 +1,949 @@
+# -*- coding: utf-8 -*-
+"""升级后开机全量体检与自动修复。
+
+学生原话（2026-11-13）：
+> 「前端有一个更新后打开软件的修复，要全量扫，有问题就调用他本地的 codex 修复」
+
+设计约束（每一条都对应一次现场事故）：
+
+1. **扫描绝不写盘**。学生点「体检」不该改变任何数据；只有点「开始修复」才动。
+2. **修复分三档，不许含糊**：
+   - ``auto``  —— 本地算得出来，当场修；
+   - ``codex`` —— 需要重新解析课程结构，本地解析不出来时调**本地 Codex CLI**；
+   - ``manual`` —— 只能人来（md 已经不在磁盘上了）。
+3. **失败不阻断、不静默**。每一项单独 try，失败写进结果给学生看，
+   绝不因为第 3 项失败就不做第 4 项，也绝不假装成功。
+4. **只补不覆盖**。片长、url、配置项一律「原值为空才写」，
+   学生已经能用的东西一个字节都不改。
+5. 全程 ``progress_callback`` 上报，前端逐条打勾。
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Callable
+
+from learning import course_adoption, duration_backfill, progress_io, progress_store
+from storage import submission_store
+from workflows import runtime_context
+from storage import runtime_utils
+
+ProgressCallback = Callable[[str], None] | None
+
+LEVEL_INFO = "info"
+LEVEL_WARN = "warn"
+LEVEL_ERROR = "error"
+
+KIND_AUTO = "auto"
+KIND_CODEX = "codex"
+KIND_MANUAL = "manual"
+
+# 一轮最多交给 Codex 处理几门课程：单门要几十秒，串行太久学生只会以为卡死。
+CODEX_BATCH = 8
+
+# 历史兜底值：没片长时拿作答窗口（20 分钟）冒充媒体时长留下的脏数据。
+LEGACY_FALLBACK_SECONDS = 1200.0
+
+
+def _emit(progress_callback: ProgressCallback, message: str) -> None:
+    if not progress_callback:
+        return
+    try:
+        progress_callback(str(message))
+    except Exception:  # noqa: BLE001 - 进度上报失败不能影响修复
+        pass
+
+
+def _load_courses() -> tuple[dict[str, Any], dict[str, Any]]:
+    progress = progress_io.load_progress(progress_store.LEARNING_PROGRESS_PATH)
+    courses = progress.get("courses")
+    if not isinstance(courses, dict):
+        courses = {}
+    return progress, courses
+
+
+def _active_courses(courses: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """在用课程（跳过已归档的重复项）。"""
+    return [
+        (str(key), course)
+        for key, course in courses.items()
+        if isinstance(course, dict) and not course.get("archived_at")
+    ]
+
+
+def _course_markdown(course: dict[str, Any]) -> Path | None:
+    raw = str(course.get("markdown_path") or "").strip()
+    return Path(raw) if raw else None
+
+
+def _item_is_video(item: dict[str, Any]) -> bool:
+    return not bool(item.get("no_video"))
+
+
+def _iter_items(course: dict[str, Any]) -> list[dict[str, Any]]:
+    items = course.get("items")
+    if isinstance(items, dict):
+        return [dict(value) for value in items.values() if isinstance(value, dict)]
+    if isinstance(items, list):
+        return [value for value in items if isinstance(value, dict)]
+    return []
+
+
+# --------------------------------------------------------------------------- #
+# 扫描
+# --------------------------------------------------------------------------- #
+
+
+def _check_version_pointer() -> dict[str, Any]:
+    """安装包已换成新版，但热更新指针还停在旧版本 —— 会交接回旧版本。"""
+    from storage import config_store
+    from update import version_manager
+
+    app_version = str(config_store.APP_VERSION or "").strip()
+    base = version_manager.default_base_dir()
+    current = version_manager.read_current(base)
+    pointer_version = str(current.get("version") or "").strip()
+    if not pointer_version or not app_version:
+        return _item("version_pointer", "启动版本指针", LEVEL_INFO, 0, KIND_AUTO, "没有热更新指针，无需处理。")
+    if not version_manager.is_newer(app_version, pointer_version):
+        return _item(
+            "version_pointer", "启动版本指针", LEVEL_INFO, 0, KIND_AUTO,
+            f"指针 {pointer_version}，当前程序 {app_version}，一致。",
+        )
+    return _item(
+        "version_pointer", "启动版本指针", LEVEL_WARN, 1, KIND_AUTO,
+        f"热更新指针还停在 {pointer_version}，当前程序是 {app_version}。"
+        "不修的话下次启动会被交接回旧版本（「更新了还是旧版」）。",
+        samples=[f"{pointer_version} → {app_version}"],
+    )
+
+
+def _check_duplicate_courses(courses: dict[str, Any]) -> dict[str, Any]:
+    """同一份教材被导入多次 → 多门课、进度各算各的。"""
+    groups: dict[str, list[str]] = {}
+    for key, course in _active_courses(courses):
+        content_key = str(course.get("content_key") or "")
+        digest = content_key.rsplit("_", 1)[-1] if "_" in content_key else content_key
+        if len(digest) < 8:
+            continue
+        groups.setdefault(digest, []).append(key)
+    dupes = {digest: keys for digest, keys in groups.items() if len(keys) > 1}
+    count = sum(len(keys) - 1 for keys in dupes.values())
+    samples = [f"{len(keys)} 门：{keys[0][:28]}…" for keys in list(dupes.values())[:3]]
+    return _item(
+        "duplicate_courses", "重复导入的课程", LEVEL_WARN if count else LEVEL_INFO, count, KIND_AUTO,
+        f"{count} 门课程与其它课程是同一份教材（内容摘要相同）。会多占课程列表、进度分开算。"
+        if count else "没有重复导入的课程。",
+        samples=samples,
+    )
+
+
+def _check_task_config(courses: dict[str, Any]) -> dict[str, Any]:
+    """有 md 但没有可用 task_config —— 课程打不开、题面与片长全空。"""
+    missing: list[str] = []
+    for _key, course in _active_courses(courses):
+        markdown = _course_markdown(course)
+        if markdown is None or not markdown.is_file():
+            continue
+        config_path = runtime_context.task_config_path_for_markdown(markdown)
+        if not config_path.is_file():
+            missing.append(markdown.name)
+    return _item(
+        "task_config_gap", "课程结构配置", LEVEL_ERROR if missing else LEVEL_INFO,
+        len(missing), KIND_CODEX,
+        f"{len(missing)} 门课程的解析配置缺失，需要重新解析（本地解析不出来时调用本地 Codex）。"
+        if missing else "在用课程的解析配置齐全。",
+        samples=missing[:5],
+    )
+
+
+def _check_durations(courses: dict[str, Any]) -> dict[str, Any]:
+    """片长缺失：会被 1200 秒兜底，短片永远「看不完」。"""
+    missing = 0
+    samples: list[str] = []
+    for _key, course in _active_courses(courses):
+        local = 0
+        for item in _iter_items(course):
+            if not _item_is_video(item):
+                continue
+            if int(item.get("video_duration_seconds") or 0) > 0:
+                continue
+            declared = item.get("declared_seconds")
+            if declared is None:
+                declared = item.get("declared_video_duration_seconds")
+            if int(declared or 0) > 0:
+                continue
+            local += 1
+        if local:
+            missing += local
+            if len(samples) < 5:
+                samples.append(f"{str(course.get('title') or '课程')[:18]}：{local} 个视频")
+    return _item(
+        "duration_gap", "视频片长", LEVEL_WARN if missing else LEVEL_INFO, missing, KIND_AUTO,
+        f"{missing} 个视频没有片长。没有片长时播放门槛会回退 20 分钟，短片永远达不到完成标准。"
+        if missing else "在用视频都有片长。",
+        samples=samples,
+    )
+
+
+def _check_download_dir(courses: dict[str, Any]) -> dict[str, Any]:
+    """下载目录指向已失效的绝对路径（换盘 / 换机器 / 换安装位置）。"""
+    root = runtime_context.DOWNLOADS_DIR
+    drifted: list[str] = []
+    for _key, course in _active_courses(courses):
+        raw = str(course.get("download_dir") or "").strip()
+        if not raw:
+            continue
+        path = Path(raw)
+        try:
+            path.resolve(strict=False).relative_to(root.resolve(strict=False))
+        except (ValueError, OSError):
+            drifted.append(str(course.get("title") or path.name)[:20])
+    return _item(
+        "download_dir_drift", "下载目录", LEVEL_WARN if drifted else LEVEL_INFO,
+        len(drifted), KIND_AUTO,
+        f"{len(drifted)} 门课程的下载目录不在当前数据目录下（换机器/换安装位置导致），"
+        "会显示「需要重新下载」。"
+        if drifted else "下载目录都在当前数据目录下。",
+        samples=drifted[:5],
+    )
+
+
+def _check_self_check_orphans() -> dict[str, Any]:
+    """自查状态文件指向已被去重删掉的提交 id —— 「未改动」路径必然报错。"""
+    db_path = runtime_context.DB_PATH
+    state_dir = Path(db_path).parent / "self_check_state"
+    if not state_dir.is_dir():
+        return _item("self_check_orphan", "自查状态指针", LEVEL_INFO, 0, KIND_AUTO, "没有自查状态文件。")
+    try:
+        known = {
+            str(row.get("id") or "")
+            for row in submission_store.list_submissions(db_path)
+        }
+    except Exception:
+        known = set()
+    orphans = 0
+    for path in state_dir.glob("*.json"):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        submission_id = str((payload or {}).get("submission_id") or "").strip()
+        if submission_id and submission_id not in known:
+            orphans += 1
+    return _item(
+        "self_check_orphan", "自查状态指针", LEVEL_WARN if orphans else LEVEL_INFO,
+        orphans, KIND_AUTO,
+        f"{orphans} 份自查状态指向已经不存在的历史提交。点「重试云端提交」会报「找不到本地记录」。"
+        if orphans else "自查状态指针都有效。",
+    )
+
+
+def _check_dirty_watch(courses: dict[str, Any]) -> dict[str, Any]:
+    """观看数据里的**错误值**：1200 秒脏分母、播放位置超出片长。
+
+    现场实测（2026-11-13 真实数据）：2 张卡的 ``duration_seconds`` 恰好 1200，
+    其中一张真实片长 41 秒、落库位置 31.07 秒 → 2.6%，永远够不到 85%。
+    这不是"没看"，是**分母被作答窗口冒充了**。
+
+    读取侧已经会单向校正，但存量的错误值不改正，换台机器/降级版本又会犯；
+    所以这里把错误值真正写回正确值。
+    """
+    dirty_duration = 0
+    overflow = 0
+    samples: list[str] = []
+    for _key, course in _active_courses(courses):
+        declared = _declared_by_url(course)
+        for item in _iter_items(course):
+            summary = item.get("watch_summary")
+            if not isinstance(summary, dict):
+                continue
+            duration = _as_float(summary.get("duration_seconds"))
+            position = _as_float(summary.get("max_position_seconds"))
+            real = _real_duration(item, declared)
+            if duration and abs(duration - LEGACY_FALLBACK_SECONDS) < 0.5 and real > 0:
+                dirty_duration += 1
+                if len(samples) < 5:
+                    samples.append(f"{str(item.get('title') or '卡片')[:16]}：1200 秒 → {int(real)} 秒")
+            if duration > 0 and position > duration * 1.02:
+                overflow += 1
+    total = dirty_duration + overflow
+    return _item(
+        "dirty_watch", "观看数据错误值", LEVEL_WARN if total else LEVEL_INFO, total, KIND_AUTO,
+        f"{dirty_duration} 张卡的分母被 1200 秒兜底值冒充，{overflow} 张卡的播放位置超出片长。"
+        "不改正的话，这些卡永远显示「看完了没达标」。"
+        if total else "观看数据没有发现错误值。",
+        samples=samples,
+    )
+
+
+def _check_placeholder_cards(courses: dict[str, Any]) -> dict[str, Any]:
+    """整门课都是占位卡：没有标题、没有链接、没有顺序 —— 不是真课程。
+
+    现场实测：一门 2200 条记录的课程，每张卡只有 ``completed/files/note`` 三个字段，
+    连标题都没有，md 也已经不在了。它会一直占着课程列表、撑大进度文件，
+    但学生打开只能看到一片空白。
+    """
+    placeholders: list[str] = []
+    for _key, course in _active_courses(courses):
+        items = _iter_items(course)
+        if not items:
+            continue
+        hollow = [
+            item for item in items
+            if not str(item.get("url") or "").strip() and not str(item.get("title") or "").strip()
+        ]
+        if len(hollow) == len(items) and len(items) >= 20:
+            placeholders.append(f"{str(course.get('title') or '未命名课程')[:20]}（{len(items)} 条）")
+    return _item(
+        "placeholder_course", "空壳课程", LEVEL_WARN if placeholders else LEVEL_INFO,
+        len(placeholders), KIND_AUTO,
+        f"{len(placeholders)} 门课整门都是占位数据（无标题/无链接），不可能是真课程。"
+        "会占用课程列表并撑大进度文件；修复会把它们移出列表（数据保留，可回滚）。"
+        if placeholders else "没有空壳课程。",
+        samples=placeholders[:5],
+    )
+
+
+def _declared_by_url(course: dict[str, Any]) -> dict[str, float]:
+    """课程里「url → 真实片长」的映射，来自卡片自身与 task_config 声明。"""
+    mapping: dict[str, float] = {}
+    markdown = _course_markdown(course)
+    config: dict[str, Any] = {}
+    if markdown is not None and markdown.is_file():
+        try:
+            config = runtime_context.load_task_config(markdown) or {}
+        except Exception:
+            config = {}
+    tasks = config.get("video_tasks") if isinstance(config.get("video_tasks"), list) else []
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        url = str(task.get("url") or "").strip()
+        seconds = _as_float(task.get("video_duration_seconds"))
+        if url and seconds > 0:
+            mapping[url] = seconds
+    for item in _iter_items(course):
+        url = str(item.get("url") or "").strip()
+        seconds = _as_float(item.get("declared_seconds")) or _as_float(
+            item.get("declared_video_duration_seconds")
+        )
+        if url and seconds > 0:
+            mapping.setdefault(url, seconds)
+    return mapping
+
+
+def _real_duration(item: dict[str, Any], declared_by_url: dict[str, float]) -> float:
+    """这张卡的真实片长（声明 > 本地探测 > 0）。取不到就是 0，绝不拿 1200 冒充。"""
+    url = str(item.get("url") or "").strip()
+    if url and declared_by_url.get(url):
+        return declared_by_url[url]
+    for key in ("declared_seconds", "declared_video_duration_seconds", "video_duration_seconds"):
+        seconds = _as_float(item.get(key))
+        if 0 < seconds < LEGACY_FALLBACK_SECONDS:
+            return seconds
+    return 0.0
+
+
+def _as_float(value: Any) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _check_markdown_missing(courses: dict[str, Any]) -> dict[str, Any]:
+    """md 真丢了 —— 程序造不出来，只能人工重新导入。"""
+    missing: list[str] = []
+    for _key, course in _active_courses(courses):
+        markdown = _course_markdown(course)
+        if markdown is None:
+            continue
+        if not markdown.is_file():
+            missing.append(str(course.get("title") or markdown.name)[:24])
+    return _item(
+        "markdown_missing", "课程源文件", LEVEL_ERROR if missing else LEVEL_INFO,
+        len(missing), KIND_MANUAL,
+        f"{len(missing)} 门课程的 md 已不在磁盘上。需要学生重新导入同一份任务文件（不会再新增课程）。"
+        if missing else "所有课程的 md 都在。",
+        samples=missing[:5],
+    )
+
+
+def _item(
+    item_id: str,
+    title: str,
+    level: str,
+    count: int,
+    kind: str,
+    detail: str,
+    *,
+    samples: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": item_id,
+        "title": title,
+        "level": level,
+        "count": int(count),
+        "kind": kind,
+        "detail": str(detail),
+        "samples": list(samples or []),
+        "needs_repair": bool(count),
+    }
+
+
+def scan(progress_callback: ProgressCallback = None) -> dict[str, Any]:
+    """全量体检（只读）。返回逐项结论 + 汇总。"""
+    _emit(progress_callback, "正在读取本地学习记录…")
+    progress, courses = _load_courses()
+    checks = (
+        ("正在检查启动版本…", _check_version_pointer, ()),
+        ("正在检查重复导入的课程…", _check_duplicate_courses, (courses,)),
+        ("正在检查课程解析配置…", _check_task_config, (courses,)),
+        ("正在检查视频片长…", _check_durations, (courses,)),
+        ("正在检查下载目录…", _check_download_dir, (courses,)),
+        ("正在检查自查状态指针…", _check_self_check_orphans, ()),
+        ("正在检查观看数据错误值…", _check_dirty_watch, (courses,)),
+        ("正在检查空壳课程…", _check_placeholder_cards, (courses,)),
+        ("正在检查课程源文件…", _check_markdown_missing, (courses,)),
+    )
+    items: list[dict[str, Any]] = []
+    for message, func, args in checks:
+        _emit(progress_callback, message)
+        try:
+            items.append(func(*args))
+        except Exception as exc:  # noqa: BLE001 - 单项体检失败不能中断整体
+            items.append(
+                _item(
+                    str(getattr(func, "__name__", "check")).replace("_check_", ""),
+                    "体检项执行失败", LEVEL_WARN, 0, KIND_MANUAL,
+                    f"{type(exc).__name__}: {exc}",
+                )
+            )
+    codex = _codex_status()
+    needs = [item for item in items if item["needs_repair"]]
+    return {
+        "ok": True,
+        "items": items,
+        "codex": codex,
+        "summary": {
+            "total": len(items),
+            "needs_repair": len(needs),
+            "auto": sum(1 for i in needs if i["kind"] == KIND_AUTO),
+            "codex": sum(1 for i in needs if i["kind"] == KIND_CODEX),
+            "manual": sum(1 for i in needs if i["kind"] == KIND_MANUAL),
+            "active_courses": len(_active_courses(courses)),
+            "scanned_at": runtime_utils.now_text(),
+            "progress_bytes": progress_store.LEARNING_PROGRESS_PATH.stat().st_size
+            if progress_store.LEARNING_PROGRESS_PATH.is_file() else 0,
+        },
+    }
+
+
+def _codex_status() -> dict[str, Any]:
+    try:
+        from services import codex_service
+
+        command = codex_service.find_codex_command()
+    except Exception:
+        command = None
+    return {
+        "available": bool(command),
+        "command": " ".join(command) if command else "",
+        "note": "" if command else "没有找到本地 Codex CLI，需要重新解析的课程会改为给出人工指引。",
+    }
+
+
+# --------------------------------------------------------------------------- #
+# 修复
+# --------------------------------------------------------------------------- #
+
+
+def _step(step_id: str, title: str) -> dict[str, Any]:
+    return {"id": step_id, "title": title, "status": "running", "message": "", "fixed": 0, "skipped": False}
+
+
+def repair(
+    *,
+    scan_result: dict[str, Any] | None = None,
+    use_codex: bool = True,
+    only: list[str] | None = None,
+    progress_callback: ProgressCallback = None,
+) -> dict[str, Any]:
+    """按体检结论逐项修复。每项独立 try，失败只记账不中断。
+
+    ``only`` 给了就只跑这几项（界面上的「只修这一项」按钮），
+    避免学生点一次就把 94 门课程全部重解析一遍。
+    """
+    result = scan_result or scan(progress_callback)
+    wanted = {str(item) for item in only} if only else None
+    steps: list[dict[str, Any]] = []
+    touched_progress = False
+    progress, courses = _load_courses()
+
+    def run(step_id: str, title: str, worker: Callable[[dict[str, Any]], str]) -> None:
+        nonlocal touched_progress
+        step = _step(step_id, title)
+        steps.append(step)
+        _emit(progress_callback, f"{title}…")
+        try:
+            message = worker(step)
+            step["status"] = "done"
+            step["message"] = message
+        except Exception as exc:  # noqa: BLE001 - 单项失败不能拖垮整体
+            step["status"] = "failed"
+            step["message"] = f"{type(exc).__name__}: {exc}"
+        if step["fixed"]:
+            touched_progress = True
+
+    for item in result.get("items") or []:
+        if not item.get("needs_repair"):
+            continue
+        item_id = str(item.get("id") or "")
+        if wanted is not None and item_id not in wanted:
+            continue
+
+        if item_id == "version_pointer":
+            def fix_pointer(step: dict[str, Any]) -> str:
+                import sys
+
+                from storage import config_store
+                from update import version_manager
+
+                if not getattr(sys, "frozen", False):
+                    # 源码运行没有安装布局，改指针只会把学生机器指到 python.exe 上
+                    step["skipped"] = True
+                    return "源码运行模式，不改动启动指针。"
+                base = version_manager.default_base_dir()
+                payload = version_manager.activate_installed(
+                    base, str(config_store.APP_VERSION), exe_path=str(Path(_exe_path())),
+                )
+                step["fixed"] = 1
+                return f"已把启动指针改到 {payload.get('version')}，下次启动直接进新版本。"
+
+            run(item_id, "修正启动版本指针", fix_pointer)
+
+        elif item_id == "duplicate_courses":
+            def fix_duplicates(step: dict[str, Any]) -> str:
+                groups: dict[str, list[str]] = {}
+                for key, course in _active_courses(courses):
+                    content_key = str(course.get("content_key") or "")
+                    digest = content_key.rsplit("_", 1)[-1] if "_" in content_key else content_key
+                    if len(digest) < 8:
+                        continue
+                    groups.setdefault(digest, []).append(key)
+                archived = 0
+                now_text = runtime_utils.now_text()
+                for digest, keys in groups.items():
+                    if len(keys) < 2:
+                        continue
+                    # 不同副本可能各有独有作答。自动归档前必须确认保留项
+                    # 已覆盖所有有数据的卡；否则留下副本供人工核对。
+                    def evidence_ids(key: str) -> set[str]:
+                        return {
+                            str(video_id)
+                            for video_id, card in (courses[key].get("items") or {}).items()
+                            if course_adoption._has_data(card)
+                        }
+
+                    def evidence_covers(keep: str, other: str) -> bool:
+                        kept = (courses[keep].get("items") or {})
+                        old = (courses[other].get("items") or {})
+                        for video_id in evidence_ids(other):
+                            source = old.get(video_id) or {}
+                            target = kept.get(video_id) or {}
+                            if source.get("completed") and not target.get("completed"):
+                                return False
+                            for field in ("homework_status", "submission_status", "self_check_status"):
+                                if source.get(field) and not target.get(field):
+                                    return False
+                            if source.get("homework_files") and not target.get("homework_files"):
+                                return False
+                            if source.get("watch_summary") and not target.get("watch_summary"):
+                                return False
+                        return True
+
+                    keep_key = max(keys, key=lambda k: (len(evidence_ids(k)), len(_iter_items(courses[k]))))
+                    if any(not evidence_covers(keep_key, k) for k in keys if k != keep_key):
+                        continue
+                    # 这里要传**课程自己的 content_key**（正文摘要），不是课程 key：
+                    # 归档函数按摘要末段比对，传 key 进去一个都匹配不上（第一版就踩了）。
+                    content_key = str(courses[keep_key].get("content_key") or "")
+                    archived += len(
+                        course_adoption.archive_duplicate_content_courses(
+                            courses, keep_key=keep_key, content_key=content_key, now_text=now_text,
+                        )
+                    )
+                step["fixed"] = archived
+                return f"已把 {archived} 门重复课程移出列表（数据未删，可回滚）。"
+
+            run(item_id, "归并重复导入的课程", fix_duplicates)
+
+        elif item_id == "task_config_gap":
+            def fix_config(step: dict[str, Any]) -> str:
+                from workflows import task_config_generate
+
+                fixed = 0
+                failed: list[str] = []
+                for _key, course in _active_courses(courses):
+                    markdown = _course_markdown(course)
+                    if markdown is None or not markdown.is_file():
+                        continue
+                    if runtime_context.task_config_path_for_markdown(markdown).is_file():
+                        continue
+                    _emit(progress_callback, f"正在重新解析：{markdown.stem[:26]}…")
+                    try:
+                        task_config_generate.initialize_course(markdown)
+                    except Exception:
+                        if use_codex and _codex_status()["available"]:
+                            _emit(progress_callback, f"本地解析失败，改用本地 Codex：{markdown.stem[:20]}…")
+                            if codex_repair_course(markdown, progress_callback=progress_callback):
+                                fixed += 1
+                                continue
+                        failed.append(markdown.stem[:20])
+                        continue
+                    fixed += 1
+                step["fixed"] = fixed
+                if failed:
+                    return (
+                        f"已重新解析 {fixed} 门；{len(failed)} 门本地与 Codex 都没解析成功，"
+                        f"请重新导入：{'、'.join(failed[:3])}"
+                    )
+                return f"已重新解析 {fixed} 门课程。"
+
+            run(item_id, "重新解析课程结构", fix_config)
+
+        elif item_id == "duration_gap":
+            def fix_durations(step: dict[str, Any]) -> str:
+                filled = 0
+                probed = 0
+                for _key, course in _active_courses(courses):
+                    markdown = _course_markdown(course)
+                    if markdown is None or not markdown.is_file():
+                        continue
+                    _emit(progress_callback, f"正在补片长：{markdown.stem[:26]}…")
+                    report = duration_backfill.backfill_course_progress(
+                        markdown, progress_callback=progress_callback,
+                    )
+                    filled += int(report.get("filled") or 0)
+                    probed += int(report.get("probed") or 0)
+                step["fixed"] = filled
+                if not filled:
+                    return "本地视频里也没有可读的片长（还没下载过），先下载视频再体检一次即可补上。"
+                return f"已补回 {filled} 个视频的片长（探测了 {probed} 个本地文件）。"
+
+            run(item_id, "补齐视频片长", fix_durations)
+
+        elif item_id == "dirty_watch":
+            def fix_dirty_watch(step: dict[str, Any]) -> str:
+                corrected = 0
+                clamped = 0
+                for _key, course in _active_courses(courses):
+                    declared = _declared_by_url(course)
+                    for card in _iter_items(course):
+                        summary = card.get("watch_summary")
+                        if not isinstance(summary, dict):
+                            continue
+                        duration = _as_float(summary.get("duration_seconds"))
+                        position = _as_float(summary.get("max_position_seconds"))
+                        real = _real_duration(card, declared)
+                        changed = False
+                        if duration and abs(duration - LEGACY_FALLBACK_SECONDS) < 0.5 and real > 0:
+                            summary["duration_seconds"] = round(real, 2)
+                            duration = real
+                            corrected += 1
+                            changed = True
+                        # 位置不能超过片长：越界通常是旧版按作答窗口记的，
+                        # 不钳制就会一直显示「看了 701 秒 / 共 41 秒」。
+                        if duration > 0 and position > duration:
+                            summary["max_position_seconds"] = round(duration, 2)
+                            position = duration
+                            clamped += 1
+                            changed = True
+                        if changed and duration > 0:
+                            watched = _as_float(summary.get("watched_seconds"))
+                            summary["effective_watch_ratio"] = round(min(1.0, watched / duration), 4) if watched else summary.get("effective_watch_ratio", 0)
+                            summary["max_position_ratio"] = round(min(1.0, position / duration), 4)
+                step["fixed"] = corrected + clamped
+                if not corrected and not clamped:
+                    return "没有可改正的观看数据。"
+                return (
+                    f"改正了 {corrected} 张卡的分母（1200 秒 → 真实片长），"
+                    f"钳制了 {clamped} 张卡的播放位置。相关卡片的完成比例已按真实片长重算。"
+                )
+
+            run(item_id, "改正观看数据错误值", fix_dirty_watch)
+
+        elif item_id == "placeholder_course":
+            def fix_placeholder(step: dict[str, Any]) -> str:
+                now_text = runtime_utils.now_text()
+                archived = 0
+                for key, course in list(courses.items()):
+                    if not isinstance(course, dict) or course.get("archived_at"):
+                        continue
+                    cards = _iter_items(course)
+                    if len(cards) < 20:
+                        continue
+                    if any(str(c.get("url") or "").strip() or str(c.get("title") or "").strip() for c in cards):
+                        continue
+                    # 只打归档标记，绝不删数据：万一判断错了，把 archived_at 去掉就回来了
+                    course["archived_at"] = now_text
+                    course["archived_reason"] = "placeholder_cards"
+                    archived += 1
+                step["fixed"] = archived
+                return (
+                    f"已把 {archived} 门空壳课程移出列表（数据保留，可回滚）。"
+                    if archived else "没有需要处理空壳课程。"
+                )
+
+            run(item_id, "移出空壳课程", fix_placeholder)
+
+        elif item_id == "download_dir_drift":
+            def fix_download_dir(step: dict[str, Any]) -> str:
+                from workflows import course_view
+
+                healed = 0
+                for _key, course in _active_courses(courses):
+                    markdown = _course_markdown(course)
+                    if markdown is None or not markdown.is_file():
+                        continue
+                    _emit(progress_callback, f"正在归位下载目录：{markdown.stem[:24]}…")
+                    view = course_view.get_learning_course(markdown, sync=True)
+                    if view.get("download_dir"):
+                        healed += 1
+                step["fixed"] = healed
+                return f"已重新归位 {healed} 门课程的下载目录。"
+
+            run(item_id, "归位下载目录", fix_download_dir)
+
+        elif item_id == "self_check_orphan":
+            def fix_orphans(step: dict[str, Any]) -> str:
+                db_path = runtime_context.DB_PATH
+                state_dir = Path(db_path).parent / "self_check_state"
+                if not state_dir.is_dir():
+                    return "没有需要处理的状态文件。"
+                known = {str(row.get("id") or "") for row in submission_store.list_submissions(db_path)}
+                cleared = 0
+                now_text = runtime_utils.now_text()
+                for path in state_dir.glob("*.json"):
+                    try:
+                        payload = json.loads(path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                    if not isinstance(payload, dict):
+                        continue
+                    submission_id = str(payload.get("submission_id") or "").strip()
+                    if not submission_id or submission_id in known:
+                        continue
+                    # 只清指针，保留指纹：这样下次自查不会因为「内容没变」被整段跳过，
+                    # 也不会把「已通过」误判成有效。
+                    payload["submission_id"] = ""
+                    payload["orphan_cleared_at"] = now_text
+                    try:
+                        path.write_text(
+                            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+                        )
+                    except OSError:
+                        continue
+                    cleared += 1
+                step["fixed"] = cleared
+                return f"已清理 {cleared} 份失效的自查状态指针。"
+
+            run(item_id, "清理失效的自查状态指针", fix_orphans)
+
+        elif item_id == "markdown_missing":
+            step = _step(item_id, "课程源文件缺失")
+            step["skipped"] = True
+            step["status"] = "manual"
+            step["message"] = (
+                f"{int(item.get('count') or 0)} 门课程的 md 已不在磁盘上，程序无法凭空生成。"
+                "重新导入同一份任务文件即可接回（不会再新增一门课）。"
+            )
+            steps.append(step)
+
+    if touched_progress:
+        try:
+            progress_io.save_progress(progress_store.LEARNING_PROGRESS_PATH, progress)
+        except Exception as exc:  # noqa: BLE001
+            _emit(progress_callback, f"保存进度失败：{exc}")
+            for step in steps:
+                if step.get("fixed") and step.get("id") in {
+                    "duplicate_courses", "dirty_watch", "placeholder_course"
+                }:
+                    step["status"] = "failed"
+                    step["message"] = f"进度保存失败，修改未确认落盘：{exc}"
+                    step["fixed"] = 0
+
+    # ---- 第三档：程序修完仍不达标的，交给本地 Codex 兜底 -------------------
+    # 学生原话：「体检，然后用程序修复对齐平滑更新，再有解决不了的用 codex 修复」。
+    # 顺序必须是这样：先让程序把能算出来的都修好（快、确定、可回滚），
+    # 剩下的才交给 Codex —— 不要一上来就动用模型，既慢又不可预期。
+    if use_codex and wanted is None:
+        try:
+            residual = scan(progress_callback)
+            left = [
+                item for item in residual.get("items") or []
+                if item.get("needs_repair") and item.get("kind") in {KIND_AUTO, KIND_CODEX}
+            ]
+        except Exception:
+            left = []
+        codex_available = bool(_codex_status().get("available"))
+        if left and codex_available:
+            step = _step("codex_fallback", "Codex 兜底修复")
+            steps.append(step)
+            _emit(progress_callback, "程序修复后仍有未解决项，正在调用本地 Codex…")
+            repaired = 0
+            tried = 0
+            # 硬上限：一门课一次 Codex 调用要几十秒，94 门课串下去就是几小时。
+            # 学生坐在那里等不到结果只会以为软件卡死，所以每轮最多处理 CODEX_BATCH 门，
+            # 剩下的明说「再点一次继续」，把长任务切成可中断的小步。
+            wanted_ids = {item["id"] for item in left}
+            for _key, course in _active_courses(courses):
+                if tried >= CODEX_BATCH:
+                    break
+                markdown = _course_markdown(course)
+                if markdown is None or not markdown.is_file():
+                    continue
+                if "duration_gap" not in wanted_ids:
+                    break
+                tried += 1
+                if codex_repair_course(markdown, progress_callback=progress_callback):
+                    repaired += 1
+            step["fixed"] = repaired
+            step["status"] = "done"
+            remaining = sum(int(i["count"]) for i in left)
+            step["message"] = (
+                f"程序修复后仍有 {remaining} 处未解决；本轮交给本地 Codex 处理 {tried} 门课程，"
+                f"成功 {repaired} 门。"
+                + ("剩下的可以再点一次「一键修复」继续。" if tried >= CODEX_BATCH else "")
+                if tried else "没有需要 Codex 处理的课程。"
+            )
+        elif left and not codex_available:
+            step = _step("codex_fallback", "Codex 兜底修复")
+            step["status"] = "manual"
+            step["skipped"] = True
+            step["message"] = (
+                "还有项目程序修不了，但本机没有找到 Codex CLI，无法自动兜底。"
+                "装上 Codex 后再点一次「一键修复」，或按下面的提示重新导入课程文件。"
+            )
+            steps.append(step)
+
+    fixed_total = sum(int(step.get("fixed") or 0) for step in steps)
+    failed = [step for step in steps if step["status"] == "failed"]
+    return {
+        "ok": not failed,
+        "steps": steps,
+        "summary": {
+            "fixed": fixed_total,
+            "steps": len(steps),
+            "failed": len(failed),
+            "manual": len([s for s in steps if s["status"] == "manual"]),
+        },
+        "message": (
+            f"修复完成：处理 {fixed_total} 项"
+            + (f"，{len(failed)} 项没成功（已在下方列出原因）" if failed else "")
+        ),
+    }
+
+
+def _exe_path() -> str:
+    import sys
+
+    return sys.executable
+
+
+def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallback = None) -> bool:
+    """用**本地 Codex CLI** 兜底补课程片长。
+
+    只做一件很小的事：把 md 里分集卡片那几行交给 Codex，要求它输出
+    ``[{"index": 1, "duration_seconds": 41}, …]``，校验通过后交给
+    ``duration_backfill.patch_task_config_durations`` 写入 —— 那个函数本身就
+    「只在原值 ≤0 时写」，所以即使 Codex 给出离谱数字也覆盖不了已有片长。
+
+    任何一步不放心就直接返回 False（调用方会保留原配置并给出人工指引），
+    绝不让 LLM 的输出无条件落到学生数据上。
+    """
+    from services import codex_service
+
+    command = codex_service.find_codex_command()
+    if not command:
+        return False
+    markdown = Path(markdown_path)
+    if not markdown.is_file():
+        return False
+    try:
+        text = markdown.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+    # 只取「分集卡片」附近的内容，避免把整份 24 万字教材塞进上下文。
+    lines = [line for line in text.splitlines() if "bilibili.com" in line or "douyin.com" in line]
+    if not lines:
+        return False
+    excerpt = "\n".join(lines[:200])
+    prompt = (
+        "下面是一份学习任务文件里的视频分集行。请只输出一个 JSON 数组，不要 Markdown、不要解释。\n"
+        '每个元素形如 {"index": 1, "duration_seconds": 41}，index 从 1 开始，'
+        "duration_seconds 取该集标注的时长（秒）；看不出来就填 0。\n\n"
+        + excerpt
+    )
+    _emit(progress_callback, "正在调用本地 Codex 补齐片长…")
+    try:
+        completed = codex_service.run_codex_process(
+            command + ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-"],
+            cwd=markdown.parent,
+            timeout=180,
+            input_text=prompt,
+        )
+    except Exception:
+        return False
+    raw = (completed.stdout or "").strip()
+    if not raw:
+        return False
+    try:
+        start = raw.index("[")
+        end = raw.rindex("]") + 1
+        payload = json.loads(raw[start:end])
+    except (ValueError, json.JSONDecodeError):
+        return False
+    if not isinstance(payload, list) or not payload:
+        return False
+    try:
+        config_path = runtime_context.task_config_path_for_markdown(markdown)
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    tasks = config.get("video_tasks")
+    if not isinstance(tasks, list):
+        return False
+    by_index: dict[int, int] = {}
+    for row in payload:
+        if not isinstance(row, dict):
+            continue
+        try:
+            index = int(row.get("index"))
+            seconds = int(row.get("duration_seconds") or 0)
+        except (TypeError, ValueError):
+            continue
+        if index > 0 and 0 < seconds <= 4 * 3600:
+            by_index[index] = seconds
+    if not by_index:
+        return False
+    patched = 0
+    for position, task in enumerate(tasks, start=1):
+        if not isinstance(task, dict):
+            continue
+        seconds = by_index.get(int(task.get("index") or position) or position)
+        if not seconds:
+            continue
+        if int(task.get("video_duration_seconds") or 0) > 0:
+            continue
+        task["video_duration_seconds"] = seconds
+        patched += 1
+    if not patched:
+        return False
+    try:
+        config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        return False
+    _emit(progress_callback, f"本地 Codex 补回 {patched} 个片长。")
+    return True

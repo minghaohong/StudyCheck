@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from storage import write_guard
 from storage.runtime_utils import learning_course_key
 
 
@@ -156,14 +157,28 @@ def write_review_requirements_for_markdown(
     markdown_path: Path,
     config: dict[str, Any],
 ) -> Path:
+    r"""写 review_requirements.md，并**返回权威副本**（user_data 下的 canonical）。
+
+    2026-11-09 现场：两名学生点「开始自查」直接失败在 ``[Errno 13] Permission denied``。
+    原因之一就是这里——课程目录（md 常从微信/共享盘/只读课程包导入）不可写时，
+    sidecar 的 ``write_text`` 会把整条自查链路拦死；而调用方拿到的返回值又是 sidecar，
+    于是「读正文」这一步也被绑在只读目录上。
+
+    现在的契约：
+    * canonical（``user_data\data\learning_task_configs``）是权威副本，写失败才算真失败；
+    * sidecar（课程目录里的同名文件）只是给老师和人工排查看的提示物，写不进去就跳过；
+    * **返回值恒为 canonical**，调用方永远不会拿到一个「写不进去的路径」。
+    """
     content = generate_review_requirements_markdown(ctx, markdown_path, config)
     canonical_path = review_requirements_path_for_markdown(ctx, markdown_path)
     sidecar_path = review_requirements_sidecar_path_for_markdown(ctx, markdown_path)
-    canonical_path.parent.mkdir(parents=True, exist_ok=True)
-    canonical_path.write_text(content, encoding="utf-8")
-    sidecar_path.parent.mkdir(parents=True, exist_ok=True)
-    sidecar_path.write_text(content, encoding="utf-8")
-    return sidecar_path
+    write_guard.write_text(canonical_path, content, what="review_requirements.md")
+    try:
+        # 内容没变就不重写：每次刷新课程都往只读目录撞一次 EACCES 没有任何收益。
+        write_guard.write_text(sidecar_path, content, what="review_requirements.md 课程目录副本")
+    except write_guard.WriteGuardError as exc:
+        write_guard.note_warning(f"review_requirements.md 课程目录副本写入失败，已跳过（不影响自查）：{exc}")
+    return canonical_path
 
 
 def ensure_review_requirements(

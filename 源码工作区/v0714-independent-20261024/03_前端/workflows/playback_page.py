@@ -115,4 +115,5 @@ def build_page_context(token: str, record: dict[str, Any]) -> dict[str, Any]:
         "online_url": json.dumps(str(record.get("source_url") or record.get("url") or "")),
         "learning_session_expires_at": json.dumps(record.get("learning_session_expires_at")),
         "learning_session_duration_seconds": json.dumps(record.get("learning_session_duration_seconds") or 0),
+        "declared_video_duration_seconds": json.dumps(int(record.get("declared_video_duration_seconds") or 0)),
     }

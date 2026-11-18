@@ -322,6 +322,8 @@ body::before{filter:saturate(.98)}
 :root:is([data-theme="classic"],[data-theme="indigo"]) .hero .download-status[data-state="warning"]{color:#fff0be;font-weight:700}
 :root:is([data-theme="classic"],[data-theme="indigo"]) .hero .download-status[data-state="error"]{color:#ffd7e1;font-weight:700}
 .cloud-sync-button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.cloud-sync-button span{font-size:15px;line-height:1}.cloud-sync-button.syncing span{animation:cloud-sync-spin .8s linear infinite}@keyframes cloud-sync-spin{to{transform:rotate(360deg)}}
+.health-shortcut{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.health-shortcut>span:first-child{font-size:15px;line-height:1}.repair-panel{scroll-margin-top:112px}
+@media(max-width:1120px){.health-shortcut{width:40px;padding:0;justify-content:center}.health-shortcut-label{display:none}}
 @media(max-width:1120px){.cloud-sync-button{width:40px;padding:0;justify-content:center;font-size:0}.cloud-sync-button span{font-size:16px}}
 .mode-preview.classic-preview{background:linear-gradient(135deg,#fff7fa,#f6dbe6)}
 .mode-preview.indigo-preview{background:linear-gradient(135deg,#f4f5fa,#dcd6f8)}
@@ -877,3 +879,111 @@ body::before{filter:saturate(.98)}
 
 /* ==== 操作失败诊断：错误码 + 可复制文本 ==== */
 .diagnostic-text{width:100%;min-height:150px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);color:var(--text);font:12px/1.55 ui-monospace,Consolas,monospace;resize:vertical}
+
+/* ==== P02 修复：侧栏内容超过一屏时不再压住日历/钟 ====
+   现场：导航项是动态加的（P2.js 按功能开关 append），侧栏是 flex 列且没有 overflow，
+   一多就顶出可视区，把人像卡、日历和指南针钟叠在一起。
+   这里让侧栏自己滚动，底部信息区固定贴底，钟按可用高度缩。 */
+.sidebar{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.sidebar::-webkit-scrollbar{width:6px}
+.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px}
+.sidebar::-webkit-scrollbar-track{background:transparent}
+.sidebar-bottom{flex:0 0 auto}
+.study-compass{min-height:0;overflow:hidden}
+@media(max-height:760px){
+  .compass-stage{width:168px;height:190px}
+  .compass-stage svg{width:168px;height:168px}
+  .compass-center{height:190px}
+}
+@media(max-height:680px){
+  .compass-stage{width:136px;height:150px}
+  .compass-stage svg{width:136px;height:136px}
+  .compass-center{height:150px}
+  .compass-caption{display:none}
+  .compass-legend{display:none}
+}
+
+/* ---- 数据完整度提示（源文件丢失 / 缺配置 / 缺片长）----
+   这三类问题都会让「观看门槛」按兜底值算，学生看到的是「看完了进度不动」。
+   所以提示必须写在首页最显眼的位置，并给出可点的下一步，而不是只写进日志。 */
+.data-health{
+  margin-top:10px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.6;
+  border:1px solid rgba(255,178,64,.42);background:rgba(255,178,64,.10);
+  color:var(--text,inherit);
+}
+.data-health[hidden]{display:none}
+.data-health[data-level="error"]{
+  border-color:rgba(255,96,96,.48);background:rgba(255,96,96,.12);
+}
+.data-health p{margin:0}
+.data-health p + p{margin-top:6px}
+
+/* 课程行里的「片长未知」小标：不抢眼但要能看到 */
+.tag-missing-duration{
+  display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;
+  font-size:11px;line-height:16px;vertical-align:middle;
+  border:1px solid rgba(255,178,64,.45);background:rgba(255,178,64,.14);
+  color:#e0a13a;cursor:help;
+}
+
+/* 「无声 · 点此重下」：既是标签也是按钮。它是静音文件唯一的自救入口，
+   所以要看得见、点得到，但不能抢过主按钮的视觉权重。 */
+.tag-missing-duration.tag-audio-missing{
+  font-family:inherit;cursor:pointer;border-style:dashed;
+  background:rgba(255,96,96,.12);border-color:rgba(255,96,96,.45);color:#ff8a8a;
+}
+.tag-missing-duration.tag-audio-missing:hover{background:rgba(255,96,96,.2)}
+.tag-missing-duration.tag-audio-missing:disabled{opacity:.6;cursor:progress}
+
+
+/* ===== 数据体检与修复面板（2026-11-13） ===== */
+.repair-panel {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(120, 90, 160, 0.18);
+}
+.repair-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.repair-head h3 { margin: 0 0 4px; font-size: 15px; }
+.repair-hint { margin: 0; font-size: 12.5px; line-height: 1.6; color: #5b5670; }
+.repair-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.repair-scan-note { font-size: 12px; color: #7a7488; }
+.repair-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.repair-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(248, 246, 252, 0.9);
+  border-left: 3px solid #cfd3e0;
+}
+.repair-item.is-warn { border-left-color: #f0b429; background: rgba(255, 249, 235, 0.9); }
+.repair-item.is-error { border-left-color: #e05252; background: rgba(255, 244, 244, 0.9); }
+.repair-item.is-ok { border-left-color: #33a06a; }
+.repair-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.repair-line strong { font-size: 13.5px; }
+.repair-line b {
+  min-width: 22px; padding: 1px 7px; border-radius: 999px;
+  background: #efeaf7; color: #4d3f6b; font-size: 12px; text-align: center;
+}
+.repair-line b.ok { background: #e4f6ec; color: #227a4d; }
+.repair-line .text-button { margin-left: auto; font-size: 12px; }
+.repair-item p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.65; color: #4a4560; }
+.repair-samples { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+.repair-samples span {
+  font-size: 11.5px; padding: 1px 8px; border-radius: 6px;
+  background: rgba(120, 110, 150, 0.1); color: #5a5470;
+}
+.repair-manual { margin-left: auto; font-size: 11.5px; color: #a6611a; }
+
+/* 升级完成弹窗里的「开始体检并修复」入口 */
+.repair-cta {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(120, 90, 160, 0.16);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.repair-cta button { min-width: 148px; }
+.repair-cta span { font-size: 12px; color: #6b6580; line-height: 1.6; }

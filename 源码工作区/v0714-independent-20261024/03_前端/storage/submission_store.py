@@ -261,6 +261,10 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         "cloud_receipt_json": "TEXT NOT NULL DEFAULT ''",
         "cloud_status": "TEXT NOT NULL DEFAULT ''",
         "cloud_submitted_at": "TEXT NOT NULL DEFAULT ''",
+        # 撤销误传：不删行（删了版本号会重排、教师端回查会断链），只标记。
+        "withdrawn_at": "TEXT NOT NULL DEFAULT ''",
+        "withdrawn_reason": "TEXT NOT NULL DEFAULT ''",
+        "previous_cloud_status": "TEXT NOT NULL DEFAULT ''",
     }
     for column_name, column_type in extra_columns.items():
         if column_name not in existing_columns:
@@ -367,6 +371,39 @@ def get_submission(db_path: Path, submission_id: str) -> dict[str, Any] | None:
         return row_to_dict(row) if row else None
 
 
+def find_submission_by_cloud_id(db_path: Path, cloud_id: str) -> dict[str, Any] | None:
+    """按**云端回执里的 submission_id** 反查本地提交记录。
+
+    现场根因（2026-11-13）：``/api/state`` 的 ``results[].submission_id`` 曾直接取
+    ``cloud_receipt.submission_id``（云端下发的一串 hex），而撤销 / 重试接口一律按
+    本地 ``submissions.id`` 查库。学生看到的是「撤销提交」点下去报
+    『找不到这条提交记录』。虽然前端按钮传的是 ``row.id`` 侥幸没炸，但任何按
+    快照字段调接口的调用方（含排障脚本）都会踩。
+
+    这里补一条容错：本地 id 查不到时，再按回执里的 id 反查一次；两者都不中才算
+    真的不存在。只扫云回执非空的行，行数很小（≤ 数百），只在 miss 路径调用。
+    """
+    target = str(cloud_id or "").strip()
+    if not target:
+        return None
+    with _connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT * FROM submissions WHERE cloud_receipt_json LIKE ? "
+            "ORDER BY updated_at DESC, created_at DESC",
+            (f"%{target}%",),
+        ).fetchall()
+    for row in rows:
+        data = row_to_dict(row)
+        try:
+            receipt = json.loads(str(data.get("cloud_receipt_json") or "{}"))
+        except (TypeError, ValueError):
+            receipt = {}
+        if isinstance(receipt, dict) and str(receipt.get("submission_id") or "") == target:
+            return data
+    return None
+
+
 def list_submissions(db_path: Path) -> list[dict[str, Any]]:
     with _connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
@@ -458,6 +495,64 @@ def find_duplicate_submission(
         return row_to_dict(row) if row else None
 
 
+def _self_check_state_dir(db_path: Path) -> Path:
+    """自查状态文件目录：固定在进度数据旁边，跟着 ``data`` 走。"""
+    return Path(db_path).parent / "self_check_state"
+
+
+def resync_self_check_state_pointers(
+    db_path: Path,
+    removed_ids: Iterable[str],
+    keep_id: str,
+    *,
+    state_dir: Path | None = None,
+) -> int:
+    """把即将被删掉的提交 id 从自查状态文件里改指向 ``keep_id``。
+
+    现场第 3 条（「自查通过但云端提交报找不到这条本地提交记录」）的**根治**：
+    ``save_submission_dedup`` 会把同 (学生, 作业名, 来源路径) 下的其他记录物理删掉，
+    而 ``self_check_state/<task_dir哈希>.json`` 里记的 ``submission_id`` 从来没人回写。
+    于是下次「答案没改」走到 unchanged 分支，拿旧 id 去查库必然为空 → 报错。
+
+    以前的兜底是 ``retry_cloud_submission`` 里按 content_sha256 复活一条记录，
+    能救但每次都要多走一趟、还会把「版本号」搅乱。这里在删除**之前**把指针
+    改好，链路就自洽了。
+
+    保留原 id 到 ``superseded_from``：出问题时能看出这条状态是从哪一次提交继承来的。
+    """
+    wanted = {str(value).strip() for value in (removed_ids or []) if str(value).strip()}
+    keep = str(keep_id or "").strip()
+    if not wanted or not keep:
+        return 0
+    folder = Path(state_dir) if state_dir is not None else _self_check_state_dir(db_path)
+    try:
+        candidates = sorted(folder.glob("*.json"))
+    except OSError:
+        return 0
+    updated = 0
+    for path in candidates:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        current = str(payload.get("submission_id") or "").strip()
+        if current not in wanted:
+            continue
+        payload["superseded_from"] = current
+        payload["submission_id"] = keep
+        try:
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(path)
+            updated += 1
+        except OSError:
+            # 改不过来时保持原样：宁可退回旧的「复活兜底」，也不能把文件写坏。
+            continue
+    return updated
+
+
 def delete_duplicate_submissions_by_scope(
     db_path: Path,
     student_id: str,
@@ -468,6 +563,19 @@ def delete_duplicate_submissions_by_scope(
     if not source_path:
         return 0
     with _connect(db_path) as conn:
+        # 先取「即将被删掉」的 id，删完再没人知道它们是谁。
+        doomed = [
+            str(row[0])
+            for row in conn.execute(
+                """
+                SELECT id FROM submissions
+                WHERE student_id = ? AND assignment_name = ? AND source_path = ? AND id <> ?
+                """,
+                (student_id, assignment_name, source_path, keep_id),
+            ).fetchall()
+        ]
+        if not doomed:
+            return 0
         cursor = conn.execute(
             """
             DELETE FROM submissions
@@ -476,7 +584,14 @@ def delete_duplicate_submissions_by_scope(
             (student_id, assignment_name, source_path, keep_id),
         )
         conn.commit()
-        return int(cursor.rowcount or 0)
+        removed = int(cursor.rowcount or 0)
+    # 指针必须在删除之后回写：万一回写失败，至少库里还在（旧行为），
+    # 而不会出现「库里有记录、状态文件指向一个从未存在过的 id」。
+    try:
+        resync_self_check_state_pointers(db_path, doomed, keep_id)
+    except Exception:
+        pass
+    return removed
 
 
 def save_submission(db_path: Path, data: dict[str, Any]) -> None:
@@ -545,6 +660,43 @@ def update_submission(
     with _connect(db_path) as conn:
         conn.execute(f"UPDATE submissions SET {set_sql} WHERE id = ?", values)
         conn.commit()
+
+
+def mark_submission_withdrawn(
+    db_path: Path,
+    submission_id: str,
+    now_text: Callable[[], str],
+    reason: str = "",
+) -> dict[str, Any]:
+    """标记一次提交为「已撤销」（软删除）。
+
+    为什么不 `DELETE`：
+    * ``submission_version`` 是按历史条数往上加的，删一行会让下一版号重排，
+      教师端看到「v3 变成 v2」，对不上账；
+    * 撤销是「学生说这份传错了」，属于该留档的事实，不是要销毁的数据；
+    * 云端已经收件的情况下，本地删干净反而让教师端永远查不到那次上传。
+
+    所以这里只翻状态：``status='withdrawn'``、``cloud_status='withdrawn'``，
+    原云端状态存进 ``previous_cloud_status``，后续「重新提交」仍能拿到 v+1。
+    """
+    row = get_submission(db_path, submission_id)
+    if row is None:
+        raise ValueError("找不到这条提交记录，可能已经被删除。")
+    if str(row.get("status") or "") == "withdrawn":
+        return row
+    previous_cloud = str(row.get("cloud_status") or "")
+    update_submission(
+        db_path,
+        submission_id,
+        now_text,
+        status="withdrawn",
+        cloud_status="withdrawn",
+        previous_cloud_status=previous_cloud,
+        withdrawn_at=now_text(),
+        withdrawn_reason=str(reason or "")[:200],
+    )
+    row = get_submission(db_path, submission_id) or row
+    return row
 
 
 def derive_submission_content_sha256(row: dict[str, Any]) -> str:

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from learning import task_requirements, task_store
+from learning import md_parser, task_requirements, task_store
 from services import video_service
 from storage import config_store, path_context, report_store, runtime_utils, submission_store
 
@@ -80,7 +80,14 @@ def load_valid_task_config_cache(markdown_path: Path, config_path: Path) -> dict
     expected_content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
     if str(raw.get("source_content_key") or "") != expected_content_key:
         raise ValueError("任务配置缓存不是当前 md 内容，需要重新导入 md。")
-    if raw.get("generated_by") == "local-archive" and raw.get("archive_parser_version") != 2:
+    # 课程册解析器升级后，旧缓存里的 duration / 候选备用卡 / 分天结果都是错的，
+    # 必须整本重解析，否则学生升级后仍按「0 秒时长 → 1200 秒观看门槛」判进度。
+    # 判据用 `"archive" in generated_by` 而不是等于 "local-archive"：生成路径有
+    # "local-archive" 与 "codex+local-archive" 两种，写死等号会漏掉后者。
+    if (
+        "archive" in str(raw.get("generated_by") or "")
+        and int(raw.get("archive_parser_version") or 0) < md_parser.MD_PARSER_VERSION
+    ):
         raise ValueError("课程册解析器已升级，请重新导入 md 以生成逐卡作业。")
     # v0.7.12：旧版对「完整课程册」只解析了前 4.4% 节选，配置里没有 video_tasks，
     # 179 张卡全被当成一天（自查要求一天看完所有视频）。大文件上的这种旧缓存必须

@@ -8,6 +8,7 @@ import re
 import time
 import uuid
 from datetime import datetime
+from email import utils as email_utils
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Callable
@@ -335,6 +336,50 @@ def expired_player_html(message: str) -> str:
 </html>"""
 
 
+def _parse_range_header(range_header: str, total_size: int) -> tuple[str, int, int]:
+    """解析单段 Range 头，返回 (kind, start, end)。
+
+    kind：
+    - "none"：没有可用的 Range（缺头、多段），按 200 返回整片；
+    - "ok"：可满足，按 206 返回 [start, end]；
+    - "invalid"：语法错误，按 400 返回；
+    - "unsatisfiable"：越界，按 416 + ``Content-Range: bytes */total`` 返回。
+
+    ``bytes=-N`` 是**后缀** Range，语义是「末尾 N 字节」。早期实现把它当成
+    ``bytes=0-N``，返回文件头却谎报 Content-Range，Chrome 读不到尾部的 moov，
+    seek 直接卡死。
+    """
+    if not range_header.startswith("bytes="):
+        return "none", 0, 0
+    range_text = range_header.removeprefix("bytes=").split(",", 1)[0].strip()
+    start_text, _, end_text = range_text.partition("-")
+    start_text = start_text.strip()
+    end_text = end_text.strip()
+    if not start_text and not end_text:
+        return "invalid", 0, 0
+    try:
+        if not start_text:
+            suffix_len = int(end_text)
+            if suffix_len <= 0:
+                return "unsatisfiable", 0, 0
+            return "ok", max(0, total_size - suffix_len), total_size - 1
+        start = int(start_text)
+        if start < 0:
+            return "invalid", 0, 0
+        if start >= total_size:
+            return "unsatisfiable", 0, 0
+        if end_text:
+            end = int(end_text)
+            if end < start:
+                return "unsatisfiable", 0, 0
+            end = min(total_size - 1, end)
+        else:
+            end = total_size - 1
+        return "ok", start, end
+    except ValueError:
+        return "invalid", 0, 0
+
+
 def send_video_file(handler: Any, path: Path) -> None:
     if not path.exists() or not path.is_file():
         # 不能用 handler.send_error(..., 中文)：BaseHTTPRequestHandler 会按 latin-1
@@ -351,38 +396,52 @@ def send_video_file(handler: Any, path: Path) -> None:
         handler.wfile.write(body)
         return
     content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    file_size = path.stat().st_size
+    stat = path.stat()
+    file_size = stat.st_size
+    # 播放页同一个视频会被反复 Range 请求：给出强校验缓存头，让 Chrome 复用
+    # 已下载分段，不要每次 seek 都回源重读整个文件。
+    etag = f'"{stat.st_mtime_ns}-{file_size}"'
+    last_modified = email_utils.formatdate(stat.st_mtime, usegmt=True)
     range_header = handler.headers.get("Range", "")
-    start = 0
-    end = file_size - 1
-    status = HTTPStatus.OK
-    if range_header.startswith("bytes="):
+    kind, start, end = _parse_range_header(range_header, file_size) if range_header else ("none", 0, file_size - 1)
+    if kind == "invalid":
+        body = json.dumps({"ok": False, "error": "Range 请求格式不正确。"}, ensure_ascii=False).encode("utf-8")
+        handler.send_response(HTTPStatus.BAD_REQUEST)
+        handler.send_header("Content-Type", "application/json; charset=utf-8")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+        return
+    if kind == "unsatisfiable":
+        # RFC 9110：Range 无法满足必须回 416，并给出真实总长；
+        # 早期实现把 end 硬拉成 start 伪造 206，播放器拿到空段后以为流坏了。
+        body = json.dumps({"ok": False, "error": "请求的视频片段超出文件范围。"}, ensure_ascii=False).encode("utf-8")
+        handler.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+        handler.send_header("Content-Type", "application/json; charset=utf-8")
+        handler.send_header("Content-Range", f"bytes */{file_size}")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+        return
+    if kind == "none":
+        start = 0
+        end = file_size - 1
+        status = HTTPStatus.OK
+    else:
         status = HTTPStatus.PARTIAL_CONTENT
-        range_text = range_header.removeprefix("bytes=").split(",", 1)[0]
-        start_text, _, end_text = range_text.partition("-")
-        try:
-            if start_text:
-                start = max(0, int(start_text))
-            if end_text:
-                end = min(file_size - 1, int(end_text))
-        except ValueError:
-            body = json.dumps({"ok": False, "error": "Range 请求格式不正确。"}, ensure_ascii=False).encode("utf-8")
-            handler.send_response(HTTPStatus.BAD_REQUEST)
-            handler.send_header("Content-Type", "application/json; charset=utf-8")
-            handler.send_header("Content-Length", str(len(body)))
-            handler.end_headers()
-            handler.wfile.write(body)
-            return
-    if end < start:
-        end = start
     length = max(0, end - start + 1)
     handler.send_response(status)
     handler.send_header("Content-Type", content_type)
     handler.send_header("Accept-Ranges", "bytes")
     handler.send_header("Content-Length", str(length))
+    handler.send_header("ETag", etag)
+    handler.send_header("Last-Modified", last_modified)
+    handler.send_header("Cache-Control", "private, max-age=86400")
     if status == HTTPStatus.PARTIAL_CONTENT:
         handler.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
     handler.end_headers()
+    if str(getattr(handler, "command", "GET")).upper() == "HEAD":
+        return
     with path.open("rb") as file:
         file.seek(start)
         remaining = length
@@ -423,12 +482,16 @@ class PlaybackSessionStore:
         }
         # G 板块：抖音在线播放（套壳监控）字段透传，保持旧记录兼容
         for key in (
-            "online_stream_url", "source_url", "online_mode", "stream_source",
+            "online_stream_url", "source_url", "stream_source",
             "day_key", "day_label", "student_id", "assignment_key",
             "required_seconds", "authoritative_timer",
         ):
             if value.get(key) not in (None, ""):
                 record[key] = str(value[key])
+        if "online_mode" in value:
+            # JSON 布尔值与旧缓存字符串都需正确恢复；bool("False") 会误开低监管计时。
+            mode = value.get("online_mode")
+            record["online_mode"] = mode is True or str(mode).strip().lower() in {"true", "1"}
         try:
             record["created_at_ts"] = float(value.get("created_at_ts") or time.time())
         except (TypeError, ValueError):

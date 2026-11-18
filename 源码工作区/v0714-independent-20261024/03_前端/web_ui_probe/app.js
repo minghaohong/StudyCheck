@@ -93,6 +93,71 @@ const customThemes = (() => {
   catch { return {}; }
 })();
 const isCustomTheme = theme => theme === 'custom1' || theme === 'custom2';
+// ==== 主题偏好双写：localStorage 快，服务端才是权威（P03）====
+// localStorage 按 origin 隔离，端口一变就整库丢失；底图是 base64，撞配额还会静默失败。
+// 所以每次改主题都同步一份到 user_data/data/ui_preferences.json，启动时再拿它补齐。
+let preferencesHydrated = false;
+let preferenceSaveTimer = null;
+function collectPreferences() {
+  const accents = {};
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index) || '';
+      if (key.startsWith('studycheck-accent:')) {
+        accents[key.slice('studycheck-accent:'.length)] = localStorage.getItem(key) || '';
+      }
+    }
+  } catch {}
+  return {
+    theme: root.dataset.theme || '',
+    accent: localStorage.getItem('studycheck-accent') || '',
+    accents,
+    custom_themes: customThemes,
+  };
+}
+function syncPreferences() {
+  if (!preferencesHydrated) return; // 还没跟服务端对齐，别用本地空值把它覆盖掉
+  clearTimeout(preferenceSaveTimer);
+  preferenceSaveTimer = setTimeout(() => {
+    try {
+      fetch('/api/ui/preferences', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-StudyCheck-Session': sessionToken},
+        body: JSON.stringify(collectPreferences()),
+      }).catch(() => {});
+    } catch {}
+  }, 800);
+}
+async function hydratePreferencesFromServer() {
+  try {
+    const response = await fetch('/api/ui/preferences', {cache: 'no-store', headers: {'X-StudyCheck-Session': sessionToken}});
+    const payload = await response.json();
+    const prefs = (payload && payload.ok && payload.result) || null;
+    if (!prefs || typeof prefs !== 'object') return;
+    const serverThemes = prefs.custom_themes && typeof prefs.custom_themes === 'object' ? prefs.custom_themes : {};
+    if (Object.keys(serverThemes).length && !Object.keys(customThemes).length) {
+      Object.assign(customThemes, serverThemes);
+      try { localStorage.setItem('studycheck-custom-themes', JSON.stringify(customThemes)); } catch {}
+      renderCustomThemes();
+    }
+    const accents = prefs.accents && typeof prefs.accents === 'object' ? prefs.accents : {};
+    Object.entries(accents).forEach(([key, value]) => {
+      try { if (!localStorage.getItem(`studycheck-accent:${key}`)) localStorage.setItem(`studycheck-accent:${key}`, String(value)); } catch {}
+    });
+    if (!localStorage.getItem('studycheck-accent') && prefs.accent) {
+      try { localStorage.setItem('studycheck-accent', String(prefs.accent)); } catch {}
+    }
+    const localTheme = localStorage.getItem('studycheck-theme');
+    const serverTheme = String(prefs.theme || '');
+    if (serverTheme && (serverTheme !== localTheme || !localTheme)) {
+      // 重新应用一次：既补回丢失的选择，也强制浏览器重绘合成层
+      // （现场「看一会儿视频回来才变色」就是旧背景停在合成层里没失效）。
+      setTheme(serverTheme);
+    }
+  } catch {} finally {
+    preferencesHydrated = true;
+  }
+}
 function paintAccent(color) {
   root.style.setProperty('--accent', color);
   root.style.setProperty('--accent-rgb', hexToRgb(color));
@@ -103,6 +168,7 @@ function setAccent(color) {
   localStorage.setItem('studycheck-accent', color);
   localStorage.setItem(`studycheck-accent:${root.dataset.theme || 'lily'}`, color);
   document.querySelector('#colorPicker').value = color;
+  syncPreferences();
 }
 
 // v0.6.0：v0.4.8 的两套经典主题并入新版主题系统，与花漾玻璃主题并存。
@@ -138,6 +204,7 @@ function setTheme(theme) {
   document.querySelectorAll('.mode-card').forEach(button => {
     button.classList.toggle('selected', button.dataset.theme === theme);
   });
+  syncPreferences();
 }
 
 function showToast(message, durationMs) {
@@ -153,12 +220,19 @@ function formatMinutes(seconds) {
   return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
 }
 
+function courseActionLabel(item) {
+  if (item.no_video) return '填写作业';
+  if (item.online) return item.completed ? '再次在线学习' : '在线学习';
+  if (!item.downloaded && item.needs_download) return '先下载这条';
+  return item.completed ? '再次学习' : '播放并作业';
+}
+
 function courseRowsHtml(items) {
   return items.map(item => `
     <div class="course-row" data-item-id="${String(item.id).replaceAll('"', '&quot;')}">
-      <span class="course-row-index">${item.index || '—'}</span>
-      <div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.day_label)} · 已学习 ${Math.round(item.watch_ratio * 100)}%</small></div>
-      <button class="course-state ${item.completed ? '' : 'pending'}" data-play-item="${String(item.id).replaceAll('"', '&quot;')}">${item.completed ? '再次学习' : (item.no_video ? '填写作业' : (item.online ? '在线学习' : (item.downloaded ? '播放并作业' : '待下载')))}</button>
+      <span class="course-row-index" title="本课程第 ${item.position || item.index || 0} 个视频">${item.position || item.index || '—'}</span>
+      <div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.day_label)} · 已学习 ${Math.round(item.watch_ratio * 100)}%${item.duration_missing ? ' · <span class="tag-missing-duration" title="任务文件没有写时长，本地也还没下到视频；此时观看门槛会按兜底值计算">片长未知</span>' : ''}${item.audio_missing ? ` · <button type="button" class="tag-missing-duration tag-audio-missing" data-force-download="${String(item.id).replaceAll('"', '&quot;')}" title="这个文件下载时就没有音轨，点这里重新下载一遍">无声 · 点此重下</button>` : ''}</small></div>
+      <button class="course-state ${item.completed ? '' : 'pending'}" data-play-item="${String(item.id).replaceAll('"', '&quot;')}">${courseActionLabel(item)}</button>
     </div>`).join('');
 }
 
@@ -169,6 +243,97 @@ function renderCourseItems(items) {
     container.className = 'course-rows';
     container.innerHTML = courseRowsHtml(items);
   });
+}
+
+/* 数据完整度提示：源文件丢失 / 缺配置 / 缺片长，都必须说清楚下一步做什么 */
+function renderDataHealth(course) {
+  const node = document.querySelector('#dataHealthNotice');
+  if (!node) return;
+  const notices = [];
+  if (course.markdown_missing) {
+    notices.push({
+      level: 'error',
+      text: `任务源文件已不在原位置（${course.markdown_path || '路径未知'}），课程内容无法继续读取。请重新导入这份 .md 任务文件。`,
+    });
+  }
+  if (course.task_config_missing && String(course.markdown_path || '').trim()) {
+    notices.push({
+      level: 'warning',
+      text: '这门课的分天与题目配置缺失，观看门槛只能按兜底值计算。点击「重新解析课程」可以从任务文件重建。',
+    });
+  }
+  const missing = Number(course.duration_missing_count || 0);
+  if (missing > 0) {
+    notices.push({
+      level: 'warning',
+      text: `有 ${missing} 个视频没有时长（共 ${course.total_count || 0} 个）。缺时长时观看门槛按兜底值算，容易出现「看完了进度不动」。点击「重新解析课程」可以按本地视频文件补回。`,
+    });
+  }
+  const lostCourses = Array.isArray(course.missing_markdown_courses) ? course.missing_markdown_courses : [];
+  if (lostCourses.length) {
+    const names = lostCourses.slice(0, 3).map(item => item.title).join('、');
+    notices.push({
+      level: 'warning',
+      text: `还有 ${lostCourses.length} 门课的记录在，但任务文件已经找不到了（${names}${lostCourses.length > 3 ? ' 等' : ''}）。这些课程的作业与进度仍保留，重新导入同一份任务文件即可接回。`,
+    });
+  }
+  if (!notices.length) {
+    node.hidden = true;
+    node.textContent = '';
+    node.dataset.level = '';
+    return;
+  }
+  node.hidden = false;
+  node.dataset.level = notices.some(item => item.level === 'error') ? 'error' : 'warning';
+  node.innerHTML = notices.map(item => `<p data-level="${item.level}">${escapeHtml(item.text)}</p>`).join('');
+}
+
+let reparseRunning = false;
+
+async function reparseCourse() {
+  if (reparseRunning) {
+    showToast('正在重新解析，请稍候。');
+    return;
+  }
+  const button = document.querySelector('#reparseCourseButton');
+  reparseRunning = true;
+  const originalText = button ? button.textContent : '重新解析课程';
+  if (button) { button.disabled = true; button.textContent = '正在解析…'; }
+  const setStatus = (message, kind = 'running') => {
+    const node = document.querySelector('#homeDownloadStatus');
+    if (!node) return;
+    node.textContent = message;
+    node.dataset.state = kind;
+    node.style.whiteSpace = 'pre-line';
+  };
+  setStatus('正在准备重新解析课程……');
+  try {
+    const response = await fetchWithTimeout('/api/course/reparse', {
+      method: 'POST',
+      headers: {'X-StudyCheck-Session': sessionToken},
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error(payload.error || '无法开始重新解析');
+    const result = await pollJob(payload.job_id, message => setStatus(message));
+    await loadLocalState();
+    const filled = Number(result?.duration_filled || 0);
+    const left = Number(result?.duration_missing_count || 0);
+    const summary = String(result?.message || '重新解析完成。');
+    const state = left > 0 ? 'warning' : 'success';
+    setStatus(summary, state);
+    showToast(summary, 9000);
+    const warnings = Array.isArray(result?.import_warnings) ? result.import_warnings : [];
+    if (warnings.length) {
+      showInfo('重新解析提示', [`补回片长 ${filled} 个，仍缺 ${left} 个。`, ...warnings].join('\n'));
+    }
+  } catch (error) {
+    const message = `${error.message || '重新解析失败'}`;
+    setStatus(message, 'error');
+    showToast(message, 9000);
+  } finally {
+    reparseRunning = false;
+    if (button) { button.disabled = false; button.textContent = originalText; }
+  }
 }
 
 function showInfo(title, content, htmlContent) {
@@ -240,8 +405,50 @@ async function api(path, options = {}, timeoutMs = 30000) {
   let payload;
   try { payload = await response.json(); }
   catch { throw new Error(response.status >= 500 ? '本地业务层暂时不可用，请稍后重试。' : '服务返回格式异常，请重试。'); }
-  if (!response.ok || !payload.ok) throw new Error(payload.error || '操作失败');
+  if (!response.ok || !payload.ok) {
+    const detail = payload.error;
+    const message = typeof detail === 'string' ? detail : detail?.message || `操作失败（HTTP ${response.status}）`;
+    // 把错误码、HTTP 状态、请求路径一起带出去：只有一句中文提示时，
+    // 学生说不清、老师也查不到，最后只能「再试一次」。
+    const failure = new Error(message);
+    failure.code = (typeof detail === 'object' && detail && detail.code) || payload.error_code || `HTTP_${response.status}`;
+    failure.status = response.status;
+    failure.path = path;
+    throw failure;
+  }
   return payload;
+}
+
+function buildDiagnosticText(error, context) {
+  const profile = currentData?.profile || {};
+  const course = currentData?.course || {};
+  return [
+    'StudyCheck 操作诊断',
+    '时间：' + new Date().toLocaleString(),
+    '操作：' + (context || '操作失败'),
+    '错误码：' + (error?.code || '无'),
+    '错误：' + (error?.message || String(error || '')),
+    '请求：' + (error?.path || ''),
+    'HTTP：' + (error?.status || ''),
+    '学生：' + (profile.student_name || '') + ' @ ' + (profile.school_name || ''),
+    '课程：' + (course.title || '') + (course.markdown_path ? '（' + course.markdown_path + '）' : ''),
+    '最近同步：' + (document.querySelector('#syncPillText')?.textContent || '未知'),
+    '版本：' + (currentData?.app?.version || '未知'),
+  ].join('\n');
+}
+
+async function showActionError(title, error, context) {
+  const text = buildDiagnosticText(error, context);
+  const mutedStyle = 'color:var(--muted);font-size:12px;margin-top:6px';
+  const body = `<p>${escapeHtml(error?.message || '操作失败')}</p>`
+    + `<p style="${mutedStyle}">错误码：${escapeHtml(error?.code || '无')}</p>`
+    + `<p style="${mutedStyle}">复制下面这段发给老师，能直接定位问题；不要只发“失败了”。</p>`
+    + `<textarea class="diagnostic-text" readonly rows="8">${escapeHtml(text)}</textarea>`;
+  try {
+    await showConfirm(title, body, '关闭');
+  } catch {
+    showToast(error?.message || '操作失败');
+  }
 }
 
 function openIdentityDialog(profile = {}) {
@@ -263,29 +470,127 @@ async function saveIdentity(studentName, schoolName, recoveryCode = '') {
   return result;
 }
 
-function renderDays(days) {
+let renderedDayCourseKey = '';
+function renderDays(days, items = [], course = {}, profile = {}) {
   const select = document.querySelector('#daySelect');
   const previous = String(select.value || '');
+  const courseKey = [profile.school_name || '', profile.student_name || '', course.title || ''].join('|');
+  let remembered = '';
+  try { remembered = localStorage.getItem(`studycheck-day:${courseKey}`) || ''; } catch (_) {}
   select.innerHTML = days.length
     ? '<option value="">请选择具体学习日</option>' + days.map(day => `<option value="${escapeHtml(day.key)}">${escapeHtml(day.label)}</option>`).join('')
     : '<option value="">请先导入任务</option>';
-  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+  const available = new Set(days.map(day => String(day.key)));
+  const firstUnfinished = items.find(item => !item.completed && available.has(String(item.day_key || '')))?.day_key || '';
+  const selected = (renderedDayCourseKey === courseKey && available.has(previous) && previous)
+    || (available.has(remembered) && remembered)
+    || firstUnfinished || days[days.length - 1]?.key || '';
+  select.value = selected;
+  renderedDayCourseKey = courseKey;
+}
+
+function selfCheckCardStatusText(item) {
+  if (String(item.homework_status || 'not_started') === 'not_started') return '尚未保存作业';
+  if (item.self_check_status === 'checked') return '已自查';
+  if (item.self_check_status === 'stale') return '答案已修改，需重查';
+  return '未自查';
+}
+
+function updateSelfCheckCount() {
+  const counter = document.querySelector('#selfCheckCardsCount');
+  const select = document.querySelector('#selfCheckVideoSelect');
+  if (!counter || !select) return;
+  const total = [...select.options].filter(option => option.value).length;
+  const picked = [...select.selectedOptions].filter(option => option.value).length;
+  counter.textContent = total ? `已选 ${picked} / ${total} 张` : '已选 0 张';
+  counter.classList.toggle('warn', total > 0 && picked === 0);
+}
+
+function syncSelfCheckSelectionFromSelect() {
+  const select = document.querySelector('#selfCheckVideoSelect');
+  if (!select) return;
+  const picked = new Set([...select.selectedOptions].map(option => option.value));
+  document.querySelectorAll('#selfCheckCards .selfcheck-card').forEach(card => {
+    const input = card.querySelector('input[type="checkbox"]');
+    if (!input) return;
+    const on = picked.has(input.value);
+    input.checked = on;
+    card.classList.toggle('is-selected', on);
+  });
+  updateSelfCheckCount();
 }
 
 function renderSelfCheckVideos(dayKey) {
   const select = document.querySelector('#selfCheckVideoSelect');
+  const cards = document.querySelector('#selfCheckCards');
   if (!select) return;
-  const previous = String(select.value || '');
+  select.multiple = true;
+  // select 仍是要提交的数据源（其它逻辑都读 selectedOptions），
+  // 界面上换成逐卡复选框：原生多选要按 Ctrl，学生根本不知道要按。
+  const previous = new Set([...select.selectedOptions].map(option => option.value));
   const items = Array.isArray(currentData?.course?.items) ? currentData.course.items : [];
-  const videos = items.filter(item => String(item.day_key || '') === String(dayKey || ''));
+  // 严格按 day_key 过滤会因「自由安排（单池、不设学习日）」的课程出现空列表：
+  // 这类 MD 的 daySelect 选中值可能与 items 的 day_key 不一致，学生就会看到
+  // 「有卡但一张都不显示、选不了」。已选了具体学习日却过滤不到任何卡时，
+  // 回退为显示全部（保证永远能选）；没选学习日时仍按设计提示先选。
+  let videos = dayKey
+    ? items.filter(item => String(item.day_key || '') === String(dayKey))
+    : [];
+  if (dayKey && !videos.length) videos = items.slice();
   select.innerHTML = videos.length
-    ? '<option value="">请选择本次自查的视频作业</option>' + videos.map(item => {
-        const status = String(item.homework_status || '') === 'not_started' ? '（尚未保存作业）' : '';
-        return `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}${status}</option>`;
-      }).join('')
+    ? videos.map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}（${selfCheckCardStatusText(item)}）</option>`).join('')
     : '<option value="">该学习日没有可选视频</option>';
-  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+  [...select.options].forEach(option => { option.selected = previous.has(option.value); });
+  if (!cards) return;
+  if (!videos.length) {
+    cards.innerHTML = `<p class="selfcheck-cards-empty">${dayKey ? (items.length ? '该学习日没有可选的作业卡。' : '请先导入学习任务。') : '先选择具体学习日，再挑要自查的卡。'}</p>`;
+    updateSelfCheckCount();
+    return;
+  }
+  cards.innerHTML = videos.map(item => {
+    const status = String(item.self_check_status || 'unchecked');
+    const checked = previous.has(String(item.id));
+    const saved = String(item.homework_status || 'not_started') !== 'not_started';
+    return `<label class="selfcheck-card${checked ? ' is-selected' : ''}${saved ? '' : ' is-unsaved'}">
+      <input type="checkbox" value="${escapeHtml(item.id)}"${checked ? ' checked' : ''}>
+      <span class="selfcheck-card-title"><b>${escapeHtml(String(item.index || ''))}</b>${escapeHtml(item.title)}</span>
+      <small class="selfcheck-card-state" data-state="${escapeHtml(status)}">${escapeHtml(selfCheckCardStatusText(item))}</small>
+    </label>`;
+  }).join('');
+  updateSelfCheckCount();
 }
+
+document.querySelector('#selfCheckCards')?.addEventListener('change', event => {
+  const input = event.target.closest('input[type="checkbox"]');
+  if (!input) return;
+  const select = document.querySelector('#selfCheckVideoSelect');
+  const option = select ? [...select.options].find(item => item.value === input.value) : null;
+  if (option) option.selected = input.checked;
+  input.closest('.selfcheck-card')?.classList.toggle('is-selected', input.checked);
+  updateSelfCheckCount();
+  if (select) select.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+document.querySelector('#selfCheckSelectAll')?.addEventListener('click', () => {
+  const select = document.querySelector('#selfCheckVideoSelect');
+  if (!select) return;
+  let picked = 0;
+  [...select.options].forEach(option => {
+    if (!option.value) return;
+    option.selected = true;
+    picked += 1;
+  });
+  syncSelfCheckSelectionFromSelect();
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+document.querySelector('#selfCheckClearAll')?.addEventListener('click', () => {
+  const select = document.querySelector('#selfCheckVideoSelect');
+  if (!select) return;
+  [...select.options].forEach(option => { option.selected = false; });
+  syncSelfCheckSelectionFromSelect();
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+});
 
 /* ===== 作业与智能自查板块新增能力 ===== */
 
@@ -415,7 +720,8 @@ async function loadReadiness(dayKey, videoId = '') {
     // 虚拟机的动态磁盘/安全扫描会让首次读取慢于实机。后端已改为
     // 只读缓存，这里仍为该项操作保留 90 秒的虚拟机容忍，不影响其他 API。
     const query = new URLSearchParams({day_key: dayKey});
-    if (videoId) query.set('video_id', videoId);
+    const selectedIds = Array.isArray(videoId) ? videoId : (videoId ? [videoId] : []);
+    selectedIds.forEach(id => query.append('video_ids', id));
     const payload = await api(`/api/submit-readiness?${query.toString()}`, {}, 90000);
     readinessCache = payload.result;
     renderReadiness(readinessCache);
@@ -547,6 +853,8 @@ const ISSUE_EXPLAIN = {
   codex_missing: ['环境', '本机没有找到 Codex CLI，自查没法真正跑起来。点“检测 Codex”或“修复 Codex”后再试。'],
   codex_launch_failed: ['环境', 'Codex CLI 启动失败。通常是安装不完整或路径没进 PATH，点“修复 Codex”重装一次。'],
   codex_auth_required: ['环境', 'Codex 需要登录授权。先在终端跑一次 codex login，完成后再自查。'],
+  codex_model_unavailable: ['接口', '当前接口不支持配置的模型，请在 Codex 中切换可用模型。'],
+  codex_model_incompatible: ['接口', '当前模型不支持图片证据，不能跳过图片检查；请切换支持图片的模型。'],
   network_timeout: ['环境', '自查超时。可能是网络慢或本次内容太长，稍等一会儿重试。'],
   cancelled: ['环境', '本次自查被取消，没有产生结论。重新点击自查即可。'],
   schema_or_output_failed: ['环境', 'AI 返回的结果格式不符合约定，没能解析。重试一次；反复出现请报告这个问题。'],
@@ -584,6 +892,16 @@ function renderSelfCheckResult(result, node) {
   const maxScore = result.max_score != null ? result.max_score : (result.self_check || {}).max_score;
   if (score != null) lines.push(maxScore != null ? `本次 AI 初评：${score} / ${maxScore} 分` : `本次 AI 初评：${score} 分`);
   lines.push(String(result.summary || '自查完成'));
+  // 「这是多少个视频以内的第几个」：后端 progress_marker 已经按展示顺序算好，
+  // 这里只负责显示。之前这个数只上云，学生自己看不到，于是总觉得进度对不上。
+  const marker = result.progress_marker || {};
+  if (Number(marker.submitted_episode) && Number(marker.total_episodes)) {
+    lines.push(`进度对齐：本次交到第 ${marker.submitted_episode} / 共 ${marker.total_episodes} 个视频。`);
+  }
+  if (status === 'error' && result.technical_error) {
+    lines.push(`技术错误码：${String(result.technical_error.code || 'unknown')}`);
+    if (result.technical_error.message) lines.push(String(result.technical_error.message));
+  }
 
   const issues = (result.issues || []).map(String);
   if (issues.length) {
@@ -605,11 +923,14 @@ function renderSelfCheckResult(result, node) {
 
 document.querySelector('#daySelect').addEventListener('change', event => {
   const dayKey = String(event.target.value || '');
+  if (renderedDayCourseKey && dayKey) {
+    try { localStorage.setItem(`studycheck-day:${renderedDayCourseKey}`, dayKey); } catch (_) {}
+  }
   renderSelfCheckVideos(dayKey);
   loadReadiness(dayKey, '');
 });
 document.querySelector('#selfCheckVideoSelect').addEventListener('change', event => {
-  loadReadiness(String(document.querySelector('#daySelect').value || ''), String(event.target.value || ''));
+  loadReadiness(String(document.querySelector('#daySelect').value || ''), [...event.target.selectedOptions].map(option => option.value).filter(Boolean));
 });
 
 /* ==== v0.7.2 分数口径归一 begin ====
@@ -628,6 +949,24 @@ function scoreMetaSection(row) {
 }
 /* ==== v0.7.2 分数口径归一 end ==== */
 
+let lastResultsSignature = '';
+/* 云端轮询会在同一份数据上反复触发渲染；签名不变就不重绘，
+   避免整页 innerHTML 重建造成滚动/输入卡顿。 */
+function renderResultsIfChanged(results) {
+  const rows = results || [];
+  let signature = '';
+  try {
+    signature = JSON.stringify(rows);
+  } catch (error) {
+    signature = '';
+  }
+  if (signature && signature === lastResultsSignature) return false;
+  lastResultsSignature = signature;
+  renderResults(rows);
+  renderStatusOverview(rows);
+  renderJourneyAction(rows);
+  return true;
+}
 function renderResults(results) {
   const container = document.querySelector('#resultList');
   if (!results.length) {
@@ -637,17 +976,22 @@ function renderResults(results) {
   }
   renderFeedbackIsland(results);
   container.innerHTML = results.map(row => {
-    const statusText = row.check_status === 'warning' ? '基本通过' : (row.passed ? '自查通过' : '需要修改');
-    const badgeClass = (row.passed || row.check_status === 'warning') ? 'passed' : 'failed';
+    const withdrawn = String(row.status || '') === 'withdrawn';
+    const statusText = withdrawn ? '已撤销' : (row.check_status === 'warning' ? '基本通过' : (row.passed ? '自查通过' : '需要修改'));
+    const badgeClass = withdrawn ? 'pending' : ((row.passed || row.check_status === 'warning') ? 'passed' : 'failed');
     const cloud = String(row.cloud_status || row.status || '').toLowerCase();
-    const cloudText = ['received', 'submitted', 'pending_teacher'].includes(cloud) ? '云端已收件' : cloud.includes('failed') ? '云端提交失败' : cloud === 'approved' ? '教师已确认' : '云端待确认';
+    const cloudText = withdrawn
+      ? (row.previous_cloud_status && row.previous_cloud_status !== 'withdrawn' ? '已撤销（云端曾收件）' : '已撤销')
+      : (['received', 'submitted', 'pending_teacher'].includes(cloud) ? '云端已收件' : cloud.includes('failed') ? '云端提交失败' : cloud === 'approved' ? '教师已确认' : '云端待确认');
     const teacher = teacherPresentation(row);
     const note = String(row.teacher_note || row.comment || '').trim();
     const reviewer = String(row.teacher_reviewer || '').trim();
     const reviewedAt = String(row.teacher_updated_at || row.teacher_reviewed_at || '').trim();
     const reviewerMeta = reviewer || reviewedAt ? `<p class="result-meta">评价教师：${escapeHtml(reviewer || '未署名')}${reviewedAt ? ` · ${escapeHtml(reviewedAt)}` : ''}</p>` : '';
     const scoreMeta = scoreMetaSection(row);
-    return `<article class="panel result-card"><div class="panel-head"><div><p class="eyebrow">${escapeHtml(row.updated_at)}</p><h2>${escapeHtml(row.assignment_name)}</h2></div><span class="badge ${badgeClass}">${statusText}</span></div><p class="result-summary">${escapeHtml(row.summary)}</p><div class="result-state-row"><span>云端：${escapeHtml(cloudText)}</span><span class="teacher-state ${teacher.kind}">教师结论：${escapeHtml(teacher.label)}</span></div>${reviewerMeta}${note ? `<div class="teacher-feedback"><strong>教师反馈</strong><p>${escapeHtml(note)}</p></div>` : ''}${scoreMeta}<div class="result-actions"><button class="secondary small" data-result-detail="${escapeHtml(row.id)}">查看详细结论</button>${['self_check_passed','cloud_submit_skipped','cloud_submit_failed'].includes(row.status) ? `<button class="secondary small" data-retry-cloud="${escapeHtml(row.id)}">重试云端提交</button>` : ''}${row.report_path ? `<button class="text-button" data-open-report="${escapeHtml(row.report_path)}">打开报告目录</button>` : ''}</div></article>`;
+    const withdrawnMeta = withdrawn ? `<p class="result-meta">已于 ${escapeHtml(row.withdrawn_at || '')} 撤销，相关视频已回到「未自查」，可以改完答案重新自查提交。</p>` : '';
+    const withdrawButton = withdrawn ? '' : `<button class="secondary small" data-withdraw-submission="${escapeHtml(row.id)}" title="撤销这次误传的提交，相关视频回到「未自查」">撤销提交</button>`;
+    return `<article class="panel result-card${withdrawn ? ' is-withdrawn' : ''}"><div class="panel-head"><div><p class="eyebrow">${escapeHtml(row.updated_at)}</p><h2>${escapeHtml(row.assignment_name)}</h2></div><span class="badge ${badgeClass}">${statusText}</span></div><p class="result-summary">${escapeHtml(row.summary)}</p><div class="result-state-row"><span>云端：${escapeHtml(cloudText)}</span><span class="teacher-state ${teacher.kind}">教师结论：${escapeHtml(teacher.label)}</span></div>${reviewerMeta}${note ? `<div class="teacher-feedback"><strong>教师反馈</strong><p>${escapeHtml(note)}</p></div>` : ''}${scoreMeta}${withdrawnMeta}<div class="result-actions"><button class="secondary small" data-result-detail="${escapeHtml(row.id)}">查看详细结论</button>${['self_check_passed','cloud_submit_skipped','cloud_submit_failed'].includes(row.status) ? `<button class="secondary small" data-retry-cloud="${escapeHtml(row.id)}">重试云端提交</button>` : ''}${withdrawButton}${row.report_path ? `<button class="text-button" data-open-report="${escapeHtml(row.report_path)}">打开报告目录</button>` : ''}</div></article>`;
   }).join('');
 }
 
@@ -826,11 +1170,23 @@ async function loadLocalState() {
     const course = data.course;
     document.querySelector('#profileName').textContent = data.profile.student_name || '学生用户';
     document.querySelector('#profileSchool').textContent = data.profile.school_name || '本地安全模式';
+    const avatarNode = document.querySelector('#profileButton .avatar');
+    const avatarUrl = String(data.profile.avatar_data_url || '');
+    if (avatarNode) {
+      avatarNode.textContent = avatarUrl ? '' : '学';
+      avatarNode.style.backgroundImage = avatarUrl.startsWith('data:image/jpeg;base64,') ? `url("${avatarUrl}")` : '';
+      avatarNode.style.backgroundSize = 'cover';
+      avatarNode.style.backgroundPosition = 'center';
+    }
     document.querySelector('#courseTitle').textContent = course.title || '导入老师发布的学习任务';
     document.querySelector('#courseDescription').textContent = course.markdown_path ? `已连接本地任务：${course.markdown_path}` : '从任务文件开始，视频、学习记录、作业和提交状态会集中显示在这里。';
     document.querySelector('#progressPercent').textContent = `${course.percent}%`;
     document.querySelector('#courseCount').textContent = `${course.completed_count} / ${course.total_count}`;
-    document.querySelector('#courseCountHint').textContent = course.total_count ? '已读取真实本地进度' : '等待导入任务';
+    // 「第几个 / 共几个」由后端算（learning.progress_authority），前端不再自己数，
+    // 免得又多出一个和教师端对不上的口径。
+    const authority = course.authority || {};
+    document.querySelector('#courseCountHint').textContent = authority.position_text
+      || (course.total_count ? '已读取真实本地进度' : '等待导入任务');
     document.querySelector('#watchTime').textContent = formatMinutes(course.watch_seconds);
     document.querySelector('#tasksCourseTitle').textContent = course.title || '尚未导入任务';
     document.querySelector('#tasksProgressBadge').textContent = `${course.percent}%`;
@@ -845,7 +1201,8 @@ async function loadLocalState() {
       if (devVersion) devVersion.textContent = `v${data.app.version}`;
     }
     renderCourseItems(course.items || []);
-    renderDays(course.days || []);
+    renderDataHealth(course);
+    renderDays(course.days || [], course.items || [], course, data.profile || {});
     renderSelfCheckVideos(String(document.querySelector('#daySelect')?.value || ''));
     renderResults(data.results || []);
     renderStatusOverview(data.results || []);
@@ -888,8 +1245,11 @@ async function pollJob(jobId, onUpdate) {
     catch { throw new Error('本地业务层返回格式异常'); }
     if (!response.ok || !payload.ok) throw new Error(payload.error || '无法读取任务状态');
     const message = payload.job.message || '正在处理……';
-    if (onUpdate) onUpdate(message, payload.job);
-    if (message !== lastMessage) {
+    if (onUpdate) {
+      // 有进度回调就交给调用方渲染（页面上一直显示最新阶段），不要再弹 toast：
+      // 自查要跑几分钟，逐条弹窗会把屏幕刷满，学生反而看不到当前卡在哪一步。
+      onUpdate(message, payload.job);
+    } else if (message !== lastMessage) {
       lastMessage = message;
       showToast(message);
     }
@@ -991,6 +1351,15 @@ async function confirmDownloadCount() {
 }
 
 async function openCourseItem(itemId) {
+  // 未下载的卡要先下载：以前这里直接打 /api/course/play，B 站的卡必被后端拒绝
+  // （后端只对抖音放行在线播放），学生看到的就是「视频尚未下载，请先使用下载功能」。
+  // 现在按钮文案就已经说明「先下载这条」，点击就地下载，不再让学生自己找入口。
+  const courseItems = ((currentData && currentData.course && currentData.course.items) || []);
+  const target = courseItems.find(item => String(item.id) === String(itemId)) || {};
+  if (!target.no_video && !target.downloaded && target.needs_download) {
+    await downloadCourseItem(itemId, target.title || '');
+    return;
+  }
   try {
     const response = await fetchWithTimeout('/api/course/play', {
       method: 'POST',
@@ -1016,6 +1385,45 @@ async function openCourseItem(itemId) {
     showToast(error.message || '无法打开课程');
   }
 }
+
+let singleDownloadRunning = false;
+
+async function downloadCourseItem(itemId, title = '') {
+  if (singleDownloadRunning) {
+    showToast('正在下载，请稍候。');
+    return;
+  }
+  singleDownloadRunning = true;
+  const setStatus = (message, kind = 'running') => {
+    const node = document.querySelector('#homeDownloadStatus');
+    if (!node) return;
+    node.textContent = message;
+    node.dataset.state = kind;
+  };
+  setStatus(`正在下载：${title || '这条视频'}……`);
+  showToast(`开始下载：${title || '这条视频'}`, 5000);
+  try {
+    const response = await fetchWithTimeout('/api/course/download-item', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-StudyCheck-Session': sessionToken},
+      body: JSON.stringify({item_id: itemId}),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error(payload.error || '无法开始下载');
+    const result = await pollJob(payload.job_id, message => setStatus(message));
+    await loadLocalState();
+    const message = String((result && (result.summary || result.message)) || '下载完成。');
+    setStatus(message, result && result.ok === false ? 'warning' : 'success');
+    showToast(message, 8000);
+  } catch (error) {
+    const message = String((error && error.message) || '下载失败');
+    setStatus(message, 'error');
+    showToast(message, 9000);
+  } finally {
+    singleDownloadRunning = false;
+  }
+}
+
 
 async function openHomework(itemId) {
   try {
@@ -1071,9 +1479,16 @@ async function downloadCourse() {
     await loadLocalState();
     const summary = result?.summary || (result?.skipped ? '当前任务无需下载。' : '课程下载完成。');
     const failedCount = Number(result?.failed_count || 0);
-    const state = failedCount ? (result?.success_count ? 'warning' : 'error') : 'success';
-    setStatus(result?.suggestion ? `${summary} ${result.suggestion}` : summary, state);
-    showToast(summary, 8000);
+    // 后端原来只回 failed_count，前端却读 success_count（从来不存在），于是
+    // 「好了 118 个、只差 3 个」也被渲染成红色失败。这里按真实字段兜底。
+    const successCount = Number(result?.success_count ?? result?.downloaded_or_existing_count ?? 0);
+    const state = failedCount ? (successCount ? 'warning' : 'error') : 'success';
+    const scopeText = failedCount && successCount
+      ? ` 已就绪 ${successCount} 个，只差 ${failedCount} 个；重试只会补这几个，不会重新下载已完成的。`
+      : '';
+    const message = result?.suggestion ? `${summary} ${result.suggestion}${scopeText}` : `${summary}${scopeText}`;
+    setStatus(message, state);
+    showToast(message, 8000);
   } catch (error) {
     const message = `${error.message || '课程下载失败'} 可点击按钮重试。`;
     setStatus(message, 'error');
@@ -1176,9 +1591,15 @@ function renderCustomThemes() {
 }
 function saveCustomTheme(key, entry) {
   const updated = {...customThemes, [key]:entry};
-  localStorage.setItem('studycheck-custom-themes', JSON.stringify(updated));
+  try { localStorage.setItem('studycheck-custom-themes', JSON.stringify(updated)); }
+  catch (error) {
+    // base64 底图撞配额时 localStorage 会抛 QuotaExceededError，以前是静默失败：
+    // 学生以为存上了，重启就没了。至少把原因说出来，并继续往服务端存一份。
+    showToast('本机主题存储已满，底图将只保存在数据目录里。');
+  }
   customThemes[key] = entry;
   renderCustomThemes();
+  syncPreferences();
 }
 renderCustomThemes();
 document.querySelector('#customThemeName').addEventListener('input', event => {
@@ -1224,6 +1645,8 @@ if (!isLegacyTheme(root.dataset.theme)) {
   const themeAccent = localStorage.getItem(`studycheck-accent:${root.dataset.theme}`);
   setAccent(themeAccent || savedAccent || THEME_DEFAULT_ACCENTS[root.dataset.theme] || '#e0d0d8');
 }
+// 先用 localStorage 抢首帧，再跟服务端对齐（端口换了 localStorage 会是空的）。
+hydratePreferencesFromServer();
 document.querySelector('#themeButton').addEventListener('click', () => dialog.showModal());
 document.querySelector('#topThemeButton').addEventListener('click', () => dialog.showModal());
 let catHintDismissedThisRun = false;
@@ -1374,6 +1797,20 @@ document.querySelectorAll('.nav-item[data-view]').forEach(button => button.addEv
   window.scrollTo({top: 0, behavior: 'auto'});
   document.querySelector('.sidebar').classList.remove('open');
 }));
+// 播放页（内嵌 iframe）点「去自查」会 postMessage 过来：关掉播放器弹窗并切到
+// 「结果反馈」（自查）视图。这样学生不用自己回主界面找入口。
+// 播放页跑在另一个随机端口上（跨域），所以发送侧必须用 '*'；接收侧因此要自己
+// 校验来源，避免任何页面都能伪造消息关掉播放器。
+window.addEventListener('message', event => {
+  const data = event.data;
+  if (!data || data.type !== 'studycheck-go-selfcheck') return;
+  const frame = document.querySelector('#playerFrame');
+  if (!frame || event.source !== frame.contentWindow) return;
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/?$/.test(String(event.origin || ''))) return;
+  const playerDialog = document.querySelector('#playerDialog');
+  if (playerDialog && playerDialog.open) playerDialog.close();
+  document.querySelector('.nav-item[data-view="homework"]')?.click();
+});
 const requestedDevView = new URLSearchParams(window.location.search).get('dev_view');
 if (requestedDevView && ['home', 'tasks', 'homework', 'results'].includes(requestedDevView)) {
   document.querySelector(`.nav-item[data-view="${requestedDevView}"]`)?.click();
@@ -1390,16 +1827,76 @@ document.querySelectorAll('[data-demo]').forEach(button => button.addEventListen
 }));
 document.querySelector('#importTaskButton').addEventListener('click', () => document.querySelector('#taskFileInput').click());
 document.querySelector('#downloadVideosButton').addEventListener('click', downloadCourse);
+const reparseButtonNode = document.querySelector('#reparseCourseButton');
+if (reparseButtonNode) reparseButtonNode.addEventListener('click', reparseCourse);
 document.querySelector('#taskFileInput').addEventListener('change', event => {
   const file = event.target.files[0];
   if (file) importTaskFile(file);
   event.target.value = '';
 });
 ['#courseList', '#tasksCourseList'].forEach(selector => document.querySelector(selector).addEventListener('click', event => { const button = event.target.closest('[data-play-item]'); if (button) openCourseItem(button.dataset.playItem); }));
+
+/* 无声/坏文件强制重下：这是「没声音」唯一能自救的入口。
+   下载侧命中 local_exists 就永远跳过，不强制覆盖的话这条视频一辈子静音。 */
+['#courseList', '#tasksCourseList'].forEach(selector => document.querySelector(selector).addEventListener('click', async event => {
+  const button = event.target.closest('[data-force-download]');
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const itemId = button.dataset.forceDownload;
+  const row = ((currentData && currentData.course && currentData.course.items) || []).find(item => String(item.id) === String(itemId)) || {};
+  const confirmed = await showConfirm(
+    '重新下载这条视频？',
+    `《${escapeHtml(row.title || '这条视频')}》当前文件没有音轨（无声）。重新下载会替换现有文件，已填写的作业不会丢失。`,
+    '重新下载',
+  );
+  if (!confirmed) return;
+  button.disabled = true;
+  const originalText = button.textContent;
+  button.textContent = '正在重下…';
+  try {
+    const response = await fetchWithTimeout('/api/course/download-item', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-StudyCheck-Session': sessionToken},
+      body: JSON.stringify({item_id: itemId, force: true}),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error(payload.error || '无法开始重新下载');
+    const result = await pollJob(payload.job_id, message => {
+      const node = document.querySelector('#homeDownloadStatus');
+      if (node) { node.textContent = message; node.dataset.state = 'running'; }
+    });
+    await loadLocalState();
+    showToast(String((result && (result.message || result.summary)) || '已重新下载。'), 9000);
+  } catch (error) {
+    showToast(String((error && error.message) || '重新下载失败'), 9000);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+}));
 document.querySelector('#tasksDownloadButton').addEventListener('click', downloadCourse);
 document.querySelector('#daySelect').addEventListener('change', event => emitLearningEvent('LEARNING_DAY_SELECTED', {learning_day_key: event.target.value}));
-document.querySelector('#refreshResultsButton').addEventListener('click', async () => { await loadLocalState(); const node=document.querySelector('#cloudStatusText'); node.textContent='正在查询云端状态……'; try { const result=await startJob('/api/cloud/status',{},node); const items=result.items||[]; if (currentData && items.length) { currentData.results = mergeCloudResults(currentData.results || [], items); renderResults(currentData.results); renderStatusOverview(currentData.results); renderJourneyAction(currentData.results); } const latestTeacher=items.length?teacherPresentation(items[0]):null; node.textContent=items.length?`云端返回 ${items.length} 条状态记录。教师结论：${latestTeacher.label}`:(result.identity_warning&&result.identity_warning.message?result.identity_warning.message:'云端暂无该学生的提交记录。'); } catch(error){node.textContent=`云端状态暂不可用：${error.message}`;} });
-async function refreshTeacherFeedbackSilently(){try{const result=await startJob('/api/cloud/status',{},null);const items=result.items||[];if(currentData&&items.length){currentData.results=mergeCloudResults(currentData.results||[],items);renderResults(currentData.results);renderStatusOverview(currentData.results);renderJourneyAction(currentData.results);}}catch{/* keep local results available offline */}}
+document.querySelector('#refreshResultsButton').addEventListener('click', async () => { await loadLocalState(); const node=document.querySelector('#cloudStatusText'); node.textContent='正在查询云端状态……'; try { const result=await startJob('/api/cloud/status',{},node); const items=result.items||[]; if (currentData && items.length) { currentData.results = mergeCloudResults(currentData.results || [], items); renderResultsIfChanged(currentData.results); } const latestTeacher=items.length?teacherPresentation(items[0]):null; node.textContent=items.length?`云端返回 ${items.length} 条状态记录。教师结论：${latestTeacher.label}`:(result.identity_warning&&result.identity_warning.message?result.identity_warning.message:'云端暂无该学生的提交记录。'); } catch(error){node.textContent=`云端状态暂不可用：${error.message}`;} });
+let teacherFeedbackSyncInFlight = false;
+async function refreshTeacherFeedbackSilently(){
+  if (teacherFeedbackSyncInFlight) return;
+  teacherFeedbackSyncInFlight = true;
+  try {
+    const result = await startJob('/api/cloud/status', {}, null);
+    const items = result.items || [];
+    if (currentData && items.length) {
+      currentData.results = mergeCloudResults(currentData.results || [], items);
+      renderResultsIfChanged(currentData.results);
+    }
+    return items;
+  } catch (error) {
+    /* keep local results available offline */
+    return [];
+  } finally {
+    teacherFeedbackSyncInFlight = false;
+  }
+}
 async function syncCloudNow(button) {
   if (button.disabled) return;
   const profile = currentData?.profile || {};
@@ -1415,13 +1912,24 @@ async function syncCloudNow(button) {
   const failed = [];
   try {
     try { await startJob('/api/profile/sync', {}, null); } catch (error) { failed.push(`身份：${error.message}`); }
-    const assignments = await syncTeacherAssignments({silent:true});
+    // 用户主动点「同步云端」：允许弹「有新作业，是否导入」的确认框。
+    const assignments = await syncTeacherAssignments({silent:true, allowPrompt:true});
     if (!assignments || assignments.ok === false) failed.push(`任务：${assignments?.error || '同步失败'}`);
+    try {
+      await api('/api/plan/sync', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    } catch (error) { failed.push(`学习计划：${error.message}`); }
+    try {
+      const schedule = (await api('/api/schedule/status', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).result;
+      if (schedule?.has_confirmed && schedule.needs_upload) {
+        await api('/api/schedule/push', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+      }
+    } catch (error) { failed.push(`课表：${error.message}`); }
     try { await flushOfflineQueue({silent:true}); } catch (error) { failed.push(`补交：${error.message}`); }
     try { await refreshTeacherFeedbackSilently(); } catch (error) { failed.push(`评分：${error.message}`); }
     const reminders = await refreshStudentReminders({silent:true});
     if (!reminders || (reminders.ok !== true && reminders.success !== true)) failed.push(`提醒：${reminders?.error || '同步失败'}`);
     await loadLocalState();
+    window.dispatchEvent(new Event('studycheck:cloud-synced'));
     if (failed.length) showInfo('云端同步部分完成', `已保留本地数据，以下项目暂未完成：\n\n${failed.join('\n')}`);
     else showToast('云端同步完成：任务、提醒、提交与教师反馈已刷新。', 4200);
   } finally {
@@ -1458,7 +1966,107 @@ document.querySelector('#saveProfileButton').addEventListener('click', async () 
     await loadLocalState();
   } catch (error) { showToast(error.message); }
 });
+// 一键导入云端进度：先下载云端档案，再恢复到本地
+document.querySelector('#importCloudProgressButton')?.addEventListener('click', async () => {
+  const btn = document.querySelector('#importCloudProgressButton');
+  const status = document.querySelector('#cloudImportStatus');
+  const studentName = document.querySelector('#studentNameInput').value.trim();
+  const schoolName = document.querySelector('#schoolNameInput').value.trim();
+  const recoveryCode = document.querySelector('#recoveryCodeInput').value.trim();
+  if (!studentName || !schoolName) {
+    showToast('请先填写姓名和学校，再导入云端进度。');
+    return;
+  }
+  btn.disabled = true; btn.textContent = '⏳ 正在下载云端档案…';
+  if (status) status.textContent = '正在从云端下载你的学习档案…';
+  try {
+    // 第一步：从云端下载档案
+    const exportResp = await fetch('/api/v06/profile/export', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({student_name: studentName, school_name: schoolName, recovery_code: recoveryCode}),
+    });
+    const exportData = await exportResp.json();
+    if (!exportData.ok) {
+      throw new Error(exportData.error?.message || exportData.error || '云端下载失败，请检查网络和恢复码。');
+    }
+    const bundle = exportData.data?.profile || exportData.result || exportData.data;
+    if (!bundle || (typeof bundle === 'object' && Object.keys(bundle).length === 0)) {
+      throw new Error('云端没有找到你的学习档案，请确认姓名和学校是否正确。');
+    }
+    btn.textContent = '⏳ 正在导入到本地…';
+    if (status) status.textContent = '档案已下载，正在导入到本地…';
+    // 第二步：恢复到本地
+    const restoreResp = await fetch('/api/v06/profile/restore', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({bundle: bundle, device_state: {imported_at: new Date().toISOString()}}),
+    });
+    const restoreData = await restoreResp.json();
+    if (!restoreData.ok) {
+      throw new Error(restoreData.error?.message || restoreData.error || '导入失败，请重试。');
+    }
+    const r = restoreData.result || restoreData.data?.restore || {};
+    if (status) status.textContent = `✅ 导入成功！已恢复课程 ${r.restored_course_count ?? '?'} 个，历史提交 ${r.history_count ?? '?'} 条。`;
+    showToast('云端进度导入成功！');
+    await loadLocalState();
+  } catch (error) {
+    if (status) status.textContent = `❌ ${error.message}`;
+    showToast(error.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '📥 一键导入云端进度';
+  }
+});
+// 导出本地进度到云端
+document.querySelector('#exportCloudProgressButton')?.addEventListener('click', async () => {
+  const btn = document.querySelector('#exportCloudProgressButton');
+  const status = document.querySelector('#cloudImportStatus');
+  const studentName = document.querySelector('#studentNameInput').value.trim();
+  const schoolName = document.querySelector('#schoolNameInput').value.trim();
+  const recoveryCode = document.querySelector('#recoveryCodeInput').value.trim();
+  if (!studentName || !schoolName) {
+    showToast('请先填写姓名和学校，再导出进度。');
+    return;
+  }
+  btn.disabled = true; btn.textContent = '⏳ 正在导出…';
+  if (status) status.textContent = '正在把本地进度同步到云端…';
+  try {
+    // /api/profile/sync 是异步 job：后端立刻返回 202 + job_id，裸 fetch 只看
+    // data.ok 会把「已接收」误报成「已成功」。走 startJob 会 pollJob 等到真正
+    // completed/failed，网络或身份失败会抛错，不再假成功。
+    const result = await startJob('/api/profile/sync', {
+      student_name: studentName, school_name: schoolName, recovery_code: recoveryCode,
+    }, null);
+    if (status) status.textContent = `✅ ${result.message || '本地进度已同步到云端！'}`;
+    showToast(result.message || '进度已导出到云端');
+  } catch (error) {
+    if (status) status.textContent = `❌ ${error.message}`;
+    showToast(error.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '📤 导出本地进度';
+  }
+});
 document.querySelector('#profileButton').addEventListener('click', () => openIdentityDialog(currentData?.profile || {}));
+document.querySelector('#avatarUploadButton').addEventListener('click', () => document.querySelector('#avatarUploadInput').click());
+document.querySelector('#avatarUploadInput').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    showToast('请选择小于 5 MB 的 JPG、PNG 或 WebP 图片');
+    return;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const size = Math.min(bitmap.width, bitmap.height);
+    canvas.width = canvas.height = 256;
+    canvas.getContext('2d').drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 256, 256);
+    bitmap.close();
+    const avatar_data_url = canvas.toDataURL('image/jpeg', .78);
+    await api('/api/profile/avatar', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({avatar_data_url})});
+    showToast('头像已同步到云端');
+    await loadLocalState();
+  } catch (error) { showToast(`头像同步失败：${error.message}`); }
+  finally { event.target.value = ''; }
+});
 document.querySelector('#identityCancelButton').addEventListener('click', () => identityDialog.close());
 identityDialog.addEventListener('cancel', event => {
   if (identityRequired) event.preventDefault();
@@ -1498,22 +2106,34 @@ document.querySelectorAll('[data-action="open-course"]').forEach(button => butto
 async function openLocation(kind) { try { const payload = await api('/api/open-location', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind})}); showToast(`已打开：${payload.result.path}`); } catch(error) { showToast(error.message); } }
 async function startJob(path, body, statusNode) {
   const payload = await api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {})});
-  const result = await pollJob(payload.job_id);
-  if (statusNode) statusNode.textContent = result.summary || result.message || '处理完成。';
+  // P07：以前这里不传 onUpdate，状态文字永远停在「正在启动自查……」，
+  // 学生分不清「在跑」还是「卡死」，只能反复点。现在把后端 job.message
+  // 实时写回状态行，并带秒数，一眼能看出还在动。
+  const startedAt = Date.now();
+  const onUpdate = statusNode ? message => {
+    const elapsed = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+    statusNode.textContent = `${message}（已等待 ${elapsed} 秒）`;
+    statusNode.dataset.state = 'running';
+  } : null;
+  const result = await pollJob(payload.job_id, onUpdate);
+  if (statusNode) {
+    statusNode.dataset.state = 'done';
+    statusNode.textContent = result.summary || result.message || '处理完成。';
+  }
   return result;
 }
 document.querySelector('#codexCheckButton').addEventListener('click', async () => { const node=document.querySelector('#selfCheckStatus'); node.textContent='正在检测 Codex CLI……'; try { const result=await startJob('/api/codex/check',{},node); node.textContent=result.message; showToast(result.message); } catch(error){ node.textContent=error.message; showToast(error.message); } });
 document.querySelector('#codexRepairButton').addEventListener('click', async event => { const node=document.querySelector('#selfCheckStatus'); event.currentTarget.disabled=true; node.textContent='正在修复 Codex 环境……'; try { const result=await startJob('/api/codex/repair',{},node); node.textContent=result.message; showInfo('Codex 修复结果',result.message); } catch(error){node.textContent=error.message;showInfo('Codex 修复失败',error.message);} finally {event.currentTarget.disabled=false;} });
 document.querySelector('#selfCheckButton').addEventListener('click', async event => {
   const dayKey = document.querySelector('#daySelect').value;
-  const videoId = document.querySelector('#selfCheckVideoSelect').value;
+  const videoIds = [...document.querySelector('#selfCheckVideoSelect').selectedOptions].map(option => option.value).filter(Boolean);
   const node = document.querySelector('#selfCheckStatus');
   const button = event.currentTarget;
   if (!dayKey) { showToast('请先选择具体学习日'); return; }
-  if (!videoId) { showToast('请选择本次要自查的一条视频作业'); return; }
+  if (!videoIds.length) { showToast('请选择本次要自查的作业卡'); return; }
   button.disabled = true;
   try {
-    const data = await loadReadiness(dayKey, videoId);
+    const data = await loadReadiness(dayKey, videoIds);
     if (!data) {
       node.textContent = `暂时无法读取提交条件：${readinessError || '请刷新后重试'}`;
       showToast(node.textContent);
@@ -1529,21 +2149,67 @@ document.querySelector('#selfCheckButton').addEventListener('click', async event
       ? `<p>截止时间 ${escapeHtml(data.deadline.deadline_text)}，${escapeHtml(data.deadline.remaining_text)}；逾期提交会被标记。</p>`
       : '';
     const submittedCount = Number(data.submitted_video_count || 0);
-    const selectedLabel = document.querySelector('#selfCheckVideoSelect').selectedOptions[0]?.textContent || '当前视频';
-    const body = `<p>本次只检查并提交：${escapeHtml(selectedLabel)}。</p><p>前面已通过的视频不会再次送入 Codex，也不会影响本次结论。</p><p>自查通常需要几分钟，开始后请不要关闭窗口。</p>${deadlineLine}`;
+    const selectedLabel = [...document.querySelector('#selfCheckVideoSelect').selectedOptions].map(option => option.textContent).join('、');
+    // 说清「这批是整门课里的第几个」：学生反馈的原问题就是不知道自己在第几个视频上。
+    const courseItems = ((currentData && currentData.course && currentData.course.items) || []);
+    const pickedPositions = videoIds
+      .map(id => (courseItems.find(item => String(item.id) === String(id)) || {}).position)
+      .filter(value => Number(value) > 0);
+    const courseTotal = Number((currentData && currentData.course && currentData.course.authority && currentData.course.authority.video_total) || (currentData && currentData.course && currentData.course.total_count) || 0);
+    const positionLine = pickedPositions.length && courseTotal
+      ? `<p>本次覆盖：第 ${pickedPositions.join('、')} 个视频（本课程共 ${courseTotal} 个）。</p>`
+      : '';
+    const body = `<p>本次只检查并提交 ${videoIds.length} 张作业卡：${escapeHtml(selectedLabel)}。</p>${positionLine}<p>未选择的作业卡不参与本次自查。</p><p>自查通常需要几分钟，开始后请不要关闭窗口。</p>${deadlineLine}`;
     const confirmed = await showConfirm('确认开始自查', body, '开始自查');
     if (!confirmed) { node.textContent = '已取消，可以继续修改后再自查。'; return; }
     node.textContent = '正在启动自查……';
-    const result = await startJob('/api/self-check', { day_key: dayKey, video_id: videoId }, node);
+    const result = await startJob('/api/self-check', { day_key: dayKey, video_ids: videoIds }, node);
     renderSelfCheckResult(result, node);
     await loadLocalState();
   } catch (error) {
     node.textContent = error.message;
+    // 自查失败往往只留一句中文，学生转述不出来，老师也查不到。
+    // 这里给出错误码 + 一键复制诊断（含课程、学号、版本、请求路径）。
+    await showActionError('自查没有启动成功', error, '开始自查');
   } finally {
     button.disabled = false;
   }
 });
 document.querySelector('#resultList').addEventListener('click', async event => { const detail=event.target.closest('[data-result-detail]'); if(detail && currentData){ const row=(currentData.results||[]).find(item=>item.id===detail.dataset.resultDetail); if(row) { emitLearningEvent('FEEDBACK_VIEWED',{submission_id:row.submission_id||row.id||''}); const teacher=teacherPresentation(row); const teacherNote=String(row.teacher_note||row.comment||'').trim(); showInfo('提交详细结论', `AI 初评：\n${row.summary}\n\n问题：\n${(row.issues||[]).join('\n')||'无'}\n\n建议：\n${(row.suggestions||[]).join('\n')||'无'}\n\n教师结论：${teacher.label}${teacherNote?`\n教师反馈：${teacherNote}`:''}`); } } const retry=event.target.closest('[data-retry-cloud]'); if(retry){retry.disabled=true;try{const result=await startJob('/api/cloud/retry',{submission_id:retry.dataset.retryCloud},null);showInfo(result.ok?'云端提交成功':'云端提交未完成',result.error||result.message||'处理完成');await loadLocalState();}catch(error){showInfo('重试失败',error.message);}finally{retry.disabled=false;}} const report=event.target.closest('[data-open-report]'); if(report) openLocation('records'); });
+
+/* 撤销误传的提交：学生原话「每个视频自查上传后能删除上传」。
+   只撤销本机记录并把这些卡退回「未自查」，不物理删除（版本号要连续）。 */
+document.querySelector('#resultList').addEventListener('click', async event => {
+  const button = event.target.closest('[data-withdraw-submission]');
+  if (!button) return;
+  const submissionId = button.dataset.withdrawSubmission;
+  const row = ((currentData && currentData.results) || []).find(item => String(item.id) === String(submissionId)) || {};
+  const cloudReceived = row.previous_cloud_status && row.previous_cloud_status !== 'withdrawn';
+  const lines = [
+    '撤销这次提交？',
+    `作业：${row.assignment_name || '（未命名）'}`,
+    '相关视频会回到「未自查」，改完答案可以重新自查提交。',
+    cloudReceived ? '注意：云端已经收到过这份提交，撤销只影响本机记录，需要老师那边也忽略请联系老师。' : '',
+  ].filter(Boolean);
+  if (!window.confirm(lines.join('\n'))) return;
+  const statusNode = document.querySelector('#selfCheckStatus');
+  button.disabled = true;
+  button.textContent = '正在撤销…';
+  try {
+    const result = await startJob('/api/submission/withdraw', {submission_id: submissionId, reason: '学生撤销误传'}, statusNode);
+    const message = String((result && (result.message || result.summary)) || '已撤销这条提交。');
+    if (statusNode) statusNode.textContent = message;
+    showToast(message, 9000);
+    await loadLocalState();
+  } catch (error) {
+    const message = String((error && error.message) || '撤销失败，请稍后重试。');
+    if (statusNode) { statusNode.textContent = message; statusNode.dataset.state = 'error'; }
+    showToast(message, 9000);
+  } finally {
+    button.disabled = false;
+    button.textContent = '撤销提交';
+  }
+});
 function formatReminderResult(result) {
   const date = String(result?.date || '今天');
   const missing = Array.isArray(result?.missing_assignments) ? result.missing_assignments : [];
@@ -1614,8 +2280,75 @@ document.querySelector('#syncTaskCenter').addEventListener('click', async event 
 async function flushOfflineQueue({silent=false}={}) { if(offlineFlushRunning)return; offlineFlushRunning=true; try { const result=await startJob('/api/cloud/retry-pending',{},null); if(!silent) showInfo(result.ok?'离线队列已处理':'部分任务仍待补交',result.processed?`本次处理 ${result.processed} 条。`:'当前没有待补交任务。'); await loadLocalState(); } catch(error) { if(!silent)showInfo('补交未完成',error.message); } finally { offlineFlushRunning=false; } }
 document.querySelector('#flushOfflineQueue').addEventListener('click',()=>flushOfflineQueue({silent:false}));
 document.querySelector('#taskCenterList').addEventListener('click',async event=>{const start=event.target.closest('[data-start-assignment]');if(start){start.disabled=true;emitLearningEvent('ASSIGNMENT_SELECTED',{assignment_id:start.dataset.assignmentId||'',path:start.dataset.startAssignment});try{await api('/api/assignments/activate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:start.dataset.startAssignment})});await loadLocalState();showToast('作业已载入，可开始学习。');}catch(error){showInfo('作业载入失败',error.message);}finally{start.disabled=false;}return;}const button=event.target.closest('[data-focus-assignment]');if(!button)return;const input=document.querySelector('#focusTask');input.value=button.dataset.focusAssignment;input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.focus-studio').scrollIntoView({behavior:'smooth',block:'center'});showToast('已关联到番茄钟，不影响作业提交门禁。');});
-async function syncTeacherAssignments({silent=false}={}) {
-  if (assignmentSyncRunning) return null;
+const ASSIGNMENT_PROMPT_KEY = 'studycheck:prompted-assignments';
+function assignmentPromptKey(item){
+  // 同一份作业重复出现在 new_assignments 里时，path#version 是稳定标识；
+  // 没有 path 的退回标题，避免同一条被当成新事件反复提示。
+  const path = String(item?.path || '').trim();
+  const title = String(item?.title || '').trim();
+  const version = Number(item?.task_version || 1);
+  return `${path || title}#${version}`;
+}
+function loadPromptedAssignments(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(ASSIGNMENT_PROMPT_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter(item => typeof item === 'string') : [];
+  } catch { return []; }
+}
+function rememberPromptedAssignments(keys){
+  try {
+    const next = [...new Set([...loadPromptedAssignments(), ...keys.filter(Boolean)])].slice(-200);
+    localStorage.setItem(ASSIGNMENT_PROMPT_KEY, JSON.stringify(next));
+  } catch { /* 存不下就下次再提示一次：宁可多一次，也不能因此阻断同步 */ }
+}
+function selectUnpromptedAssignments(items, prompted){
+  // 已提示过的跳过；同一批里重复出现的同一条也只留一条。
+  const seen = new Set(prompted || []);
+  const result = [];
+  for (const item of items || []) {
+    const key = assignmentPromptKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
+const SYNC_PILL_KEY = 'studycheck:last-sync';
+function syncClockText(date){
+  const moment = date || new Date();
+  return `${String(moment.getHours()).padStart(2, '0')}:${String(moment.getMinutes()).padStart(2, '0')}`;
+}
+function setSyncPill(text, state){
+  const label = document.getElementById('syncPillText');
+  const pill = document.getElementById('syncPill');
+  if (label) label.textContent = text;
+  if (!pill) return;
+  pill.dataset.state = state || 'ok';
+  pill.title = text;
+}
+function rememberSync(state, detail){
+  // 显式同步才弹 toast；静默同步的唯一痕迹就是这里——
+  // 页面内始终能看到「最后一次同步几点、成功还是失败」，静默不等于不可观察。
+  const text = state === 'error' ? `同步失败 ${syncClockText()}` : `最近同步 ${syncClockText()}`;
+  setSyncPill(text, state);
+  try {
+    localStorage.setItem(SYNC_PILL_KEY, JSON.stringify({
+      state, at: new Date().toISOString(), detail: String(detail || ''),
+    }));
+  } catch { /* 存不下就只在本次会话里显示 */ }
+}
+function restoreSyncPill(){
+  try {
+    const saved = JSON.parse(localStorage.getItem(SYNC_PILL_KEY) || 'null');
+    if (!saved || !saved.at) return;
+    const time = syncClockText(new Date(saved.at));
+    setSyncPill(saved.state === 'error' ? `上次同步失败 ${time}` : `最近同步 ${time}`, saved.state || 'ok');
+  } catch { /* 数据坏了就当没有记录 */ }
+}
+async function syncTeacherAssignments({silent=false, allowPrompt=false}={}) {
+  // 并发去重：已有同步在跑时返回「跳过」而不是 null——null 会被
+  // syncCloudNow 当成失败，弹出误报的「任务：同步失败」。
+  if (assignmentSyncRunning) return {ok: true, skipped: true, source: 'inflight'};
   assignmentSyncRunning = true;
   try {
     const result = await startJob('/api/assignments/sync',{},null);
@@ -1625,17 +2358,33 @@ async function syncTeacherAssignments({silent=false}={}) {
     await loadLocalState();
     const syncErrors = Array.isArray(result?.errors) ? result.errors : [];
     if (result?.ok === false && result?.source !== 'cache') {
+      rememberSync('error', result?.error || '同步失败');
       if (!silent) showInfo('作业同步失败', result?.error || '暂时无法连接老师发布服务。');
       return result;
     }
+    rememberSync('ok');
     const fresh = Array.isArray(result?.new_assignments) ? result.new_assignments : [];
     if (!fresh.length) {
       if (!silent) showToast(syncErrors.length ? `已同步，但有 ${syncErrors.length} 份作业原文未能保存。` : '已同步，暂无老师新发布的作业。');
       return result;
     }
-    const lines = fresh.map((item,index) => `${index + 1}. ${item.title}（v${item.task_version || 1}）`);
-    const newest = fresh.find(item => item.path) || null;
-    const shouldOpen = window.confirm(`老师发布了 ${fresh.length} 项新作业：\n\n${lines.join('\n')}\n\n是否现在导入最新作业？`);
+    // 同一批新作业会被 30 秒轮询反复返回。以前这里无条件 window.confirm：
+    // 后台轮询也弹，学生什么都没做也会被一遍遍打断。现在按「path#版本」去重，
+    // 只有用户主动点「同步云端」（allowPrompt）才弹对话框；
+    // 后台轮询最多 toast 一次，不再反复提示。
+    const prompted = loadPromptedAssignments();
+    const unseen = selectUnpromptedAssignments(fresh, prompted);
+    if (!unseen.length) return result;
+    const unseenKeys = unseen.map(assignmentPromptKey);
+    if (silent && !allowPrompt) {
+      rememberPromptedAssignments(unseenKeys);
+      showToast(`老师发布了 ${unseen.length} 项新作业，点“同步云端”可导入。`, 6000);
+      return result;
+    }
+    const lines = unseen.map((item,index) => `${index + 1}. ${item.title}（v${item.task_version || 1}）`);
+    const newest = unseen.find(item => item.path) || null;
+    const shouldOpen = window.confirm(`老师发布了 ${unseen.length} 项新作业：\n\n${lines.join('\n')}\n\n是否现在导入最新作业？`);
+    rememberPromptedAssignments(unseenKeys);
     if (shouldOpen && newest) {
       await api('/api/assignments/activate', {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path:newest.path}),
@@ -1645,8 +2394,10 @@ async function syncTeacherAssignments({silent=false}={}) {
     }
     return result;
   } catch(error) {
+    rememberSync('error', (error && error.message) || '同步失败');
     if (!silent) showInfo('作业同步失败',error.message);
-    return null;
+    // 把真实原因带回给调用方；返回 null 会被 syncCloudNow 显示成笼统的「同步失败」。
+    return {ok: false, source: 'none', error: (error && error.message) || '同步失败'};
   } finally {
     assignmentSyncRunning = false;
   }
@@ -1703,7 +2454,7 @@ document.querySelector('#homeworkForm').addEventListener('submit', async event =
       String(document.querySelector('#daySelect').value || ''),
       String(document.querySelector('#selfCheckVideoSelect').value || '')
     );
-  } catch(error){showToast(error.message);} finally {saveButton.disabled = false; saveButton.textContent = '保存作业';}
+  } catch(error){ await showActionError('作业没有保存成功', error, '保存作业'); } finally {saveButton.disabled = false; saveButton.textContent = '保存作业';}
 });
 window.addEventListener('beforeunload', event => {
   if (!homeworkDirty) return;
@@ -1724,7 +2475,79 @@ document.querySelector('.study-compass').addEventListener('click', event => {
   compass.setAttribute('aria-label', paused ? '学习罗盘，动画已暂停' : '学习罗盘，动画播放中');
   showToast(paused ? '学习罗盘已暂停' : '学习罗盘继续旋转');
 });
+let firstRunNoticeShown = false;
+
+// 升级后第一次打开：说明「软件已经读过你本机的旧记录」，并把识别结果摊开。
+// 只弹一次，确认后 POST ack；迁移本身的备份与明细都在数据目录里，可追溯。
+function firstRunLines(notice) {
+  const before = notice.before || {};
+  const after = notice.after || {};
+  const migrated = notice.migrated || {};
+  const lines = [];
+  if (notice.is_first_install) {
+    lines.push('这是本机第一次使用 StudyCheck，还没有导入学习任务。导入老师发的 .md 任务文件即可开始。');
+  } else {
+    lines.push(`已识别 ${after.courses || 0} 门课程、${after.cards || 0} 张视频卡。`);
+    if (before.cards && before.cards !== after.cards) {
+      lines.push(`卡片数量：${before.cards} → ${after.cards}，学习记录内容未改动。`);
+    }
+    if (migrated.items_fixed) {
+      lines.push(`补齐了 ${migrated.items_fixed} 处旧版结构字段（缺 id、缺学习日等），不影响已有的观看与作业记录。`);
+    }
+    if (migrated.backup) {
+      lines.push(`迁移前已备份原文件：${migrated.backup}`);
+    }
+  }
+  if (migrated.duplicate_groups) {
+    lines.push(`发现 ${migrated.duplicate_groups} 组同名课程，出于「不丢卡」的考虑没有自动合并，请让老师确认后再处理。`);
+  }
+  if (notice.health && notice.health.damaged) {
+    lines.push(`发现 ${notice.health.damaged} 个曾经写坏的文件，已保留现场（.damaged），可在数据目录查看。`);
+  }
+  if (notice.error) {
+    lines.push(`适配时出错：${notice.error}。学习记录保持原样，可以继续使用；如反复出现请把这段发给老师。`);
+  }
+  return lines;
+}
+
+async function maybeShowFirstRunNotice() {
+  const notice = currentData?.first_run;
+  if (!notice || firstRunNoticeShown) return;
+  firstRunNoticeShown = true;
+  const lines = firstRunLines(notice);
+  // 升级完成这一屏是学生唯一一定会看到的地方，所以「开始修复」必须放在这里。
+  // 启动阶段不自动改 25MB 进度文件（太慢，也容易让学生以为卡死），
+  // 但要把入口递到手上：一次点击 = 体检 + 修复，全程有逐项进度。
+  const repairCta = notice.is_first_install
+    ? ''
+    : `<div class="repair-cta"><button class="primary" id="firstRunRepairButton">开始体检并修复</button>`
+      + `<span>会先体检再自动修复；没有问题的项目不会被改动。</span></div>`;
+  const html = `<p>${notice.is_first_install ? '欢迎使用 StudyCheck。' : '本次更新已完成，软件已经读过你本机已有的学习记录。'}</p>`
+    + `<ul style="margin:10px 0 0 18px;line-height:1.7">${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
+  showInfo('升级完成：学习记录已适配', '', html + repairCta);
+  const firstRunRepair = document.querySelector('#firstRunRepairButton');
+  if (firstRunRepair) {
+    firstRunRepair.addEventListener('click', async () => {
+      firstRunRepair.disabled = true;
+      firstRunRepair.textContent = '正在体检并修复……';
+      const dialog = document.querySelector('#infoDialog');
+      if (dialog && dialog.open) dialog.close();
+      const panel = document.querySelector('#repairPanel');
+      if (panel) {
+        panel.hidden = false;
+        panel.scrollIntoView({behavior: 'smooth', block: 'center'});
+      }
+      await runRepairNow(null);
+    });
+  }
+  try {
+    await api('/api/first-run/ack', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+  } catch { /* 记录失败最多下次再提示一次，不影响使用 */ }
+}
+
 loadLocalState().then(() => {
+  maybeShowFirstRunNotice();
+  restoreSyncPill();
   if (!identityRequired) {
     startJob('/api/profile/sync', {}, null).then(() => loadLocalState()).catch(() => {});
     syncTeacherAssignments({silent:true});
@@ -1737,9 +2560,175 @@ setInterval(() => { if (!identityRequired && navigator.onLine) syncTeacherAssign
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!identityRequired&&navigator.onLine)syncTeacherAssignments({silent:true});});
 window.addEventListener('focus',()=>{if(!identityRequired&&navigator.onLine)syncTeacherAssignments({silent:true});});
 setInterval(() => { if (!identityRequired) startJob('/api/profile/sync', {}, null).then(() => loadLocalState()).catch(() => {}); }, 5 * 60 * 1000);
-setInterval(() => { if (!identityRequired) refreshStudentReminders({silent:true}); }, 2 * 60 * 1000);
-setInterval(() => { if (!identityRequired && navigator.onLine) refreshTeacherFeedbackSilently(); }, 60 * 1000);
+// 教师评分与审批结果要在页面内实时可见：15 秒一轮，标签页不可见时不跑。
+setInterval(() => { if (!identityRequired && navigator.onLine && !document.hidden) refreshTeacherFeedbackSilently(); }, 15 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !identityRequired && navigator.onLine) refreshTeacherFeedbackSilently(); });
 setInterval(() => { if (!identityRequired && navigator.onLine && currentData?.sync_queue?.pending_count) flushOfflineQueue({silent:true}); }, 2 * 60 * 1000);
 window.addEventListener('online',()=>{if(!identityRequired)flushOfflineQueue({silent:true});});
 updateClockHands();
 setInterval(updateClockHands, 30000);
+
+/* ============================================================================
+   数据体检与修复（学生原话 2026-11-13：更新后打开软件要有一次全量扫描，
+   有问题就调用本地 Codex 修复）
+
+   规矩：
+   1. 体检只读，不动学生任何数据；
+   2. 修复逐项做、逐项打勾，一项失败不影响下一项；
+   3. 「只能人工」的项（md 丢了）不给修复按钮，只说清怎么办；
+   4. 每个版本首次打开自动体检一次，之后不再打扰 —— 结果放 localStorage。
+   ========================================================================== */
+const REPAIR_SCAN_KEY = 'studycheckRepairScanVersion';
+let repairScanResult = null;
+
+function repairLevelClass(level) {
+  return level === 'error' ? 'is-error' : (level === 'warn' ? 'is-warn' : 'is-ok');
+}
+
+function renderRepairPanel(result) {
+  const panel = document.querySelector('#repairPanel');
+  const list = document.querySelector('#repairList');
+  const hint = document.querySelector('#repairHint');
+  const runButton = document.querySelector('#repairRunButton');
+  if (!panel || !list || !hint) return;
+  repairScanResult = result;
+  const summary = (result && result.summary) || {};
+  const items = Array.isArray(result && result.items) ? result.items : [];
+  panel.hidden = false;
+  list.innerHTML = '';
+  const needs = Number(summary.needs_repair || 0);
+  const codex = (result && result.codex) || {};
+  const title = document.querySelector('#repairTitle');
+  if (title) {
+    title.textContent = needs
+      ? `数据体检 · ${needs} 项需要处理`
+      : '数据体检 · 没发现问题';
+  }
+  if (!needs) {
+    hint.textContent = `共检查 ${summary.total || 0} 项，没有发现问题。`;
+    if (runButton) runButton.hidden = true;
+    return;
+  }
+  hint.textContent = `${summary.total || 0} 项里 ${needs} 项需要处理`
+    + `：先由程序自动修复 ${summary.auto || 0} 项，`
+    + `修不了的再交给本地 Codex（${summary.codex || 0} 项），`
+    + `最后 ${summary.manual || 0} 项只能重新导入任务文件。`
+    + (codex.available ? ' 已检测到本地 Codex。' : ` ${codex.note || '未检测到本地 Codex。'}`);
+  if (runButton) {
+    runButton.hidden = false;
+    runButton.disabled = false;
+    runButton.textContent = '一键修复';
+  }
+  items.forEach(item => {
+    const li = document.createElement('li');
+    li.className = `repair-item ${repairLevelClass(item.level)}`;
+    const samples = (item.samples || []).slice(0, 3).map(text => `<span>${escapeHtml(text)}</span>`).join('');
+    const badge = item.needs_repair
+      ? `<b>${item.count}</b>`
+      : '<b class="ok">✓</b>';
+    const action = item.needs_repair && item.kind !== 'manual'
+      ? `<button class="text-button" data-repair-item="${escapeHtml(item.id)}">只修这一项</button>`
+      : (item.kind === 'manual' && item.needs_repair ? '<span class="repair-manual">需重新导入</span>' : '');
+    li.innerHTML = `<div class="repair-line"><strong>${escapeHtml(item.title)}</strong>${badge}${action}</div>`
+      + `<p>${escapeHtml(item.detail)}</p>`
+      + (samples ? `<div class="repair-samples">${samples}</div>` : '');
+    list.appendChild(li);
+  });
+}
+
+function renderRepairSteps(result) {
+  const list = document.querySelector('#repairList');
+  const hint = document.querySelector('#repairHint');
+  const runButton = document.querySelector('#repairRunButton');
+  if (!list || !hint) return;
+  const steps = Array.isArray(result && result.steps) ? result.steps : [];
+  const summary = (result && result.summary) || {};
+  hint.textContent = String(result && result.message || '修复完成。');
+  if (runButton) { runButton.hidden = true; }
+  list.innerHTML = '';
+  steps.forEach(step => {
+    const li = document.createElement('li');
+    const ok = step.status === 'done';
+    const manual = step.status === 'manual';
+    li.className = `repair-item ${ok ? 'is-ok' : (manual ? 'is-warn' : 'is-error')}`;
+    const mark = ok ? '✓' : (manual ? '!' : '×');
+    li.innerHTML = `<div class="repair-line"><strong>${escapeHtml(step.title)}</strong><b class="${ok ? 'ok' : ''}">${mark}</b></div>`
+      + `<p>${escapeHtml(step.message || '')}</p>`;
+    list.appendChild(li);
+  });
+  if (!steps.length) hint.textContent = '没有需要修复的项目。';
+  if (summary.fixed) showToast(`已修复 ${summary.fixed} 项`);
+}
+
+async function runRepairScan(options) {
+  const silent = Boolean(options && options.silent);
+  const hint = document.querySelector('#repairHint');
+  const button = document.querySelector('#repairScanButton');
+  if (!silent) {
+    if (button) button.disabled = true;
+    if (hint) hint.textContent = '正在体检，请稍候……';
+  }
+  try {
+    const result = await startJob('/api/repair/scan', {}, silent ? null : hint);
+    renderRepairPanel(result);
+    if (silent && !Number((result.summary || {}).needs_repair || 0)) {
+      const panel = document.querySelector('#repairPanel');
+      if (panel) panel.hidden = true;
+    }
+    return result;
+  } catch (error) {
+    if (!silent && hint) hint.textContent = `体检失败：${error.message}`;
+    return null;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function runRepairNow(only) {
+  const runButton = document.querySelector('#repairRunButton');
+  const hint = document.querySelector('#repairHint');
+  if (runButton) { runButton.disabled = true; runButton.textContent = '正在修复……'; }
+  if (hint) hint.textContent = '正在修复，请不要关闭软件……';
+  try {
+    const body = only ? {only: [only]} : {use_codex: true};
+    const result = await startJob('/api/repair/run', body, hint);
+    renderRepairSteps(result);
+    await loadLocalState();
+    // 修完再体检一次，让学生看到「还剩几项」
+    await runRepairScan({silent: true});
+    return result;
+  } catch (error) {
+    if (hint) hint.textContent = `修复没有完成：${error.message}`;
+    return null;
+  } finally {
+    if (runButton) { runButton.disabled = false; runButton.textContent = '一键修复'; }
+  }
+}
+
+document.querySelector('#repairScanButton')?.addEventListener('click', () => runRepairScan());
+document.querySelector('#repairRunButton')?.addEventListener('click', () => runRepairNow(null));
+document.querySelector('#topRepairButton')?.addEventListener('click', () => {
+  document.querySelector('.nav-item[data-view="home"]')?.click();
+  const panel = document.querySelector('#repairPanel');
+  if (!panel) return;
+  panel.hidden = false;
+  if (!repairScanResult) runRepairScan();
+  requestAnimationFrame(() => panel.scrollIntoView({behavior: 'smooth', block: 'start'}));
+});
+document.querySelector('#repairList')?.addEventListener('click', event => {
+  const button = event.target.closest('[data-repair-item]');
+  if (!button) return;
+  runRepairNow(button.dataset.repairItem);
+});
+
+/* 每个版本首次打开自动体检一次：学生刚更新完，最需要知道「有没有要修的」。 */
+async function autoScanAfterUpdate() {
+  const version = String((currentData && currentData.app && currentData.app.version) || '');
+  if (!version) return;
+  let seen = '';
+  try { seen = localStorage.getItem(REPAIR_SCAN_KEY) || ''; } catch { seen = ''; }
+  if (seen === version) return;
+  try { localStorage.setItem(REPAIR_SCAN_KEY, version); } catch { /* 隐私模式忽略 */ }
+  await runRepairScan({silent: true});
+}
+setTimeout(() => { autoScanAfterUpdate(); }, 2500);

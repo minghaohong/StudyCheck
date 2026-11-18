@@ -110,6 +110,12 @@ def _ensure_course_progress_from_config(path: Path, task_config: dict[str, Any])
 
     course_key = runtime_utils.learning_course_key(path)
     content_key = runtime_utils.learning_course_content_key(path, submission_store.file_sha256)
+    # content_key 含文件名、course_key 含绝对路径哈希，改名/换目录后两者都变 →
+    # 新建课程、进度清零。用与路径/文件名无关的末段摘要认领已有课程并复用其
+    # course_key，让导入 / 加载 / 同步三条路径走同一个 key（公共函数在 course_adoption）。
+    course_key = course_adoption.reuse_course_key_by_content(
+        courses, course_key=course_key, content_key=content_key
+    )
     replaced_content = course_adoption.archive_replaced_course(
         courses, course_key, content_key, runtime_utils.now_text()
     )
@@ -199,6 +205,8 @@ def _ensure_course_progress_from_config(path: Path, task_config: dict[str, Any])
             item["title"] = detected_title
         item["video_number"] = int(video_item.get("video_number") or index)
         # 时长与门槛必须落到课程项里：播放器判定看的是 item，不是 task_config。
+        # 新解析器给出空值时必须**清掉**旧值：以前只在有新值时才覆盖，
+        # 于是老数据里那条 0 / 1200 的脏门槛会一直留着，重新导入也修不好。
         for time_key in (
             "video_duration_seconds",
             "watch_required_seconds",
@@ -207,7 +215,9 @@ def _ensure_course_progress_from_config(path: Path, task_config: dict[str, Any])
             "answer_window_minutes",
         ):
             value = video_item.get(time_key)
-            if value not in (None, "", 0):
+            if value in (None, "", 0):
+                item.pop(time_key, None)
+            else:
                 item[time_key] = value
         if item.get("local_data_cleanup_pending") is True or (
             item.get("local_data_cleaned") is True and item.get("submission_status") == "submitted"
@@ -249,6 +259,12 @@ def _ensure_course_progress_from_config(path: Path, task_config: dict[str, Any])
         if isinstance(item, dict) and video_id not in active_ids:
             item["active"] = False
     course["updated_at"] = runtime_utils.now_text()
+    # 同一份 md 从不同路径导入会得到不同 course_key（key 含绝对路径哈希），
+    # 课程列表因此多出好几门「同课」。按内容 sha256 把重复项移出列表，
+    # 进度已由 adopt_previous_course 接续，这里只打归档标记、不删任何数据。
+    course_adoption.archive_duplicate_content_courses(
+        courses, keep_key=course_key, content_key=content_key, now_text=runtime_utils.now_text()
+    )
     try:
         progress_io.save_progress(LEARNING_PROGRESS_PATH, progress)
     except Exception:
@@ -276,9 +292,16 @@ def initialize_course_from_cache(path: Path) -> dict[str, Any] | None:
         progress = progress_io.load_progress(LEARNING_PROGRESS_PATH)
         courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
         course_key = runtime_utils.learning_course_key(path.resolve())
-        course = courses.get(course_key) if isinstance(courses, dict) else None
         expected_content_key = runtime_utils.learning_course_content_key(path.resolve(), submission_store.file_sha256)
-        if isinstance(course, dict) and str(course.get("content_key") or "") == expected_content_key:
+        course_key = course_adoption.reuse_course_key_by_content(
+            courses, course_key=course_key, content_key=expected_content_key
+        )
+        course = courses.get(course_key) if isinstance(courses, dict) else None
+        # 缓存内容键含文件名段，改名后完整串不同但正文相同；只比末段摘要，
+        # 不能因为文件名段不同就把有效缓存判失效、退回 Codex 重解析。
+        if isinstance(course, dict) and course_adoption.content_digest_matches(
+            str(course.get("content_key") or ""), expected_content_key
+        ):
             result = course_view.get_learning_course(path, sync=True)
             result["task_config_runtime_source"] = "cache"
             _attach_import_summary(result)

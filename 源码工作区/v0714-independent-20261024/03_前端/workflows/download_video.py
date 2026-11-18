@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from learning import progress_io, video_items
+from learning import course_adoption, progress_io, video_items
 from services import douyin_service, video_service
 from storage import runtime_utils
 from workflows import course_view
@@ -208,8 +208,14 @@ def download_learning_videos(
     cookies_file: str,
     download_douyin: bool = True,
     progress_callback: ProgressCallback | None = None,
+    only_urls: list[str] | None = None,
+    force_redownload: bool = False,
 ) -> dict[str, Any]:
-    """Download Bilibili/Douyin videos for the selected learning scope."""
+    """Download Bilibili/Douyin videos for the selected learning scope.
+
+    ``only_urls`` / ``force_redownload`` 是给「单卡下载」和「没声音/坏文件强制重下」
+    用的，默认关闭，行为与整批下载完全一致。
+    """
     browser_cookie_mode = "" if cookie_mode == "file" else cookie_mode
     course = course_view.get_learning_course(markdown_path, sync=True)
     # 下载范围必须与导入/首页同源：课程册只下 task_config.video_tasks 里的必学卡，
@@ -225,6 +231,8 @@ def download_learning_videos(
         cookies_file=cookies_file,
         download_douyin=download_douyin,
         progress_callback=progress_callback,
+        only_urls=only_urls,
+        force_redownload=force_redownload,
     )
     record_learning_download_results(markdown_path, result)
     return result
@@ -235,7 +243,7 @@ def record_learning_download_results(markdown_path: Path, download_result: dict[
     course_view.get_learning_course(markdown_path, sync=True)
     progress = progress_io.load_progress(course_view.LEARNING_PROGRESS_PATH)
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
-    course_key = runtime_utils.learning_course_key(markdown_path)
+    course_key = course_adoption.resolve_course_key(courses, markdown_path)
     course = courses.get(course_key) if isinstance(courses, dict) else None
     if not isinstance(course, dict):
         return course_view.get_learning_course(markdown_path, sync=True)
@@ -293,7 +301,7 @@ def delete_learning_course_videos(markdown_path: Path, day_key: str | None = Non
     progress_path = course_view.LEARNING_PROGRESS_PATH
     progress = progress_io.load_progress(progress_path)
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
-    course_key = runtime_utils.learning_course_key(markdown_path)
+    course_key = course_adoption.resolve_course_key(courses, markdown_path)
     progress_course = courses.get(course_key) if isinstance(courses, dict) else None
     progress_items = progress_course.get("items") if isinstance(progress_course, dict) else None
     if not isinstance(progress_items, dict):

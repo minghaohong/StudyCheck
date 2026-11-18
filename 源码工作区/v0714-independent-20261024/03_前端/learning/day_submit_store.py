@@ -4,10 +4,11 @@ import hashlib
 import json
 import math
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from learning import homework_deadline, homework_field_scope, homework_store, progress_store, video_items
+from learning import course_adoption, homework_deadline, homework_field_scope, homework_store, progress_authority, progress_io, progress_store, video_items
 from services import video_service
 from storage import path_context
 from storage import runtime_utils
@@ -47,7 +48,7 @@ def submission_extras(
         day_fields = homework_field_scope.fields_for_day(fields, day_key, field_days)
         submitted = _submitted_items(day_items, task_config, day_fields)
         return {
-            "progress_marker": _progress_marker(submitted, id_by_item, len(items_dict)),
+            "progress_marker": _progress_marker(submitted, id_by_item, task_config, len(items_dict), course),
             "submitted_answers": _submitted_answers(submitted, task_config, id_by_item),
             "submitted_video_ids": [id_by_item.get(id(item), "") for item in submitted if id_by_item.get(id(item), "")],
         }
@@ -55,24 +56,73 @@ def submission_extras(
         return {"progress_marker": {}, "submitted_answers": {}, "submitted_video_ids": []}
 
 
+def md_video_total(task_config: dict[str, Any]) -> int:
+    """MD 里声明的视频数（= 逐卡任务条数），用作「交了 1/122」的分母。
+
+    分母只能来自 md。`len(course["items"])` 会把候选备用卡、同一视频的多 P 分段、
+    以及「导入多次留下的重复项」一起算进去，于是学生看到 `1/133`，而他实际只需要
+    交 122 条 —— 分母永远凑不齐，教师端也判不出真实完成度。
+    """
+    tasks = task_config.get("video_tasks")
+    if not isinstance(tasks, list) or not tasks:
+        return 0
+    ids: set[str] = set()
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        key = str(task.get("video_id") or task.get("id") or "").strip()
+        if key:
+            ids.add(key)
+    if ids:
+        return len(ids)
+    return len(tasks)
+
+
 def _progress_marker(
     submitted: list[dict[str, Any]],
     id_by_item: dict[int, str],
+    task_config: dict[str, Any],
     course_card_count: int,
+    course: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """本次提交的进度标记：以编号最大的一张卡为准，供云端与教师端核对综合进度。"""
+    """本次提交的进度标记：以编号最大的一张卡为准，供云端与教师端核对综合进度。
+
+    「第几集 / 共几集」必须和界面展示顺序一致。旧实现拿 ``video_number`` 或
+    ``index`` 当位置，而接续/历史数据的这两个字段常常是 0——于是云端收到的
+    ``submitted_episode = 0``，教师端看到的综合进度退回到「交了 1 张」，
+    学生自己也算不出「这是第几个」。有 ``course`` 时一律以
+    :mod:`learning.progress_authority` 的口径为准（按展示顺序、只数视频卡）。
+    """
     if not submitted:
         return {}
+    total = md_video_total(task_config) or course_card_count
     last = max(submitted, key=lambda item: int(item.get("video_number") or item.get("index") or 0))
+    video_id = id_by_item.get(id(last), "")
     position = int(last.get("video_number") or last.get("index") or 0)
-    return {
-        "video_id": id_by_item.get(id(last), ""),
+    authority: dict[str, Any] = {}
+    if isinstance(course, dict) and course.get("items"):
+        measured = progress_authority.item_position(course, video_id)
+        if measured.get("number"):
+            position = int(measured["number"])
+            total = int(measured["total"]) or total
+        authority = progress_authority.course_progress_authority(course)
+    marker = {
+        "video_id": video_id,
         "position_index": position,
         "submitted_episode": position,
         "submitted_card_count": len(submitted),
-        "course_card_count": course_card_count,
-        "total_episodes": course_card_count,
+        "course_card_count": total,
+        "total_episodes": total,
+        "total_source": "md" if md_video_total(task_config) else "items",
     }
+    if authority:
+        # 四个口径一起上云：观看完成 / 作业填写 / 自查通过 / 全部视频。
+        # 教师端不用再自己数已完成卡，也不会把「作业写了但没看完」算成看完。
+        marker["course_video_total"] = int(authority.get("video_total") or 0)
+        marker["course_watch_completed"] = int(authority.get("video_completed") or 0)
+        marker["course_homework_done"] = int(authority.get("homework_done") or 0)
+        marker["course_self_check_done"] = int(authority.get("self_check_done") or 0)
+    return marker
 
 
 def _submitted_answers(
@@ -126,7 +176,8 @@ def _course_for_markdown(markdown_path: Path) -> dict[str, Any]:
         pass
     progress = progress_store.load_progress()
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
-    course_key = runtime_utils.learning_course_key(markdown_path)
+    # 与首页/播放页共用同一个键解析口径，否则「首页有 121 张卡、自查说找不到记录」。
+    course_key = course_adoption.resolve_course_key(courses, markdown_path)
     course = courses.get(course_key) if isinstance(courses, dict) else None
     if not isinstance(course, dict):
         expected_name = runtime_utils.assignment_name_from_markdown_path(markdown_path)
@@ -168,7 +219,7 @@ def _homework_json_candidates(item: dict[str, Any], task_config: dict[str, Any])
     task_dir_text = str(item.get("task_dir") or "").strip()
     if not task_dir_text:
         return []
-    task_dir = path_context.normalize_runtime_path(task_dir_text)
+    task_dir = path_context.resolve_task_path(task_dir_text)
     output_files = homework_store.output_files_from_config(task_config)
     configured_homework_dir = homework_store.homework_dir_from_config(
         task_config,
@@ -268,7 +319,7 @@ def _self_check_state_path(item: dict[str, Any], task_config: dict[str, Any]) ->
     if not task_dir_text:
         return None
     try:
-        task_dir = path_context.normalize_runtime_path(task_dir_text)
+        task_dir = path_context.resolve_task_path(task_dir_text)
     except (OSError, ValueError):
         return None
     key = hashlib.sha256(str(task_dir).encode("utf-8")).hexdigest()[:24]
@@ -360,6 +411,35 @@ def _read_self_check_state(item: dict[str, Any], task_config: dict[str, Any]) ->
     return payload if isinstance(payload, dict) else {}
 
 
+def clear_self_check_state(item: dict[str, Any], task_config: dict[str, Any]) -> bool:
+    """把一张卡的自查判定彻底撤回：状态文件删掉，进度卡上的三个字段也清掉。
+
+    只有「撤销误传」会走到这里。学生上传了错的答案之后，界面必须先回到
+    「未自查」，否则他会一直看到「已自查通过」，重查也被跳过——那正是
+    「改答案重查后依旧显示答案已修改」的另一面。
+
+    返回是否真的清掉了东西（便于界面说「已撤销」还是「本来就没自查」）。
+    """
+    cleared = False
+    path = _self_check_state_path(item, task_config)
+    if path is not None and path.is_file():
+        try:
+            path.unlink()
+            cleared = True
+        except OSError:
+            pass
+    # 时间戳必须写成「现在」而不是清空：``progress_io._merge_self_check_state``
+    # 会拿磁盘上的旧时间戳回填——清空的话下一次保存就把「已通过」整个复活了。
+    # 写新时间戳等于声明「这条状态刚刚被更新为未自查」，合并时磁盘值更旧，不回填。
+    if item.get("self_check_status") != "unchecked" or item.get("self_check_submission_id"):
+        cleared = True
+    item["self_check_status"] = "unchecked"
+    item["self_check_updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+    item["self_check_submission_id"] = ""
+    item["self_check_content_sha256"] = ""
+    return cleared
+
+
 def _passed_and_unchanged(
     item: dict[str, Any],
     task_config: dict[str, Any],
@@ -388,7 +468,7 @@ def mark_self_check_passed(
     """
     path = _self_check_state_path(item, task_config)
     content_hash = homework_content_hash(item, task_config, video_fields)
-    if path is None or not content_hash:
+    if path is None:
         return False
     payload = {
         "passed": True,
@@ -396,12 +476,27 @@ def mark_self_check_passed(
         "checked_at": runtime_utils.now_text(),
         "submission_id": str(submission_id or ""),
     }
+    # 没有指纹也要记下「这次确实通过了」。
+    # 以前 ``not content_hash`` 直接 return False：作业文件在自查那一刻读不出来
+    # （任务目录是别的机器的死路径、被安全软件锁住、附件刚被移走……）就一个字都不写，
+    # 界面上那张卡于是永远停在「答案已修改，需重查」，改多少次、重启多少次都一样。
+    # 指纹为空只会让 ``_passed_and_unchanged`` 拒绝「跳过重查」，不会误放行——
+    # 跳过重查要求指纹匹配，空指纹永远匹配不上，这个安全阀保持不变。
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         return True
     except OSError:
         return False
+
+
+def _course_key_for_markdown(markdown_path: Path) -> str:
+    progress = progress_store.load_progress()
+    courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+    if not isinstance(courses, dict):
+        return ""
+    key = course_adoption.resolve_course_key(courses, markdown_path)
+    return key if isinstance(courses.get(key), dict) else ""
 
 
 def mark_day_self_check_passed(
@@ -414,6 +509,14 @@ def mark_day_self_check_passed(
 
     下次提交同一天时，内容没改的视频会整条跳过，不再被拉进自查重判
     （「翻旧账」）；改过的视频指纹变了，会照常重新核验。
+
+    两处都要写，缺一个就会出现「改答案重查后依旧显示答案已修改」：
+    ``self_check_state/<hash>.json`` 的文件名是 **task_dir 路径**的哈希，
+    学生换机器、挪目录、或路径里的用户名变了（现场就有一批
+    ``C:\\Users\\55119\\...`` 的死路径），这份文件就再也找不回来了，
+    界面只能退回看进度卡上的字段——而那些字段以前根本没人写，于是永久卡在
+    「需重查」。所以进度卡上的 ``self_check_status`` / ``self_check_updated_at``
+    必须一起写：它跟着课程走，重启、换盘、换机器都还在。
     """
     if not day_key:
         return []
@@ -433,18 +536,133 @@ def mark_day_self_check_passed(
     items_dict = course.get("items") if isinstance(course.get("items"), dict) else {}
     wanted = {str(value) for value in (video_ids or []) if str(value)}
     marked: list[str] = []
+    content_hashes: dict[str, str] = {}
     for key, item in items_dict.items():
-        if not isinstance(item, dict) or str(item.get("day_key") or "") != day_key:
+        if not isinstance(item, dict):
             continue
         video_id = str(item.get("id") or key)
-        if wanted and video_id not in wanted:
+        if wanted:
+            # 调用方已经把「这次实际提交了哪些视频」算好了，就按 id 直接认。
+            # 再拿 day_key / url 二次匹配会在这些情况下漏标：卡片的 day_key 与所选
+            # 学习日写法不同、item 带了一个和进度键不一致的 id。漏标的后果就是那张卡
+            # 永远显示「答案已修改，需重查」，重查多少次都清不掉。
+            if video_id not in wanted and str(key) not in wanted:
+                continue
+        elif str(item.get("day_key") or "") != day_key:
             continue
         video_fields = homework_field_scope.fields_for_video(day_fields, str(item.get("url") or ""))
         if mark_self_check_passed(
             item, task_config, submission_id=submission_id, video_fields=video_fields
         ):
             marked.append(video_id)
+            fingerprint = homework_content_hash(item, task_config, video_fields)
+            if fingerprint:
+                content_hashes[video_id] = fingerprint
+    if marked:
+        try:
+            progress_io.mark_items_self_check_state(
+                progress_store.LEARNING_PROGRESS_PATH,
+                _course_key_for_markdown(markdown_path),
+                marked,
+                status="checked",
+                submission_id=submission_id,
+                content_hashes=content_hashes,
+            )
+        except Exception:
+            # 进度卡写失败不能挡住已经通过的自查：状态文件那份还在，界面最多显示旧状态。
+            pass
     return marked
+
+
+def reset_day_self_check(
+    markdown_path: Path,
+    day_key: str,
+    video_ids: list[str] | None = None,
+) -> list[str]:
+    """清掉这批视频的「已通过自查」标记，让它们重新走一遍完整自查。
+
+    存在的理由：本地提交记录会被 ``save_submission_dedup`` 按
+    (学生, 作业名, 来源路径) 去重物理删除，而 ``self_check_state/*.json``
+    里记的 ``submission_id`` 没人回写。于是学生再点「自查」时走
+    「答案没改动，重试云端提交」分支，拿到一个已经被删掉的 id →
+    报「找不到这条本地提交记录」，**彻底卡死且无法自救**。
+
+    清掉标记后重新自查会生成新的提交记录，学生就能交上。
+    只动自查状态，不碰答案、附件、评分结论。
+    """
+    if not day_key:
+        return []
+    try:
+        markdown_path = Path(markdown_path).resolve()
+        course = _course_for_markdown(markdown_path)
+        task_config = _task_config_for_course(markdown_path, course)
+    except Exception:
+        return []
+    items_dict = course.get("items") if isinstance(course.get("items"), dict) else {}
+    wanted = {str(value) for value in (video_ids or []) if str(value)}
+    cleared: list[str] = []
+    for key, item in items_dict.items():
+        if not isinstance(item, dict) or str(item.get("day_key") or "") != day_key:
+            continue
+        video_id = str(item.get("id") or key)
+        if wanted and video_id not in wanted:
+            continue
+        path = _self_check_state_path(item, task_config)
+        if path is None or not path.is_file():
+            continue
+        try:
+            path.unlink()
+        except OSError:
+            continue
+        cleared.append(video_id)
+    return cleared
+
+
+def remember_progress_marker(markdown_path: Path, marker: dict[str, Any]) -> bool:
+    """把本次提交的进度标记写到课程进度上（course.last_progress_marker）。
+
+    与 ``report_store.build_review_result_upload_payload`` 里的逐次提交
+    progress_marker 不同：那份只随单次自查结果上云；这里把「学生学到第几张卡」
+    落到本地课程进度，云档案同步（cloud_profile）后，即使教师端暂时读不到
+    提交记录，也能在档案里看到综合进度。
+
+    这曾是整条自查链路里唯一漏实现的一环：``workflows/day_submit.py`` 转发到
+    ``day_submit_store.remember_progress_marker``，但本模块从未实现，于是自查
+    通过后写进度标记时抛 ``AttributeError``，学生提交被拦在最后一步。
+    """
+    if not isinstance(marker, dict) or not marker:
+        return False
+    try:
+        markdown_path = Path(markdown_path).resolve()
+        progress = progress_store.load_progress()
+        courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+        if not isinstance(courses, dict):
+            return False
+        course = courses.get(course_adoption.resolve_course_key(courses, markdown_path))
+        if not isinstance(course, dict):
+            for candidate in courses.values():
+                if not isinstance(candidate, dict):
+                    continue
+                candidate_path = str(candidate.get("markdown_path") or "").strip()
+                if not candidate_path:
+                    continue
+                try:
+                    if Path(candidate_path).resolve() == markdown_path:
+                        course = candidate
+                        break
+                except OSError:
+                    continue
+        if not isinstance(course, dict):
+            return False
+        # 只保留云端白名单需要的字段，避免把任意结构塞进档案。
+        clean = dict(marker)
+        clean["marked_at"] = runtime_utils.now_text()
+        course["last_progress_marker"] = clean
+        progress_store.save_progress(progress)
+        return True
+    except Exception:
+        # 进度标记是「锦上添花」，写失败不能连累已经成功的自查与提交。
+        return False
 
 
 def _homework_validation_issue(item: dict[str, Any], code: str, detail: str) -> dict[str, str]:
@@ -481,6 +699,7 @@ def validate_day_submission(
     """
     issues: list[dict[str, str]] = []
     day_fields = homework_field_scope.fields_for_day(fields, day_key, field_days) if day_key else list(fields)
+    declared_by_url = _declared_seconds_by_url(task_config)
     # 只校验「本次真的要交」的作业：没做的视频不报错、不算缺交；损坏的 JSON 仍要报出来。
     submitted_refs = {
         id(item)
@@ -551,6 +770,16 @@ def validate_day_submission(
                     )
                 )
             continue
+        # 硬校验曾经只按「落库比例」判，而提交前清单采信的是「播放器 completed」。
+        # 两条口径一分叉就出现现场那句「清单显示已达标、一自查就说没看完」：
+        # 播放器按真实 video.duration 判完成，落库分母却被 1200 秒兜底污染。
+        # 这里先按同一套「completed + 片长可信」判定放行，判不过才回退到比例。
+        if _completed_is_trustworthy(
+            item,
+            summary if isinstance(summary, dict) else {},
+            declared_seconds=_declared_seconds_for(item, declared_by_url),
+        ):
+            continue
         effective_ratio = _watch_ratio(summary, "effective_watch_ratio")
         position_ratio = _watch_ratio(summary, "max_position_ratio")
         if effective_ratio is None or position_ratio is None:
@@ -576,7 +805,12 @@ def validate_day_submission(
     return issues
 
 
-def _item_readiness(item: dict[str, Any], day_fields: list[dict[str, Any]], task_config: dict[str, Any]) -> dict[str, Any]:
+def _item_readiness(
+    item: dict[str, Any],
+    day_fields: list[dict[str, Any]],
+    task_config: dict[str, Any],
+    declared_by_url: dict[str, int] | None = None,
+) -> dict[str, Any]:
     """Per-video readiness used by the pre-submit checklist."""
     candidates = _homework_json_candidates(item, task_config)
     existing = [path for path in candidates if path.exists()]
@@ -628,17 +862,94 @@ def _item_readiness(item: dict[str, Any], day_fields: list[dict[str, Any]], task
                     if not attachment_path.is_file():
                         entry["attachments_ok"] = False
                         entry["attachment_problems"].append(f"{label} 文件已丢失")
-    entry["watch"] = _watch_readiness(item)
+    entry["watch"] = _watch_readiness(item, _declared_seconds_for(item, declared_by_url))
     return entry
 
 
-def _watch_readiness(item: dict[str, Any]) -> dict[str, Any]:
+def _declared_seconds_by_url(task_config: dict[str, Any]) -> dict[str, int]:
+    """从 task_config.video_tasks 取每张卡声明的真实片长（按 url 索引）。
+
+    ``validate_day_submission`` / ``day_readiness`` 拿到的 item 可能缺
+    ``video_duration_seconds``（0.10.1 之前导入的课程普遍没有这个字段），
+    但 task_config 里有。缺了它 ``_completed_is_trustworthy`` 一律返回 False，
+    自查就退回「用 1200 脏分母算出来的比例」——学生明明看完了却交不上。
+    """
+    result: dict[str, int] = {}
+    if not isinstance(task_config, dict):
+        return result
+    for task in task_config.get("video_tasks") or []:
+        if not isinstance(task, dict):
+            continue
+        url = str(task.get("url") or "").strip()
+        if not url:
+            continue
+        try:
+            seconds = int(float(task.get("video_duration_seconds") or 0))
+        except (TypeError, ValueError):
+            seconds = 0
+        if seconds > 0:
+            result[url] = seconds
+    return result
+
+
+def _declared_seconds_for(item: dict[str, Any], by_url: dict[str, int] | None = None) -> float:
+    try:
+        declared = float(item.get("video_duration_seconds") or 0)
+    except (TypeError, ValueError):
+        declared = 0.0
+    if declared > 0:
+        return declared
+    if by_url:
+        url = str(item.get("url") or "").strip()
+        if url:
+            return float(by_url.get(url) or 0)
+    return 0.0
+
+
+def _completed_is_trustworthy(
+    item: dict[str, Any],
+    summary: dict[str, Any],
+    *,
+    declared_seconds: float | None = None,
+) -> bool:
+    """播放器写的 ``completed`` 能不能直接采信。
+
+    背景：播放器按真实 ``video.duration`` 判 completed（0.85/0.90 双阈值），而自查
+    读的是落库的 ``watch_summary``，分母曾被 1200 秒兜底污染。两边口径一分叉，
+    就出现「播放器显示看完了、自查说没有完整观看记录、学生永远交不上」。
+
+    这里把 ``completed`` 接进自查，但要挡住历史脏数据造出来的**假 true**：
+    落库的 ``duration_seconds`` 必须和 md 声明的真实片长对得上。容差取
+    ``max(声明*5%, 30 秒)``，与 ``repair_durations.py`` / ``verify_task_config.py``
+    同一套约定，避免短卡上的比例容差被压成 0。
+
+    注意：``declared`` 只用 ``video_duration_seconds``（真实片长），**不退回**
+    ``watch_required_seconds`` —— 后者是门槛（常见是 0.85 倍，也可能是老师设的
+    1200 秒固定值），拿它比会刚好把「1200 门槛 vs 1200 落库」的脏对放过去。
+
+    :param declared_seconds: item 上没有片长时，由调用方从 task_config 查出来传入。
+    """
+    if not item.get("completed"):
+        return False
+    try:
+        declared = float(declared_seconds) if declared_seconds is not None else float(item.get("video_duration_seconds") or 0)
+        recorded = float(summary.get("duration_seconds") or 0)
+    except (TypeError, ValueError):
+        return False
+    if declared <= 0 or recorded <= 0:
+        return False
+    return abs(recorded - declared) <= max(declared * 0.05, 30.0)
+
+
+def _watch_readiness(item: dict[str, Any], declared_seconds: float | None = None) -> dict[str, Any]:
     summary = item.get("watch_summary") if isinstance(item.get("watch_summary"), dict) else {}
     if isinstance(summary, dict) and summary.get("supervision_mode") == "official_page_low":
         effective = float(summary.get("low_supervision_seconds") or 0)
         required = float(summary.get("low_supervision_required_seconds") or 0)
         ok = bool(summary.get("low_supervision_eligible")) and required > 0 and effective >= required
         return {"ok": ok, "detail": f"低监管有效观看 {effective:.0f}/{required:.0f} 秒"}
+    if _completed_is_trustworthy(item, summary if isinstance(summary, dict) else {}, declared_seconds=declared_seconds):
+        return {"ok": True, "detail": "播放器已判定完成（落库时长与 md 声明一致）"}
     effective_ratio = _watch_ratio(summary, "effective_watch_ratio")
     position_ratio = _watch_ratio(summary, "max_position_ratio")
     if effective_ratio is None or position_ratio is None:
@@ -682,8 +993,14 @@ def day_readiness(
     generic_required = [field for field in required_fields if str(field.get("key") or "").strip() in generic_keys]
     submitted = _submitted_items(items, task_config, day_fields)
     skipped_count = max(len(items) - len(submitted), 0)
+    declared_by_url = _declared_seconds_by_url(task_config)
     per_item = [
-        _item_readiness(item, homework_field_scope.fields_for_video(day_fields, str(item.get("url") or "")), task_config)
+        _item_readiness(
+            item,
+            homework_field_scope.fields_for_video(day_fields, str(item.get("url") or "")),
+            task_config,
+            declared_by_url,
+        )
         for item in submitted
     ]
 
@@ -820,7 +1137,7 @@ def _day_dir_from_items(items: list[dict[str, Any]], day_key: str) -> Path:
     for item in items:
         task_dir_text = str(item.get("task_dir") or "").strip()
         if task_dir_text:
-            return path_context.normalize_runtime_path(task_dir_text).resolve().parent
+            return path_context.resolve_task_path(task_dir_text).resolve().parent
     raise RuntimeError(f"没有找到 {video_items.day_label(day_key)} 的任务目录，请先下载或刷新该天视频。")
 
 
@@ -834,7 +1151,7 @@ def _resolve_day_dir(course: dict[str, Any], items: list[dict[str, Any]], day_ke
 
     course_root_text = str(course.get("download_dir") or "").strip()
     if course_root_text:
-        course_root = path_context.normalize_runtime_path(course_root_text).resolve()
+        course_root = path_context.resolve_task_path(course_root_text).resolve()
         resolved = file_locator.day_video_dir(course, day_key, course_root)
         if resolved != course_root:
             return resolved
@@ -915,7 +1232,12 @@ def _mark_stale_docx(submit_dir: Path, day_prefix: str) -> list[str]:
         while stale_path.exists():
             stale_path = docx_path.with_name(f"{docx_path.name}.stale{counter}")
             counter += 1
-        docx_path.rename(stale_path)
+        try:
+            docx_path.rename(stale_path)
+        except OSError:
+            # 旧 docx 正被 Word / WPS 打开时 rename 会 Errno 13；
+            # 一个过期副本不该把整次自查拦死，跳过即可。
+            continue
         renamed.append(str(stale_path))
     return renamed
 
@@ -979,11 +1301,30 @@ def regenerate_day_submission(
 
     day_dir = _resolve_day_dir(course, items, day_key)
     submit_dir = day_dir / "05_submit"
-    submit_dir.mkdir(parents=True, exist_ok=True)
     day_num = _day_number(day_key)
     day_prefix = f"Day{day_num:02d}" if day_num else runtime_utils.safe_filename(day_key)
+    # 课程目录经常是只读的（md 从微信目录 / 只读盘 / 受保护目录导入），而
+    # 「正式提交作业.md」只是给学生确认的副本，不是判定依据。写不进去就落到
+    # user_data 下的兜底目录——绝不因为一个目录权限把整次自查拦死：
+    # 学生侧只会看到 `[Errno 13] Permission denied`，连哪个文件都不知道，无法自救。
+    submit_dir_fallback = False
+    write_warnings: list[str] = []
+    try:
+        submit_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        submit_dir = path_context.REPORTS_DIR / "fallback_submit" / runtime_utils.safe_filename(day_prefix)
+        submit_dir.mkdir(parents=True, exist_ok=True)
+        submit_dir_fallback = True
+        write_warnings.append(f"课程目录不可写（{exc}），正式提交稿已改存到 {submit_dir}")
     submit_md = submit_dir / f"{day_prefix}_正式提交作业.md"
-    stale_docx = _mark_stale_docx(submit_dir, day_prefix)
+    # 标记旧 docx 过期只是清理动作：目录里有被 Word 占用的文件（OSError /
+    # PermissionError）时，绝不能让它把整次自查拦死。清理失败就跳过，
+    # 旧 docx 顶多是"看起来没过期"，不影响学生把作业交上来。
+    try:
+        stale_docx = _mark_stale_docx(submit_dir, day_prefix)
+    except OSError as exc:
+        stale_docx = []
+        write_warnings.append(f"旧提交稿标记过期失败（{exc}），已跳过，不影响本次自查")
 
     fields = list(task_config.get("homework_fields") or [])
     field_days = homework_field_scope.resolve_field_days(
@@ -1014,8 +1355,7 @@ def regenerate_day_submission(
                 "ok": True,
                 "unchanged_only": True,
                 "day_dir": str(day_dir),
-                "submit_dir": str(day_dir / "05_submit"),
-                "submitted_video_count": 0,
+                "submit_dir": str(submit_dir),
                 "unchanged_video_count": len(unchanged),
                 "unchanged_video_ids": [
                     id_by_item.get(id(item), "") for item in unchanged if id_by_item.get(id(item), "")
@@ -1076,12 +1416,28 @@ def regenerate_day_submission(
             "",
         ]
     )
-    submit_md.write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
+    body = "\n".join(lines).strip() + "\n"
+    try:
+        submit_md.write_text(body, encoding="utf-8")
+    except OSError as exc:
+        if submit_dir_fallback:
+            raise RuntimeError(
+                f"无法写入正式提交稿 {submit_md}（{exc}）。请关闭占用该目录的程序后重试。"
+            ) from exc
+        # 课程目录写不进，落到 user_data 兜底目录再写一次；仍要让学生把作业交上去。
+        submit_dir = path_context.REPORTS_DIR / "fallback_submit" / runtime_utils.safe_filename(day_prefix)
+        submit_dir.mkdir(parents=True, exist_ok=True)
+        submit_md = submit_dir / f"{day_prefix}_正式提交作业.md"
+        submit_md.write_text(body, encoding="utf-8")
+        submit_dir_fallback = True
+        write_warnings.append(f"原提交目录不可写（{exc}），已改存到 {submit_md}")
     return {
         "ok": True,
         "day_dir": str(day_dir),
         "submit_dir": str(submit_dir),
         "submit_markdown": str(submit_md),
+        "submit_dir_fallback": submit_dir_fallback,
+        "write_warnings": write_warnings,
         "stale_docx": stale_docx,
         "video_count": len(items),
         "submitted_video_count": len(submitted),
@@ -1102,7 +1458,7 @@ def regenerate_day_submission(
         "generated_at": generated_at,
         # 提交记录要能说明「学生学到第几张」和「每题答了什么」：
         # 云端综合进度靠 progress_marker，教师后台逐卡看答案靠 answers。
-        "progress_marker": _progress_marker(submitted, id_by_item, len(items_dict)),
+        "progress_marker": _progress_marker(submitted, id_by_item, task_config, len(items_dict), course),
         "submitted_answers": _submitted_answers(submitted, task_config, id_by_item),
     }
 
@@ -1111,8 +1467,14 @@ def course_day_readiness(
     markdown_path: Path,
     day_key: str,
     video_id: str = "",
+    video_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Course-level entry point used by the desktop UI before running a self-check."""
+    """Course-level entry point used by the desktop UI before running a self-check.
+
+    ``video_ids`` 是 web 端多选面板用的口径（``None`` = 老的整天/单卡口径）。
+    这个形参曾经漏加，而 ``web_desktop/actions.py`` 一直按 4 个位置参数调用，
+    于是每次自查前置检查都抛 ``TypeError``——学生点「开始自查」直接失败。
+    """
     if not day_key or day_key == video_items.LEARNING_ALL_DAYS_KEY:
         raise RuntimeError("请先选择具体天数。")
     markdown_path = markdown_path.resolve()
@@ -1120,6 +1482,10 @@ def course_day_readiness(
     task_config = _task_config_for_course(markdown_path, course)
     items_dict = course.get("items") if isinstance(course.get("items"), dict) else {}
     selected_video_id = str(video_id or "").strip()
+    # 多选与单选合并成一个「要看哪些卡」的集合；空集合代表整天。
+    wanted = {str(value).strip() for value in (video_ids or []) if str(value).strip()}
+    if selected_video_id:
+        wanted.add(selected_video_id)
     items = [
         item
         for item_id, item in items_dict.items()
@@ -1127,9 +1493,9 @@ def course_day_readiness(
         and str(item.get("day_key") or "") == day_key
         and item.get("active", True)
         and not video_service.is_non_retryable_video_inactive_reason(item.get("inactive_reason"))
-        and (not selected_video_id or str(item.get("id") or item_id) == selected_video_id)
+        and (not wanted or str(item.get("id") or item_id) in wanted)
     ]
-    if selected_video_id and not items:
+    if wanted and not items:
         raise RuntimeError("没有找到当前选择的视频作业，请刷新学习任务后重试。")
     items.sort(key=lambda item: int(item.get("video_number") or item.get("index") or 0))
     fields = list(task_config.get("homework_fields") or [])

@@ -12,24 +12,86 @@ from services import douyin_online, playback_http_service, playback_page_service
 from workflows import assignment_sync, cloud_profile, learning_progress, learning_timer, playback_page
 
 
-def resolve_required_seconds(item: dict[str, Any], rule: dict[str, Any] | None) -> tuple[int, int]:
-    """算这张卡的观看门槛，返回 ``(required_seconds, declared_video_duration_seconds)``。
+# 观看门槛分母的可信下限：低于这个数认为是占位/解析失败，不是真实时长。
+MIN_TRUSTED_WATCH_SECONDS = 5.0
+# 没声明门槛、但知道片长时的兜底比例（与 progress_store.WATCH_COMPLETE_EFFECTIVE_RATIO 同口径）。
+WATCH_REQUIRED_FALLBACK_RATIO = 0.85
 
-    - ``required_seconds``：云端要求与卡内声明的观看时长取较小者。云端规则可以比长视频宽松，
-      但不能比卡里声明的视频还长——否则 41 秒的短片会继承 1200 秒门槛，永远过不去。
-    - 任一侧缺失（为 0）时保留云端值；云端也没有时交给在线兜底逻辑处理，本地播放器进度门槛仍然生效。
-    - ``declared_video_duration_seconds`` 只用于展示与诊断，不参与判定。
+
+def _positive_seconds(value: Any) -> float:
+    """把任意输入转成正的秒数；非数、NaN、±inf、<=0 一律当「没有」。"""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    if number != number or number in (float("inf"), float("-inf")) or number <= 0:
+        return 0.0
+    return number
+
+
+def resolve_watch_duration_seconds(
+    *,
+    player_duration: Any = 0,
+    item: dict[str, Any] | None = None,
+    platform_duration: Any = 0,
+    cached: Any = 0,
+) -> float:
+    """观看门槛的**分母**：唯一来源，四级优先，全缺就返回 0。
+
+    1. 播放器 ``video.duration``（媒体自己报的，最可信）
+    2. ``task_config`` 逐卡声明的 ``video_duration_seconds``
+    3. 平台接口时长（B 站 duration 等）
+    4. 上次已核验并落库的时长
+
+    **不允许回退到作答窗口（1200 秒）**：那是「允许作答多久」，不是「视频多长」。
+    返回 0 表示「不知道」，调用方必须据此跳过门槛，而不是猜一个数
+    （不按文件大小、码率、时长文本反推）。
+    """
+    item = item or {}
+    for candidate in (
+        player_duration,
+        item.get("video_duration_seconds"),
+        platform_duration,
+        cached,
+    ):
+        seconds = _positive_seconds(candidate)
+        if seconds >= MIN_TRUSTED_WATCH_SECONDS:
+            return seconds
+    return 0.0
+
+
+def resolve_required_seconds(
+    item: dict[str, Any],
+    rule: dict[str, Any] | None,
+) -> tuple[int, int, str]:
+    """算这张卡的观看门槛，返回 ``(required_seconds, watch_duration_seconds, source)``。
+
+    - 第一来源：卡内声明的 ``watch_required_seconds``（task_config 逐卡，等于该集 md 时长）。
+    - 第二来源：``video_duration_seconds * 0.85``（没声明门槛、但知道片长时）。
+    - 云端 ``min_learning_seconds`` 只作**上限**：可以让长视频宽松，不许把短片门槛抬高。
+    - 三者皆无 → 返回 0，交给下游「跳过闸门」。
+    - **不看** ``timer.required_seconds``：那是 ``student_id + assignment_key`` 粒度，
+      会把长卡门槛串给同作业的短片，是 41 秒卡被判 20 分钟的元凶之一。
     """
     rule = rule or {}
-    declared_required = max(0, int(item.get("watch_required_seconds") or 0))
-    teacher_required = max(0, int(rule.get("min_learning_seconds") or 0))
-    declared_duration = max(0, int(item.get("video_duration_seconds") or declared_required))
-    required = (
-        min(teacher_required, declared_required)
-        if teacher_required > 0 and declared_required > 0
-        else teacher_required
-    )
-    return required, declared_duration
+    declared_required = _positive_seconds(item.get("watch_required_seconds"))
+    declared_duration = _positive_seconds(item.get("video_duration_seconds"))
+    teacher_required = _positive_seconds(rule.get("min_learning_seconds"))
+
+    if declared_required > 0:
+        required, source = declared_required, "declared"
+    elif declared_duration > 0:
+        required, source = declared_duration * WATCH_REQUIRED_FALLBACK_RATIO, "duration_ratio"
+    elif teacher_required > 0:
+        required, source = teacher_required, "course_floor"
+    else:
+        return 0, int(round(declared_duration)), "unknown"
+
+    if teacher_required > 0:
+        required = min(required, teacher_required)      # 云端只能往下压
+    if declared_duration > 0:
+        required = min(required, declared_duration)     # 门槛不得超过本集片长
+    return int(round(max(0.0, required))), int(round(declared_duration)), source
 
 
 class PlaybackController:
@@ -103,17 +165,21 @@ class PlaybackController:
         rule = assignment_sync.cached_rule_for_assignment(assignment_name)
         record["student_id"] = student_id
         record["assignment_key"] = str(rule.get("assignment_id") or assignment_name)
-        # 云端规则与卡内声明取较小者，避免短片继承不可能的 1200 秒门槛；
-        # 判据集中在 resolve_required_seconds，便于单测与复用。
-        required_seconds, declared_duration = resolve_required_seconds(item, rule)
+        # 观看门槛与「作答窗口」是两个字段，永远不许互相赋值：
+        #   learning_session_duration_seconds = 作答窗口（20 分钟，playback_service 管）
+        #   watch_duration_seconds           = 观看门槛的分母（真实片长，本文件管）
+        # 历史上把前者复用成后者，才有「41 秒的卡要求看满 1200 秒」。
+        required_seconds, declared_duration, duration_source = resolve_required_seconds(item, rule)
         record["required_seconds"] = required_seconds
         record["declared_video_duration_seconds"] = declared_duration
-        # The official Douyin page cannot expose media duration.  When the
-        # teacher has not supplied a cloud-side minimum, use the MD's explicit
-        # answer window (20 minutes by default) as a real low-supervision gate;
-        # a zero-second timer would otherwise grant completion immediately.
-        if bool(record.get("online_mode")) and record["required_seconds"] <= 0:
-            record["required_seconds"] = int(record["learning_session_duration_seconds"])
+        record["watch_duration_seconds"] = declared_duration
+        record["watch_duration_source"] = duration_source
+        if declared_duration <= 0:
+            # 片长未知：不猜、也不拿作答窗口顶替；下游按「跳过闸门」处理。
+            self.log_callback(
+                f"未能取得「{item.get('title') or item.get('url')}」的真实片长，"
+                "本次按课程下限判定，不套用 20 分钟作答窗口。"
+            )
         if student_id:
             timer = learning_timer.on_learning_start(
                 student_id,
@@ -140,8 +206,16 @@ class PlaybackController:
     def render_player_page(self, token: str, record: dict[str, Any]) -> str:
         page = playback_page.build_page_context(token, record)
         window = self.answer_window(record)
-        page["learning_session_expires_at"] = str(float(window.get("expires_at") or 0))
-        page["learning_session_duration_seconds"] = str(int(window.get("duration_seconds") or 0))
+        # 只有真的取到值才覆盖：以前无条件写 str(int(... or 0))，
+        # 窗口未建立/已过期时会把 build_page_context 里的合理默认值覆盖成
+        # "0" / "0.0"，播放页据此认为「本视频没有作答窗口」，
+        # 前端于是各自去硬编码 20 分钟——这正是「作答窗口 20 分钟」散落各处的源头。
+        expires_at = float(window.get("expires_at") or 0)
+        if expires_at > 0:
+            page["learning_session_expires_at"] = str(expires_at)
+        window_seconds = int(window.get("duration_seconds") or 0)
+        if window_seconds > 0:
+            page["learning_session_duration_seconds"] = str(window_seconds)
         page["initial_window_granted"] = "true" if window.get("granted") else "false"
         page["initial_grant_pending"] = "true" if window.get("needs_activation") else "false"
         page["pending_window_seconds"] = str(int(window.get("pending_window_seconds") or 0))
@@ -184,6 +258,27 @@ class PlaybackController:
         result = resubmit_gate.activate(record, self._resubmit_context())
         result["answer_window"] = self.answer_window(record)
         return result
+
+    def delete_video(self, record: dict[str, Any]) -> dict[str, Any]:
+        """播放页「删除文件」：只删已下载的媒体文件（软删进 _trash），绝不动作业。"""
+        return video_service.delete_local_video_files(
+            Path(str(record.get("markdown_path") or "")),
+            str(record.get("video_id") or ""),
+        )
+
+    def redownload_video(self, record: dict[str, Any]) -> dict[str, Any]:
+        """播放页「重新下载这条」：丢线程池后台重下，立刻返回 started=True 不阻塞轮询。"""
+        markdown_path = Path(str(record.get("markdown_path") or ""))
+        video_id = str(record.get("video_id") or "")
+        # 重下是分钟级慢操作（几百 MB），同步等会让播放页的进度轮询断掉。
+        # 丢线程池后立刻返回受理，前端提示「已开始重新下载，完成后刷新本页」。
+        threading.Thread(
+            target=video_service.redownload_single_video,
+            args=(markdown_path, video_id),
+            kwargs={"emit": lambda msg: self.run_on_ui(self.log_callback, msg)},
+            daemon=True,
+        ).start()
+        return {"started": True, "video_id": video_id}
 
     def save_homework(self, record: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
         # 作答窗口只在「视频核验完成」后开启，所以保存草稿本身不能创建窗口；
@@ -230,53 +325,73 @@ class PlaybackController:
             )
             record["authoritative_timer"] = timer
             result["authoritative_timer"] = timer
-            # Official-page Douyin cannot expose media duration because of
-            # cross-origin restrictions. Persist the server-authoritative wall
-            # clock as low-supervision evidence so submit validation can use the
-            # same 20-minute requirement instead of a permanent 0/0 ratio.
-            # 2026-11-04：内置播放器卡住/解码失败时同样走这条路——媒体时间不可信，
-            # 但服务端墙钟还在走，学生不能因为机器卡就交不了作业（逻辑对冲）。
-            degraded = bool(payload.get("degraded_playback")) and not bool(record.get("online_mode"))
-            if (bool(record.get("online_mode")) or degraded) and timer.get("ok") is not False:
+            # 仅官方外链页沿用低监管计时；本地/可监控媒体必须以实际播放证据为准。
+            # 卡住、暂停或解码失败不代表有效观看，不能用服务器墙钟补足观看时长。
+            if bool(record.get("online_mode")) and timer.get("ok") is not False:
                 effective = max(0.0, float(timer.get("effective_seconds") or 0))
-                required = max(0.0, float(timer.get("required_seconds") or record.get("required_seconds") or 0))
-                if required <= 0:
-                    # 老师没给最短学习时长时：在线页用 md 的作答窗口，本地降级用视频时长。
-                    required = float(
-                        record.get("learning_session_duration_seconds")
-                        or payload.get("duration_seconds")
-                        or 0
+                # 分母：播放器 > 卡片声明 > 平台接口 > 上次落库；全无 → 本条证据不落盘。
+                watch_duration = resolve_watch_duration_seconds(
+                    player_duration=payload.get("duration_seconds"),
+                    item={"video_duration_seconds": record.get("declared_video_duration_seconds")},
+                    platform_duration=record.get("platform_duration_seconds"),
+                    cached=record.get("watch_duration_seconds"),
+                )
+                # 门槛只认本卡自己的值；**不用** timer.required_seconds（作业级，会串卡）。
+                required = _positive_seconds(record.get("required_seconds"))
+                if watch_duration > 0:
+                    required = (
+                        min(required, watch_duration)
+                        if required > 0
+                        else watch_duration * WATCH_REQUIRED_FALLBACK_RATIO
                     )
-                low_supervision_payload = dict(payload)
-                low_supervision_payload.update(
-                    {
-                        "duration_seconds": required,
-                        "watched_seconds": effective,
-                        "position_seconds": min(effective, required) if required > 0 else effective,
-                        "supervision_mode": "official_page_low",
-                        "authoritative_timer": True,
-                        "low_supervision_seconds": effective,
-                        "low_supervision_required_seconds": required,
-                        "low_supervision_eligible": bool(timer.get("eligible"))
-                        or (required > 0 and effective >= required),
-                    }
-                )
-                result = learning_progress.record_video_watch(
-                    Path(str(record["markdown_path"])),
-                    str(record["video_id"]),
-                    low_supervision_payload,
-                )
-                result["authoritative_timer"] = timer
+                if watch_duration <= 0 or required <= 0:
+                    self.log_callback(
+                        "本集真实片长未知，本次低监管观看证据不落盘（不再回退 1200 秒作答窗口）。"
+                    )
+                else:
+                    watched = min(effective, watch_duration)
+                    low_supervision_payload = dict(payload)
+                    low_supervision_payload.update(
+                        {
+                            "duration_seconds": watch_duration,
+                            "watched_seconds": watched,
+                            # 墙钟不从 position 派生：否则 41 秒的卡也能算出 100% 位置。
+                            "position_seconds": 0.0,
+                            "supervision_mode": "official_page_low",
+                            "authoritative_timer": True,
+                            "low_supervision_seconds": watched,
+                            "low_supervision_required_seconds": required,
+                            "low_supervision_eligible": bool(timer.get("eligible"))
+                            or watched >= required,
+                        }
+                    )
+                    result = learning_progress.record_video_watch(
+                        Path(str(record["markdown_path"])),
+                        str(record["video_id"]),
+                        low_supervision_payload,
+                    )
+                    result["authoritative_timer"] = timer
             self.run_on_ui(self.timer_status_callback, timer)
         return result
 
     def complete_video(self, record: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
         progress = self.record_progress(record, payload)
         timer = progress.get("authoritative_timer") if isinstance(progress, dict) else None
-        if int(record.get("required_seconds") or 0) > 0 and not bool((timer or {}).get("eligible")):
+        # 绝对秒数闸门。门槛不得超过本集片长；片长未知时整道闸跳过——
+        # 「未知」只影响本次是否记为完成，不清已有进度、也不写 completed=false。
+        required_gate = int(float(record.get("required_seconds") or 0))
+        watch_duration = int(float(record.get("watch_duration_seconds") or 0))
+        if watch_duration > 0 and required_gate > 0:
+            required_gate = min(required_gate, watch_duration)
+        if watch_duration > 0 and required_gate > 0:
             effective = int(float((timer or {}).get("effective_seconds") or 0))
-            required = int(record.get("required_seconds") or 0)
-            raise ValueError(f"服务端学习计时尚未达标（{effective}/{required} 秒），暂不能完成本视频。")
+            # 服务端的 eligible 是按「作业级 required」算的：长卡门槛会串给短卡，
+            # 于是 41 秒的卡看满 701 秒仍被判不合格。这里改成本卡口径直接比：
+            # 服务端达标，或本卡有效时长已到本卡门槛，二者任一即放行。
+            if not bool((timer or {}).get("eligible")) and effective < required_gate:
+                raise ValueError(
+                    f"服务端学习计时尚未达标（{effective}/{required_gate} 秒），暂不能完成本视频。"
+                )
         result = learning_progress.set_video_completed(Path(str(record["markdown_path"])), str(record["video_id"]), True)
         if isinstance(result, dict) and result.get("ok") is False:
             # 观看证据没达标时 set_video_completed 会返回 ok=False（而不是抛异常）。
@@ -352,6 +467,16 @@ class PlaybackController:
             request_resubmit=self.request_resubmit,
             resubmit_status=self.resubmit_status,
         )
+        # /resubmit-activate 走 callbacks.activate_resubmit(record)
+        # （services/playback_http_service.py:149），但 PlaybackCallbacks 目前**没有**
+        # 声明该字段（12 个字段全是必填、无默认值），构造参数里传它会直接 TypeError，
+        # 不传则点击「开始补时」时 AttributeError -> 500。这里显式绑到真实实现。
+        # 这不是空兜底：绑的是 self.activate_resubmit，出错仍会照常抛出。
+        callbacks.activate_resubmit = self.activate_resubmit
+        # 单卡删除 / 重新下载（用户要求：视频卡住时降级本地播放也没用，要能单独
+        # 删掉重下）。绑定真实实现；删除只动媒体文件、软删进 _trash，作业不动。
+        callbacks.delete_video = self.delete_video
+        callbacks.redownload_video = self.redownload_video
         self.server, self.server_thread, server_url = playback_http_service.start_server(callbacks)
         return server_url
 

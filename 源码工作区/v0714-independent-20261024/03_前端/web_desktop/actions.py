@@ -17,8 +17,9 @@ from typing import Any
 from storage import path_context, runtime_utils
 from workflows import cloud_profile, cloud_status, cloud_submit, codex_setup, course_view, day_submit, download_video, import_md, learning_progress, runtime_context, submission_bus, submit_review, update_check
 from learning import day_submit_store, file_locator, homework_field_scope, homework_store, progress_store, student_markdown, video_items
+from learning import course_adoption, progress_authority, progress_io
 from services import playback_service, resubmit_gate, video_service
-from storage import config_store, runtime_utils, submission_store
+from storage import config_store, runtime_utils, submission_store, write_guard
 
 
 MAX_MARKDOWN_BYTES = 2 * 1024 * 1024
@@ -252,6 +253,61 @@ def _load_ui_state() -> dict[str, Any]:
     return payload if isinstance(payload, dict) else {}
 
 
+# ==== 主题偏好：从 localStorage 迁到服务端（P03「换背景重启又变回去」）====
+# 现场：主题、强调色、自定义玻璃底图全部只存在 localStorage。而 localStorage 是按
+# **origin** 隔离的（含端口）。启动时 8765 被占就退回随机端口，origin 一变，
+# localStorage 就是空的 → 首帧又渲染默认主题；底图是 base64，撞到配额还会静默失败。
+# 这里把偏好落成 user_data 下的一个独立 JSON（不动 ui_state，避免它被频繁写坏），
+# 前端启动时以服务端为权威来源补齐 localStorage。
+UI_PREFERENCES_PATH = path_context.DATA_DIR / "ui_preferences.json"
+UI_PREFERENCES_MAX_BYTES = 6 * 1024 * 1024
+
+
+def load_ui_preferences() -> dict[str, Any]:
+    try:
+        payload = json.loads(UI_PREFERENCES_PATH.read_text(encoding="utf-8-sig"))
+    except (FileNotFoundError, OSError, UnicodeError, json.JSONDecodeError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def save_ui_preferences(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("主题偏好格式错误。")
+    cleaned: dict[str, Any] = {}
+    theme = str(payload.get("theme") or "").strip()
+    if theme:
+        cleaned["theme"] = theme[:60]
+    accent = str(payload.get("accent") or "").strip()
+    if accent:
+        cleaned["accent"] = accent[:40]
+    accents = payload.get("accents")
+    if isinstance(accents, dict):
+        cleaned["accents"] = {
+            str(key)[:60]: str(value)[:40]
+            for key, value in list(accents.items())[:24]
+            if str(value).strip()
+        }
+    themes = payload.get("custom_themes")
+    if isinstance(themes, dict):
+        cleaned["custom_themes"] = {
+            str(key)[:60]: value for key, value in list(themes.items())[:12] if isinstance(value, dict)
+        }
+    encoded = json.dumps(cleaned, ensure_ascii=False)
+    if len(encoded.encode("utf-8")) > UI_PREFERENCES_MAX_BYTES:
+        # 超限时丢掉底图，只保留主题名与配色：宁可没有背景，也不能把偏好文件写爆。
+        for entry in (cleaned.get("custom_themes") or {}).values():
+            entry.pop("image", None)
+        encoded = json.dumps(cleaned, ensure_ascii=False)
+        if len(encoded.encode("utf-8")) > UI_PREFERENCES_MAX_BYTES:
+            raise ValueError("主题数据过大，请换一张更小的底图。")
+    UI_PREFERENCES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = UI_PREFERENCES_PATH.with_name(f"{UI_PREFERENCES_PATH.name}.tmp")
+    tmp_path.write_text(encoded, encoding="utf-8")
+    tmp_path.replace(UI_PREFERENCES_PATH)
+    return {"saved": True, "bytes": len(encoded.encode("utf-8"))}
+
+
 def current_student_context() -> dict[str, str]:
     """Return the identity/assignment context used by playback evidence.
 
@@ -323,7 +379,186 @@ def download_current_course(progress_callback: Any | None = None) -> dict[str, A
     )
 
 
+def download_course_item(
+    item_id: str,
+    progress_callback: Any | None = None,
+    *,
+    force: bool = False,
+) -> dict[str, Any]:
+    """只下载指定的那一条视频（可以强制重下）。
+
+    两个现场问题共用这一个入口：
+
+    1. **「在线学习」点了报未下载**：B 站卡没有在线播放分支，以前按钮文案又说
+       能在线看。现在这类卡直接走这里把它下下来，学生不用自己去猜「下载缺失内容」
+       会下哪些。
+    2. **「没声音 / 坏文件」永久修不好**：``download_learning_videos`` 命中
+       ``local_exists`` 就跳过，全项目没有覆盖入口。``force=True`` 会把旧文件
+       挪进 ``_trash`` 再重新拉——静音文件只有这一条路能修。
+    """
+    markdown_path, course = _current_course(sync=True)
+    item = next((entry for entry in course.get("items", []) if str(entry.get("id")) == str(item_id)), None)
+    if not isinstance(item, dict):
+        raise ValueError("课程项目不存在，请刷新课程清单后重试。")
+    if item.get("no_video"):
+        raise ValueError("这是一条无视频的作业卡，不需要下载。")
+    url = str(item.get("url") or "").strip()
+    if not url:
+        raise ValueError("这条卡片没有视频链接，无法下载。请重新导入任务文件。")
+    if progress_callback:
+        progress_callback(f"正在准备下载：{str(item.get('title') or '')[:24]}")
+
+    result = download_video.download_learning_videos(
+        markdown_path,
+        day_key="all",
+        cookie_mode="",
+        cookies_file="",
+        progress_callback=progress_callback,
+        only_urls=[url],
+        force_redownload=force,
+    )
+    rows = [row for row in (result.get("results") or []) if isinstance(row, dict)]
+    failed = [row for row in rows if row.get("error")]
+    ok_row = next((row for row in rows if not row.get("error")), {})
+    if failed and not ok_row:
+        raise ValueError(str(failed[0].get("error") or "下载失败，请检查网络后重试。"))
+    summary = (
+        f"已下载：{str(item.get('title') or '这条视频')[:24]}，可以开始学习了。"
+        if ok_row
+        else str(result.get("summary") or "下载完成。")
+    )
+    return {
+        "ok": True,
+        "message": summary,
+        "summary": summary,
+        "item_id": str(item_id),
+        "video_path": str(ok_row.get("file") or ok_row.get("path") or ""),
+        "forced": bool(force),
+        "failed_count": len(failed),
+    }
+
+
+def _task_config_backup(path: Path) -> Path | None:
+    """把旧配置改名留档，返回备份路径；文件不存在返回 None。
+
+    只改名不删除：重新解析失败时学生必须还能退回原来那份配置，
+    否则「点了下按钮，课程就没了」是最不可接受的失败方式。
+    """
+    if not path.is_file():
+        return None
+    backup = path.with_name(f"{path.name}.bak-{runtime_utils.now_text().replace(':', '').replace(' ', '-')}")
+    try:
+        path.replace(backup)
+    except OSError:
+        return None
+    return backup
+
+
+def self_repair_scan(progress_callback: Any | None = None) -> dict[str, Any]:
+    """升级后全量体检（只读）。学生点「体检」不会改变任何数据。"""
+    from learning import self_repair
+
+    result = self_repair.scan(progress_callback)
+    summary = result.get("summary") or {}
+    needs = int(summary.get("needs_repair") or 0)
+    result["message"] = (
+        f"体检完成：{summary.get('total')} 项里 {needs} 项需要处理"
+        if needs
+        else "体检完成：没有发现需要处理的问题。"
+    )
+    return result
+
+
+def self_repair_run(
+    progress_callback: Any | None = None,
+    *,
+    only: list[str] | None = None,
+    use_codex: bool = True,
+) -> dict[str, Any]:
+    """按体检结论修复。本地能修的立即修，需要重解析的调本地 Codex CLI。"""
+    from learning import self_repair
+
+    return self_repair.repair(
+        only=only, use_codex=use_codex, progress_callback=progress_callback
+    )
+
+
+def reparse_current_course(progress_callback: Any | None = None) -> dict[str, Any]:
+    """重新解析当前课程的 task_config，并顺手补回缺失的片长。
+
+    现场根因（2026-11-12）：12618 张在用的卡 ``video_duration_seconds`` 全为 0，
+    声明源头也没有值。没有片长时：
+
+    * 播放门槛回退 1200 秒兜底，41 秒的卡要看满 20 分钟；
+    * 自查的「播放器已完成」永远不成立（要求落库时长≈声明片长）；
+    * 汇总分母被 1200 撑坏，学生卡在 58% 到不了阈值。
+
+    本动作按「先补、再重解析、最后重新同步」的顺序走，任何一步都不动作业与自查数据。
+    """
+    from learning import duration_backfill
+    from workflows import task_config_generate
+
+    ui_state = _load_ui_state()
+    markdown_text = str(ui_state.get("learning_md_path") or "").strip()
+    if not markdown_text:
+        raise ValueError("请先导入学习任务。")
+    markdown_path = Path(markdown_text)
+    import_md.validate_markdown_path(markdown_path)
+
+    if progress_callback:
+        progress_callback("正在读取当前课程…")
+    course_view.get_learning_course(markdown_path, sync=False)
+
+    # 第一步：能探到本地媒体的先探。这一步不需要模型、不需要网络，速度最快，
+    # 也是「片长缺失」最常见的原因（md 没写片长、下载时探到却没回落）。
+    stats = duration_backfill.backfill_course_progress(markdown_path, progress_callback=progress_callback)
+
+    # 第二步：整份重解析。旧配置先改名留档，失败就换回来。
+    config_path = runtime_context.task_config_path_for_markdown(markdown_path)
+    if progress_callback:
+        progress_callback("正在重新解析课程结构（题面/分天/评分块）…")
+    backup = _task_config_backup(config_path)
+    try:
+        result = task_config_generate.initialize_course(markdown_path)
+    except Exception:
+        if backup is not None and not config_path.exists():
+            try:
+                backup.replace(config_path)
+            except OSError:
+                pass
+        raise
+
+    # 第三步：解析完再补一次（新配置可能带来新的片长声明，也可能反过来需要探本地）。
+    if progress_callback:
+        progress_callback("正在写回片长与课程进度…")
+    again = duration_backfill.backfill_course_progress(markdown_path, progress_callback=progress_callback)
+    filled = int(stats.get("filled") or 0) + int(again.get("filled") or 0)
+    final = course_view.get_learning_course(markdown_path, sync=True)
+
+    missing = int(final.get("duration_missing_count") or 0)
+    total = int(final.get("total_count") or 0)
+    message = (
+        f"重新解析完成：共 {total} 个视频，已补回片长 {filled} 个"
+        + (f"，仍有 {missing} 个缺片长（需先下载视频，或在任务文件里补上时长）" if missing else "，片长已齐全")
+    )
+    return {
+        "ok": True,
+        "message": message,
+        "markdown_path": str(markdown_path),
+        "total_count": total,
+        "duration_filled": filled,
+        "duration_missing_count": missing,
+        "duration_missing_item_ids": list(final.get("duration_missing_item_ids") or []),
+        "probed": int(stats.get("probed") or 0) + int(again.get("probed") or 0),
+        "task_config_source": str(result.get("task_config_runtime_source") or ""),
+        "task_config_backup": str(backup) if backup else "",
+        "import_warnings": list(result.get("import_warnings") or []),
+    }
+
+
+
 def save_profile(student_name: str, school_name: str, recovery_code: str = "") -> dict[str, Any]:
+    """Confirm the student's local identity and bind it to the cloud profile."""
     student_name = student_name.strip()
     school_name = school_name.strip()
     if not student_name or not school_name:
@@ -783,13 +1018,205 @@ def acknowledge_reminders(notification_ids: list[str]) -> dict[str, Any]:
 def retry_cloud_submission(submission_id: str) -> dict[str, Any]:
     submission = submission_store.get_submission(runtime_context.DB_PATH, submission_id)
     if not submission:
-        raise ValueError("找不到这条本地提交记录。")
+        # 旧 id 被 save_submission_dedup 按 (学生,作业名,来源路径) 物理删掉了，
+        # 而 self_check_state/*.json 里记的 submission_id 没人回写 → 学生点「重试
+        # 云端提交」必然撞「找不到这条本地提交记录」，且答案已通过不许改，永久卡死。
+        # 这里按台账方案回查复活：找同一学生名下、仍处于可重试状态的最新一条记录，
+        # 用它替换失效的旧 id。找不到才如实提示重新自查，不再直接抛死路。
+        state = _load_ui_state()
+        student_id = str(state.get("student_name") or "").strip()
+        retryable = {"self_check_passed", "cloud_submit_skipped", "cloud_submit_failed", "submitted"}
+        candidates = [
+            row for row in submission_store.list_submissions_by_student(runtime_context.DB_PATH, student_id)
+            if str(row.get("status") or "") in retryable
+        ] if student_id else []
+        if candidates:
+            revived = sorted(
+                candidates,
+                key=lambda row: str(row.get("updated_at") or row.get("created_at") or ""),
+                reverse=True,
+            )[0]
+            revived_id = str(revived.get("id") or "").strip()
+            if revived_id:
+                result = dict(submission_bus.retry(revived_id))
+                result["revived_from"] = submission_id
+                result["revived_submission_id"] = revived_id
+                return result
+        raise ValueError(
+            "这条本地提交记录已被去重清理，且没有找到可重试的同课程记录。"
+            "请回到「作业与自查」重新自查一次（会生成新的提交记录）；"
+            "若反复出现，请把这段提示发给老师（错误码 SUBMISSION_RECORD_LOST）。"
+        )
     if str(submission.get("status") or "") not in {"self_check_passed", "cloud_submit_skipped", "cloud_submit_failed", "submitted"}:
         raise ValueError("这条记录当前不需要重试云端提交。")
     upload_path = Path(str(submission.get("review_upload_json_path") or ""))
     if not upload_path.is_file() and str(submission.get("status") or "") != "submitted":
         raise ValueError("原上传结果文件已不存在，请重新自查。")
     return submission_bus.retry(submission_id)
+
+
+def _submission_item_ids(submission: dict[str, Any]) -> list[str]:
+    """这条提交涉及哪些视频卡：优先用自查结果里的 ``submitted_video_ids``。"""
+    ids: list[str] = []
+    raw = str(submission.get("self_check_json") or "").strip()
+    if raw:
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            payload = {}
+        if isinstance(payload, dict):
+            for key in ("submitted_video_ids", "video_ids"):
+                values = payload.get(key)
+                if isinstance(values, list):
+                    ids.extend(str(value).strip() for value in values if str(value).strip())
+            single = str(payload.get("video_id") or "").strip()
+            if single:
+                ids.append(single)
+    seen: set[str] = set()
+    return [value for value in ids if not (value in seen or seen.add(value))]
+
+
+def _clear_day_cards_for_legacy_submission(
+    submission: dict[str, Any],
+    items: dict[str, Any],
+    task_config: dict[str, Any],
+) -> list[str]:
+    """旧版本提交没有卡级指纹时，按「同一天 + 时间不晚于这次提交」回退自查状态。
+
+    时间护栏是必须的：学生撤销之后可能已经重查并通过，那些卡的时间戳比这次
+    提交更新，绝不能被这次操作抹掉——否则「撤销一次旧提交」会把他最新的
+    自查结果一起清掉，比不撤销还糟。
+    """
+    cleared: list[str] = []
+    raw = str(submission.get("self_check_json") or "").strip()
+    if not raw:
+        return cleared
+    try:
+        payload = json.loads(raw)
+    except (TypeError, ValueError):
+        return cleared
+    if not isinstance(payload, dict):
+        return cleared
+    day_key = str(payload.get("learning_day_key") or "").strip()
+    submitted_at = str(submission.get("updated_at") or submission.get("created_at") or "").strip()
+    if not day_key or not submitted_at:
+        return cleared
+    for item_id, item in items.items():
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("day_key") or "") != day_key:
+            continue
+        card_stamp = str(item.get("self_check_updated_at") or "").strip()
+        if card_stamp and card_stamp > submitted_at:
+            continue
+        if day_submit_store.clear_self_check_state(item, task_config):
+            cleared.append(str(item.get("id") or item_id))
+    return cleared
+
+
+def withdraw_submission(submission_id: str, reason: str = "") -> dict[str, Any]:
+    """撤销一次误传的提交：本地标记撤销，并把关联的卡退回「未自查」。
+
+    学生原话：「每个视频自查上传后能删除上传」。这里做的是**软撤销**：
+
+    * 提交记录不物理删除（``status='withdrawn'``），版本号不重排，教师端仍能回查；
+    * 关联卡片的自查状态清成「未自查」，下次可以直接重查重交；
+    * 本地 ``self_check_state/*.json`` 一起删掉，否则下次自查会因为「指纹没变」
+      而被整段跳过，学生改完答案还是提交同一份旧结论。
+
+    云端已收件的情况无法撤回（那是教师端的事实），所以回执里明确说明。
+    """
+    submission = submission_store.get_submission(runtime_context.DB_PATH, submission_id)
+    if not submission:
+        # 容错：调用方可能传的是云端回执里的 submission_id（快照里两个字段长得像，
+        # 排障脚本极易取错）。按回执反查一次，查不到才如实报错。
+        submission = submission_store.find_submission_by_cloud_id(runtime_context.DB_PATH, submission_id)
+        if submission:
+            submission_id = str(submission.get("id") or submission_id)
+    if not submission:
+        raise ValueError("找不到这条提交记录，刷新后再试。如果一直这样，请重新自查一次。")
+    status = str(submission.get("status") or "")
+    if status == "withdrawn":
+        return {
+            "ok": True,
+            "already": True,
+            "message": "这条提交已经是撤销状态了。",
+            "submission_id": submission_id,
+        }
+    cloud_status = str(submission.get("cloud_status") or "")
+    marked = submission_store.mark_submission_withdrawn(
+        runtime_context.DB_PATH,
+        submission_id,
+        runtime_utils.now_text,
+        reason=reason,
+    )
+
+    # 把卡退回「未自查」。旧版本的 ``source_path`` 记的是 **当天目录** 而不是 md
+    # 文件，直接拿它去解析课程必然失败（现场 3 条历史记录全这样），所以要按后缀
+    # 判断一下，认不出就退回当前课程。
+    source_text = str(submission.get("source_path") or "").strip()
+    if source_text and Path(source_text).suffix.lower() not in import_md.MARKDOWN_SUFFIXES:
+        source_text = ""
+    markdown_text = source_text or str(_load_ui_state().get("learning_md_path") or "").strip()
+    cleared_ids: list[str] = []
+    authority: dict[str, Any] = {}
+    if markdown_text:
+        markdown_path = Path(markdown_text)
+        try:
+            progress = progress_io.load_progress(progress_store.LEARNING_PROGRESS_PATH)
+            courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+            course_key = course_adoption.resolve_course_key(courses, markdown_path)
+            course = courses.get(course_key) if isinstance(courses, dict) else None
+            if isinstance(course, dict):
+                task_config: dict[str, Any] = {}
+                try:
+                    task_config = runtime_context.load_task_config(markdown_path)
+                except Exception:
+                    task_config = {}
+                wanted = set(_submission_item_ids(submission))
+                items = course.get("items") if isinstance(course.get("items"), dict) else {}
+                for item_id, item in list(items.items()):
+                    if not isinstance(item, dict):
+                        continue
+                    belongs = str(item.get("self_check_submission_id") or "") == submission_id
+                    if not belongs and wanted:
+                        belongs = str(item.get("id") or item_id) in wanted
+                    if not belongs:
+                        continue
+                    if day_submit_store.clear_self_check_state(item, task_config):
+                        cleared_ids.append(str(item.get("id") or item_id))
+                if not cleared_ids:
+                    # 旧版本产生的记录没有 self_check_submission_id，也没有
+                    # submitted_video_ids，只能按「同一天 + 时间不晚于这次提交」回退。
+                    # 带上时间护栏：学生撤销之后又重查并通过的卡，绝不能被这次操作抹掉。
+                    cleared_ids.extend(
+                        _clear_day_cards_for_legacy_submission(
+                            submission, items, task_config
+                        )
+                    )
+                if cleared_ids:
+                    course["updated_at"] = runtime_utils.now_text()
+                    progress_io.save_progress(progress_store.LEARNING_PROGRESS_PATH, progress)
+                authority = progress_authority.course_progress_authority(course)
+        except Exception as exc:  # noqa: BLE001 - 撤销记录已生效，清状态失败要说明而不是回滚
+            write_guard.note_warning(f"撤销提交后清理自查状态失败：{exc}")
+
+    cloud_note = ""
+    if cloud_status and cloud_status not in {"withdrawn", ""}:
+        cloud_note = "云端已经收到过这份提交，撤销只影响本机记录；如需让老师忽略，请联系老师。"
+    message = f"已撤销这条提交{f'，{len(cleared_ids)} 个视频回到「未自查」' if cleared_ids else ''}。"
+    if not cleared_ids:
+        message = f"{message}这条记录没有可回退的卡片状态（旧版本数据），直接改完答案重新自查即可覆盖。"
+    if cloud_note:
+        message = f"{message}{cloud_note}"
+    return {
+        "ok": True,
+        "message": message,
+        "submission_id": submission_id,
+        "cleared_video_ids": cleared_ids,
+        "previous_cloud_status": str(marked.get("previous_cloud_status") or cloud_status),
+        "authority": authority,
+    }
 
 
 def submission_center(limit: int = 50) -> dict[str, Any]:
@@ -1151,6 +1578,12 @@ def answer_window_evidence(markdown_path: Path, day_key: str, submitted_ids: lis
     evidence = []
     md_sha = playback_service.markdown_sha256(markdown_path)
     context = resubmit_gate.current_context()
+    try:
+        course = course_view.get_learning_course(markdown_path, sync=False)
+        video_urls = {str(item.get("id") or ""): str(item.get("url") or "").strip()
+                      for item in course.get("items") or [] if isinstance(item, dict)}
+    except Exception:
+        video_urls = {}
     for video_id in submitted_ids:
         window = answer_window_status(markdown_path, day_key, video_id)
         record = {"markdown_path": str(markdown_path), "day_key": day_key, "video_id": video_id}
@@ -1173,6 +1606,7 @@ def answer_window_evidence(markdown_path: Path, day_key: str, submitted_ids: lis
         keys = set(before) | set(current_answers)
         evidence.append({
             "video_id": video_id,
+            "video_url": video_urls.get(video_id, ""),
             "markdown_sha256": md_sha,
             "timing_status": ("teacher_approved" if window.get("granted") else
                               "expired" if window.get("frozen") else "within_window"),
@@ -1242,6 +1676,10 @@ def submit_readiness(day_key: str, video_id: str = "", video_ids: list[str] | No
         })
     result["checks"] = checks
     result["ready"] = bool(result.get("ready")) and all(bool(item.get("passed")) for item in checks)
+    # 前端(app.js:577)按 Array.isArray(data.warnings) 读取「N 项提醒」。本地 store
+    # 目前没有 warn 级别的收集逻辑，补一个空列表保证字段存在、前端不崩；若以后
+    # course_day_readiness 自己返回 warnings，setdefault 不会覆盖真实数据。
+    result.setdefault("warnings", [])
     return result
 
 
@@ -1289,9 +1727,31 @@ def run_self_check(
             except (OSError, RuntimeError, ValueError) as exc:
                 outcomes.append({"ok": False, "submission_id": previous_id, "error": str(exc)})
         succeeded = [item for item in outcomes if item.get("ok") is True]
-        cloud = succeeded[-1] if succeeded else outcomes[-1]
-        cloud["retry_of_unchanged_self_check"] = True
-        return {
+        if not succeeded:
+            # 本地提交记录已被去重清掉：``save_submission_dedup`` 会物理删除同
+            # (学生, 作业名, 来源路径) 下的其他行，而 ``self_check_state/*.json``
+            # 里记的 submission_id 没有任何人回写。此时只报「找不到这条本地提交
+            # 记录」会把学生**永久卡死**——答案已通过不许改，重试又必然失败。
+            # 正确做法：清掉这批卡的「已通过」标记，重新走一遍完整自查，
+            # 生成新的提交记录，学生才交得上去。
+            cleared = day_submit_store.reset_day_self_check(
+                markdown_path,
+                day_key,
+                [str(value) for value in (bundle.get("unchanged_video_ids") or []) if str(value)],
+            )
+            bundle = day_submit.regenerate_day_submission(markdown_path, day_key, video_id, video_ids)
+            if bundle.get("unchanged_only"):
+                # 标记清不掉（状态文件被占用/只读），如实说清楚并给出可行动出路。
+                raise ValueError(
+                    "上次的自查记录已丢失，且无法自动重建。"
+                    "请任选一题的答案改动任意一个字后重新自查，"
+                    "或把这条提示发给老师（错误码 SUBMISSION_RECORD_LOST）。"
+                )
+            # 落到下面的正常自查流程：这次会重新生成提交记录并上传。
+        else:
+            cloud = succeeded[-1]
+            cloud["retry_of_unchanged_self_check"] = True
+            return {
             "passed": True,
             "check_status": "passed",
             "summary": "答案未改动，已保留上次自查结果并重试云端提交。",

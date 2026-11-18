@@ -449,7 +449,51 @@ def clear_start_marker(base: Path | str) -> None:
         pass
 
 
-def startup_plan(base: Path | str, current_exe: Path | str) -> dict[str, Any]:
+def activate_installed(base: Path | str, version: str, *, exe_path: str) -> dict[str, Any]:
+    """把指针指向**安装目录里的主程序**（它不在 ``versions/<版本>/`` 下）。
+
+    现场根因（2026-11-13）：学生装了新版安装包，``{app}\\system`` 已被整目录替换成
+    新版本，但 ``{app}\\current.json``（热更新层指针）还停在上一个热更新版本。
+    启动器 ``_handoff_if_needed`` 读到「指针指向别处」就把启动权交给那个旧版本
+    并退出自己 —— 学生看到的就是**「更新了，怎么还是旧版本」**，而且每装一次
+    都会再发生一次。这是「更新有差错」里最难自己恢复的一种。
+
+    与 ``activate()`` 的区别只有一条：**不要求目标在 ``versions/<版本>/`` 下**。
+    正式安装目录里的主程序本来就不在那个树里，所以不能复用 ``activate()``。
+
+    指针仍按原来的结构写（``version`` / ``path`` / ``exe`` / ``previous``），
+    回滚逻辑不需要任何改动：新版本要是起不来，``previous`` 里的旧热更新版本
+    照样能接回去。
+    """
+    safe = safe_version(version)
+    exe = Path(str(exe_path or ""))
+    if not exe.is_file():
+        raise InvalidVersionError(f"安装目录里的主程序不存在：{exe}")
+    current = read_current(Path(base))
+    previous = current.get("previous") if isinstance(current.get("previous"), dict) else {}
+    if current.get("version") and str(current.get("version")) != safe:
+        previous = {
+            "version": str(current.get("version")),
+            "path": str(current.get("path") or ""),
+        }
+    payload = {
+        "version": safe,
+        "path": str(exe.parent),
+        "exe": str(exe),
+        "activated_at": _now_iso(),
+        "previous": previous,
+        "fail_count": 0,
+    }
+    atomic_write_json(Path(base) / CURRENT_FILE, payload)
+    return payload
+
+
+def startup_plan(
+    base: Path | str,
+    current_exe: Path | str,
+    *,
+    running_version: str = "",
+) -> dict[str, Any]:
     """启动时该干什么：继续、交接给指定版本、还是回滚。
 
     返回 ``{"action": ..., "target": ..., "reason": ...}``，由调用方执行。
@@ -459,6 +503,10 @@ def startup_plan(base: Path | str, current_exe: Path | str) -> dict[str, Any]:
     - ``handoff``：指针指向别的版本且该版本可用 → 启动它并退出自己；
     - ``rollback``：当前版本已连续失败到上限 → 回滚后按 ``target`` 启动；
     - ``activate_pending``：有通过自检的待激活版本 → 先激活再交接。
+
+    ``running_version`` 是**当前这个 exe 自己的版本**（安装包编译进去的
+    ``APP_VERSION``）。给了它才能判断「我比指针还新」，从而让刚装上的正式版
+    接管指针，而不是被交接回旧版本。只允许**向新接管**，永不把指针改小。
     """
     root = Path(base)
     layout = ensure_layout(root)
@@ -511,6 +559,25 @@ def startup_plan(base: Path | str, current_exe: Path | str) -> dict[str, Any]:
             "version": str(current.get("version")),
             "reason": "at_current_version",
         }
+
+    # 正式安装版接管：我刚从安装包装上（exe 不在 versions/ 下），版本又比指针新
+    # → 把指针改指我自己，不要把启动权交回旧版本。
+    # 只在「更新」方向上生效，永远不把指针改小，所以不会把学生退回旧版。
+    fresh = str(running_version or "").strip()
+    if fresh and detect_base_from_exe(exe) is None and is_newer(fresh, str(current.get("version") or "")):
+        try:
+            activated = activate_installed(root, fresh, exe_path=str(exe))
+        except (InvalidVersionError, VersionNotFoundError, OSError):
+            activated = {}
+        if activated:
+            return {
+                "action": "continue",
+                "target": str(exe),
+                "version": str(activated.get("version")),
+                "previous_version": str(current.get("version") or ""),
+                "reason": "fresh_install_takes_over",
+            }
+
     return {
         "action": "handoff",
         "target": target_exe,

@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
 import threading
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from learning import homework_field_scope, homework_store, progress_io, task_requirements
+from learning import course_adoption, homework_field_scope, homework_store, progress_io, task_requirements
 from storage import path_context, runtime_utils, submission_store
 
 
@@ -38,6 +40,10 @@ HOMEWORK_STATE_KEYS = (
     "homework_attachment_count",
 )
 _TASK_JSON_SAVE_LOCK = threading.RLock()
+# 观看上报的全量落盘节流（见 _should_persist_watch_now）
+WATCH_PERSIST_INTERVAL_SECONDS = 30.0
+_WATCH_PERSIST_LOCK = threading.Lock()
+_WATCH_PERSIST_AT: dict[str, float] = {}
 ATTACHMENT_ALLOWED_SUFFIXES = {
     ".jpg",
     ".jpeg",
@@ -66,18 +72,75 @@ def _task_config_path_for_markdown(markdown_path: Path) -> Path:
     return LEARNING_TASK_CONFIG_DIR / f"{runtime_utils.learning_course_key(markdown_path)}_{LEARNING_TASK_CONFIG_NAME}"
 
 
+def _find_task_config_by_content(markdown_path: Path, expected_content_key: str) -> Path | None:
+    """裸键文件名对不上时，按正文摘要找回同一份 md 的历史解析缓存。
+
+    task_config 文件名是「course_key + 固定后缀」，而 course_key 含 md 绝对路径哈希。
+    学生把 md 从微信临时目录挪到桌面、或换台机器重新拷一份，路径一变就再也找不到
+    自己那份缓存，界面直接报「缺少当前 md 对应的有效 task_config.json，请重新导入
+    md」，等于逼着重新跑一遍 Codex 解析。正文没变就应当直接复用，这里按
+    ``source_content_key`` 的末段 sha256[:12] 找。
+    """
+    if not expected_content_key:
+        return None
+    digest = str(expected_content_key).rsplit("_", 1)[-1]
+    if len(digest) != 12:
+        return None
+    if not LEARNING_TASK_CONFIG_DIR.is_dir():
+        return None
+    try:
+        candidates = sorted(LEARNING_TASK_CONFIG_DIR.glob(f"*_{LEARNING_TASK_CONFIG_NAME}"))
+    except OSError:
+        return None
+    for candidate in candidates:
+        try:
+            raw = json.loads(candidate.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, UnicodeError):
+            continue
+        if not isinstance(raw, dict):
+            continue
+        if str(raw.get("source_policy") or "") != LEARNING_TASK_CONFIG_SOURCE_POLICY:
+            continue
+        if str(raw.get("generated_by") or "") == "local-md-parser":
+            continue
+        source_key = str(raw.get("source_content_key") or "")
+        if source_key.rsplit("_", 1)[-1] != digest:
+            continue
+        _alias_task_config(candidate, markdown_path)
+        return candidate
+    return None
+
+
+def _alias_task_config(source: Path, markdown_path: Path) -> None:
+    """把找到的缓存复制一份成当前路径的规范文件名，下次直接命中，不再扫目录。"""
+    target = _task_config_path_for_markdown(markdown_path)
+    if target == source or target.exists():
+        return
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    except OSError:
+        pass
+
+
 def _load_task_config(markdown_path: Path) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
+    expected_content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
     config_path = _task_config_path_for_markdown(markdown_path)
     if not config_path.exists():
-        raise FileNotFoundError("缺少当前 md 对应的有效 task_config.json，请重新导入 md。")
+        # 路径换了但正文没换：先按内容找回落点，别逼学生重导 md。
+        recovered = _find_task_config_by_content(markdown_path, expected_content_key)
+        if recovered is None:
+            raise FileNotFoundError("缺少当前 md 对应的有效 task_config.json，请重新导入 md。")
+        config_path = recovered
     raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
     if not isinstance(raw, dict):
         raise RuntimeError("任务配置格式错误，请重新导入 md。")
     if raw.get("source_policy") != LEARNING_TASK_CONFIG_SOURCE_POLICY or str(raw.get("generated_by") or "") == "local-md-parser":
         raise RuntimeError("任务配置不是当前 Codex 解析结果，请重新导入 md。")
-    expected_content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
-    if str(raw.get("source_content_key") or "") != expected_content_key:
+    # content_key 含文件名段，改名导入同一份正文时完整串不同、但末尾正文摘要相同。
+    # 只比完整串会把「改了名的同一份 md」判成内容不符，逼学生重跑一遍 Codex。
+    if not course_adoption.content_digest_matches(str(raw.get("source_content_key") or ""), expected_content_key):
         raise RuntimeError("任务配置缓存不是当前 md 内容，请重新导入 md。")
     return raw
 
@@ -86,7 +149,10 @@ def _course_item_from_progress(markdown_path: Path, video_id: str) -> dict[str, 
     markdown_path = markdown_path.resolve()
     progress = load_progress()
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
-    course_key = runtime_utils.learning_course_key(markdown_path)
+    # 必须走 course_adoption.resolve_course_key：md 改名/换目录后裸键查不到，
+    # 而首页是用认领后的键读的，两边一分叉就出现「列表有 121 张卡，一播放就说
+    # 找不到当前视频记录」。解析口径统一由 course_adoption 提供。
+    course_key = course_adoption.resolve_course_key(courses, markdown_path)
     course = courses.get(course_key) if isinstance(courses, dict) else None
     if not isinstance(course, dict):
         return None
@@ -99,7 +165,7 @@ def _course_item_for_update(markdown_path: Path, video_id: str) -> tuple[dict[st
     markdown_path = markdown_path.resolve()
     progress = load_progress()
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
-    course_key = runtime_utils.learning_course_key(markdown_path)
+    course_key = course_adoption.resolve_course_key(courses, markdown_path)
     course = courses.get(course_key) if isinstance(courses, dict) else None
     if not isinstance(course, dict):
         return None
@@ -143,34 +209,13 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
 
 
 def _compute_watch_summary(item: dict[str, Any]) -> dict[str, Any]:
-    sessions = item.get("watch_sessions", {})
-    if not isinstance(sessions, dict):
-        sessions = {}
-    session_values = [session for session in sessions.values() if isinstance(session, dict)]
-    duration = max((_safe_float(session.get("duration_seconds")) for session in session_values), default=0.0)
-    effective_seconds = sum(_safe_float(session.get("watched_seconds")) for session in session_values)
-    max_position = max((_safe_float(session.get("max_position_seconds")) for session in session_values), default=0.0)
-    last_position = max((_safe_float(session.get("last_position_seconds")) for session in session_values), default=0.0)
-    max_position_ratio = max_position / duration if duration > 0 else 0.0
-    effective_ratio = effective_seconds / duration if duration > 0 else 0.0
-    low_sessions = [session for session in session_values if session.get("supervision_mode") == "official_page_low"]
-    low_effective = max((_safe_float(session.get("low_supervision_seconds")) for session in low_sessions), default=0.0)
-    low_required = max((_safe_float(session.get("low_supervision_required_seconds")) for session in low_sessions), default=0.0)
-    low_eligible = any(bool(session.get("low_supervision_eligible")) for session in low_sessions)
-    return {
-        "session_count": len(session_values),
-        "duration_seconds": round(duration, 2),
-        "effective_watch_seconds": round(effective_seconds, 2),
-        "effective_watch_ratio": round(min(effective_ratio, 1.0), 4),
-        "max_position_seconds": round(max_position, 2),
-        "max_position_ratio": round(min(max_position_ratio, 1.0), 4),
-        "last_position_seconds": round(last_position, 2),
-        "last_event_at": max((str(session.get("updated_at") or "") for session in session_values), default=""),
-        "supervision_mode": "official_page_low" if low_sessions else "standard",
-        "low_supervision_seconds": round(low_effective, 2),
-        "low_supervision_required_seconds": round(low_required, 2),
-        "low_supervision_eligible": low_eligible and low_required > 0 and low_effective >= low_required,
-    }
+    """观看汇总统一走 ``progress_io.compute_watch_summary``（唯一实现）。
+
+    这里原来另抄了一份：两份一旦分叉，``save_progress`` 合并时用
+    ``progress_io`` 的那份覆盖，``supervision_mode`` / ``low_supervision_*``
+    会被抹平，低监管证据保存一次就丢。别名保留旧名字，避免改几十处调用点。
+    """
+    return progress_io.compute_watch_summary(item)
 
 
 def _watch_summary_meets_completion_threshold(summary: dict[str, Any]) -> bool:
@@ -377,7 +422,7 @@ def _existing_task_dir(item: dict[str, Any]) -> Path | None:
     task_dir_text = str(item.get("task_dir") or "").strip()
     if not task_dir_text:
         return None
-    task_dir = path_context.normalize_runtime_path(task_dir_text)
+    task_dir = path_context.resolve_task_path(task_dir_text)
     if item.get("task_dir") != str(task_dir):
         item["task_dir"] = str(task_dir)
     return task_dir if task_dir.exists() else None
@@ -667,7 +712,8 @@ def record_video_quality(markdown_path: Path, by_url: dict[str, dict[str, Any]])
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
     if not isinstance(courses, dict):
         return 0
-    course = courses.get(runtime_utils.learning_course_key(markdown_path))
+    course_key = course_adoption.resolve_course_key(courses, markdown_path)
+    course = courses.get(course_key)
     if not isinstance(course, dict):
         for candidate in courses.values():
             if not isinstance(candidate, dict):
@@ -700,6 +746,34 @@ def record_video_quality(markdown_path: Path, by_url: dict[str, dict[str, Any]])
 
 def save_progress(progress: dict[str, Any], *, preserve_completed: bool = True) -> None:
     progress_io.save_progress(LEARNING_PROGRESS_PATH, progress, preserve_completed=preserve_completed)
+
+
+def _should_persist_watch_now(course_marker: str, event: str) -> bool:
+    """观看上报这一次要不要立刻落 ``learning_progress.json``。
+
+    学生现场这份进度是 24.2 MB / 113 门课 / 13323 张卡，一次全量保存 0.85~1.35 秒，
+    而且保存时要拿跨进程文件锁。播放页每 10 秒上报一次，如果每次都同步整车重写，
+    UI 线程/请求线程就被磁盘拖住——表现就是「视频一卡一卡」「按暂停要点好几次」。
+
+    这里把「全量落盘」限制到 30 秒一次，其余事件仍然：
+    1. 更新内存里的 ``watch_summary`` / ``completed``；
+    2. 写本卡 ``task.json`` 与 ``watch_log.json``（都很小，且是崩溃恢复的数据源，
+       见 ``recover_watch_state_from_log``）。
+
+    所以最坏情况只丢 30 秒的**汇总缓存**，不会丢观看证据；而完成态变化、暂停、
+    结束这些关键事件一律立即落盘。
+    """
+    now = time.monotonic()
+    with _WATCH_PERSIST_LOCK:
+        last = _WATCH_PERSIST_AT.get(course_marker)
+        if (
+            event in ("complete", "pause", "ended", "seek")
+            or last is None
+            or now - last >= WATCH_PERSIST_INTERVAL_SECONDS
+        ):
+            _WATCH_PERSIST_AT[course_marker] = now
+            return True
+    return False
 
 
 def record_video_watch(
@@ -751,9 +825,10 @@ def record_video_watch(
         session["completed_at"] = event_time
 
     item["watch_summary"] = _compute_watch_summary(item)
-    _mark_completed_from_watch_summary(item, event_time)
+    completion_changed = _mark_completed_from_watch_summary(item, event_time)
     course["updated_at"] = event_time
-    save_progress(progress)
+    if completion_changed or _should_persist_watch_now(str(course.get("markdown_path") or ""), event):
+        save_progress(progress)
 
     log_path = task_dir / "watch_log.json"
     try:

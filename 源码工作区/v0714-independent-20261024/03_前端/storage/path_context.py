@@ -139,3 +139,59 @@ def normalize_runtime_path(path: str | Path) -> Path:
         except ValueError:
             pass
     return resolved
+
+
+# user_data 下的目录名 → 实际根目录。存盘里若带着这层前缀，按前缀归位，
+# 避免拼成 user_data/downloads/downloads/... 这种双层目录。
+_USER_DATA_SUBDIRS: dict[str, Path] = {
+    "config": CONFIG_DIR,
+    "data": DATA_DIR,
+    "downloads": DOWNLOADS_DIR,
+    "reports": REPORTS_DIR,
+    "logs": LOGS_DIR,
+    "imports": IMPORTS_DIR,
+    "runtime": USER_RUNTIME_DIR,
+}
+
+
+def resolve_user_data_path(path: str | Path, *, base: Path | None = None) -> Path:
+    """把**用户数据侧**的相对路径解析到 USER_DATA_DIR（或显式指定的 base）。
+
+    为什么要和 ``normalize_runtime_path`` 分开：后者把相对路径拼到
+    ``PACKAGE_DIR``（程序安装目录），那是给程序资源用的；用户数据不能这么拼
+    ——热更新换一个版本目录，PACKAGE_DIR 就变了，学生已下载的视频会「找不到」。
+    下载清单里的 ``Day01/Video001_xxx/video.mp4``、``imports/xxx.md`` 这类
+    相对路径，基准是用户数据目录。
+
+    - 绝对路径原样返回（不动学生已有的历史绝对路径）；
+    - ``base`` 用于明确指定基准（例如解析下载目录时传 ``DOWNLOADS_DIR``），
+      不做任何「以 Day 开头就猜是下载目录」的启发式判断；
+    - 首段恰好是 user_data 子目录名（downloads/data/config/…）时按前缀归位。
+    """
+    candidate = Path(path).expanduser()
+    if candidate.is_absolute():
+        return candidate.resolve(strict=False)
+    parts = candidate.parts
+    if parts:
+        target_root = _USER_DATA_SUBDIRS.get(parts[0].lower())
+        if target_root is not None:
+            return target_root.joinpath(*parts[1:]).resolve(strict=False)
+    root = USER_DATA_DIR if base is None else base
+    return (root / candidate).resolve(strict=False)
+
+
+def resolve_task_path(path: str | Path) -> Path:
+    """解析进度里存的 ``task_dir``：绝对路径按老规则搬迁归位，相对路径按用户数据根。
+
+    进度里既有历史绝对路径（``D:\\ToolData\\...``、``C:\\Users\\55119\\...``），
+    也有 0.10.x 新写的相对路径（``downloads/<课程>/Day01/Video001``）。以前两者都
+    塞给 ``normalize_runtime_path``，相对路径会被拼到**程序目录**下——热更新换一个
+    ``versions/<ver>/system``，课程目录就整体「消失」，学生看到「视频没了、作业也没了」。
+    """
+    text = str(path or "").strip()
+    if not text:
+        return USER_DATA_DIR
+    candidate = Path(text).expanduser()
+    if candidate.is_absolute():
+        return normalize_runtime_path(candidate)
+    return resolve_user_data_path(candidate)

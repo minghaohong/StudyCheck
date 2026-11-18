@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from learning import course_adoption, md_parser, progress_io, progress_store, video_items
+from learning import course_adoption, md_parser, progress_authority, progress_io, progress_store, repair_durations, video_items
 from services import video_service
-from storage import path_context, runtime_utils, submission_store
+from storage import path_context, runtime_utils, submission_store, write_guard
+from storage.file_lock import FileLockTimeout
 from workflows import runtime_context
 
 
@@ -50,6 +52,37 @@ TASK_SUBDIRS = (
 )
 
 LEARNING_PROGRESS_PATH = runtime_context.DATA_DIR / "learning_progress.json"
+
+
+def _best_effort_write(what: str, action: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
+    """在课程目录里写「可再生副本」时，失败不能拦住整页。
+
+    课程下载目录经常整体只读：md 从微信/共享盘/只读课程包导入、被网盘设为「仅在线」、
+    或者上一轮杀软正在扫描。而这些文件（task.json / video_index.json / task_config.json /
+    review_requirements.md / download_log.txt / video_notes.md）全都是**可再生的副本或缓存**，
+    真值在 user_data 与分析链路里，写不进去只影响人工查看，不该让「导入 md / 刷新清单」
+    直接报错——现场表现就是一句没有路径的 `[Errno 13] Permission denied`。
+
+    ``FileLockTimeout`` 也一起吃掉：另一个窗口正在写同一个 JSON 时，页面刷新不该失败。
+    """
+    try:
+        action(*args, **kwargs)
+        return True
+    except (OSError, FileLockTimeout) as exc:
+        write_guard.note_warning(f"{what}写入失败，已跳过（不影响自查与提交）：{exc}")
+        return False
+
+
+def _ensure_task_dirs(task_dir: Path) -> bool:
+    """建这一张卡的目录与子目录；失败只警示一次，清单照常出。"""
+    try:
+        task_dir.mkdir(parents=True, exist_ok=True)
+        for subdir in TASK_SUBDIRS:
+            (task_dir / subdir).mkdir(parents=True, exist_ok=True)
+        return True
+    except OSError as exc:
+        write_guard.note_warning(f"视频目录 {task_dir} 创建失败，已跳过本轮写入：{exc}")
+        return False
 
 
 def configured_video_items(task_config: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -356,6 +389,12 @@ def _course_from_progress(markdown_path: Path) -> tuple[dict[str, Any], dict[str
     progress = progress_io.load_progress(LEARNING_PROGRESS_PATH)
     courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
     course_key = runtime_utils.learning_course_key(markdown_path)
+    content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
+    # 改名/换路径后按新 key 查不到，会误抛 KeyError 并让 get_learning_course 新建
+    # 一门课；先按正文摘要认领已有课程，复用同一个 key。
+    course_key = course_adoption.reuse_course_key_by_content(
+        courses, course_key=course_key, content_key=content_key
+    )
     course = courses.get(course_key) if isinstance(courses, dict) else None
     if not isinstance(course, dict):
         raise KeyError("学习进度里没有当前 md 的课程记录。")
@@ -378,8 +417,13 @@ def _ensure_course_progress(markdown_path: Path, task_config: dict[str, Any]) ->
         courses = {}
         progress["courses"] = courses
     course_key = runtime_utils.learning_course_key(markdown_path)
-    course = courses.get(course_key) if isinstance(courses, dict) else None
     content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
+    # 与 _course_from_progress / import_md 同一口径：按正文摘要复用已有课程的 key，
+    # 否则 get_learning_course 走到这条兜底路径时又会按新 key 新建一门课。
+    course_key = course_adoption.reuse_course_key_by_content(
+        courses, course_key=course_key, content_key=content_key
+    )
+    course = courses.get(course_key) if isinstance(courses, dict) else None
     replaced_content = course_adoption.archive_replaced_course(
         courses, course_key, content_key, runtime_utils.now_text()
     )
@@ -502,15 +546,15 @@ def _ensure_course_progress(markdown_path: Path, task_config: dict[str, Any]) ->
     return progress, course, course_key
 
 
-def _download_dir_for_course(markdown_path: Path, course: dict[str, Any]) -> Path:
-    current_root = video_service.downloads_dir().resolve()
-    expected_dir = current_root / runtime_utils.learning_course_key(markdown_path)
-    configured_dir = str(course.get("download_dir") or "").strip()
-    if configured_dir:
-        normalized = path_context.normalize_runtime_path(configured_dir).resolve()
-        if _is_path_inside(normalized, current_root) or normalized == current_root:
-            return normalized
-    return expected_dir
+def _download_dir_for_course(markdown_path: Path, course: dict[str, Any], *, course_key: str = "") -> Path:
+    """课程下载目录。**不要在这里另写一份实现**。
+
+    这里原来有一份「旧绝对路径还能用就继续用」的抢救逻辑，而真正执行下载/删除的
+    ``video_service.course_download_dir`` 是另一份、没有抢救分支。结果是界面显示
+    「已下载」，下载/索引却按全新空目录判断 → 「每次进来都要重新下载」。
+    现在两份合并成 ``video_service.course_download_dir`` 一处，这里只做转调。
+    """
+    return video_service.course_download_dir(markdown_path, course, course_key=course_key)
 
 
 def _ensure_content_matches(markdown_path: Path, course: dict[str, Any]) -> None:
@@ -588,10 +632,56 @@ def _repair_item_days_from_markdown(
     return changed
 
 
+def _backfill_declared_durations(course: dict[str, Any], declared_by_url: dict[str, int]) -> bool:
+    """把 task_config 里声明的真实片长补回每张卡的 item 上。
+
+    现场实测（2026-11-12，真实 user_data）：12618 张在用的卡，``video_duration_seconds``
+    **一个都没有**——老解析器写 0，``import_md`` 又会主动把 0 清掉。后果是一整条链
+    全部失效：
+
+    * 播放器算门槛时拿不到片长 → 回退 1200 秒兜底门槛；
+    * 自查的「播放器已完成」判定要求落库时长≈声明片长，声明是 0 → 永远不成立；
+    * 汇总层拿不到声明值 → 被 1200 撑坏的比例没法还原。
+
+    task_config 里其实写着（``video_tasks[].video_duration_seconds``），这里补回去。
+    只在当前值为 0 时填，绝不动已有值。
+    """
+    if not declared_by_url:
+        return False
+    items = course.get("items") if isinstance(course.get("items"), dict) else {}
+    changed = False
+    for item in items.values():
+        if not isinstance(item, dict):
+            continue
+        declared = declared_by_url.get(str(item.get("url") or "").strip())
+        if not declared:
+            continue
+        try:
+            current = int(float(item.get("video_duration_seconds") or 0))
+        except (TypeError, ValueError):
+            current = 0
+        if current <= 0:
+            item["video_duration_seconds"] = int(declared)
+            changed = True
+        try:
+            required = int(float(item.get("watch_required_seconds") or 0))
+        except (TypeError, ValueError):
+            required = 0
+        if required <= 0:
+            item["watch_required_seconds"] = int(declared)
+            changed = True
+    return changed
+
+
 def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_key: str, task_config: dict[str, Any]) -> bool:
-    download_dir = _download_dir_for_course(markdown_path, course)
-    download_dir.mkdir(parents=True, exist_ok=True)
+    download_dir = _download_dir_for_course(markdown_path, course, course_key=course_key)
+    # 课程目录可能整体只读；建不出来就只警示，页面仍要能打开（已下载的内容照样可读）。
+    _best_effort_write("课程下载目录", download_dir.mkdir, parents=True, exist_ok=True)
     changed = _repair_item_days_from_markdown(markdown_path, course, task_config)
+    # 声明片长必须落到 item 上，否则播放门槛回退 1200 秒、自查的完成判定永远不成立。
+    declared_by_url = repair_durations.declared_seconds_by_url(task_config)
+    if _backfill_declared_durations(course, declared_by_url):
+        changed = True
     sync_time = str(course.get("updated_at") or runtime_utils.now_text())
     if course.get("download_dir") != str(download_dir):
         course["download_dir"] = str(download_dir)
@@ -623,7 +713,7 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
             item["task_dir"] = str(task_dir)
             changed = True
         else:
-            task_dir = path_context.normalize_runtime_path(task_dir_text)
+            task_dir = path_context.resolve_task_path(task_dir_text)
             found_video_files = _collect_media_files_under(task_dir)
             found_asset_files = _collect_asset_files_under(task_dir)
             has_saved_homework = bool(item.get("homework_files")) or (
@@ -631,6 +721,54 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
             )
             empty_old_task_dir = not item.get("files") and not found_video_files and not found_asset_files and not has_saved_homework
             outside_current_download_dir = not _is_path_inside(task_dir, download_dir)
+            # 旧 task_dir 指向别的盘/旧电脑（路径已不存在），学生把视频手动拷到当前
+            # 下载根下某个目录，却没带 task.json / video_notes.md，索引查不到它。
+            # 用 item["files"] 记的旧文件名在下载根下递归找同名视频，认回其所在目录，
+            # 避免 task_dir 落到 expected 空目录、files 被清空、界面反复要求重下。
+            # 只认视频后缀，作业/答案目录不会误命中；命中第一个就停。
+            if outside_current_download_dir and not matched_existing_task_dir:
+                legacy_names = {Path(str(f)).name for f in (item.get("files") or []) if str(f).strip()}
+                if legacy_names:
+                    for candidate in download_dir.rglob("*"):
+                        if (
+                            candidate.is_file()
+                            and candidate.name in legacy_names
+                            and candidate.suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+                        ):
+                            matched_existing_task_dir = candidate.parent
+                            break
+            # 第二级：学生手动拷贝时把视频改了名（第一级同名匹配落空）。
+            # 只有当下载根下【恰好一个】目录装着视频，且该目录名/相对路径或其中的
+            # 视频文件名带当前集编号（VideoNNN / LNNN）时才认回；一旦出现第 2 个
+            # 视频目录立即停扫并放弃，宁可要求重下也绝不把 A 集视频认成 B 集。
+            if outside_current_download_dir and not matched_existing_task_dir:
+                number_pattern = re.compile(
+                    rf"(?<![0-9])(?:Video|L)0*{video_number}(?![0-9])", re.IGNORECASE
+                )
+                candidate_dirs: list[Path] = []
+                for candidate in download_dir.rglob("*"):
+                    if not candidate.is_file() or candidate.suffix.lower() not in VIDEO_MEDIA_EXTENSIONS:
+                        continue
+                    parent = candidate.parent
+                    if parent not in candidate_dirs:
+                        candidate_dirs.append(parent)
+                        if len(candidate_dirs) >= 2:
+                            break
+                if len(candidate_dirs) == 1:
+                    only_dir = candidate_dirs[0]
+                    try:
+                        name_text = " ".join(only_dir.relative_to(download_dir).parts)
+                    except ValueError:
+                        name_text = only_dir.name
+                    try:
+                        name_text += " " + " ".join(
+                            child.name for child in only_dir.iterdir()
+                            if child.is_file() and child.suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+                        )
+                    except OSError:
+                        pass
+                    if number_pattern.search(name_text):
+                        matched_existing_task_dir = only_dir
             if outside_current_download_dir or (
                 empty_old_task_dir and (task_dir.name != expected_task_dir.name or not _is_path_inside(task_dir, download_dir))
             ):
@@ -638,12 +776,16 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
                 item["task_dir"] = str(task_dir)
                 changed = True
 
-        task_dir.mkdir(parents=True, exist_ok=True)
-        for subdir in TASK_SUBDIRS:
-            (task_dir / subdir).mkdir(parents=True, exist_ok=True)
-        notes_path = task_dir / "video_notes.md"
-        if not notes_path.exists():
-            notes_path.write_text(video_items.notes_template(title, str(item.get("url") or "")), encoding="utf-8")
+        task_dir_ready = _ensure_task_dirs(task_dir)
+        if task_dir_ready:
+            notes_path = task_dir / "video_notes.md"
+            if not notes_path.exists():
+                _best_effort_write(
+                    "video_notes.md ",
+                    notes_path.write_text,
+                    video_items.notes_template(title, str(item.get("url") or "")),
+                    encoding="utf-8",
+                )
 
         media_files = _existing_media_files(item, task_dir)
         asset_files = [
@@ -690,7 +832,10 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
             "folders": {subdir: str(task_dir / subdir) for subdir in TASK_SUBDIRS},
             "updated_at": sync_time,
         }
-        runtime_utils.write_json_if_changed(task_dir / "task.json", task_payload)
+        if task_dir_ready:
+            _best_effort_write(
+                "task.json ", runtime_utils.write_json_if_changed, task_dir / "task.json", task_payload
+            )
         index_items.append(
             {
                 "video_id": video_id,
@@ -717,7 +862,9 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
             }
         )
 
-    runtime_utils.write_json_if_changed(
+    _best_effort_write(
+        "video_index.json ",
+        runtime_utils.write_json_if_changed,
         download_dir / "video_index.json",
         {
             "schema_version": 1,
@@ -731,24 +878,38 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
         },
     )
     task_config_sidecar = {key: value for key, value in task_config.items() if not str(key).startswith("_runtime_")}
-    runtime_utils.write_json_if_changed(download_dir / LEARNING_TASK_CONFIG_NAME, task_config_sidecar)
+    _best_effort_write(
+        "task_config.json ",
+        runtime_utils.write_json_if_changed,
+        download_dir / LEARNING_TASK_CONFIG_NAME,
+        task_config_sidecar,
+    )
     review_requirements_path = runtime_context.ensure_review_requirements(markdown_path)
     try:
         review_text = review_requirements_path.read_text(encoding="utf-8")
         sidecar_review_path = download_dir / runtime_context.LEARNING_REVIEW_REQUIREMENTS_NAME
         if not sidecar_review_path.exists() or sidecar_review_path.read_text(encoding="utf-8", errors="ignore") != review_text:
             sidecar_review_path.write_text(review_text, encoding="utf-8")
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 - 副本写不进只影响人工查看
+        write_guard.note_warning(f"review_requirements.md 课程目录副本写入失败，已跳过：{exc}")
     log_path = download_dir / "download_log.txt"
     if not log_path.exists():
-        log_path.write_text(f"{runtime_utils.now_text()} task structure initialized for {markdown_path}\n", encoding="utf-8")
+        _best_effort_write(
+            "download_log.txt ",
+            log_path.write_text,
+            f"{runtime_utils.now_text()} task structure initialized for {markdown_path}\n",
+            encoding="utf-8",
+        )
     return changed
 
 
 def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: str, task_config: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     items: list[dict[str, Any]] = []
     changed = False
+    # 存量观看时长自愈：把被「作答窗口/墙钟」污染的 duration 拉回 md 声明片长（41 秒卡被记成 1200
+    # 的那种）。逐卡只改内存（③），循环结束后一次性回写（④），任何异常都不许影响开课。
+    declared_by_url = repair_durations.declared_seconds_by_url(task_config)
+    repair_changes: list[dict[str, Any]] = []
     days: dict[str, dict[str, Any]] = {}
     cleanup_protected_urls: list[str] = []
     cleanup_protected_url_set: set[str] = set()
@@ -791,6 +952,17 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
         ]
         if task_dir is not None and progress_store.recover_watch_state_from_log(item, task_dir):
             changed = True
+        # 时序（错一步就等于白修）：必须在 recover_watch_state_from_log 之后 —— watch_log.json
+        # 里还留着 duration_seconds=1200 的旧事件，恢复逻辑按 max() 合并会把 41 抬回 1200；
+        # 也必须在下面重算 watch_summary 之前 —— 否则学生要退出重进才看到修好的比例。
+        declared = declared_by_url.get(str(item.get("url") or "").strip())
+        if declared:
+            try:
+                repair_changes.extend(
+                    repair_durations.repair_item_watch_durations(item, declared, video_id=str(video_id))
+                )
+            except Exception as exc:  # noqa: BLE001 - 单卡修失败跳过，不能连累其它卡
+                write_guard.note_warning(f"观看时长自愈失败，已跳过该卡（{video_id}）：{exc}")
         if item.get("files") != media_files:
             item["files"] = media_files
             changed = True
@@ -827,6 +999,12 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
                 "inactive_suggestion": item.get("inactive_suggestion", ""),
                 "no_video": bool(item.get("no_video")),
                 "video_duration_seconds": int(item.get("video_duration_seconds") or 0),
+                # 声明片长单列一份：学生端要能一眼看出「这张卡到底知不知道多长」。
+                # 0 就是缺失（既没有 md 声明、也没探到本地文件），不是「0 秒」。
+                "declared_seconds": int(declared or 0),
+                "duration_missing": bool(
+                    not item.get("no_video") and not int(declared or 0) and not int(item.get("video_duration_seconds") or 0)
+                ),
                 "watch_required_seconds": int(item.get("watch_required_seconds") or 0),
                 "task_tier": str(item.get("task_tier") or ""),
                 "estimated_task_minutes": int(item.get("estimated_task_minutes") or 0),
@@ -834,6 +1012,20 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
             }
         )
     items.sort(key=lambda item: item["index"])
+    repair_persisted = True
+    if repair_changes:
+        # 必须在调用方 save_progress 之前落盘：save_progress 同样按 max() 合并磁盘旧值，
+        # 磁盘不改的话一次保存就把 1200 复活。
+        try:
+            repair_durations.patch_course_changes(LEARNING_PROGRESS_PATH, course_key, repair_changes)
+            changed = True
+        except Exception as exc:  # noqa: BLE001 - 回写失败绝不能让学生打不开课程
+            # 回写失败时磁盘仍是 1200，而内存已被自愈改成 41：此时若让调用方
+            # save_progress，它按 max() 合并会把 1200 复活、覆盖掉内存里修好的值。
+            # 所以标记「本次修复未落盘」，并在返回前撤销 changed，让学生下次开课时
+            # 再触发一次自愈——宁可这次不持久化，也不能把脏值写回磁盘。
+            repair_persisted = False
+            write_guard.note_warning(f"观看时长自愈回写失败，已跳过（本次仍按修复后的值展示）：{exc}")
 
     for item in items:
         if not item.get("active", True):
@@ -857,7 +1049,12 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
     no_video_task = bool(active_items) and video_items_count == 0
     completed_count = sum(1 for item in active_items if item["completed"])
     total_count = len(active_items)
-    download_dir = str(_download_dir_for_course(markdown_path, course))
+    # 片长缺失是自查判定失效的头号根因（声明 0 → 分母回退 1200 → 学生永远到不了
+    # 阈值），必须让界面能看见、能一键补，而不是只在报告里出现一次。
+    duration_missing_ids = [
+        str(item["id"]) for item in active_items if item.get("duration_missing")
+    ]
+    download_dir = str(_download_dir_for_course(markdown_path, course, course_key=course_key))
     view = {
         "key": course_key,
         "markdown_path": str(markdown_path),
@@ -880,7 +1077,18 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
         "video_count": video_items_count,
         "no_video_task": no_video_task,
         "percent": int(completed_count / total_count * 100) if total_count else 0,
+        # ---- 数据完整度（界面据此提示「重新解析 / 补片长」）----
+        "duration_missing_count": len(duration_missing_ids),
+        "duration_missing_item_ids": duration_missing_ids[:200],
+        "task_config_missing": not bool((task_config or {}).get("video_tasks")),
+        "markdown_missing": not markdown_path.exists(),
+        # 权威进度（第几个 / 共几个）：与首页同源，避免两处各算一套。
+        "authority": progress_authority.course_progress_authority({"items": items}),
     }
+    # 自愈回写失败时，内存已修、磁盘未修，二者不一致；此时任何 save_progress 都会
+    # 用磁盘 1200 覆盖内存 41。撤销 changed，让调用方跳过本次 save，下次开课再自愈。
+    if not repair_persisted and repair_changes:
+        changed = False
     return view, changed
 
 

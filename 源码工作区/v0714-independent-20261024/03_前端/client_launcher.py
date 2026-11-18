@@ -22,17 +22,39 @@ def _hot_update_base():
         return None
 
 
+def _running_version() -> str:
+    """当前这个 exe 自己的版本（安装包编译进去的 APP_VERSION）。"""
+    try:
+        from storage import config_store
+
+        return str(config_store.APP_VERSION or "").strip()
+    except Exception:
+        return ""
+
+
 def _handoff_if_needed(base) -> bool:
     """指针指向别的版本时，把启动权交给它并退出自己。
 
     用环境变量 ``STUDYCHECK_HANDOFF`` 做一次性标记，防止两个版本互相拉起
     形成死循环。
+
+    例外：**刚装上的正式版优先**。学生跑完新版安装包以后，安装目录里的
+    ``system/`` 已经是新版本，但 ``current.json`` 可能还停在上一个热更新版本。
+    这时若照旧交接，学生会一直跑旧版本（现场 0.9.11.2 指针 / fail_count=14
+    就是这样卡住的）。``startup_plan`` 会把这种情况判成
+    ``fresh_install_takes_over``，我们只需把启动标记按新版本重打一遍。
     """
-    from update.version_manager import HANDOFF_ENV, startup_plan
+    from update.version_manager import HANDOFF_ENV, mark_start_begin, startup_plan
 
     if os.environ.get(HANDOFF_ENV, "").strip():
         return False
-    plan = startup_plan(base, sys.executable)
+    plan = startup_plan(base, sys.executable, running_version=_running_version())
+    if plan.get("reason") == "fresh_install_takes_over":
+        try:
+            mark_start_begin(base)
+        except Exception:
+            pass
+        return False
     if plan.get("action") not in {"handoff", "rollback"}:
         return False
     target = str(plan.get("target") or "").strip()

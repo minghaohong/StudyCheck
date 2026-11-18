@@ -13,7 +13,7 @@ from typing import Any, Callable
 ProgressCallback = Callable[[str], None]
 
 
-from storage import path_context
+from storage import path_context, write_guard
 from services import codex_cli_runtime
 from services import codex_input_index
 from services import codex_result_parser
@@ -406,7 +406,8 @@ def call_codex(
     root: Path = ROOT,
     cancel_event: Any | None = None,
 ) -> dict[str, Any]:
-    reports_dir.mkdir(parents=True, exist_ok=True)
+    # 报告目录写不进去时要说清路径（D 光盘/只读重定向盘的情况现场出现过）。
+    write_guard.ensure_dir(reports_dir, what="自查报告目录")
     codex_command = find_codex_command()
     if not codex_command:
         return unavailable_result(check_available(root=root))
@@ -519,13 +520,20 @@ def _call_codex_once(
         result["duration_seconds"] = round(time.time() - started, 2)
         return result
     except OSError as exc:
+        executable = str(command[0]) if command else ""
+        # Windows 上「拒绝访问」既可能是权限，也可能是安全策略/杀软直接拦进程创建。
+        # 把 exe 路径带出来，学生/老师才知道该给谁加白名单。
         result = unavailable_result(
             {
                 "ok": False,
                 "summary": "Codex CLI 启动失败。",
                 "command": " ".join(command),
                 "error": str(exc),
-                "suggestion": "请确认本机命令行可以运行 codex.cmd --version，并重新打开本软件。",
+                "suggestion": (
+                    "请确认本机命令行可以运行 codex.cmd --version，并重新打开本软件。"
+                    + (f" 如果提示拒绝访问，多半是安全策略或杀毒软件拦截了 {executable}，"
+                       "请把 StudyCheck 和 Codex 加入白名单后重试。" if executable else "")
+                ),
             }
         )
         result["return_code"] = None
@@ -680,17 +688,27 @@ def _load_failure_counters(state_path: Path) -> dict[str, int]:
 
 
 def _save_failure_counters(counters: dict[str, int], state_path: Path) -> None:
-    state_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = state_path.with_name(f".{state_path.name}.{uuid.uuid4().hex}.tmp")
-    payload = {"schema_version": 1, "consecutive_retryable_failures": counters}
+    """尽力记录「连续技术性失败」次数；写不进去绝不能影响本次自查结果。
+
+    2026-11-09 现场排查发现的真 bug：这里原来只有 try/finally。
+    Codex 已经跑完、结论已经拿到，只因写 ``reports\\codex_review_state.json``
+    失败（只读/被占用/杀软）就抛 OSError，把一次**成功**的自查判成失败。
+    连败计数只用于「连续失败后建议转人工复核」，是提示性状态，不是判定依据。
+    """
     try:
-        temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        temp_path.replace(state_path)
-    finally:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_path = state_path.with_name(f".{state_path.name}.{uuid.uuid4().hex}.tmp")
+        payload = {"schema_version": 1, "consecutive_retryable_failures": counters}
         try:
-            temp_path.unlink(missing_ok=True)
-        except OSError:
-            pass
+            temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            temp_path.replace(state_path)
+        finally:
+            try:
+                temp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+    except OSError as exc:
+        write_guard.note_warning(f"连续失败计数写入失败，已忽略（不影响自查结论）：{exc}")
 
 
 def _count_consecutive_failures(

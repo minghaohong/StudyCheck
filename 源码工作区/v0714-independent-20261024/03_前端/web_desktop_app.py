@@ -11,7 +11,7 @@ import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from storage import path_context, startup_storage_check, submission_store
+from storage import path_context, startup_storage_check, submission_store, write_guard
 from workflows import runtime_context
 from workflows import cloud_flow
 from workflows import submission_bus
@@ -23,6 +23,30 @@ ASSET_DIR = Path(__file__).resolve().parent / "web_ui_probe"
 JOBS: dict[str, dict[str, object]] = {}
 JOBS_LOCK = threading.Lock()
 ACTIVE_DOWNLOAD_JOB_ID = ""
+
+
+def _job_failure(exc: BaseException) -> dict[str, object]:
+    """把任务异常整形成前端能用的失败信息。
+
+    2026-11-09 现场：学生只看到 ``[Errno 13] Permission denied``，
+    既不知道是哪个文件，也不知道下一步做什么。这里的 message 会被前端原样弹出来
+    （``web_ui_probe/app.js`` 的 ``throw new Error(payload.job.message)``），
+    因此必须**自带绝对路径与中文动作**；``error`` 字段留给以后做结构化展示。
+    """
+    try:
+        code, path, message = write_guard.explain(exc)
+    except Exception:  # 整形失败也不能把任务卡在 running
+        code, path, message = "JOB_FAILED", "", str(exc) or type(exc).__name__
+    return {
+        "status": "failed",
+        "message": message,
+        "error": {
+            "code": code,
+            "path": path,
+            "hint": "关闭占用该文件的程序后重试；仍然失败请把目录设为可写，或用启动器的「修复权限」重试。",
+            "detail": f"{type(exc).__name__}: {exc}",
+        },
+    }
 
 
 # ==== v0.6.0 学生流程总览 begin ====
@@ -427,6 +451,15 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": f"读取本地状态失败：{exc}"}, 500)
             return
+        if route == "/api/ui/preferences":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": actions.load_ui_preferences()})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取主题偏好失败：{exc}"}, 500)
+            return
         if route == "/api/task/requirements":
             if not self._authorized():
                 self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
@@ -720,6 +753,13 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
             return
+        if route == "/api/ui/preferences":
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": actions.save_ui_preferences(payload)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
         if route == "/api/profile":
             try:
                 payload = self._payload()
@@ -844,7 +884,7 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             self._json(result)
             return
         # ==== v0.7.2 错题已掌握 end ====
-        if route in {"/api/codex/check", "/api/codex/repair", "/api/self-check", "/api/update/check", "/api/update/download", "/api/cloud/status", "/api/profile/sync", "/api/reminders", "/api/assignments/sync", "/api/cloud/retry", "/api/cloud/retry-pending", "/api/v06/outbox/flush", "/api/v06/outbox/retry"}:
+        if route in {"/api/codex/check", "/api/codex/repair", "/api/course/reparse", "/api/self-check", "/api/update/check", "/api/update/download", "/api/cloud/status", "/api/profile/sync", "/api/reminders", "/api/assignments/sync", "/api/cloud/retry", "/api/cloud/retry-pending", "/api/submission/withdraw", "/api/v06/outbox/flush", "/api/v06/outbox/retry", "/api/repair/scan", "/api/repair/run"}:
             try:
                 payload = self._payload()
                 day_key = str(payload.get("day_key") or "")
@@ -877,6 +917,17 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 target_args = (_run_simple_job, (job_id, "正在重新提交……", actions.retry_cloud_submission, str(payload.get("submission_id") or "")))
             elif route == "/api/codex/repair":
                 target_args = (_run_codex_repair_job, (job_id,))
+            elif route == "/api/course/reparse":
+                target_args = (_run_course_reparse_job, (job_id,))
+            elif route == "/api/repair/scan":
+                target_args = (_run_self_repair_scan_job, (job_id,))
+            elif route == "/api/repair/run":
+                only = payload.get("only") if isinstance(payload.get("only"), list) else None
+                only = [str(value) for value in only if str(value).strip()] if only else None
+                target_args = (
+                    _run_self_repair_job,
+                    (job_id, only, bool(payload.get("use_codex", True))),
+                )
             elif route == "/api/self-check":
                 video_ids = payload.get("video_ids") if isinstance(payload.get("video_ids"), list) else None
                 target_args = (_run_self_check_job, (job_id, day_key, str(payload.get("video_id") or ""), video_ids))
@@ -894,6 +945,17 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 target_args = (_run_simple_job, (job_id, "正在同步老师发布的作业……", actions.sync_teacher_assignments))
             elif route == "/api/cloud/retry-pending":
                 target_args = (_run_simple_job, (job_id, "正在补交离线队列……", actions.retry_pending_submissions, 3))
+            elif route == "/api/submission/withdraw":
+                target_args = (
+                    _run_simple_job,
+                    (
+                        job_id,
+                        "正在撤销这条提交……",
+                        actions.withdraw_submission,
+                        str(payload.get("submission_id") or ""),
+                        str(payload.get("reason") or ""),
+                    ),
+                )
             else:
                 target_args = (_run_simple_job, (job_id, "正在重试云端提交……", actions.retry_cloud_submission, str(payload.get("submission_id") or "")))
             threading.Thread(target=target_args[0], args=target_args[1], daemon=True).start()
@@ -935,6 +997,61 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 JOBS[job_id] = {"status": "queued", "message": "正在准备下载课程……"}
             threading.Thread(target=_run_download_job, args=(job_id,), daemon=True).start()
             self._json({"ok": True, "job_id": job_id}, 202)
+            return
+        if route == "/api/course/download-item":
+            # 单卡下载：未下载的卡点下去就地拉取；带 force 时覆盖重下（修静音/坏文件）。
+            try:
+                payload = self._payload()
+                item_id = str(payload.get("item_id") or "").strip()
+                if not item_id:
+                    raise ValueError("缺少视频卡片编号。")
+                force = bool(payload.get("force"))
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+                return
+            job_id = uuid.uuid4().hex
+            with JOBS_LOCK:
+                JOBS[job_id] = {"status": "queued", "message": "正在准备下载这条视频……"}
+            threading.Thread(
+                target=_run_download_item_job, args=(job_id, item_id, force), daemon=True
+            ).start()
+            self._json({"ok": True, "job_id": job_id}, 202)
+            return
+        if route == "/api/v06/profile/export":
+            try:
+                payload = self._payload()
+                result = build_profile_export({
+                    "student_name": str(payload.get("student_name") or ""),
+                    "school_name": str(payload.get("school_name") or ""),
+                    "recovery_code": str(payload.get("recovery_code") or ""),
+                })
+                self._json(result)
+            except Exception as exc:
+                self._json({"ok": False, "error": {"code": "LOCAL_ERROR", "message": str(exc)}})
+            return
+        if route == "/api/homework/attachment":
+            try:
+                payload = self._payload(30 * 1024 * 1024)
+                result = actions.upload_homework_file(
+                    str(payload.get("item_id") or ""), str(payload.get("field_key") or ""),
+                    str(payload.get("file_name") or ""), str(payload.get("content") or ""),
+                    str(payload.get("content_type") or ""),
+                )
+                self._json({"ok": True, "result": result})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route == "/api/homework/attachment/delete":
+            try:
+                payload = self._payload(64 * 1024)
+                result = actions.remove_homework_file(
+                    str(payload.get("item_id") or ""),
+                    str(payload.get("field_key") or ""),
+                    str(payload.get("saved_path") or ""),
+                )
+                self._json({"ok": True, "result": result})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
             return
         if route != "/api/task/import":
             self._json({"ok": False, "error": "不支持的操作。"}, 404)
@@ -1018,7 +1135,7 @@ def _run_codex_check_job(job_id: str, _unused: str = "") -> None:
         result = actions.codex_status()
     except Exception as exc:
         with JOBS_LOCK:
-            JOBS[job_id] = {"status": "failed", "message": str(exc)}
+            JOBS[job_id] = _job_failure(exc)
         return
     with JOBS_LOCK:
         JOBS[job_id] = {"status": "completed", "message": result["message"], "result": result}
@@ -1032,10 +1149,98 @@ def _run_codex_repair_job(job_id: str) -> None:
         result = actions.repair_codex(progress)
     except Exception as exc:
         with JOBS_LOCK:
-            JOBS[job_id] = {"status": "failed", "message": str(exc)}
+            JOBS[job_id] = _job_failure(exc)
         return
     with JOBS_LOCK:
         JOBS[job_id] = {"status": "completed", "message": result["message"], "result": result}
+
+
+def _run_download_item_job(job_id: str, item_id: str, force: bool = False) -> None:
+    """单卡下载（含强制重下）的后台任务。"""
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message or "正在下载这条视频……")}
+
+    progress("正在准备下载这条视频……")
+    try:
+        result = actions.download_course_item(item_id, progress, force=force)
+    except Exception as exc:
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "status": "completed",
+            "message": str(result.get("message") or "下载完成。"),
+            "result": result,
+        }
+
+
+def _run_self_repair_scan_job(job_id: str) -> None:
+    """升级后全量体检（只读）：逐项检查并回报，不改任何数据。"""
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message or "正在体检……")}
+
+    progress("正在准备体检……")
+    try:
+        result = actions.self_repair_scan(progress)
+    except Exception as exc:
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "status": "completed",
+            "message": str(result.get("message") or "体检完成。"),
+            "result": result,
+        }
+
+
+def _run_self_repair_job(job_id: str, only: list[str] | None, use_codex: bool) -> None:
+    """按体检结论逐项修复。需要重新解析的课程会调本地 Codex CLI。"""
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message or "正在修复……")}
+
+    progress("正在准备修复……")
+    try:
+        result = actions.self_repair_run(progress, only=only, use_codex=use_codex)
+    except Exception as exc:
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "status": "completed",
+            "message": str(result.get("message") or "修复完成。"),
+            "result": result,
+        }
+
+
+def _run_course_reparse_job(job_id: str) -> None:
+    """重新解析当前课程：补片长 + 重建 task_config。整个过程只碰结构，不碰作业。"""
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message or "正在重新解析课程……")}
+
+    progress("正在准备重新解析……")
+    try:
+        result = actions.reparse_current_course(progress)
+    except Exception as exc:
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "status": "completed",
+            "message": str(result.get("message") or "重新解析完成。"),
+            "result": result,
+        }
 
 
 def _run_simple_job(job_id: str, message: str, callback: object, *args: object) -> None:
@@ -1045,7 +1250,7 @@ def _run_simple_job(job_id: str, message: str, callback: object, *args: object) 
         result = callback(*args)  # type: ignore[operator]
     except Exception as exc:
         with JOBS_LOCK:
-            JOBS[job_id] = {"status": "failed", "message": str(exc)}
+            JOBS[job_id] = _job_failure(exc)
         return
     with JOBS_LOCK:
         JOBS[job_id] = {"status": "completed", "message": "处理完成。", "result": result}
@@ -1060,8 +1265,9 @@ def _run_self_check_job(job_id: str, day_key: str, video_id: str = "", video_ids
     try:
         result = actions.run_self_check(day_key, progress, video_id, video_ids)
     except Exception as exc:
+        # 自查是学生唯一出路：失败信息必须说清「哪个文件、下一步做什么」。
         with JOBS_LOCK:
-            JOBS[job_id] = {"status": "failed", "message": str(exc)}
+            JOBS[job_id] = _job_failure(exc)
         return
     with JOBS_LOCK:
         JOBS[job_id] = {"status": "completed", "message": "自查与提交处理完成。", "result": result}
@@ -1164,6 +1370,72 @@ def _edge_path() -> Path | None:
     return next((path for path in candidates if path.is_file()), None)
 
 
+# 固定端口：localStorage 按 origin 隔离，随机端口会让壁纸/主题等偏好每次启动丢失。
+# 选一个少见端口，避免与常见开发端口撞车；被占用时退回随机端口（能启动优先于保偏好）。
+_DESKTOP_UI_PORT = 8765
+
+
+def _bind_server_with_fixed_port(handler: type[ThreadingHTTPServer]) -> ThreadingHTTPServer:
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", _DESKTOP_UI_PORT), handler)
+    except OSError:
+        return ThreadingHTTPServer(("127.0.0.1", 0), handler)
+
+
+
+def _already_running() -> bool:
+    """启动前探活：8765 上是否已经有一个本程序实例在跑。
+
+    Windows 的 ``HTTPServer.allow_reuse_address=True`` 让两个进程都能绑上 8765，
+    原来的「绑不上就退回随机端口」根本不会触发。两个实例 session_token 各自随机、
+    WebView2 的 user-data-dir 又共用，请求可能被分到另一实例，导致反复弹
+    「本地会话无效」。所以改为在绑端口之前主动探活。
+
+    只有 ``/api/health`` 明确返回本程序标识（``studycheck-local``）才认定已有实例；
+    端口没人、超时、被别的服务占用等任何探测失败一律返回 False，继续正常启动，
+    绝不能因为误判把学生卡在门外。
+    """
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{_DESKTOP_UI_PORT}/api/health", timeout=0.5
+        ) as resp:
+            body = resp.read(4096).decode("utf-8", "ignore")
+            return resp.status == 200 and "studycheck-local" in body.lower()
+    except Exception:
+        return False
+
+
+def _notify_already_running() -> None:
+    """已有实例时给一句**学生看得见**的提示。
+
+    注意：PyInstaller ``--windowed`` 打包后没有控制台，``print(stderr)`` 和写日志
+    学生都看不到，只会表现为「双击图标没任何反应」，反而像程序坏了。这里额外用
+    Windows 原生 MessageBox 弹一个可见提示（ctypes 调 user32，不引入新依赖）。
+    """
+    message = (
+        "检测到 StudyCheck 已经在运行（端口 8765 已有本地实例）。\n"
+        "本次启动已取消，请直接使用已经打开的 StudyCheck 窗口。\n"
+        "如果确实没有看到窗口，请先在任务管理器里结束所有 StudyCheck 进程后重试。"
+    )
+    print(message, file=sys.stderr)
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(0, message, "StudyCheck 已在运行", 0x40)  # MB_ICONINFORMATION
+        except Exception:  # noqa: BLE001 - 弹窗失败不能变成启动崩溃
+            pass
+    try:
+        log_dir = Path(path_context.USER_DATA_DIR) / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with (log_dir / "startup.log").open("a", encoding="utf-8") as handle:
+            handle.write(message.replace("\n", " ") + "\n")
+    except Exception:
+        pass
+
+
 def _mark_hot_update_ready() -> None:
     """通知热更新模块「本版本已成功启动」。非热更新布局下是空操作。"""
     try:
@@ -1202,8 +1474,27 @@ def _run_self_check() -> None:
             "web_ui_probe/app.js",
         ):
             target = root / relative
-            if target.suffix == ".py" and target.is_file():
+            if not target.is_file():
+                continue
+            if target.suffix == ".py":
                 py_compile.compile(str(target), doraise=True)
+            elif target.suffix == ".js":
+                # 前端主脚本曾因「从旧补丁恢复」丢过一大段渲染逻辑，语法错在
+                # --windowed 下不会报控制台，只会表现为整页按钮全失效。用随包
+                # 携带的便携 node 跑一次 `node --check` 把它挡在激活之前。
+                # node 缺失时跳过（不因为缺少可选运行时就把新版本判成坏包）。
+                node = root / "system" / "runtime" / "node" / "node.exe"
+                if node.is_file():
+                    import subprocess
+
+                    checked = subprocess.run(
+                        [str(node), "--check", str(target)],
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    if checked.returncode != 0:
+                        raise RuntimeError(
+                            f"{relative} 语法检查失败：{(checked.stderr or '').strip()[:300]}"
+                        )
 
         path_context.DATA_DIR.mkdir(parents=True, exist_ok=True)
         probe = path_context.DATA_DIR / ".selfcheck.tmp"
@@ -1226,6 +1517,12 @@ def main() -> None:
 
         legacy_main()
         return
+    # 单实例保护：绑端口之前先探活。Windows 上两个进程能同时绑上 8765，
+    # 靠「绑不上再退回随机端口」拦不住；已有实例就直接退出，不碰端口、
+    # 不建 WebView2，避免两实例 session_token / user-data-dir 互相争用。
+    if _already_running():
+        _notify_already_running()
+        return
     startup_storage_check.ensure_startup_storage_ready()
     # 新版本第一次启动：把老结构的学习记录对齐好（幂等、先备份、默认不合并
     # 同名课程），并把摘要留给页面解释一次。失败不阻断启动。
@@ -1234,7 +1531,11 @@ def main() -> None:
     # keeps existing homework and submissions while adding newly required
     # tables/columns (for example review_attempts).
     submission_store.init_db(runtime_context.DB_PATH, runtime_context.ensure_dirs)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), StudyCheckHandler)
+    # 端口必须固定：页面把主题 / 强调色 / 自定义壁纸等偏好存在 localStorage 里，
+    # 而 localStorage 按 origin（协议 + 域名 + 端口）隔离。之前用端口 0（随机端口）
+    # 导致每次启动都是全新 origin，学生换过的壁纸、主题下次打开全部丢失。
+    # 这里固定一个端口，被占用则退回随机（退回时偏好仍会丢，但至少能启动）。
+    server = _bind_server_with_fixed_port(StudyCheckHandler)
     port = int(server.server_address[1])
     token = secrets.token_urlsafe(18)
     server.session_token = token  # type: ignore[attr-defined]
@@ -1279,7 +1580,11 @@ def main() -> None:
             background_color="#fff7fa",
         )
         try:
-            webview.start()
+            # 壁纸/主题/强调色都存在 localStorage 里。pywebview 的 private_mode 默认是
+            # True —— 隐私模式下 WebView2 不保留 cookie 和 localStorage，学生换了壁纸
+            # 下次打开就没了。这里显式关掉隐私模式，并用固定的 storage_path（user-data
+            # 目录）承载 localStorage，让偏好真正持久化。
+            webview.start(private_mode=False, storage_path=str(browser_profile))
         finally:
             playback.shutdown_server()
             server.shutdown()

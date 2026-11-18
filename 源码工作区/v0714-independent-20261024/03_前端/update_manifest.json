@@ -1,15 +1,15 @@
 {
-  "changelog": "v0.9.21：修复 v0.9.18 更新后旧进度未接续、已有空课程无法二次恢复、更新替换后仍显示旧版本的问题。新版会从本地和云端接回同课程的观看与完成状态，不迁移旧答案、附件及自查结论；新增包内版本标记与更新前一致性校验。",
-  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.21/StudyCheckSetup-v0.9.21.exe",
-  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.9.21.exe",
-  "file_name": "StudyCheckSetup-v0.9.21.exe",
-  "file_size_bytes": 154786782,
+  "version": "0.11.3",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.11.3/StudyCheckSetup-v0.11.3.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.11.3.exe",
+  "file_name": "StudyCheckSetup-v0.11.3.exe",
+  "sha256": "5fdfe1832456cfc47985de608969505a1bc9bd6c1ee9dd6c4bc57f205495e9a6",
+  "file_size_bytes": 154316010,
+  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.11.3/StudyCheck-v0.11.3-portable.zip",
+  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.11.3-portable.zip",
+  "portable_sha256": "a5b6f9fcdc5a029173098139022a9092b23d0a22c53e22ea09fb948fc619af17",
+  "portable_size_bytes": 166671581,
+  "changelog": "v0.11.3：修复身份确认页调用缺失函数而无法进入学习平台的问题；保留已有本地学习任务并同步云端身份。包含 v0.11.2 的体检入口及补时过期后重新申请修复。",
   "force_update": false,
-  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.21/StudyCheck-v0.9.21-portable.zip",
-  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.9.21-portable.zip",
-  "portable_sha256": "74511a43d5ee53b0d242d4263815c4545925822618a1b782b34f5c92d649a653",
-  "portable_size_bytes": 166908225,
-  "sha256": "52ab113f3bf8b5e0e65fd50c410a25a700270aecd9c45e56bc6872e772162b1b",
-  "updated_at": "2026-11-05 00:52:00+08:00",
-  "version": "0.9.21"
+  "updated_at": "2026-11-14 22:37:00+08:00"
 }

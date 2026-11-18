@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from learning import progress_store, video_items
+from learning import course_adoption, progress_store, video_items
 from services import douyin_service
 from storage import path_context, runtime_utils
 
@@ -162,6 +162,11 @@ def non_retryable_video_failure_reason(url: str, error: Any) -> str:
             return ""
         if "not found" in text or "404" in text or "does not exist" in text:
             return "invalid_video_link"
+        # B 站「稿件不可见」：错误码 62002，或中文提示。这类死链不是临时网络问题，
+        # 重试多少次都不会好，必须直接标「已失效」，否则任务列表里永远排着一条
+        # 学生点开才发现看不了的死链。
+        if "62002" in text or "稿件不可见" in text or "视频不可见" in text or "投稿不存在" in text:
+            return "video_unavailable"
     if "unsupported url" in text and "douyin.com/note" in text:
         return "non_video_direct_link"
     return ""
@@ -435,13 +440,54 @@ def _contains_symlink(path: Path) -> bool:
     return any(candidate.is_symlink() for candidate in path.rglob("*"))
 
 
-def course_download_dir(markdown_path: Path, course: dict[str, Any]) -> Path:
+def _dir_holds_video(directory: Path, *, depth: int = 3) -> bool:
+    """目录里是否真的装着视频文件（最多看三层：课程 / DayNN / VideoNNN / 文件）。
+
+    只用来判断「旧目录还有没有料」，不看文件大小、不读元数据，避免在学生盘
+    离线、网络盘超时时卡住。
+    """
+    try:
+        if not directory.is_dir():
+            return False
+        for child in directory.iterdir():
+            if child.is_file():
+                if child.suffix.lower() in VIDEO_MEDIA_EXTENSIONS:
+                    return True
+                continue
+            if not child.is_dir() or depth <= 1:
+                continue
+            if _dir_holds_video(child, depth=depth - 1):
+                return True
+    except OSError:
+        return False
+    return False
+
+
+def course_download_dir(markdown_path: Path, course: dict[str, Any], *, course_key: str = "") -> Path:
+    """课程下载目录：**全项目唯一实现**，展示层和执行层必须共用它。
+
+    事故背景（P04「每次打开 Codex 看课程都显示要重新下载」/ P06「只剩几个下载
+    失败却提示全部重新下载」）：``course_view._download_dir_for_course`` 和这里
+    原本是两份实现，v0.10.x 只给前者加了「旧绝对路径还能用就继续用」的抢救分支。
+    而 ``pending_download_items`` / ``download_learning_videos`` /
+    ``delete_local_video_files`` 走的都是**这一份**——于是界面显示「已下载 121 个」，
+    执行层却按一个全新的空目录去判断，结论是「全都没下载」。修的是展示层，
+    执行层从来没修过，这才是「大范围复现」的直接原因。
+
+    :param course_key: 已解析好的课程键（``course_adoption.resolve_course_key``
+        的结果）。传了就按它拼目录名，保证与课程记录一致；不传退回裸键。
+    """
     current_root = CURRENT_DOWNLOADS_DIR.resolve()
-    expected_dir = current_root / runtime_utils.learning_course_key(markdown_path)
+    expected_dir = current_root / (str(course_key or "").strip() or runtime_utils.learning_course_key(markdown_path))
     configured_dir = str(course.get("download_dir") or "").strip()
     if configured_dir:
-        normalized = path_context.normalize_runtime_path(configured_dir).resolve()
+        normalized = path_context.resolve_task_path(configured_dir).resolve()
         if _is_path_inside(normalized, current_root) or normalized == current_root:
+            return normalized
+        # 旧绝对路径（换过安装目录 / 拷过工作区 / 跨盘）曾被一律丢弃 → 指向一个全新
+        # 空目录 → 索引扫不到任何真实视频 → 学生每次进来都被判「待下载」。
+        # 只要这个旧目录还在、且确实装着视频，就继续用它。
+        if _dir_holds_video(normalized):
             return normalized
     return expected_dir
 
@@ -454,7 +500,7 @@ def learning_task_dir(
 ) -> Path:
     task_dir_text = str(course_item.get("task_dir") or "").strip()
     if task_dir_text:
-        normalized = path_context.normalize_runtime_path(task_dir_text).resolve()
+        normalized = path_context.resolve_task_path(task_dir_text).resolve()
         if _is_path_inside(normalized, download_dir.resolve()):
             return normalized
     day_key = video_items.day_key(video_item.get("day_key"), safe_filename=runtime_utils.safe_filename)
@@ -467,18 +513,77 @@ def learning_task_dir(
     ).resolve()
 
 
+# yt-dlp 分离流/临时件的命名特征：video.f137.mp4（只有画面没音轨）、
+# video.f140.m4a.temp.mp4、video.mp4.part、video.mp4.ytdl。
+# 合流成功后 yt-dlp 会自己删；合流失败或进程被杀就留在任务目录里。
+# 这类文件不能当播放源——播出来有画面没声音。
+_MEDIA_ARTIFACT_RE = re.compile(r"\.f\d+\.")
+
+
+def _is_media_artifact(path: Path) -> bool:
+    name = Path(path).name.lower()
+    if name.endswith((".part", ".ytdl")):
+        return True
+    if ".temp." in name:
+        return True
+    return bool(_MEDIA_ARTIFACT_RE.search(name))
+
+
+def _quarantine_media_artifacts(
+    task_dir: Path,
+    download_dir: Path,
+    emit: Callable[[str], None] | None = None,
+) -> list[str]:
+    """把「已经有正式成品」的任务目录里的分离流残留移进 download_dir/_trash。
+
+    1) 残留件若是目录里**唯一**的媒体文件（合流失败），不动它——移走等于把
+       学生唯一能播的文件弄丢；
+    2) 回收站必须在 task_dir 之外，放里面会被 rglob 重新扫成媒体文件；
+    3) 只移动不删除。
+    """
+    try:
+        if not task_dir.is_dir():
+            return []
+        media = [
+            path
+            for path in task_dir.rglob("*")
+            if path.is_file() and path.suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+        ]
+        artifacts = [path for path in media if _is_media_artifact(path)]
+        if not artifacts or not any(not _is_media_artifact(path) for path in media):
+            return []
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        trash_dir = download_dir / "_trash" / f"{stamp}_{task_dir.name[:40]}"
+        moved: list[str] = []
+        for path in artifacts:
+            try:
+                trash_dir.mkdir(parents=True, exist_ok=True)
+                target = trash_dir / path.name
+                if target.exists():
+                    target = trash_dir / f"{path.stem}_{len(moved)}{path.suffix}"
+                path.replace(target)
+                moved.append(str(path))
+            except OSError:
+                continue
+        if moved and emit is not None:
+            emit(f"已把 {len(moved)} 个分离流残留移出任务目录（{trash_dir}）：{', '.join(Path(p).name for p in moved)}")
+        return moved
+    except OSError:
+        return []
+
+
 def _collect_video_files_under(path: Path) -> list[Path]:
     if not path.exists():
         return []
     candidates = [path] if path.is_file() else [candidate for candidate in path.rglob("*") if candidate.is_file()]
-    return sorted(
-        {
-            candidate.resolve()
-            for candidate in candidates
-            if candidate.suffix.lower() in VIDEO_MEDIA_EXTENSIONS
-        },
-        key=lambda item: str(item).lower(),
-    )
+    media = {
+        candidate.resolve()
+        for candidate in candidates
+        if candidate.suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+    }
+    # 残留件一律排在成品后面。以前纯字典序，video.f137.mp4 排在 video.mp4 前，
+    # file_locator 取第一个存在的文件 → 学生播到无声画面。
+    return sorted(media, key=lambda item: (_is_media_artifact(item), str(item).lower()))
 
 
 def _is_learning_download_asset_file(path: Path) -> bool:
@@ -774,7 +879,7 @@ def delete_learning_course_videos(
             validation_errors.append(f"任务目录包含符号链接，已拒绝删除：{raw_task_dir}")
             continue
         try:
-            task_dir = path_context.normalize_runtime_path(task_dir_text).resolve(strict=False)
+            task_dir = path_context.resolve_task_path(task_dir_text).resolve(strict=False)
             relative = task_dir.relative_to(download_dir)
         except (OSError, ValueError) as exc:
             validation_errors.append(f"任务目录不在当前课程下载目录内，已拒绝删除：{task_dir_text} ({exc})")
@@ -806,7 +911,7 @@ def delete_learning_course_videos(
         if not task_dir_text:
             continue
         try:
-            other_task_dirs.append((item_day, path_context.normalize_runtime_path(task_dir_text).resolve(strict=False)))
+            other_task_dirs.append((item_day, path_context.resolve_task_path(task_dir_text).resolve(strict=False)))
         except (OSError, ValueError):
             continue
 
@@ -993,8 +1098,18 @@ def filter_cleanup_protected_video_items(
     ]
 
 
-def existing_local_files_for_item(item: dict[str, Any], task_dir: Path) -> list[str]:
-    """下载预检和实际下载共用同一套本地文件判断。"""
+def existing_local_files_for_item(
+    item: dict[str, Any],
+    task_dir: Path,
+    strict_quality: bool = False,
+) -> list[str]:
+    """下载预检和实际下载共用同一套本地文件判断。
+
+    ``strict_quality=True`` 时额外剔除「时长明显不对」的文件：这类文件
+    local_exists 会让下载被永久跳过，学生既不能重下也没法自救。
+    探针结果优先复用 item 里已落库的 video_quality（size 一致才复用），
+    避免 92 张卡每次都跑一遍 ffprobe。
+    """
     video_files = []
     for raw_path in item.get("files", []):
         path = path_context.normalize_runtime_path(str(raw_path))
@@ -1002,6 +1117,36 @@ def existing_local_files_for_item(item: dict[str, Any], task_dir: Path) -> list[
             video_files.append(str(path))
     if not video_files:
         video_files = [str(path) for path in _collect_video_files_under(task_dir)]
+    if video_files and strict_quality:
+        kept: list[str] = []
+        declared, required = _declared_duration_pair(item)
+        cached = item.get("video_quality") if isinstance(item.get("video_quality"), dict) else {}
+        for raw in video_files:
+            path = Path(raw)
+            fit_status = ""
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue
+            if cached.get("size") == size and isinstance(cached.get("duration_fit"), dict):
+                fit_status = str(cached["duration_fit"].get("status") or "")
+            else:
+                if not declared:
+                    kept.append(raw)
+                    continue
+                try:
+                    from services import douyin_browser_download as media_probe
+
+                    probed = media_probe.probe_video(path)
+                    fit_status = evaluate_duration_fit(
+                        probed.get("duration") or 0, declared, required
+                    )["status"]
+                except Exception:
+                    kept.append(raw)  # 探不出来就当它没问题，别误杀
+                    continue
+            if fit_status in {"", "ok", "longer", "unknown"}:
+                kept.append(raw)
+        video_files = kept
     if video_files:
         return video_files
     asset_candidates = []
@@ -1017,6 +1162,7 @@ def existing_local_files_for_item(item: dict[str, Any], task_dir: Path) -> list[
 
 def pending_download_items(
     markdown_path: Path, course: dict[str, Any], markdown_video_items: list[dict[str, Any]], day_key: str,
+    *, force_redownload: bool = False,
 ) -> list[dict[str, Any]]:
     """仅重试缺少本地文件的链接，保留提交清理和永久失效保护。"""
     selected = _filter_learning_items_by_day(markdown_video_items, video_items.day_key(day_key, safe_filename=runtime_utils.safe_filename))
@@ -1027,7 +1173,10 @@ def pending_download_items(
     for index, item in enumerate(selected, start=1):
         saved = existing.get(str(item.get("url", "")), {})
         task_dir = learning_task_dir(download_dir, item, saved, index)
-        if existing_local_files_for_item(saved, task_dir):
+        # 即使不是 force，也要 strict_quality —— 否则质量不合格的卡永远不会被
+        # 列进 pending，「坏文件永远跳过下载」这个环就解不开。
+        # 位置参数：老测试把它 monkeypatch 成 lambda *_: []，只能吃位置参数。
+        if not force_redownload and existing_local_files_for_item(saved, task_dir, True):
             continue
         if is_persistent_video_inactive_reason(saved.get("inactive_reason")):
             continue
@@ -1129,7 +1278,93 @@ def _run_adaptive_download_pool(
             fill_slots()
 
 
-def _quality_warnings(info: dict[str, Any]) -> list[str]:
+# 声明时长与文件时长的分档。团队定下的口径 + ui-player 的"学生体感"档：
+#   ratio <= 1.05       健康（转码/封装误差一般 <1%）
+#   1.05 < ratio <= 1.25 偏长：学生要多看 (ratio-1)，记告警但仍可用
+#   ratio > 1.25        不可信缓存：不认本地文件，允许重下
+#   ratio > 1.6 或 <0.4 硬判必须重下（整片被当单 P / 下错分 P）
+#   duration <= 0       文件损坏或解不出时长 → 必须重下
+DURATION_WARN_RATIO = 1.05
+DURATION_STALE_CACHE_RATIO = 1.25
+DURATION_MISMATCH_HIGH_RATIO = 1.6
+DURATION_MISMATCH_LOW_RATIO = 0.4
+
+
+def _declared_duration_pair(item: dict[str, Any]) -> tuple[int, int]:
+    """返回 (video_duration_seconds, watch_required_seconds)。
+
+    两者的关系决定「声明值是不是分 P 全长」：
+    - 门槛严格小于声明 → 声明值只是「观看区间之和」，文件比它长是合法的；
+    - 否则声明值代表全长，可以拿它做双向硬比对。
+    """
+    try:
+        duration = int(float(item.get("video_duration_seconds") or 0))
+    except (TypeError, ValueError):
+        duration = 0
+    try:
+        required = int(float(item.get("watch_required_seconds") or 0))
+    except (TypeError, ValueError):
+        required = 0
+    return max(0, duration), max(0, required)
+
+
+def evaluate_duration_fit(
+    probe_seconds: float,
+    declared_seconds: int,
+    required_seconds: int = 0,
+) -> dict[str, Any]:
+    """把「文件时长 vs 卡内声明」判成一个明确结论，下载/缓存/巡检三处共用。
+
+    返回 {status, ratio, warnings}，status ∈
+    ok / longer / stale_cache / mismatch / unreadable / unknown。
+    """
+    result: dict[str, Any] = {"status": "unknown", "ratio": None, "warnings": []}
+    probe = float(probe_seconds or 0)
+    declared = int(declared_seconds or 0)
+    required = max(0, int(required_seconds or 0))
+    if probe <= 0:
+        # 损坏/元数据异常的文件不是"报错"，而是"能播但 duration=0"。服务端
+        # _watch_summary_meets_completion_threshold 要求 duration_seconds>0，
+        # 这种卡永远不满足完成条件，学生只看到"进度一直 0%"。必须判重下。
+        result["status"] = "unreadable"
+        result["warnings"].append("duration_unreadable")
+        return result
+    if declared <= 0:
+        return result
+    ratio = probe / float(declared)
+    result["ratio"] = round(ratio, 4)
+    result["warnings"].append(f"duration_vs_declared={int(probe)}s/{declared}s")
+    # 只有「观看门槛严格小于视频声明时长」才说明声明值是"观看区间"而不是全长。
+    # 此时文件比声明长是合法的，只判「比门槛还短」为错。
+    # 不能用 required != declared 做判据：两者目前同源赋值，将来改成区间语义
+    # 会让守卫集体放行。
+    interval_declared = required > 0 and required < declared
+    if interval_declared:
+        if probe < required - 1:
+            result["status"] = "mismatch"
+            result["warnings"].append("shorter_than_required")
+        else:
+            result["status"] = "ok"
+        return result
+    if ratio > DURATION_MISMATCH_HIGH_RATIO or ratio < DURATION_MISMATCH_LOW_RATIO:
+        result["status"] = "mismatch"
+        result["warnings"].append("declared_duration_mismatch")
+    elif ratio > DURATION_STALE_CACHE_RATIO:
+        result["status"] = "stale_cache"
+        result["warnings"].append(f"longer_than_declared={int((ratio - 1) * 100)}%")
+    elif ratio > DURATION_WARN_RATIO:
+        result["status"] = "longer"
+        result["warnings"].append(f"longer_than_declared={int((ratio - 1) * 100)}%")
+    else:
+        result["status"] = "ok"
+    return result
+
+
+def _quality_warnings(
+    info: dict[str, Any],
+    declared_seconds: int = 0,
+    required_seconds: int = 0,
+) -> list[str]:
     """把探测结果里「值得注意但不必判失败」的事实列出来。"""
     warnings: list[str] = []
     if info.get("has_audio") is False:
@@ -1140,6 +1375,10 @@ def _quality_warnings(info: dict[str, Any]) -> list[str]:
     if isinstance(gap, (int, float)) and duration:
         if abs(gap) > 1.0 and abs(gap) / float(duration) > 0.02:
             warnings.append("stream_duration_mismatch")
+    fit = evaluate_duration_fit(duration, declared_seconds, required_seconds)
+    for entry in fit["warnings"]:
+        if entry not in warnings:
+            warnings.append(entry)
     return warnings
 
 
@@ -1147,6 +1386,7 @@ def _attach_and_store_quality(
     markdown_path: Path,
     completed: list[dict[str, Any]],
     emit: Callable[[str], None],
+    declared_by_url: dict[str, tuple[int, int]] | None = None,
 ) -> None:
     """给本次真正下载成功的条目补媒体检查结果，并写回课程任务记录。
 
@@ -1169,7 +1409,9 @@ def _attach_and_store_quality(
             continue
         try:
             info = media_probe.probe_video(video_path)
-            warnings = _quality_warnings(info)
+            declared, required = (declared_by_url or {}).get(str(item.get("url") or ""), (0, 0))
+            fit = evaluate_duration_fit(info.get("duration") or 0, declared, required)
+            warnings = _quality_warnings(info, declared, required)
             quality = info.get("quality") or {
                 "checked_at": runtime_utils.now_text(),
                 "result": "ok" if info.get("has_video") else "probe_partial",
@@ -1182,6 +1424,8 @@ def _attach_and_store_quality(
                 "av_timing": info.get("av_timing") or {},
                 "warnings": warnings,
             }
+            quality["declared_duration_seconds"] = int(declared)
+            quality["duration_fit"] = fit
         except Exception as exc:  # noqa: BLE001 - 探测失败不能影响下载结果
             quality = {
                 "checked_at": runtime_utils.now_text(),
@@ -1220,6 +1464,8 @@ def download_learning_videos(
 
     max_workers: int | None = None,
 
+    force_redownload: bool = False,
+    only_urls: list[str] | None = None,
 ) -> dict[str, Any]:
 
     markdown_path = Path(markdown_path).resolve()
@@ -1231,6 +1477,9 @@ def download_learning_videos(
     normalized_day = video_items.day_key(day_key, safe_filename=runtime_utils.safe_filename)
     selected_items = _filter_learning_items_by_day(markdown_video_items, normalized_day)
     selected_items = filter_cleanup_protected_video_items(course, selected_items)
+    if only_urls:
+        wanted = {str(url).strip() for url in only_urls if str(url).strip()}
+        selected_items = [entry for entry in selected_items if str(entry.get("url") or "").strip() in wanted]
     links = [str(item["url"]) for item in selected_items]
     if not links:
         scope = video_items.day_label(normalized_day)
@@ -1268,7 +1517,13 @@ def download_learning_videos(
                 "suggestion": "请选择具体的登录信息文件，而不是文件夹。",
             }
 
-    pending_items = pending_download_items(markdown_path, course, selected_items, normalized_day)
+    if force_redownload:
+        # 只在需要时带 keyword：老测试把这一层 monkeypatch 成 4 位置参数的 lambda。
+        pending_items = pending_download_items(
+            markdown_path, course, selected_items, normalized_day, force_redownload=True
+        )
+    else:
+        pending_items = pending_download_items(markdown_path, course, selected_items, normalized_day)
     has_non_douyin_links = any(not is_douyin_url(str(item["url"])) for item in pending_items)
     yt_dlp = None
     if has_non_douyin_links:
@@ -1302,7 +1557,20 @@ def download_learning_videos(
         course_item = existing_items_by_url.get(url, {})
         task_dir = learning_task_dir(download_dir, video_item, course_item, index)
         task_dir.mkdir(parents=True, exist_ok=True)
-        existing_files = existing_local_files_for_item(course_item, task_dir)
+        # 先清历史残留：否则下面 existing_local_files_for_item 会把它当成
+        # 「本地已有视频」直接跳过下载，残留永远留着，学生永远没声音。
+        _quarantine_media_artifacts(task_dir, download_dir, emit)
+        existing_files = existing_local_files_for_item(course_item, task_dir, True)
+        if force_redownload and existing_files:
+            trash_dir = download_dir / "_trash" / f"{time.strftime('%Y%m%d_%H%M%S')}_force_{task_dir.name[:40]}"
+            for raw in existing_files:
+                try:
+                    trash_dir.mkdir(parents=True, exist_ok=True)
+                    Path(raw).replace(trash_dir / Path(raw).name)
+                except OSError:
+                    continue
+            emit(f"[{index}/{len(selected_items)}] 已把旧的本地文件移入 {trash_dir}，开始重新下载。")
+            existing_files = []
         if not existing_files:
             inactive_reason = str(course_item.get("inactive_reason") or "")
             if is_persistent_video_inactive_reason(inactive_reason):
@@ -1748,16 +2016,67 @@ def download_learning_videos(
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=True)
             after_files = {path.resolve() for path in task_dir.rglob("*") if path.is_file()}
-            new_files = sorted(path for path in after_files - before_files if path.suffix.lower() in VIDEO_MEDIA_EXTENSIONS)
+            # 顺序有意义：known_files 来自 requested_downloads（yt-dlp 认定的成品），
+            # new_files 只是目录差分（可能混入 .f137 分离流）。以前对两者做
+            # sorted() 字典序重排，把分离流顶到成品前面，而 file_locator 取列表里
+            # 第一个存在的文件 → 学生播到「有画面没声音」。
+            new_files = [
+                path
+                for path in sorted(after_files - before_files)
+                if path.suffix.lower() in VIDEO_MEDIA_EXTENSIONS and not _is_media_artifact(path)
+            ]
             known_files = [
                 Path(path).resolve()
                 for path in _collect_downloaded_files(info)
-                if Path(path).is_file() and Path(path).suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+                if Path(path).is_file()
+                and Path(path).suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+                and not _is_media_artifact(Path(path))
             ]
-            files = sorted({*new_files, *known_files})
+            files = list(dict.fromkeys([*known_files, *new_files]))
             if not files:
-                files = _collect_video_files_under(task_dir)
+                scan = _collect_video_files_under(task_dir)
+                files = [path for path in scan if not _is_media_artifact(path)] or scan
+                if files and all(_is_media_artifact(path) for path in files):
+                    emit(f"[{index}/{len(selected_items)}] 警告：目录里只有分离流残留，这条视频可能没有声音：{files[0]}")
             if files:
+                declared, required = _declared_duration_pair(course_item or video_item)
+                if declared > 0 and not str((course_item or video_item).get("online_stream_url") or "").strip():
+                    try:
+                        from services import douyin_browser_download as media_probe
+
+                        probed = media_probe.probe_video(files[0])
+                    except Exception:
+                        probed = {}
+                    fit = evaluate_duration_fit(probed.get("duration") or 0, declared, required)
+                    if fit["status"] in {"mismatch", "unreadable"}:
+                        # 下到错的分 P / 整片时，文件本身完全正常，只有时长不对。
+                        # 这种文件一旦落盘，local_exists 会让它永远不被替换，而播放页
+                        # 完成闸门按 video.duration 算 0.85 —— 学生永久卡死且看不出原因。
+                        # 所以这里宁可明确报错、把文件移进 _trash 等重试，也不静默留下。
+                        trash_dir = download_dir / "_trash" / f"{time.strftime('%Y%m%d_%H%M%S')}_mismatch_{task_dir.name[:40]}"
+                        for path in files:
+                            try:
+                                trash_dir.mkdir(parents=True, exist_ok=True)
+                                path.replace(trash_dir / path.name)
+                            except OSError:
+                                continue
+                        results.append(
+                            {
+                                "url": url,
+                                "ok": False,
+                                "error": "视频文件时长与课程声明不一致，可能是把整条多 P 视频下了下来或下错了分 P。",
+                                "error_code": "PART_MISMATCH",
+                                "detail": f"文件 {round(float(probed.get('duration') or 0))}s / 声明 {declared}s",
+                                "suggestion": "请点「重新下载」重试；若反复出现，请把这条反馈给老师（视频链接可能变了）。",
+                                "retryable": True,
+                                "day_key": item_day_key,
+                                "day_label": day_label,
+                                "task_dir": str(task_dir),
+                                "files": [],
+                            }
+                        )
+                        emit(f"[{index}/{len(selected_items)}] 下载的分 P 与声明时长不符，已移入 {trash_dir} 等待重试。")
+                        return
                 results.append(
                     {
                         "url": url,
@@ -1835,7 +2154,18 @@ def download_learning_videos(
         if item.get("ok") and (not item.get("skipped") or item.get("skip_reason") == "local_exists")
     ]
     scope_label = video_items.day_label(normalized_day)
-    _attach_and_store_quality(markdown_path, completed, emit)
+    declared_by_url: dict[str, tuple[int, int]] = {}
+    for source in (course.get("items"), selected_items):
+        raw_entries = source
+        if isinstance(raw_entries, dict):
+            raw_entries = list(raw_entries.values())
+        for entry in raw_entries or []:
+            if not isinstance(entry, dict):
+                continue
+            key = str(entry.get("url") or "").strip()
+            if key and key not in declared_by_url:
+                declared_by_url[key] = _declared_duration_pair(entry)
+    _attach_and_store_quality(markdown_path, completed, emit, declared_by_url)
     final_result = {
         "ok": not failed,
         "markdown_path": str(markdown_path),
@@ -1849,6 +2179,12 @@ def download_learning_videos(
         "cookies_file": str(cookies_file_path) if cookies_file_path else "",
         "results": results,
         "failed_count": len(failed),
+        "failed_urls": [str(item.get("url") or "") for item in failed if str(item.get("url") or "").strip()],
+        # ``ok`` 是「整批是否零失败」。学生看到的是 ``ok=false`` 就以为「全都没下成」，
+        # 于是点重试又从头扫一遍——这是 P06「只剩几个失败却提示全部重新下载」的来源。
+        # 补上 partial / success_count，界面才能说清「已经好了 N 个，只差这 M 个」。
+        "partial": bool(failed) and bool(completed or online_items),
+        "success_count": len(completed) + len(online_items),
         "skipped_count": len(skipped),
         "downloaded_or_existing_count": len(completed),
         "local_existing_count": len(local_existing),
@@ -1870,3 +2206,221 @@ def download_learning_videos(
         ),
     }
     return final_result
+
+
+def audit_video_quality(
+    markdown_path: Path,
+    course: dict[str, Any],
+    *,
+    force_probe: bool = False,
+    emit: ProgressCallback | None = None,
+) -> dict[str, Any]:
+    """全课程体检：逐卡比对「文件时长 vs 卡内声明」，一次性捞出下错分 P / 整片 /
+    损坏的卡。只读，不移动任何文件。
+
+    给「诊断」或开机自检挂一个按钮即可。``force_probe`` 目前仅作调用契约保留：
+    巡检始终实时探测，不复用 video_quality 缓存（缓存可能正是过期的那份）。
+    """
+    markdown_path = Path(markdown_path).resolve()
+    course = course if isinstance(course, dict) else {}
+    raw_items = course.get("items") or {}
+    if isinstance(raw_items, dict):
+        raw_items = list(raw_items.values())
+    report: dict[str, Any] = {
+        "checked": 0, "ok": 0, "missing": [], "unreadable": [],
+        "longer": [], "mismatch": [], "errors": [],
+    }
+    for entry in raw_items:
+        if not isinstance(entry, dict) or entry.get("active") is False:
+            continue
+        url = str(entry.get("url") or "").strip()
+        if not url:
+            continue
+        report["checked"] += 1
+        file_path = None
+        for raw in entry.get("files") or []:
+            candidate = path_context.normalize_runtime_path(str(raw))
+            if (
+                candidate.is_file()
+                and candidate.suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+                and not _is_media_artifact(candidate)
+            ):
+                file_path = candidate
+                break
+        if file_path is None:
+            report["missing"].append({"url": url, "title": entry.get("title", ""),
+                                      "task_dir": str(entry.get("task_dir") or "")})
+            continue
+        declared, required = _declared_duration_pair(entry)
+        try:
+            from services import douyin_browser_download as media_probe
+
+            probed = media_probe.probe_video(file_path)
+        except Exception as exc:  # noqa: BLE001
+            report["errors"].append({"url": url, "file": str(file_path), "error": str(exc)[:200]})
+            continue
+        fit = evaluate_duration_fit(probed.get("duration") or 0, declared, required)
+        row = {
+            "url": url,
+            "title": entry.get("title", ""),
+            "file": str(file_path),
+            "size": file_path.stat().st_size,
+            "declared_seconds": declared,
+            "probe_seconds": round(float(probed.get("duration") or 0), 1),
+            "ratio": fit["ratio"],
+            "has_audio": bool(probed.get("has_audio")),
+            "status": fit["status"],
+        }
+        if fit["status"] == "ok":
+            report["ok"] += 1
+        elif fit["status"] == "unreadable":
+            report["unreadable"].append(row)
+        elif fit["status"] in {"mismatch", "stale_cache"}:
+            report["mismatch"].append(row)
+        else:
+            report["longer"].append(row)
+        if emit is not None:
+            emit(f"体检：{entry.get('title') or url} → {fit['status']} {fit['warnings']}")
+    report["suspect_total"] = len(report["mismatch"]) + len(report["unreadable"])
+    return report
+
+
+_REDOWNLOAD_LOCK = threading.Lock()
+_ACTIVE_REDOWNLOADS: set[str] = set()
+
+
+def _course_and_item_for_key(
+    markdown_path: Path, video_key: str
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """按 video_id 或 url 定位 (progress, course, item)。两种 key 都收。
+
+    键的解析统一交给 ``course_adoption.resolve_course_key``：md 改名/换目录后，
+    裸键查不到但读取侧已经按正文认领到旧课程，写入侧继续用裸键就会报
+    「课程进度不存在」——两边必须同键。
+    """
+    resolved_md = Path(markdown_path).resolve()
+    progress = progress_store.load_progress()
+    courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+    course_key = course_adoption.resolve_course_key(courses, resolved_md)
+    course = courses.get(course_key)
+    if not isinstance(course, dict):
+        for candidate_key, candidate in courses.items():
+            if not isinstance(candidate, dict):
+                continue
+            raw = str(candidate.get("markdown_path") or "").strip()
+            if raw and Path(raw).resolve() == resolved_md:
+                course = candidate
+                course_key = str(candidate_key)
+                break
+    if not isinstance(course, dict):
+        raise ValueError("课程进度不存在，请重新导入 md 后再试。")
+    key = str(video_key or "").strip()
+    items = course.get("items") if isinstance(course.get("items"), dict) else {}
+    for video_id, item in items.items():
+        if not isinstance(item, dict):
+            continue
+        if key and key in (str(video_id), str(item.get("url") or "").strip()):
+            return progress, course, item
+    raise ValueError("没有找到这条视频任务，请刷新课程清单后重试。")
+
+
+def delete_local_video_files(markdown_path: Path, video_key: str) -> dict[str, Any]:
+    """只删除本地视频文件，绝不动作业。
+
+    前端二次确认里承诺了「只会删除下载的视频文件，已经填写的作业答案和草稿都会保留」，
+    所以这里只碰 item["files"] 与 task_dir 内的媒体文件，且一律移进 _trash 而不是删除。
+    不动：homework 目录、附件、草稿、watch_summary/watch_sessions、completed、
+    task.json、以及 video_duration_seconds / watch_required_seconds 等声明值。
+    """
+    progress, course, item = _course_and_item_for_key(markdown_path, video_key)
+    resolved_md = Path(markdown_path).resolve()
+    download_dir = course_download_dir(resolved_md, course)
+    task_dir_text = str(item.get("task_dir") or "").strip()
+    task_dir = path_context.resolve_task_path(task_dir_text) if task_dir_text else None
+    candidates: list[Path] = []
+    for raw in item.get("files") or []:
+        path = path_context.normalize_runtime_path(str(raw))
+        if path.is_file():
+            candidates.append(path)
+    if task_dir is not None and task_dir.is_dir():
+        for path in task_dir.rglob("*"):
+            if path.is_file() and path.suffix.lower() in VIDEO_MEDIA_EXTENSIONS:
+                candidates.append(path)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    trash_dir = download_dir / "_trash" / f"{stamp}_delete_{(task_dir.name if task_dir else 'item')[:40]}"
+    deleted: list[str] = []
+    freed = 0
+    for path in dict.fromkeys(candidates):
+        try:
+            size = path.stat().st_size
+            trash_dir.mkdir(parents=True, exist_ok=True)
+            path.replace(trash_dir / path.name)
+            deleted.append(str(path))
+            freed += size
+        except OSError:
+            continue
+    item["files"] = []
+    item.pop("video_quality", None)
+    course["updated_at"] = runtime_utils.now_text()
+    progress_store.save_progress(progress)
+    return {
+        "ok": True,
+        "deleted": deleted,
+        "freed_bytes": freed,
+        "freed_text": format_bytes(freed),
+        "trash_dir": str(trash_dir) if deleted else "",
+        "kept": {
+            "homework_files": item.get("homework_files", {}),
+            "completed": bool(item.get("completed")),
+            "watch_summary": item.get("watch_summary", {}),
+        },
+    }
+
+
+def redownload_single_video(
+    markdown_path: Path, video_key: str, *, emit: ProgressCallback | None = None
+) -> dict[str, Any]:
+    """单条重新下载（同步阻塞）。路由层负责丢线程池并立刻返回 started=True。"""
+    _progress, course, item = _course_and_item_for_key(markdown_path, video_key)
+    url = str(item.get("url") or "").strip()
+    if not url:
+        return {"ok": False, "error": "这条任务没有视频链接，无法重新下载。", "error_code": "NO_URL"}
+    with _REDOWNLOAD_LOCK:
+        if url in _ACTIVE_REDOWNLOADS:
+            return {"ok": True, "started": False, "already_running": True, "url": url}
+        _ACTIVE_REDOWNLOADS.add(url)
+    resolved_md = Path(markdown_path).resolve()
+    day_key = video_items.day_key(item.get("day_key"), safe_filename=runtime_utils.safe_filename)
+    single_item = [
+        {
+            "url": url,
+            "day_key": day_key,
+            "day_label": str(item.get("day_label") or video_items.day_label(day_key)),
+            "title": str(item.get("title") or ""),
+            "video_number": int(item.get("video_number") or item.get("index") or 1),
+        }
+    ]
+    try:
+        result = download_learning_videos(
+            resolved_md,
+            course=course,
+            markdown_video_items=single_item,
+            day_key=day_key,
+            download_douyin=not bool(item.get("inactive_reason")),
+            progress_callback=emit,
+            force_redownload=True,
+            only_urls=[url],
+        )
+    except Exception as exc:  # noqa: BLE001 - 路由层要的是人话，不是 traceback
+        return {"ok": False, "error": f"重新下载失败：{exc}", "error_code": "REDOWNLOAD_FAILED", "url": url}
+    finally:
+        with _REDOWNLOAD_LOCK:
+            _ACTIVE_REDOWNLOADS.discard(url)
+    return {
+        "ok": bool(result.get("ok")),
+        "started": True,
+        "url": url,
+        "downloaded": int(result.get("downloaded_or_existing_count") or 0),
+        "failed_count": int(result.get("failed_count") or 0),
+        "detail": result,
+    }

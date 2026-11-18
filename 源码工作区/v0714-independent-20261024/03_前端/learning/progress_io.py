@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -52,6 +53,14 @@ _WATCH_NUMERIC_KEYS = (
     "duration_seconds",
     "watched_seconds",
     "max_position_seconds",
+)
+# 低监管（官方页面计时）证据：只存在会话上，汇总时聚合。合并时如果新会话里没有
+# 这几个键，必须从旧会话补回来，否则一次保存就把证据抹掉了。
+_WATCH_SUPERVISION_KEYS = (
+    "supervision_mode",
+    "low_supervision_seconds",
+    "low_supervision_required_seconds",
+    "low_supervision_eligible",
 )
 
 
@@ -163,19 +172,64 @@ def _merge_watch_session(current_session: dict[str, Any], outgoing_session: dict
         outgoing_session["started_at"] = current_session.get("started_at")
     if current_session.get("session_id") and not outgoing_session.get("session_id"):
         outgoing_session["session_id"] = current_session.get("session_id")
+    for key in _WATCH_SUPERVISION_KEYS:
+        if key in current_session and key not in outgoing_session:
+            outgoing_session[key] = current_session.get(key)
 
 
-def _compute_watch_summary(item: dict[str, Any]) -> dict[str, Any]:
+def _declared_duration_for(item: dict[str, Any], declared_seconds: float = 0.0) -> float:
+    """这条视频「真的多长」：优先显式传入，其次 item 里 md 声明的片长。"""
+    declared = _safe_float(declared_seconds)
+    if declared > 0:
+        return declared
+    return _safe_float(item.get("video_duration_seconds"))
+
+
+def compute_watch_summary(item: dict[str, Any], *, declared_seconds: float = 0.0) -> dict[str, Any]:
+    """观看汇总的**唯一实现**。
+
+    ``learning.progress_store._compute_watch_summary`` 只是这里的别名。原先两处
+    各写一份，``progress_io`` 那份少了 ``supervision_mode`` /
+    ``low_supervision_*``，而 ``save_progress`` 的合并走的正是这一份——低监管
+    （官方页面计时）证据保存一次就被整段抹掉，学生在报告里从「58% 未达标」
+    变成「没有完整观看记录」。
+
+    分母必须是「视频真的多长」
+    --------------------------
+    ``duration_seconds`` 取的是 ``watch_sessions`` 里的**最大值**。历史数据里
+    播放器拿不到真实时长时会回退 1200 秒兜底门槛并写进 session，于是：
+
+    * 41 秒的短片，分母记成 1200 → 有效观看 41 秒 → 比例 3.4%；
+    * 每存一次盘都取 max，脏值再也降不下来，「看完了却永远未达标」。
+
+    这里按 md 声明片长做一次**单向**校正：只有「落库分母明显大于声明片长」时才改用
+    声明值。单向的意义是不会把分母改大，因此永远不会把「已经达标」变成「未达标」，
+    只会把被 1200 撑坏的比例还原。声明值本身也可能是 1200 脏值，所以反向不动。
+    """
     sessions = item.get("watch_sessions", {})
     if not isinstance(sessions, dict):
         sessions = {}
     session_values = [session for session in sessions.values() if isinstance(session, dict)]
     duration = max((_safe_float(session.get("duration_seconds")) for session in session_values), default=0.0)
+    declared = _declared_duration_for(item, declared_seconds)
+    if declared > 0 and duration > 0 and duration - declared > max(declared * 0.05, 30.0):
+        duration = declared
     effective_seconds = sum(_safe_float(session.get("watched_seconds")) for session in session_values)
+    if duration > 0:
+        # 汇总层是「覆盖度」指标：41 秒的片子累计播 701 秒没有任何信息量，但播放页
+        # 会把它渲染成「累计有效播放 701 秒」（playback_page.initial_watched_seconds）。
+        # 原始值仍留在 watch_sessions[].watched_seconds，回看语义不丢。
+        effective_seconds = min(effective_seconds, duration)
     max_position = max((_safe_float(session.get("max_position_seconds")) for session in session_values), default=0.0)
     last_position = max((_safe_float(session.get("last_position_seconds")) for session in session_values), default=0.0)
     max_position_ratio = max_position / duration if duration > 0 else 0.0
     effective_ratio = effective_seconds / duration if duration > 0 else 0.0
+    low_sessions = [session for session in session_values if session.get("supervision_mode") == "official_page_low"]
+    low_effective = max((_safe_float(session.get("low_supervision_seconds")) for session in low_sessions), default=0.0)
+    low_required = max(
+        (_safe_float(session.get("low_supervision_required_seconds")) for session in low_sessions), default=0.0
+    )
+    low_eligible = any(bool(session.get("low_supervision_eligible")) for session in low_sessions)
     return {
         "session_count": len(session_values),
         "duration_seconds": round(duration, 2),
@@ -185,7 +239,42 @@ def _compute_watch_summary(item: dict[str, Any]) -> dict[str, Any]:
         "max_position_ratio": round(min(max_position_ratio, 1.0), 4),
         "last_position_seconds": round(last_position, 2),
         "last_event_at": max((str(session.get("updated_at") or "") for session in session_values), default=""),
+        "supervision_mode": "official_page_low" if low_sessions else "standard",
+        "low_supervision_seconds": round(low_effective, 2),
+        "low_supervision_required_seconds": round(low_required, 2),
+        "low_supervision_eligible": low_eligible and low_required > 0 and low_effective >= low_required,
     }
+
+
+def _compute_watch_summary(item: dict[str, Any]) -> dict[str, Any]:
+    """兼容旧调用名；新代码请用 :func:`compute_watch_summary`。"""
+    return compute_watch_summary(item)
+
+
+def _keep_supervision_evidence(current_summary: Any, summary: dict[str, Any]) -> dict[str, Any]:
+    """重算出来的汇总不能把已有的低监管证据降级。
+
+    会话里没带 ``supervision_mode``（云端精简快照会丢）时，重算结果会变回
+    ``standard``；但旧汇总里已经记着「官方页面计时达标」，这时以旧证据为准。
+    """
+    if not isinstance(current_summary, dict) or current_summary.get("supervision_mode") != "official_page_low":
+        return summary
+    required = max(
+        _safe_float(current_summary.get("low_supervision_required_seconds")),
+        _safe_float(summary.get("low_supervision_required_seconds")),
+    )
+    effective = max(
+        _safe_float(current_summary.get("low_supervision_seconds")),
+        _safe_float(summary.get("low_supervision_seconds")),
+    )
+    summary["supervision_mode"] = "official_page_low"
+    summary["low_supervision_seconds"] = round(effective, 2)
+    summary["low_supervision_required_seconds"] = round(required, 2)
+    summary["low_supervision_eligible"] = (
+        bool(summary.get("low_supervision_eligible"))
+        or (bool(current_summary.get("low_supervision_eligible")) and required > 0 and effective >= required)
+    )
+    return summary
 
 
 def _merge_watch_state(current_item: dict[str, Any], outgoing_item: dict[str, Any]) -> None:
@@ -202,7 +291,10 @@ def _merge_watch_state(current_item: dict[str, Any], outgoing_item: dict[str, An
             _merge_watch_session(current_session, outgoing_session)
         if outgoing_sessions:
             outgoing_item["watch_sessions"] = outgoing_sessions
-            outgoing_item["watch_summary"] = _compute_watch_summary(outgoing_item)
+            outgoing_item["watch_summary"] = _keep_supervision_evidence(
+                current_item.get("watch_summary"),
+                compute_watch_summary(outgoing_item),
+            )
             return
 
     current_summary = current_item.get("watch_summary")
@@ -341,15 +433,36 @@ def _merge_current_item_state(
             _merge_self_check_state(current_item, outgoing_item)
 
 
+# 全量备份至少间隔这么久。学生现场 24.2 MB 的进度文件，每次保存都 copy2 一份
+# .bak 等于每 10 秒多写 24 MB；而备份的意义是「防止最后一次写坏」，不需要每 10 秒一个。
+_PROGRESS_BAK_MIN_INTERVAL_SECONDS = 600
+
+
+def _progress_backup_is_stale(backup_path: Path) -> bool:
+    try:
+        return time.time() - backup_path.stat().st_mtime >= _PROGRESS_BAK_MIN_INTERVAL_SECONDS
+    except OSError:
+        return True
+
+
 def _write_progress_atomic(progress_path: Path, progress: dict[str, Any]) -> None:
+    text = json.dumps(progress, ensure_ascii=False, indent=2)
+    # 内容没变就什么都不做。观看上报每 10 秒一次，而全量写盘（dump + fsync + 备份）
+    # 在 24 MB 的进度上是 0.85~1.35 秒——每次都重写就是「视频一卡一卡」「按暂停要按
+    # 好几次」的直接放大器。读一遍比对约 30 毫秒，比盲写便宜一个数量级。
+    try:
+        if progress_path.is_file() and progress_path.read_text(encoding="utf-8-sig") == text:
+            return
+    except (OSError, UnicodeError):
+        pass
     tmp_path = progress_path.with_name(f"{progress_path.name}.{threading.get_ident()}.tmp")
     backup_path = progress_path.with_name(f"{progress_path.name}.bak")
     try:
         with tmp_path.open("w", encoding="utf-8") as stream:
-            json.dump(progress, stream, ensure_ascii=False, indent=2)
+            stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
-        if progress_path.exists():
+        if progress_path.exists() and _progress_backup_is_stale(backup_path):
             try:
                 old = json.loads(progress_path.read_text(encoding="utf-8-sig"))
                 if isinstance(old, dict) and isinstance(old.get("courses"), dict):

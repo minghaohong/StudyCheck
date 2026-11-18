@@ -288,6 +288,12 @@ def _progress_marker_payload(raw: Any) -> dict[str, Any]:
         "course_card_count": _int(raw.get("course_card_count") or raw.get("total_episodes")),
         "day_card_count": _int(raw.get("day_card_count")),
         "submitted_card_count": _int(raw.get("submitted_card_count")),
+        # 四个口径一起上云，教师端不用自己数：视频总数 / 看完 / 作业填完 / 自查通过。
+        # 只给「已完成卡数」的话，「先看后写」和「先写后看」在后台长得一模一样。
+        "course_video_total": _int(raw.get("course_video_total")),
+        "course_watch_completed": _int(raw.get("course_watch_completed")),
+        "course_homework_done": _int(raw.get("course_homework_done")),
+        "course_self_check_done": _int(raw.get("course_self_check_done")),
         "marked_at": str(raw.get("marked_at") or "").strip()[:32],
     }
     issues = [str(item)[:64] for item in (raw.get("issues") or []) if str(item).strip()][:8]

@@ -222,6 +222,11 @@ def _remember(record: dict[str, Any], context: dict[str, Any], remote: dict[str,
                            if not (isinstance(item, dict) and item.get("request_id") == normalized.get("request_id"))]
         _save(state)
         return {"ok": True, "request": normalized}
+    # Expired approvals are history, not an active grant.  Their zero timestamps
+    # (pending pickup that was never claimed) must not be parsed as a new window.
+    if normalized.get("status") == "approved" and normalized.get("grant_state") == "expired":
+        _save(state)
+        return {"ok": True, "request": normalized}
     if normalized.get("status") == "approved":
         try:
             started = float(normalized["grant_started_at"])

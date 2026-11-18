@@ -172,6 +172,10 @@ def _duration_seconds(card: dict[str, Any]) -> int:
         return 0
     while len(numbers) < 3:
         numbers.insert(0, 0)
+    # 分钟/秒 >= 60 是手误写出的非法时长（``00:60:00`` / ``00:00:60``），
+    # 会污染观看门槛分母，按 0 处理（与 md_parser.parse_duration_text 同口径）。
+    if numbers[1] >= 60 or numbers[2] >= 60:
+        return 0
     return numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
 
 
