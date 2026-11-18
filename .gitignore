@@ -85,6 +85,9 @@ __pycache__/
 *$py.class
 *.so
 .pytest_cache/
+.pytest_tmp/
+_pt_*/
+build_log*.txt
 .mypy_cache/
 .ruff_cache/
 .ipynb_checkpoints/
@@ -102,6 +105,11 @@ yarn-error.log*
 .pnpm-store/
 
 # ---------- 二进制与安装包 ----------
+# 交付产物目录（归档 zip / 安装包 / 学生包，单包数百 MB 级）：只留打包脚本与校验清单
+交付/*
+!交付/_build_*.py
+!交付/_finalize_*.py
+!交付/SHA256SUMS_*.txt
 *.exe
 *.dll
 *.pyd
