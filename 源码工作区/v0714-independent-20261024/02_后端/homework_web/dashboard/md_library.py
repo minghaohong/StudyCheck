@@ -104,7 +104,9 @@ def library(request):
         if len(raw) > MAX_BYTES or not check["ok"]:
             messages.error(request, "标准校验未通过：" + "；".join(check["problems"][:5]))
             return redirect("teacher-md-library")
-        digest = hashlib.sha256(raw).hexdigest()
+        # UTF-8 BOM is removed before storing the document. Hash exactly the
+        # bytes sent to the desktop client, or its integrity check will fail.
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
         item, created = MarkdownLibraryItem.objects.get_or_create(
             source_sha256=digest,
             defaults={"title": str(request.POST.get("title") or "").strip()[:160] or Path(upload.name).stem[:160],
