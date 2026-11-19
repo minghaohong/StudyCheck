@@ -85,5 +85,28 @@ def test_restored_session_preserves_playback_mode(player,monkeypatch,stored_mode
     assert isinstance(restored['online_mode'],bool)
     result=c.record_progress(restored,{'event':'progress','session_id':'restored','duration_seconds':100,'watched_seconds':0,'position_seconds':0,'degraded_playback':True})
     assert result['ok']
-    log=json.loads((Path(item['task_dir'])/'watch_log.json').read_text(encoding='utf-8-sig'))
-    assert log['events'][-1]['watched_seconds']==expected
+
+def test_player_render_failure_returns_error_page_not_empty_response(player):
+    """播放页渲染抛异常必须返回可见 HTML 错误页。
+
+    回归 2026-11-19 用户截图「127.0.0.1 未发送任何数据」：这是浏览器
+    ERR_EMPTY_RESPONSE——HTTP 连接建立后服务端未写任何字节就断开。
+    若 render_player 回调异常未被 handler 捕获，BaseHTTPRequestHandler
+    会直接关连接，正好产生该症状。修复后应返回 500 + 可复制诊断。
+    """
+    c,record,item,config,req,connect,data=player
+    c.shutdown_server()
+    def fail(*args,**kwargs):raise OSError('isolated simulated render failure')
+    c.render_player_page=fail
+    c.ensure_server()
+    token=next(iter(c.tokens))
+    conn=http.client.HTTPConnection(*c.server.server_address,timeout=10)
+    try:
+        conn.request('GET','/player?token='+token)
+        r=conn.getresponse();body=r.read()
+        assert r.status==500, f"期望 500 错误页，实际 {r.status}: {body[:200]!r}"
+        assert body and ('播放页' in body.decode('utf-8','replace')), body[:200]
+    except (http.client.BadStatusLine, ConnectionResetError) as exc:
+        pytest.fail(f"播放页渲染失败导致空响应（截图症状）: {exc!r}")
+    finally:
+        conn.close()

@@ -278,8 +278,43 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
             _send_json(self, {"ok": True, "authoritative_timer": timer})
 
         def _send_player(self, token: str, record: dict[str, Any]) -> None:
-            payload = callbacks.render_player(token, record).encode("utf-8")
+            try:
+                payload = callbacks.render_player(token, record).encode("utf-8")
+            except Exception as exc:
+                # 播放页渲染失败不能让 handler 直接断开连接：浏览器拿到零字节会显示
+                # 「127.0.0.1 未发送任何数据」，学生完全看不到原因也无法复制诊断。
+                # 这里返回明确的 500 HTML 错误页，保留可复制的诊断文本。
+                callbacks.log(f"播放页渲染失败：{type(exc).__name__}: {exc}")
+                self._send_render_error(exc)
+                return
             self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            if str(getattr(self, "command", "GET")).upper() == "HEAD":
+                return
+            self.wfile.write(payload)
+
+        def _send_render_error(self, exc: Exception) -> None:
+            """渲染异常时返回可见错误页，避免浏览器出现空响应。"""
+            import html
+            from services import playback_page_service as _pps
+
+            detail = html.escape(f"{type(exc).__name__}: {exc}")
+            reason = getattr(_pps, "render_error_html", None)
+            if callable(reason):
+                payload = str(reason(detail)).encode("utf-8")
+            else:
+                payload = (
+                    "<!doctype html><html lang='zh-CN'><meta charset='utf-8'>"
+                    "<title>播放页暂时不可用</title>"
+                    "<body style='font-family:system-ui,sans-serif;padding:32px'>"
+                    "<h2>播放页暂时无法加载</h2>"
+                    "<p>视频与学习记录没有改动。请回到软件重新打开该视频；若反复出现，复制下方诊断反馈。</p>"
+                    f"<pre style='white-space:pre-wrap;background:#f5f5f5;padding:12px'>{detail}</pre>"
+                    "</body></html>"
+                ).encode("utf-8")
+            self.send_response(HTTPStatus.INTERNAL_SERVER_ERROR)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
