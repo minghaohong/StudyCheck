@@ -110,3 +110,46 @@ def test_player_render_failure_returns_error_page_not_empty_response(player):
         pytest.fail(f"播放页渲染失败导致空响应（截图症状）: {exc!r}")
     finally:
         conn.close()
+
+
+def test_unbound_activate_resubmit_returns_404_not_500(tmp_path):
+    """没绑定补时回调时必须是 404「当前版本不可用」，不能 500 伪装成服务故障。
+
+    9.21 的教训：以前靠 `callbacks.activate_resubmit = ...` 动态挂属性，漏绑定就
+    AttributeError → 500，前端只能显示"稍后重试"，排查时看不出是没接线。
+    """
+    import http.client as http_client
+    from services import playback_http_service as svc
+
+    record = {"session_id": "s-unbound", "video_path": str(tmp_path / "v.mp4")}
+
+    def _raise(*_a, **_k):
+        raise AssertionError("这条路由在未绑定时不该调用任何回调")
+
+    callbacks = svc.PlaybackCallbacks(
+        record_for_token=lambda token: record if token == "t-unbound" else None,
+        expired_message=lambda: "已过期",
+        render_player=_raise,
+        refresh_learning_list=lambda: None,
+        log=lambda _m: None,
+        save_homework=_raise,
+        upload_attachment=_raise,
+        delete_attachment=_raise,
+        record_progress=_raise,
+        complete_video=_raise,
+        request_resubmit=_raise,
+        resubmit_status=_raise,
+    )
+    server, thread, _url = svc.start_server(callbacks)
+    try:
+        conn = http_client.HTTPConnection(*server.server_address, timeout=10)
+        conn.request("POST", "/resubmit-activate?token=t-unbound", body=b"{}",
+                     headers={"Content-Type": "application/json"})
+        response = conn.getresponse()
+        payload = json.loads(response.read())
+        assert response.status == 404, response.status
+        assert payload["ok"] is False and payload["error_code"] == "RESUBMIT_UNAVAILABLE"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)

@@ -466,13 +466,8 @@ class PlaybackController:
             complete_video=self.complete_video,
             request_resubmit=self.request_resubmit,
             resubmit_status=self.resubmit_status,
+            activate_resubmit=self.activate_resubmit,
         )
-        # /resubmit-activate 走 callbacks.activate_resubmit(record)
-        # （services/playback_http_service.py:149），但 PlaybackCallbacks 目前**没有**
-        # 声明该字段（12 个字段全是必填、无默认值），构造参数里传它会直接 TypeError，
-        # 不传则点击「开始补时」时 AttributeError -> 500。这里显式绑到真实实现。
-        # 这不是空兜底：绑的是 self.activate_resubmit，出错仍会照常抛出。
-        callbacks.activate_resubmit = self.activate_resubmit
         # 单卡删除 / 重新下载（用户要求：视频卡住时降级本地播放也没用，要能单独
         # 删掉重下）。绑定真实实现；删除只动媒体文件、软删进 _trash，作业不动。
         callbacks.delete_video = self.delete_video

@@ -138,7 +138,12 @@ def _rubric_lines_from_payload(payload: dict[str, Any]) -> list[str]:
         parts: list[str] = []
         for item in entry.get("rubric") or []:
             if isinstance(item, dict):
-                parts.append(f"{item.get('point')} {item.get('score')} 分")
+                # 逐题 rubric 也会出现 criterion/points 与 point/score 两种写法，
+                # 只认一种就会摊出「None None 分」这种脏文本喂给判分模型。
+                point = str(item.get("point") or item.get("criterion") or "").strip()
+                score = item.get("score", item.get("points"))
+                if point:
+                    parts.append(f"{point} {score} 分" if score is not None else point)
             else:
                 parts.append(str(item))
         if parts:

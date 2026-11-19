@@ -32,6 +32,9 @@ class PlaybackCallbacks:
     # 绑定方（desktop/playback_controller.py）用 `callbacks.delete_video = ...` 动态赋值。
     delete_video: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     redownload_video: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # 补时（"开始补时"）同样默认 None：9.21 的教训是「靠动态挂属性」会漏绑定，
+    # 漏了以后表现成 500「暂不可用」，把"没接上线"伪装成"服务出错"。
+    activate_resubmit: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 def _send_json(handler: BaseHTTPRequestHandler, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
@@ -165,6 +168,15 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
                     if parsed.path == "/resubmit-request":
                         result = callbacks.request_resubmit(record, event_payload)
                     elif parsed.path == "/resubmit-activate":
+                        if callbacks.activate_resubmit is None:
+                            # 未绑定 = 这个版本还没上线该功能，用 404 明说，
+                            # 不要伪装成 500「服务出错」（9.21：失败要能分辨原因）。
+                            _send_json(
+                                self,
+                                {"ok": False, "error_code": "RESUBMIT_UNAVAILABLE", "error": "这个功能在当前版本还不可用。"},
+                                HTTPStatus.NOT_FOUND,
+                            )
+                            return
                         result = callbacks.activate_resubmit(record)
                     else:
                         result = callbacks.resubmit_status(record)

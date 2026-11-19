@@ -3,11 +3,12 @@
 
 一次跑完三件事，目标 < 2 分钟：
 1. 版本一致性（`verify_version.py`）；
-2. 后端 Django 自检 + 3 组不联网测试（作业基线 / 卡片进度 / 分组）；
+2. 后端 Django 自检 + 5 组不联网测试（作业基线 / 卡片进度 / 分组 /
+   作业下发真 LiveServer 联调 / v0.7.4 上线验收）；
 3. 前端 3 项回归（课程册导入、显式提交材料、权威计时）；
 4. 可选：真实提交链路（`--with-submit`，起一个临时 receiver，跑「跳过自查直接提交」）；
-5. 播放链路 11 条（`03_前端/tests/playback_suite`：9 条业务 + 21 条播放器 JS + 1 条控件计数，
-   会真起本地播放服务，user_data 指向临时目录）；
+5. 播放链路 13 条（`03_前端/tests/playback_suite`：9 条业务 + 21 条播放器 JS + 1 条控件计数
+   + 1 条未绑定回调语义，会真起本地播放服务，user_data 指向临时目录）；
 6. 每轮都会打印「模块契约覆盖率」（`check_module_contract.py`）——**默认只统计不阻断**，
    要当门槛用就加 `--contract-min <百分比>`（例如 `--contract-min 60`）。
 
@@ -39,6 +40,11 @@ BACKEND_MODULES = [
     "dashboard.tests_homework_baseline",
     "dashboard.tests_card_progress",
     "dashboard.tests_groups",
+    # 2026-11-19：这两组过去因 `project_layout` 只在联调运行器目录里而在
+    # `manage.py test` 下整模块收集失败（45 条验收从未跑过）。补齐入口后必须
+    # 进门槛，否则"文件在、门禁不跑"还会重演。
+    "dashboard.tests_assignment_delivery",
+    "dashboard.tests_v074_server_runtime",
 ]
 FRONTEND_FILES = [
     "test_v0714_v10_course_book.py",
@@ -133,8 +139,8 @@ def main() -> int:
     )
     results.append(
         (
-            "后端 3 组测试",
-            run("后端 3 组测试", [py, "manage.py", "test", *BACKEND_MODULES, "-v", "0"], BACKEND, django_env, timeout=240),
+            "后端 5 组测试",
+            run("后端 5 组测试", [py, "manage.py", "test", *BACKEND_MODULES, "-v", "0"], BACKEND, django_env, timeout=240),
         )
     )
     results.append(
@@ -143,12 +149,13 @@ def main() -> int:
             run("前端 3 项回归", [py, "-m", "pytest", *FRONTEND_FILES, "-q"], FRONTEND_TESTS, timeout=240),
         )
     )
-    # 播放链路：11-17 批次那套用例原本只随 zip 交付、没进库，11-19 收编到这里单独跑一轮。
+    # 播放链路：11-17 批次那套用例原本只随 zip 交付、没进库，11-19 收编到这里单独跑一轮；
+    # 20:40 补 1 条「未绑定补时回调必须 404 而非 500」。
     # 它会真起本地播放 HTTP 服务，conftest 负责把 user_data 指到临时目录（不碰真人数据）。
     results.append(
         (
-            "播放链路 11 条",
-            run("播放链路 11 条", [py, "-m", "pytest", "tests/playback_suite", "-q"], FRONTEND, timeout=300),
+            "播放链路 13 条",
+            run("播放链路 13 条", [py, "-m", "pytest", "tests/playback_suite", "-q"], FRONTEND, timeout=300),
         )
     )
 

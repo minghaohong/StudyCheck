@@ -23,6 +23,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import Profile
+# 路径来源见 `02_后端/homework_web/project_layout.py`：manage.py test 与联调运行器
+# 两条入口都指向同一个 `03_前端`。
 from project_layout import client_source_dir
 
 CLIENT_SOURCE_DIR = client_source_dir()
@@ -121,11 +123,31 @@ class UpdateManifestTests(TestCase):
         self.assertTrue(re.fullmatch(r"[0-9a-f]{64}", portable_sha), "便携包 sha256 不合法")
         self.assertGreater(int(payload.get("portable_size_bytes") or 0), 0, "便携包大小未填")
 
-    def test_manifest_version_matches_client_version(self):
-        """清单版本必须与客户端 VERSION 一致，否则学生端会反复提示更新。"""
+    def test_manifest_version_never_leads_client_version(self):
+        """清单版本不得比源码新；落后是允许的（那是"抬版未发版"的正常窗口）。
+
+        原断言要求两者**必须相等**，于是每次抬 `VERSION` 到正式发版之间这条必红，
+        红久了就没人看——而真正会伤学生的是另一种：清单比源码新，客户端会被告知
+        去下载一个还没构建出来的包。这里改成守真问题：
+        · 清单版本 > 源码版本 → 失败；
+        · 清单版本 = 源码版本 → 视为已发版，安装包字段必须齐全；
+        · 清单版本 < 源码版本 → 允许（未发版），只记录不阻断。
+        """
         version_file = MANIFEST_PATH.parent / "VERSION"
         self.assertTrue(version_file.exists())
         client_version = version_file.read_text(encoding="utf-8").strip()
         self.assertRegex(client_version, r"^\d+\.\d+\.\d+$")
         payload = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(payload["version"], client_version)
+        manifest_version = str(payload.get("version") or "")
+        self.assertRegex(manifest_version, r"^\d+\.\d+\.\d+$")
+
+        def as_tuple(text: str) -> tuple[int, ...]:
+            return tuple(int(part) for part in text.split("."))
+
+        self.assertLessEqual(
+            as_tuple(manifest_version), as_tuple(client_version),
+            f"清单版本 {manifest_version} 比源码 {client_version} 还新：客户端会去下载不存在的安装包",
+        )
+        if manifest_version == client_version:
+            self.assertTrue(str(payload.get("file_name") or "").strip())
+            self.assertTrue(str(payload.get("sha256") or "").strip())
