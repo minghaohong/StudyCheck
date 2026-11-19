@@ -1320,8 +1320,16 @@ def _update_urlopen(request: urllib.request.Request, timeout: float):
         ) from exc
 
 
-def prepare_hot_update(manifest: dict[str, Any], progress_callback: Any | None = None) -> dict[str, Any]:
+def prepare_hot_update(
+    manifest: dict[str, Any],
+    progress_callback: Any | None = None,
+    *,
+    base: str | Path | None = None,
+) -> dict[str, Any]:
     """把新版本预置到本地，等下次启动生效（不打断当前使用）。
+
+    ``base`` 可注入版本根目录（默认按当前 exe 推断）。生产调用不传；
+    端到端测试传临时目录，避免往 `%LOCALAPPDATA%\\StudyCheck` 写 pending。
 
     六步：下载便携包 → 校验 SHA-256 → 解压 → 登记到 versions/<版本> →
     跑 ``--self-check`` → 写 pending.json。任何一步失败都不动 current.json，
@@ -1351,7 +1359,8 @@ def prepare_hot_update(manifest: dict[str, Any], progress_callback: Any | None =
 
     from update import version_manager as version_manager
 
-    base = version_manager.resolve_base_for_exe() or version_manager.default_base_dir()
+    # base 可注入：E2E 用临时目录，生产按当前 exe 推断（不传即老行为）
+    base = Path(base).expanduser().resolve() if base else (version_manager.resolve_base_for_exe() or version_manager.default_base_dir())
     layout = version_manager.ensure_layout(base)
     archive = layout.staging_dir / f"{version_manager.safe_version(version)}.zip"
     archive.parent.mkdir(parents=True, exist_ok=True)

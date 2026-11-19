@@ -115,6 +115,34 @@ def load_task_config(markdown_path: Path) -> dict[str, Any]:
     raise FileNotFoundError("缺少当前 md 对应的有效 task_config.json，请重新导入 md。")
 
 
+def restore_task_config_from_progress(markdown_path: Path, recovered: dict[str, Any]) -> dict[str, Any]:
+    """把进度文件里的有效配置恢复为正式配置，杜绝各接口读取不同来源。
+
+    进度只作为灾备副本。恢复前后都走与正常导入相同的校验，写入使用原子替换；
+    不能通过校验的旧配置绝不伪装成可用配置。
+    """
+    markdown_path = Path(markdown_path).resolve()
+    payload = {
+        key: value for key, value in dict(recovered or {}).items()
+        if not str(key).startswith("_runtime_")
+    }
+    if payload.get("source_policy") != LEARNING_TASK_CONFIG_SOURCE_POLICY:
+        raise ValueError("进度中的任务配置版本过旧，需要重新导入 md。")
+    if str(payload.get("generated_by") or "") == "local-md-parser":
+        raise ValueError("进度中的任务配置不是可用的 Codex 解析结果。")
+    expected = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
+    if str(payload.get("source_content_key") or "") != expected:
+        raise ValueError("进度中的任务配置不属于当前 md。")
+    if not isinstance(payload.get("video_tasks"), list) or not payload.get("video_tasks"):
+        raise ValueError("进度中的任务配置缺少视频任务。")
+    if not isinstance(payload.get("homework_fields"), list):
+        raise ValueError("进度中的任务配置缺少作业字段。")
+    destination = task_config_path_for_markdown(markdown_path)
+    runtime_utils.write_json_if_changed(destination, payload)
+    # 写完重新从正式入口读取；只有真正可供作业、自查接口使用才算恢复成功。
+    return load_task_config(markdown_path)
+
+
 def ensure_review_requirements(markdown_path: Path) -> Path:
     config = load_task_config(markdown_path)
     return task_store.ensure_review_requirements(task_store_context(), markdown_path, config=config)

@@ -113,6 +113,27 @@ class ReportDelivery(models.Model):
         ordering = ("created_at", "id")
 
 
+class MarkdownLibraryItem(models.Model):
+    """A vetted, reusable source document; publishing copies one frozen version."""
+
+    class Status(models.TextChoices):
+        VALIDATED = "validated", "结构已验证"
+        APPROVED = "approved", "可下发"
+
+    title = models.CharField("资料名称", max_length=160)
+    source_filename = models.CharField("原文件名", max_length=255)
+    source_sha256 = models.CharField("内容摘要", max_length=64, unique=True)
+    source_markdown = models.TextField("Markdown 原文")
+    validation = models.JSONField("标准校验结果", default=dict)
+    status = models.CharField("验收状态", max_length=12, choices=Status.choices, default=Status.VALIDATED)
+    review_note = models.TextField("内容复核备注", blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+
 class Assignment(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "草稿"

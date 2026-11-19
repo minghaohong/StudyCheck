@@ -33,6 +33,7 @@ FRONTEND = WORKSPACE / "03_前端"
 FRONTEND_TESTS = WORKSPACE / "04_测试与联调" / "tests"
 VERIFY_VERSION = Path(__file__).with_name("verify_version.py")
 VERIFY_CONTRACT = Path(__file__).with_name("check_module_contract.py")
+CHECK_NO_JUNCTION = Path(__file__).with_name("check_no_junction.py")
 
 BACKEND_MODULES = [
     "dashboard.tests_homework_baseline",
@@ -150,6 +151,9 @@ def main() -> int:
             run("播放链路 11 条", [py, "-m", "pytest", "tests/playback_suite", "-q"], FRONTEND, timeout=300),
         )
     )
+
+    # ADR-006 守门：仓库内部不允许出现 junction/symlink（2s 内跑完）
+    results.append(("仓库内无 junction", run("仓库内无 junction", [py, str(CHECK_NO_JUNCTION)], WORKSPACE)))
 
     contract_ok, contract_summary = contract_rate(py, args.contract_min)
     if args.contract_min is not None:

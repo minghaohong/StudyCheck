@@ -1159,11 +1159,7 @@ function escapeHtml(value) {
 
 async function loadLocalState() {
   try {
-    const response = await fetchWithTimeout('/api/state', {cache: 'no-store', headers: {'X-StudyCheck-Session': sessionToken}});
-    let payload;
-    try { payload = await response.json(); }
-    catch { throw new Error('学习任务状态返回格式异常，请重试。'); }
-    if (!response.ok || !payload.ok) throw new Error(payload.error || '本地业务层无响应');
+    const payload = await api('/api/state');
     const data = payload.data;
     currentData = data;
     identityRequired = !(data.profile.student_name || '').trim() || !(data.profile.school_name || '').trim();
@@ -1229,7 +1225,13 @@ async function loadLocalState() {
     if (identityRequired) openIdentityDialog(data.profile);
     if (selectedDayKey) emitLearningEvent('LEARNING_DAY_SELECTED', {learning_day_key: selectedDayKey});
   } catch (error) {
-    document.querySelector('#appVersion').textContent = '界面体验模式 · 尚未连接本地业务层';
+    const status = Number(error?.status || 0);
+    let message = '本地业务层连接失败 · 点击“体检修复”重试';
+    if (status === 401 || status === 403) message = '本地会话已失效 · 请重新打开 StudyCheck';
+    else if (status >= 500) message = `本地服务异常（HTTP ${status}）· 点击“体检修复”查看诊断`;
+    else if (String(error?.message || '').includes('格式异常')) message = '本地服务响应格式异常 · 请复制诊断信息反馈';
+    document.querySelector('#appVersion').textContent = message;
+    console.error('loadLocalState failed', error);
   }
 }
 
@@ -2000,14 +2002,10 @@ document.querySelector('#importCloudProgressButton')?.addEventListener('click', 
   if (status) status.textContent = '正在从云端下载你的学习档案…';
   try {
     // 第一步：从云端下载档案
-    const exportResp = await fetch('/api/v06/profile/export', {
+    const exportData = await api('/api/v06/profile/export', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({student_name: studentName, school_name: schoolName, recovery_code: recoveryCode}),
-    });
-    const exportData = await exportResp.json();
-    if (!exportData.ok) {
-      throw new Error(exportData.error?.message || exportData.error || '云端下载失败，请检查网络和恢复码。');
-    }
+    }, 90000);
     const bundle = exportData.data?.profile || exportData.result || exportData.data;
     if (!bundle || (typeof bundle === 'object' && Object.keys(bundle).length === 0)) {
       throw new Error('云端没有找到你的学习档案，请确认姓名和学校是否正确。');
@@ -2015,14 +2013,10 @@ document.querySelector('#importCloudProgressButton')?.addEventListener('click', 
     btn.textContent = '⏳ 正在导入到本地…';
     if (status) status.textContent = '档案已下载，正在导入到本地…';
     // 第二步：恢复到本地
-    const restoreResp = await fetch('/api/v06/profile/restore', {
+    const restoreData = await api('/api/v06/profile/restore', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({bundle: bundle, device_state: {imported_at: new Date().toISOString()}}),
-    });
-    const restoreData = await restoreResp.json();
-    if (!restoreData.ok) {
-      throw new Error(restoreData.error?.message || restoreData.error || '导入失败，请重试。');
-    }
+    }, 90000);
     const r = restoreData.result || restoreData.data?.restore || {};
     if (status) status.textContent = `✅ 导入成功！已恢复课程 ${r.restored_course_count ?? '?'} 个，历史提交 ${r.history_count ?? '?'} 条。`;
     showToast('云端进度导入成功！');

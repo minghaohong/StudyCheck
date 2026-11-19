@@ -1106,7 +1106,7 @@ def get_learning_course(markdown_path: Path, *, sync: bool = True) -> dict[str, 
         recovered_config = _task_config_from_progress_course(course)
         if recovered_config is None:
             raise
-        task_config = recovered_config
+        task_config = runtime_context.restore_task_config_from_progress(markdown_path, recovered_config)
     protected_changed = _protect_cleanup_items(course)
     cleanup_errors = _recover_pending_cleanups(markdown_path, progress, course)
     if cleanup_errors:

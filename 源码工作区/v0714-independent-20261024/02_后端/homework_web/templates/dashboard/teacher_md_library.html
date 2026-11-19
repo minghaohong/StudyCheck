@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}教师 MD 库 | StudyCheck{% endblock %}
+{% block content %}
+<main class="mdlib">
+  <header><div><p class="eyebrow">STUDYCHECK · TEACHING</p><h1>教师 MD 库</h1><p>先校验、再复核、最后指定学生或分组下发。每次下发会冻结一份作业版本。</p></div><a href="{% url 'teacher-assignments' %}">返回教学中心</a></header>
+  {% if messages %}<div class="notices">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+  <section class="panel"><h2>上传标准 MD</h2><p>接受 UTF-8 的逐集卡 MD，最大 2 MB。结构校验通过后先进入“待内容复核”。</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<label>资料名称<input name="title" maxlength="160" placeholder="留空则使用文件名"></label><label>Markdown 文件<input type="file" name="markdown" accept=".md,.markdown" required></label><button type="submit">校验并入库</button></form>
+  </section>
+  <section class="panel"><h2>已入库资料</h2>
+    {% for item in items %}<article class="item"><div><strong>{{ item.title }}</strong><small>{{ item.get_status_display }} · {{ item.validation.cards }} 张任务卡 · {{ item.validation.videos }} 个视频链接 · {{ item.source_filename }} · {{ item.created_at|date:"Y-m-d H:i" }}</small><small>SHA-256 {{ item.source_sha256 }}</small>{% if item.review_note %}<p>{{ item.review_note }}</p>{% endif %}</div>
+      {% if item.status == 'validated' %}<form method="post" action="{% url 'teacher-md-library-approve' item.id %}">{% csrf_token %}<label>复核备注<input name="review_note" placeholder="写明已核对视频与题目"></label><button type="submit">内容复核完成</button></form>{% endif %}
+      {% if item.status == 'approved' %}<details><summary>指定学生或分组下发</summary><form method="post" action="{% url 'teacher-md-library-publish' item.id %}">{% csrf_token %}<label>学校<input name="school_name" required placeholder="填写学校全称"></label><div class="targets"><label>指定学生<select name="student_ids" multiple size="9">{% for student in students %}<option value="{{ student.id }}">{{ student.school_name }} · {{ student.student_name }}</option>{% endfor %}</select></label><label>目标分组<select name="group_ids" multiple size="9">{% for group in groups %}<option value="{{ group.id }}">{{ group.school_name }} · {{ group.name }}</option>{% endfor %}</select></label></div><p>按 Ctrl 可多选；至少选一名学生或一个组。发布后请让学生在“同步云端”查看。</p><button type="submit">发布此 MD</button></form></details>{% endif %}
+    </article>{% empty %}<p>库中暂无通过标准校验的资料。</p>{% endfor %}
+  </section>
+</main>
+<style>
+.mdlib{max-width:1180px;margin:0 auto;padding:24px;color:#342e42}.mdlib header{display:flex;justify-content:space-between;align-items:start;gap:18px;padding:28px;border-radius:22px;background:linear-gradient(120deg,#fff,#f7f0fc);border:1px solid #e8ddec}.mdlib h1{font-size:2rem;margin:.2em 0}.mdlib h2{font-size:1.25rem}.mdlib p{line-height:1.6}.mdlib .eyebrow{color:#76638e;letter-spacing:.16em;font-size:.75rem}.mdlib .panel{margin-top:20px;padding:24px;border-radius:20px;background:#fff;border:1px solid #e9e1ed;box-shadow:0 8px 28px #44334a0a}.mdlib form{display:grid;gap:12px}.mdlib label{display:grid;gap:6px;font-weight:600}.mdlib input,.mdlib select{padding:10px;border:1px solid #d7cbdc;border-radius:10px;max-width:100%;background:#fff}.mdlib button{width:max-content;border:0;border-radius:10px;padding:11px 18px;background:#6953bd;color:white;font-weight:700;cursor:pointer}.mdlib .item{display:grid;gap:16px;border-top:1px solid #eee5f1;padding:18px 0}.mdlib small{display:block;color:#746b78;margin-top:5px;overflow-wrap:anywhere}.mdlib details{border-radius:12px;background:#faf7fc;padding:14px}.mdlib summary{cursor:pointer;font-weight:700}.mdlib .targets{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mdlib .notices{background:#f0e9ff;border-radius:12px;padding:8px 16px}@media(max-width:700px){.mdlib header{display:block}.mdlib .targets{grid-template-columns:1fr}}
+</style>
+{% endblock %}

@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, group_admin, personal_lineage, progress, roster_progress, student_purge, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, group_admin, md_library, personal_lineage, progress, roster_progress, student_purge, today_board, updates, views, wechat_delivery
 
 urlpatterns = [
     # Loopback-only source contract consumed by analytics v2.4.1.  Caddy does
@@ -26,6 +26,9 @@ urlpatterns = [
     path("teacher/analytics/", views.teacher_analytics, name="teacher-analytics"),
     path("teacher/api/analytics", views.teacher_api_analytics, name="teacher-api-analytics"),
     path("teacher/assignments/", views.teacher_assignments, name="teacher-assignments"),
+    path("teacher/md-library/", md_library.library, name="teacher-md-library"),
+    path("teacher/md-library/<int:item_id>/approve/", md_library.approve, name="teacher-md-library-approve"),
+    path("teacher/md-library/<int:item_id>/publish/", md_library.publish, name="teacher-md-library-publish"),
     path("teacher/assignments/<int:assignment_id>/update/", views.teacher_assignment_update, name="teacher-assignment-update"),
     # ==== doubao assignment_delivery begin ====
     path("api/assignments/", views.api_assignment_list, name="api-assignment-list"),

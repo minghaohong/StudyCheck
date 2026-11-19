@@ -1469,6 +1469,7 @@ def _enrich_episode_config_with_codex(
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+    local_grading_rules = list(config.get("grading_rules") or [])
     for key in (
         "submission_rule", "student_check_rule", "teacher_review_rule",
         "grading_rules", "red_flags", "status_flow",
@@ -1476,14 +1477,32 @@ def _enrich_episode_config_with_codex(
         value = policy.get(key)
         if value not in (None, "", [], {}):
             config[key] = value
+    # Codex 负责补语义，不能抹掉确定性解析器从原文读出的分值、题分等硬规则。
+    codex_rules = list(config.get("grading_rules") or [])
+    merged_rules: list[Any] = []
+    seen_rules: set[str] = set()
+    for item in [*local_grading_rules, *codex_rules]:
+        marker = json.dumps(item, ensure_ascii=False, sort_keys=True) if isinstance(item, (dict, list)) else str(item).strip()
+        if marker and marker not in seen_rules:
+            seen_rules.add(marker)
+            merged_rules.append(item)
+    config["grading_rules"] = merged_rules
     config["generated_by"] = "codex+local-episode"
     config[RUNTIME_SOURCE_KEY] = "codex"
+    warnings = [
+        item for item in warnings
+        if not any(token in item for token in ("Codex 解析不可用", "未找到 Codex CLI", "未做 Codex", "Codex 规则语义解析未完成"))
+    ]
     warnings.insert(
         0,
         "逐集卡片、每集题目与隐藏评分口径已由本地解析器完整拆分，"
         "课程级提交/自查/评审规则由 Codex 解析校验。",
     )
     config["parse_warnings"] = warnings
+    config["parse_provenance"] = {
+        "episode_structure": {"parser": "local-deterministic", "status": "validated"},
+        "course_policy": {"parser": "codex", "status": "validated"},
+    }
     return config
 
 

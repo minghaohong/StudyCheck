@@ -875,15 +875,25 @@ def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallb
         text = markdown.read_text(encoding="utf-8", errors="ignore")
     except OSError:
         return False
-    # 只取「分集卡片」附近的内容，避免把整份 24 万字教材塞进上下文。
-    lines = [line for line in text.splitlines() if "bilibili.com" in line or "douyin.com" in line]
-    if not lines:
+    # 取链接前后文而非只给一行 URL。旧实现把片长所在的相邻元信息丢掉，
+    # Codex 即使命令执行成功也只能返回 0，形成「修复跑了但修不好」。
+    source_lines = text.splitlines()
+    blocks: list[str] = []
+    for position, line in enumerate(source_lines):
+        if "bilibili.com" not in line and "douyin.com" not in line:
+            continue
+        start = max(0, position - 2)
+        end = min(len(source_lines), position + 3)
+        blocks.append("\n".join(source_lines[start:end]))
+        if len(blocks) >= 200:
+            break
+    if not blocks:
         return False
-    excerpt = "\n".join(lines[:200])
+    excerpt = "\n---\n".join(blocks)
     prompt = (
         "下面是一份学习任务文件里的视频分集行。请只输出一个 JSON 数组，不要 Markdown、不要解释。\n"
-        '每个元素形如 {"index": 1, "duration_seconds": 41}，index 从 1 开始，'
-        "duration_seconds 取该集标注的时长（秒）；看不出来就填 0。\n\n"
+        '每个元素形如 {"url": "原链接", "duration_seconds": 41}。'
+        "只能抄录原文明确标注的片长并换算为秒；看不出来就填 0，禁止猜测。\n\n"
         + excerpt
     )
     _emit(progress_callback, "正在调用本地 Codex 补齐片长…")
@@ -915,24 +925,28 @@ def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallb
     tasks = config.get("video_tasks")
     if not isinstance(tasks, list):
         return False
-    by_index: dict[int, int] = {}
+    by_url: dict[str, int] = {}
     for row in payload:
         if not isinstance(row, dict):
             continue
         try:
-            index = int(row.get("index"))
             seconds = int(row.get("duration_seconds") or 0)
         except (TypeError, ValueError):
             continue
-        if index > 0 and 0 < seconds <= 4 * 3600:
-            by_index[index] = seconds
-    if not by_index:
+        url = str(row.get("url") or "").strip()
+        if url and 0 < seconds <= 4 * 3600:
+            by_url[url] = seconds
+    if not by_url:
         return False
+    missing_before = sum(
+        1 for task in tasks
+        if isinstance(task, dict) and int(task.get("video_duration_seconds") or 0) <= 0
+    )
     patched = 0
-    for position, task in enumerate(tasks, start=1):
+    for task in tasks:
         if not isinstance(task, dict):
             continue
-        seconds = by_index.get(int(task.get("index") or position) or position)
+        seconds = by_url.get(str(task.get("url") or "").strip())
         if not seconds:
             continue
         if int(task.get("video_duration_seconds") or 0) > 0:
@@ -942,8 +956,15 @@ def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallb
     if not patched:
         return False
     try:
-        config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
-    except OSError:
+        runtime_utils.write_json_if_changed(config_path, config)
+        verified = runtime_context.load_task_config(markdown)
+        missing_after = sum(
+            1 for task in (verified.get("video_tasks") or [])
+            if isinstance(task, dict) and int(task.get("video_duration_seconds") or 0) <= 0
+        )
+    except (OSError, ValueError):
+        return False
+    if missing_after >= missing_before:
         return False
     _emit(progress_callback, f"本地 Codex 补回 {patched} 个片长。")
     return True
