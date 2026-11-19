@@ -105,7 +105,14 @@ def _v10_copy(user_data: Path) -> Path:
 
 
 def test_v10_download_scope_uses_task_config_not_raw_markdown() -> None:
-    """P0：下载范围必须是 task_config.video_tasks（180），不能按原文重扫（192）。"""
+    """P0：下载范围必须是 task_config.video_tasks（180），不能按原文重扫。
+
+    2026-11-18 修订：0.11.4 起 `md_parser` 会跳过「候选备用卡 / 不作为必看」行
+    （见 `learning/md_parser.py` 的候选卡过滤），裸解析在这份 V10 上也只得到 180 条，
+    因此原先「len(raw) > 180 且 config ⊂ raw」的前提不再成立。
+    真正要守住的不变式是：**裸解析不许比配置多出可下载的 url**——
+    多出来就等于允许按原文下载不该下载的内容。
+    """
     config = generate_catalog_config(V10_PATH, analysis=md_parser.analyze_markdown_structure(V10_PATH))
     items = course_view.effective_video_items(V10_PATH, config)
     assert len(items) == 180
@@ -115,8 +122,9 @@ def test_v10_download_scope_uses_task_config_not_raw_markdown() -> None:
     # 整册（全部学习日）= 180，且不含候选卡/目录链接
     assert len(video_service._filter_learning_items_by_day(items, video_items.LEARNING_ALL_DAYS_KEY)) == 180
     raw_items = md_parser.extract_video_items(V10_PATH)
-    assert len(raw_items) > 180, "原文仍能扫出目录/候选链接，正因如此下载不能依赖裸解析"
-    assert {item["url"] for item in items} < {item["url"] for item in raw_items}
+    config_urls = {item["url"] for item in items}
+    raw_urls = {item["url"] for item in raw_items}
+    assert raw_urls <= config_urls, f"裸解析多出 {len(raw_urls - config_urls)} 个不在下载范围里的 url"
 
 
 def test_v10_download_engine_receives_only_required_cards(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from learning import course_adoption, homework_field_scope, homework_store, progress_io, task_requirements
+from services import user_messages
 from storage import path_context, runtime_utils, submission_store
 
 
@@ -1075,11 +1076,12 @@ def upload_homework_attachment(
     if not field_key:
         raise ValueError("缺少题号，无法保存附件。")
     if not file_name:
-        raise ValueError("缺少附件文件名。")
+        raise ValueError(user_messages.missing("附件文件名", promise=user_messages.FILE_NOT_CHANGED))
     if not content:
         raise ValueError("附件内容为空。")
-    if len(content) > ATTACHMENT_MAX_BYTES:
-        raise ValueError("单个附件不能超过 20MB。")
+    size_problem = user_messages.check_file_size("单个附件", len(content), max_bytes=ATTACHMENT_MAX_BYTES)
+    if size_problem:
+        raise ValueError(size_problem)
 
     try:
         task_config = _load_task_config(markdown_path)
