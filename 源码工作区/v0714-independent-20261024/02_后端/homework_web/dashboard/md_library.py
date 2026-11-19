@@ -26,9 +26,110 @@ CARD_RE = re.compile(r"(?m)^-\s+P(?P<number>\d{3})\s+.+?｜(?P<duration>\d{2}:\d
 EVAL_RE = re.compile(r"<!--STUDYCHECK_EVAL_V1:([A-Za-z0-9_\-=]+)-->")
 SUPPORTED_HOSTS = ("bilibili.com", "b23.tv", "douyin.com", "iesdouyin.com")
 
+# 课程册（course_archive）形态：与前端 learning/md_parser.py 的 ARCHIVE_* 规则对齐。
+# 后端自包含实现，不 import 前端解析器（生产部署未挂载 03_前端 源码树）。
+ARCHIVE_CARD_RE = re.compile(r"^\s*([A-Z]{1,3})(\d{2,3})\s*/\s*(.+?)\s*$")
+ARCHIVE_INDEX_ROW_RE = re.compile(r"^\s*[A-Z]\d{2}\s*/\s*\d+\s+L\d{3}")
+ARCHIVE_HOMEWORK_RE = re.compile(r"^\s*作业\s*([12])\s*[｜|：:]\s*(.*)$")
+ARCHIVE_QUESTION_RE = re.compile(r"^\s*([123])\s*[.、)]\s*(.+)$")
+ARCHIVE_MIN_CARDS = 5
+_VIDEO_URL_RE = re.compile(r"https?://[^\s）)>]+")
+
+
+def _url_host_ok(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == d or host.endswith("." + d) for d in SUPPORTED_HOSTS)
+
+
+def _archive_card_ids(text: str) -> set[str]:
+    """课程册卡号集合：去重、跳过 PDF 索引行与纯数字行。
+
+    形态识别（``validate_markdown``）与课程册校验（``_validate_archive``）必须数
+    同一批卡，否则会出现"识别成课程册、校验却说卡不够"的自相矛盾结果。
+    """
+    ids: set[str] = set()
+    for line in text.splitlines():
+        if ARCHIVE_INDEX_ROW_RE.match(line):
+            continue
+        match = ARCHIVE_CARD_RE.match(line)
+        if not match:
+            continue
+        rest = match.group(3).strip()
+        if not rest or re.fullmatch(r"[0-9\s/]+", rest):
+            continue
+        ids.add(f"{match.group(1)}{match.group(2)}")
+    return ids
+
+
+def _validate_archive(text: str) -> dict:
+    """Validate a whole-course-book markdown with a self-contained rule set.
+
+    Mirrors the front-end ``extract_archive_cards`` contract without importing
+    it (the desktop source tree is not available on the production web host):
+    a course book is a single H1 plus several ``L121/title``-style card blocks,
+    each carrying a real video url, a duration token and a visible question.
+    Course books intentionally have no STUDYCHECK_EVAL_V1 blocks.
+    """
+    problems: list[str] = []
+    lines = text.splitlines()
+    if not re.search(r"(?m)^#\s+\S", text):
+        problems.append("缺少课程标题。")
+
+    # 同一卡号只算一次（前端也会去重，防止 PDF 索引页多出一个幽灵卡）。
+    cards = len(_archive_card_ids(text))
+    if cards < ARCHIVE_MIN_CARDS:
+        problems.append(f"课程册卡片不足 {ARCHIVE_MIN_CARDS} 张（识别到 {cards} 张）。")
+
+    questions = sum(1 for line in lines if ARCHIVE_QUESTION_RE.match(line))
+    homework = sum(1 for line in lines if ARCHIVE_HOMEWORK_RE.match(line))
+    durations = sum(1 for line in lines if re.search(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", line))
+    urls = [u for u in _VIDEO_URL_RE.findall(text) if _url_host_ok(u)]
+
+    if questions < cards:
+        problems.append(f"题目行 {questions} 条，少于卡片 {cards} 张。")
+    if durations < cards:
+        problems.append(f"时长字段 {durations} 处，少于卡片 {cards} 张。")
+    if len(urls) < cards:
+        problems.append(f"受支持视频链接 {len(urls)} 个，少于卡片 {cards} 张。")
+
+    return {
+        "ok": not problems,
+        "problems": problems[:30],
+        "format": "course_archive",
+        "cards": cards,
+        "videos": len(set(urls)),
+        "questions": questions,
+        "homework": homework,
+    }
+
 
 def validate_markdown(text: str) -> dict:
-    """Fail closed on the current single-card StudyCheck format."""
+    """Validate one StudyCheck markdown, auto-detecting its shape.
+
+    Two mutually exclusive shapes exist (see knowledge-base 01_格式契约):
+      * ``single_card``  - ``- P001 title｜HH:MM:SS｜url`` + hidden EVAL blocks
+      * ``course_archive`` - a whole course book of ``L121/title`` cards, no EVAL blocks
+    The two parsers are NOT interchangeable; detecting the shape first avoids
+    the old bug where a valid course book was reported as "0 cards parsed".
+    Never silently mixes the two shapes in one document.
+    """
+    has_single_cards = bool(CARD_RE.search(text))
+    archive_card_count = len(_archive_card_ids(text))
+    if has_single_cards:
+        result = _validate_single_card(text)
+        result["format"] = "single_card"
+        return result
+    if archive_card_count >= ARCHIVE_MIN_CARDS:
+        return _validate_archive(text)
+    # Neither shape: return a single-card-shaped failure so the upload form can
+    # show a readable reason instead of crashing on a missing format key.
+    result = _validate_single_card(text)
+    result["format"] = "single_card"
+    return result
+
+
+def _validate_single_card(text: str) -> dict:
+    """Fail closed on the single-card StudyCheck format."""
     problems = []
     cards = list(CARD_RE.finditer(text))
     blocks = EVAL_RE.findall(text)
@@ -113,7 +214,12 @@ def library(request):
                       "source_filename": Path(upload.name).name[:255], "source_markdown": text,
                       "validation": check, "created_by": request.user},
         )
-        messages.success(request, "已入库，等待内容复核。" if created else f"库中已有相同内容：《{item.title}》。")
+        shape_label = "课程册" if check.get("format") == "course_archive" else "逐集"
+        messages.success(
+            request,
+            f"已入库（{shape_label} {check.get('cards', 0)} 张卡），等待内容复核。" if created
+            else f"库中已有相同内容：《{item.title}》。",
+        )
         return redirect("teacher-md-library")
     return render(request, "dashboard/teacher_md_library.html", {
         "items": MarkdownLibraryItem.objects.select_related("created_by"),
@@ -126,11 +232,15 @@ def library(request):
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def approve(request, item_id: int):
     item = get_object_or_404(MarkdownLibraryItem, pk=item_id)
+    note = str(request.POST.get("review_note") or "").strip()[:2000]
     if not item.validation.get("ok"):
         messages.error(request, "标准校验未通过，不能标记可下发。")
+    elif len(note) < 5:
+        # 内容复核必须留下可追溯依据，空备注无法证明"结构通过"之外的核实。
+        messages.error(request, "内容复核备注必填（至少 5 个字），请写明抽查的视频卡与题目依据。")
     else:
         item.status = MarkdownLibraryItem.Status.APPROVED
-        item.review_note = str(request.POST.get("review_note") or "").strip()[:2000]
+        item.review_note = note
         item.save(update_fields=["status", "review_note"])
         messages.success(request, f"《{item.title}》已标记可下发。")
     return redirect("teacher-md-library")
@@ -153,7 +263,9 @@ def publish(request, item_id: int):
             title=item.title, school_name=school, created_by=request.user,
             status=Assignment.Status.PUBLISHED, opens_at=timezone.now(),
             source_markdown=item.source_markdown, source_filename=item.source_filename,
-            source_sha256=item.source_sha256, instructions=f"教师 MD 库 #{item.pk} 下发；{item.validation['cards']} 张任务卡。",
+            source_sha256=item.source_sha256,
+            instructions=f"教师 MD 库 #{item.pk} 下发；{item.validation.get('cards', 0)} 张任务卡"
+                         f"（{ '课程册' if item.validation.get('format') == 'course_archive' else '逐集' }形态）。",
         )
         assignment.target_students.set(students)
         assignment.target_groups.set(groups)

@@ -114,8 +114,21 @@ def _reference_points_from_payload(payload: dict[str, Any]) -> list[str]:
 
 
 def _rubric_lines_from_payload(payload: dict[str, Any]) -> list[str]:
-    """把隐藏评分块摊平成评分标准行：兼容扁平 rubric 与逐题 rubric。"""
-    lines = [str(item) for item in (payload.get("rubric") or []) if str(item).strip()]
+    """把隐藏评分块摊平成评分标准行：兼容扁平 rubric 与逐题 rubric。
+
+    旧版评分块把 rubric 写成 ``{"criterion": ..., "points": N}``。直接 ``str(dict)``
+    会把 Python 字面量原样喂给判分模型（``{'criterion': '...', 'points': 5}``），
+    可读性差、还容易让模型误判字段含义。这里显式摊平成「要点 N 分」。
+    """
+    lines: list[str] = []
+    for item in payload.get("rubric") or []:
+        if isinstance(item, dict):
+            criterion = str(item.get("criterion") or item.get("point") or "").strip()
+            score = item.get("points", item.get("score"))
+            if criterion:
+                lines.append(f"{criterion} {score} 分" if score is not None else criterion)
+        elif str(item).strip():
+            lines.append(str(item))
     if lines:
         return lines
     flattened: list[str] = []

@@ -7,6 +7,7 @@ network access and never overwrites an existing file with different content.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -70,6 +71,7 @@ def save_assignment_markdown(assignment: dict[str, Any], imports_dir: str | Path
             raise AssignmentDocumentError(
                 f"本机已有不同内容的同名文件“{filename}”，为保护原文件，本次没有覆盖。"
             )
+        _mark_teacher_vetted(target, assignment, actual)
         return {"path": target, "created": False, "sha256": actual}
 
     temporary = target.with_suffix(target.suffix + ".tmp")
@@ -82,7 +84,60 @@ def save_assignment_markdown(assignment: dict[str, Any], imports_dir: str | Path
         except OSError:
             pass
         raise AssignmentDocumentError("作业 Markdown 无法保存到 user_data，请检查磁盘权限和空间。") from exc
+    _mark_teacher_vetted(target, assignment, actual)
     return {"path": target, "created": True, "sha256": actual}
+
+
+# --- 教师下发成品的来源标记 -------------------------------------------------
+# 教师 MD 库里的内容已经过结构校验 + 内容复核（见后端 md_library.py），评分块
+# STUDYCHECK_EVAL_V1 已内嵌。学生端导入这种"成品"只需确定性拆卡，不该再送进
+# Codex 重新做语义生成（大册会两次 300s 超时卡死，见 2026-11-19 真实链路测试）。
+# 用 sidecar 记录来源与摘要；它不改动 MD 本身，因此不影响 source_sha256 校验。
+# 用户自己拖进来的原始 MD 没有这个标记，仍走原有 Codex 流程，行为不变。
+VETTED_SIDECAR_SUFFIX = ".studycheck-source.json"
+
+
+def _mark_teacher_vetted(target: Path, assignment: dict[str, Any], sha256: str) -> None:
+    """Record that this MD came from the vetted teacher library (best effort).
+
+    The sidecar stores the content digest so a stale mark can never bless a
+    different file. Failure to write is non-fatal: the import simply falls back
+    to the legacy Codex path, which is correct (just slower) behaviour.
+    """
+    sidecar = target.with_name(target.name + VETTED_SIDECAR_SUFFIX)
+    payload = {
+        "origin": "teacher_vetted_library",
+        "source_sha256": sha256,
+        "assignment_id": str(assignment.get("assignment_id") or ""),
+    }
+    try:
+        temporary = sidecar.with_suffix(".tmp")
+        temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(sidecar)
+    except OSError:
+        pass
+
+
+def is_teacher_vetted(markdown_path: str | Path) -> bool:
+    """True when a matching sidecar proves the MD is a teacher-vetted digest."""
+    target = Path(markdown_path)
+    sidecar = target.with_name(target.name + VETTED_SIDECAR_SUFFIX)
+    if not sidecar.is_file():
+        return False
+    try:
+        data = json.loads(sidecar.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict) or data.get("origin") != "teacher_vetted_library":
+        return False
+    marked = str(data.get("source_sha256") or "").lower()
+    if not marked:
+        return False
+    try:
+        actual = hashlib.sha256(target.read_bytes()).hexdigest()
+    except OSError:
+        return False
+    return marked == actual
 
 
 def _parse_datetime(value: object) -> datetime | None:

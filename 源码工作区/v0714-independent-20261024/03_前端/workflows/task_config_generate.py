@@ -1958,10 +1958,38 @@ def _load_cached_config_sanitized(markdown_path: Path) -> dict[str, Any]:
     return config
 
 
+def _is_teacher_vetted_source(markdown_path: Path) -> bool:
+    """这份 md 是否由教师库下发（sidecar 摘要与文件内容一致才算）。
+
+    查不到标记、标记损坏、摘要对不上，一律当"不是"退回原流程。导入期拿不到
+    标记只该退化成"慢但正确"的 Codex 路径，绝不能让整次导入直接失败。
+    """
+    try:
+        from learning.assignment_delivery import is_teacher_vetted
+
+        return bool(is_teacher_vetted(markdown_path))
+    except Exception:
+        return False
+
+
 def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cancel_event: Any | None = None) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
     _verify_full_read(markdown_path, runtime_utils.read_text_smart(markdown_path))
     analysis = md_parser.analyze_markdown_structure(markdown_path)
+    vetted_skip = False
+    # 教师库下发的成品 MD 已经过结构校验 + 内容复核，评分块内嵌，语义规则无需
+    # Codex 重新生成；逐集大册走 Codex 会两次 300s 超时卡死（2026-11-19 真实
+    # 链路测试实证）。sidecar 摘要匹配才生效，用户自己导入的原始 MD 不受影响。
+    if prefer_codex and analysis.get("kind") != "course_archive" and _is_teacher_vetted_source(markdown_path):
+        prefer_codex = False
+        vetted_skip = True
+        # 跳过模型不等于跳过收尾：Codex 分支随后会补 review_requirements 侧车，
+        # 这里等价补齐，否则"少调一次模型"会连带让评审要求消失（9.21：行为等价）。
+        try:
+            runtime_context.ensure_review_requirements(markdown_path)
+        except Exception:
+            # 缓存还没生成时 load_task_config 必然取不到，后面写配置时会再补一次。
+            pass
     if analysis.get("kind") == "course_archive":
         # 完整课程册必须既有全量确定性拆卡，也有 Codex 语义规则解析。
         try:
@@ -2024,12 +2052,15 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
         except Exception:
             # 没有缓存时不要抛给调用方：ensure_* 的语义是「确保有一份可用配置」。
             local = generate_local_config(markdown_path)
-            if local is None:
+            if local is None and not vetted_skip:
                 raise RuntimeError(
                     _structure_failure_message(analysis, RuntimeError("没有 task_config 缓存，本地解析也失败"))
                 )
-            local[RUNTIME_SOURCE_KEY] = "local"
-            return write_task_config(markdown_path, local)
+            if local is not None:
+                local[RUNTIME_SOURCE_KEY] = "local"
+                return write_task_config(markdown_path, local)
+            # 教师下发标记只是「优先省掉一次模型调用」，不能让本地解析不了的 md
+            # 从「慢但能导入」变成「直接失败」：退回模型走一次，再照常和本地基准比对。
     try:
         config = _load_cached_config_sanitized(markdown_path)
         config[RUNTIME_SOURCE_KEY] = "cache"
