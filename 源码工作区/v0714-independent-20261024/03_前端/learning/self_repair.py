@@ -441,16 +441,27 @@ def scan(progress_callback: ProgressCallback = None) -> dict[str, Any]:
 
 
 def _codex_status() -> dict[str, Any]:
+    error = ""
     try:
         from services import codex_service
 
         command = codex_service.find_codex_command()
-    except Exception:
+    except Exception as exc:  # noqa: BLE001
         command = None
+        # 检测本身出错（权限/配置损坏）与「确实没装」是两码事，不能一律说成
+        # 「没有找到 Codex CLI」，否则用户按错误提示去装也没用（9.21：可诊断）。
+        error = f"{type(exc).__name__}: {exc}"
+    if error:
+        note = f"检测本地 Codex CLI 时出错，无法确认是否可用：{error}"
+    elif command:
+        note = ""
+    else:
+        note = "没有找到本地 Codex CLI，需要重新解析的课程会改为给出人工指引。"
     return {
         "available": bool(command),
         "command": " ".join(command) if command else "",
-        "note": "" if command else "没有找到本地 Codex CLI，需要重新解析的课程会改为给出人工指引。",
+        "note": note,
+        "error": error,
     }
 
 
@@ -740,9 +751,9 @@ def repair(
                     payload["submission_id"] = ""
                     payload["orphan_cleared_at"] = now_text
                     try:
-                        path.write_text(
-                            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
-                        )
+                        # 用统一的原子写（.bak 备份 + 临时文件替换）替代裸 write_text：
+                        # 否则写一半断电就留下截断的自查状态，且原内容没了（9.21：可回滚）。
+                        runtime_utils.write_json_if_changed(path, payload)
                     except OSError:
                         continue
                     cleared += 1
@@ -785,7 +796,10 @@ def repair(
                 item for item in residual.get("items") or []
                 if item.get("needs_repair") and item.get("kind") in {KIND_AUTO, KIND_CODEX}
             ]
-        except Exception:
+        except Exception as exc:  # noqa: BLE001
+            # 二次体检失败不能静默当作「没有剩余项」，否则 Codex 兜底会被悄悄跳过、
+            # 界面仍报完成。至少把原因说给用户听（9.21：失败即显式）。
+            _emit(progress_callback, f"程序修复后的二次体检失败，跳过 Codex 兜底：{type(exc).__name__}: {exc}")
             left = []
         codex_available = bool(_codex_status().get("available"))
         if left and codex_available:
@@ -810,14 +824,29 @@ def repair(
                 if codex_repair_course(markdown, progress_callback=progress_callback):
                     repaired += 1
             step["fixed"] = repaired
-            step["status"] = "done"
             remaining = sum(int(i["count"]) for i in left)
-            step["message"] = (
-                f"程序修复后仍有 {remaining} 处未解决；本轮交给本地 Codex 处理 {tried} 门课程，"
-                f"成功 {repaired} 门。"
-                + ("剩下的可以再点一次「一键修复」继续。" if tried >= CODEX_BATCH else "")
-                if tried else "没有需要 Codex 处理的课程。"
-            )
+            if tried and repaired == 0:
+                # 交给 Codex 了但一门都没修成：绝不能显示「修复完成」，
+                # 否则学生以为好了、实际数据没变（9.21 标准：失败即显式失败）。
+                step["status"] = "failed"
+                step["message"] = (
+                    f"程序修复后仍有 {remaining} 处未解决；本轮交给本地 Codex 处理 {tried} 门课程，"
+                    "全部未成功。请检查本地 Codex 是否已登录、额度是否用尽后重试。"
+                )
+            elif not tried:
+                step["status"] = "manual"
+                step["skipped"] = True
+                step["message"] = (
+                    f"程序修复后仍有 {remaining} 处未解决，但没有找到可交给 Codex 处理的课程文件，"
+                    "需要重新导入对应课程。"
+                )
+            else:
+                step["status"] = "done"
+                step["message"] = (
+                    f"程序修复后仍有 {remaining} 处未解决；本轮交给本地 Codex 处理 {tried} 门课程，"
+                    f"成功 {repaired} 门。"
+                    + ("剩下的可以再点一次「一键修复」继续。" if tried >= CODEX_BATCH else "")
+                )
         elif left and not codex_available:
             step = _step("codex_fallback", "Codex 兜底修复")
             step["status"] = "manual"
@@ -904,7 +933,19 @@ def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallb
             timeout=180,
             input_text=prompt,
         )
-    except Exception:
+    except Exception as exc:
+        _emit(progress_callback, f"调用本地 Codex 失败：{type(exc).__name__}: {exc}")
+        return False
+    # 只看 stdout 不看退出码是假成功的高发点：CLI 报错/被杀但残留一段 JSON
+    # 也会被当成结果写盘。9.21 标准要求「退出码 + 输出」都过才算成功。
+    returncode = getattr(completed, "returncode", 0)
+    if returncode not in (0, None):
+        stderr = (getattr(completed, "stderr", "") or "").strip()
+        _emit(
+            progress_callback,
+            f"本地 Codex 退出码 {returncode}，补齐片长未执行。"
+            + (f"错误输出：{stderr[:200]}" if stderr else ""),
+        )
         return False
     raw = (completed.stdout or "").strip()
     if not raw:

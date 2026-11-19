@@ -242,10 +242,20 @@ def register_version(base: Path | str, version: str, source: Path | str) -> dict
     staging = root / VERSIONS_DIRNAME / (safe + ".staging")
 
     current = read_current(root)
+    current_path = root / CURRENT_FILE
+    # current.json 存在却读不出内容，说明指针损坏：此时无法确认哪些版本正在使用，
+    # 若还照常 rmtree 已存在的 target，可能把学生正在跑的版本目录删掉。
+    # 保守做法：指针损坏时不覆盖任何已存在目录（9.21：不确定就拒绝）。
+    pointer_corrupt = current_path.exists() and not current
     in_use = {str(current.get("version") or "")}
     previous = current.get("previous") if isinstance(current.get("previous"), dict) else {}
     in_use.add(str(previous.get("version") or ""))
     in_use.discard("")
+    if pointer_corrupt and target.exists():
+        raise VersionManagerError(
+            "当前版本指针（current.json）已损坏，无法确认哪些版本正在使用，已拒绝覆盖已存在的版本目录。"
+            "请重启软件后重试；若仍失败，请联系老师。"
+        )
     if safe in in_use and target.exists():
         raise VersionManagerError(
             f"版本 {safe} 正在使用（或作为回滚目标），不能原地覆盖。请退出软件后重试。"

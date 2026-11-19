@@ -1418,6 +1418,25 @@ def prepare_hot_update(
         source = inner or unpacked
 
         if progress_callback:
+            progress_callback("正在校验新版本……")
+        # 核对必须发生在登记（rmtree + os.replace 覆盖版本目录）之前：
+        # 原来的顺序是先 register_version 再读包内 version.json，一旦不一致虽会
+        # 「拒绝激活」，但版本目录已经被换掉了，正是 9.21 要避免的「先替换后核对」。
+        pre_marker_path = Path(source) / "system" / "version.json"
+        try:
+            pre_marker = json.loads(pre_marker_path.read_text(encoding="utf-8-sig"))
+            pre_version = str(pre_marker.get("version") or "").strip()
+        except (OSError, ValueError, TypeError):
+            pre_version = ""
+        pre_marker_required = version_manager.version_tuple(version) >= (0, 9, 21)
+        if (pre_version and pre_version != version) or (pre_marker_required and pre_version != version):
+            version_manager.write_pending(
+                base, version, ok=False,
+                message=f"package marker {pre_version or 'missing'} != manifest {version}",
+            )
+            raise ValueError("更新包内部版本号与更新清单不一致，已拒绝替换旧版本。")
+
+        if progress_callback:
             progress_callback("正在登记新版本……")
         info = version_manager.register_version(base, version, source)
         if not info.get("ready"):

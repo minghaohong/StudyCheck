@@ -832,6 +832,15 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
         spec_cards = episode_cards or cards
         if spec_cards:
             md_spec_problems = md_spec.reconcile(md_spec_payload, spec_cards)
+    else:
+        # 规格块「存在但解码失败」不能静默当作「没有规格块」：那样对账被悄悄跳过，
+        # 题挂错集/门槛退化就没人知道（9.21：失败即显式）。
+        try:
+            raw_text = runtime_utils.read_text_smart(markdown_path)
+        except Exception:
+            raw_text = ""
+        if md_spec.has_spec_block(raw_text):
+            md_spec_problems = ["规格块存在但无法解析（base64/JSON 损坏），本次未做规格对账"]
     # D3：链接形态不合法的条目在导入期拦截并记账，和 video_count 对账。
     invalid_urls = collect_invalid_video_urls(markdown_path)
     card_video_urls: list[str] = []

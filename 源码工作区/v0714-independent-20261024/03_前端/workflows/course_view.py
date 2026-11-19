@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -345,6 +346,34 @@ def _protect_cleanup_items(course: dict[str, Any]) -> bool:
     return changed
 
 
+def _write_cleanup_manifest(
+    markdown_path: Path, day_key: str, result: dict[str, Any]
+) -> str:
+    """把一次视频清理的结果落成 JSONL 清单，便于事后追溯「删了什么」。
+
+    磁盘删除不可逆，至少要知道删过哪些文件（9.21：可回滚/可追溯）。
+    返回错误文本（空串表示成功），由调用方并入 errors。
+    """
+    try:
+        logs_dir = Path(path_context.LOGS_DIR)
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        record = {
+            "at": runtime_utils.now_text(),
+            "markdown": str(markdown_path),
+            "day_key": day_key,
+            "deleted_count": int(result.get("deleted_count") or 0),
+            "freed_bytes": int(result.get("freed_bytes") or 0),
+            "deleted_files": list(result.get("deleted_files") or []),
+            "deleted_dirs": list(result.get("deleted_dirs") or []),
+        }
+        with (logs_dir / "video_cleanup_log.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        return ""
+    except Exception as exc:  # noqa: BLE001
+        # 清单写失败不阻断已完成的清理，但必须让调用方看到，不能吞掉。
+        return f"清理清单写入失败：{type(exc).__name__}: {exc}"
+
+
 def _recover_pending_cleanups(markdown_path: Path, progress: dict[str, Any], course: dict[str, Any]) -> list[str]:
     pending_days = sorted(
         {
@@ -355,6 +384,22 @@ def _recover_pending_cleanups(markdown_path: Path, progress: dict[str, Any], cou
     )
     errors: list[str] = []
     for day_key in pending_days:
+        # 删前复核：只有该日所有条目都确实已提交，才允许删除本地视频。
+        # pending 标记可能来自旧的/并发的进度合并，不能盲信它（9.21：先验后删）。
+        day_items = _items_for_cleanup_day(course, day_key)
+        not_submitted = [
+            item for item in day_items
+            if str(item.get("submission_status") or "") != "submitted"
+        ]
+        if not_submitted:
+            error = f"该日仍有 {len(not_submitted)} 个视频未确认提交，已跳过删除"
+            _set_cleanup_error(course, day_key, error)
+            errors.append(f"{video_items.day_label(day_key)}清理恢复已跳过：{error}")
+            try:
+                progress_io.save_progress(LEARNING_PROGRESS_PATH, progress)
+            except Exception as exc:
+                errors.append(f"{video_items.day_label(day_key)}清理状态保存失败：{exc}")
+            continue
         result = video_service.delete_learning_course_videos(markdown_path, course=course, day_key=day_key)
         if not result.get("ok"):
             error = str(result.get("error") or "; ".join(str(value) for value in result.get("errors", [])) or "目录删除失败")
@@ -365,6 +410,10 @@ def _recover_pending_cleanups(markdown_path: Path, progress: dict[str, Any], cou
             except Exception as exc:
                 errors.append(f"{video_items.day_label(day_key)}清理错误状态保存失败：{exc}")
             continue
+
+        manifest_error = _write_cleanup_manifest(markdown_path, day_key, result)
+        if manifest_error:
+            errors.append(f"{video_items.day_label(day_key)}{manifest_error}")
 
         items = course.get("items") if isinstance(course.get("items"), dict) else {}
         snapshots = {

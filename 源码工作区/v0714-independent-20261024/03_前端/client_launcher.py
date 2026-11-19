@@ -109,6 +109,24 @@ def self_check() -> int:
     return 0
 
 
+def _log_handoff_failure(base, exc: Exception) -> None:
+    """热更新交接失败时留痕：绝不阻止启动，但也不能像原来那样静默 pass。
+
+    现场排障最怕「学生说更新了、实际还在跑旧版，却查不到任何原因」（PIT：静默吞异常）。
+    """
+    try:
+        from update.version_manager import LOGS_DIRNAME
+
+        logs_dir = Path(base) / LOGS_DIRNAME
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        with (logs_dir / "launcher.log").open("a", encoding="utf-8") as handle:
+            from datetime import datetime
+
+            handle.write(f"{datetime.now().isoformat(timespec='seconds')} 热更新交接失败：{type(exc).__name__}: {exc}\n")
+    except Exception:
+        pass
+
+
 def main() -> None:
     """Start the fully integrated new UI; keep the old client as a fallback."""
     base = _hot_update_base()
@@ -120,9 +138,9 @@ def main() -> None:
             mark_start_begin(base)
             if _handoff_if_needed(base):
                 return
-        except Exception:
-            # 热更新的任何异常都不能阻止程序启动
-            pass
+        except Exception as exc:
+            # 热更新的任何异常都不能阻止程序启动；但要写日志留痕，不能静默吞掉。
+            _log_handoff_failure(base, exc)
 
     if "--self-check" in sys.argv:
         raise SystemExit(self_check())

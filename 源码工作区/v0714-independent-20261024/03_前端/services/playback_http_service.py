@@ -118,12 +118,24 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
                 self._send_player(token, record)
                 return
             if parsed.path == "/video":
-                online_url = str(record.get("online_stream_url") or "").strip()
-                if online_url:
-                    # G 板块：抖音在线播放（套壳监控），本地壳远程代理，不落盘
-                    douyin_online.stream_remote_video(self, online_url)
-                    return
-                playback_service.send_video_file(self, Path(str(record.get("video_path", ""))))
+                # 视频发送/在线转发同样必须兜底：/player 渲染已修，但 /video 一旦
+                # 抛异常，handler 直接断连 → 浏览器又是「未发送任何数据」（PIT-016）。
+                try:
+                    online_url = str(record.get("online_stream_url") or "").strip()
+                    if online_url:
+                        # G 板块：抖音在线播放（套壳监控），本地壳远程代理，不落盘
+                        douyin_online.stream_remote_video(self, online_url)
+                        return
+                    playback_service.send_video_file(self, Path(str(record.get("video_path", ""))))
+                except (BrokenPipeError, ConnectionResetError):
+                    # 学生关页面/切走导致写失败，属正常，不算故障。
+                    self.close_connection = True
+                except Exception as exc:  # noqa: BLE001
+                    callbacks.log(f"播放视频发送失败：{type(exc).__name__}: {exc}")
+                    try:
+                        self._send_render_error(exc)
+                    except Exception:  # noqa: BLE001 - 响应可能已部分发出，兜底关系
+                        self.close_connection = True
                 return
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
@@ -323,7 +335,15 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
             self.wfile.write(payload)
 
         def _send_expired_player(self) -> None:
-            payload = playback_service.expired_player_html(callbacks.expired_message()).encode("utf-8")
+            try:
+                payload = playback_service.expired_player_html(callbacks.expired_message()).encode("utf-8")
+            except Exception as exc:  # noqa: BLE001
+                callbacks.log(f"过期播放页渲染失败：{type(exc).__name__}: {exc}")
+                try:
+                    self._send_render_error(exc)
+                except Exception:  # noqa: BLE001
+                    self.close_connection = True
+                return
             self.send_response(HTTPStatus.GONE)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))

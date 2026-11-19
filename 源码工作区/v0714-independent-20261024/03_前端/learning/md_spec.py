@@ -82,6 +82,15 @@ def find_spec(text: str) -> dict[str, Any]:
     return decode_spec(match.group(1))
 
 
+def has_spec_block(text: str) -> bool:
+    """原文里是否出现了规格块标记（不判断能否解码）。
+
+    用来区分「根本没有规格块」和「有块但 base64/JSON 损坏」——后者若也返回 {}
+    就会被下游当成「没有规格」，对账被静默跳过（9.21：不静默）。
+    """
+    return SPEC_BLOCK_RE.search(str(text or "")) is not None
+
+
 def strip_spec_block(text: str) -> str:
     """去掉规格块（重新生成同一份 md 时用，避免旧规格残留）。"""
     return SPEC_BLOCK_RE.sub("", str(text or ""))

@@ -4,6 +4,7 @@ import json
 import re
 import urllib.request
 from dataclasses import dataclass
+from typing import Any
 
 from storage import config_store, path_context
 
@@ -37,6 +38,8 @@ class UpdateManifest:
     portable_fallback_url: str = ""
     portable_sha256: str = ""
     portable_size_bytes: int = 0
+    # 清单里可诊断但不阻断更新的问题（例如便携包校验码非法已回落）。
+    warnings: tuple[str, ...] = ()
 
     def download_urls(self) -> tuple[str, ...]:
         """Return de-duplicated primary/fallback download sources in priority order."""
@@ -101,6 +104,11 @@ def fetch_update_manifest(manifest_url: str) -> UpdateManifest:
 
     with actions._update_urlopen(request, 8) as response:
         payload = json.loads(response.read().decode("utf-8"))
+    return parse_manifest_payload(payload)
+
+
+def parse_manifest_payload(payload: Any) -> UpdateManifest:
+    """把清单 dict 解析成 UpdateManifest（纯函数，便于单测，不碰网络）。"""
     if not isinstance(payload, dict):
         raise ValueError("Update manifest must be a JSON object.")
     remote_version = str(payload.get("version") or "").strip()
@@ -126,8 +134,14 @@ def fetch_update_manifest(manifest_url: str) -> UpdateManifest:
         raise ValueError("Update manifest is missing version.")
     if download_url and not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise ValueError("Update manifest has an invalid SHA-256 checksum.")
+    manifest_warnings: list[str] = []
     if portable_url and not re.fullmatch(r"[0-9a-f]{64}", portable_sha256):
-        # 便携包缺校验码就当没有，客户端回落到安装包流程，而不是拒绝整份清单
+        # 清单给了便携包地址却没给合法校验码：不能静默当没有。保留回落到安装包
+        # （安装包自身仍走 sha256 校验，安全），但必须记一条可诊断的警告，
+        # 而不是像原来那样悄悄清空（9.21：不静默、可诊断）。
+        manifest_warnings.append(
+            "便携包地址存在但校验码非法，已回落到安装包流程（便携包通道本次不可用）。"
+        )
         portable_url = ""
         portable_fallback_url = ""
         portable_sha256 = ""
@@ -148,4 +162,5 @@ def fetch_update_manifest(manifest_url: str) -> UpdateManifest:
         portable_fallback_url=portable_fallback_url,
         portable_sha256=portable_sha256,
         portable_size_bytes=portable_size_bytes,
+        warnings=tuple(manifest_warnings),
     )
