@@ -1254,6 +1254,25 @@ def acknowledge_first_run() -> dict[str, Any]:
     return first_run.acknowledge(path_context.DATA_DIR, config_store.APP_VERSION)
 
 
+def auto_update_status() -> dict[str, Any]:
+    """后台自动更新的当前状态（只读，供界面提示"下次启动生效"）。
+
+    和 :func:`check_update` 的区别：这里**不发网络请求**，只读后台线程写下的状态文件，
+    所以界面可以在启动时无成本地调一次。
+    """
+    from services import auto_updater
+
+    state = auto_updater.load_state()
+    return {
+        "stage": str(state.get("stage") or ""),
+        "current_version": str(state.get("current_version") or config_store.APP_VERSION),
+        "ready_version": str(state.get("ready_version") or ""),
+        "failures": int(state.get("failures") or 0),
+        "next_check_ts": float(state.get("next_check_ts") or 0),
+        "text": auto_updater.describe(state),
+    }
+
+
 def check_update() -> dict[str, Any]:
     request = update_check.resolve_manifest_url()
     if not request.manifest_url:

@@ -460,6 +460,17 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": f"读取主题偏好失败：{exc}"}, 500)
             return
+        if route == "/api/update/status":
+            # 后台自动更新的只读状态（2026-11-19）：界面用它显示
+            # "vX 已下载好，下次启动自动生效"，不做任何下载动作。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": actions.auto_update_status()})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取更新状态失败：{exc}"}, 500)
+            return
         if route == "/api/task/requirements":
             if not self._authorized():
                 self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
@@ -1554,6 +1565,14 @@ def main() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     # 断网时提交会留在本地队列，网络恢复后由这个线程自动补传。
     start_outbox_worker()
+    # 后台自动更新（2026-11-19）：静默查清单 + 后台下载预热，写好 pending 后**下次启动生效**；
+    # 失败只写状态文件不弹窗。STUDYCHECK_AUTO_UPDATE=0 可整体关掉（测试/排障用）。
+    try:
+        from services import auto_updater
+
+        auto_updater.start_background_worker()
+    except Exception:
+        pass
     browser_profile = path_context.USER_RUNTIME_DIR / "web_client_profile"
     browser_profile.mkdir(parents=True, exist_ok=True)
     playback = PlaybackController(

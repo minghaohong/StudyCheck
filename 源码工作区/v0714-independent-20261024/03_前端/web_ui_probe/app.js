@@ -1942,6 +1942,12 @@ document.querySelector('#cloudSyncButton').addEventListener('click', event => sy
 document.querySelector('#updateButton').addEventListener('click', async event => {
   const button=event.currentTarget; button.disabled=true; button.textContent='检查中…';
   try {
+    // 后台自动更新已经把新版本备好时，点按钮不该再查一遍，直接告诉学生怎么生效。
+    const auto = await api('/api/update/status').catch(() => null);
+    if (auto && auto.result && auto.result.stage === 'ready') {
+      showInfo('新版本已就绪', `${auto.result.text}\n现在关掉 StudyCheck，下次打开就是新版本，当前学习不受影响。`);
+      return;
+    }
     const manifest=await startJob('/api/update/check',{},null);
     if(!manifest.newer){showToast(`当前已是最新版本 v${manifest.current_version}`);return;}
     const detail=`当前版本：v${manifest.current_version}\n最新版本：v${manifest.remote_version}\n\n${manifest.changelog||'该版本包含功能与稳定性更新。'}\n\n是否立即下载并安装？`;
@@ -1957,6 +1963,19 @@ document.querySelector('#updateButton').addEventListener('click', async event =>
     showInfo('准备更新',result.result.message);
   } catch(error){showInfo('更新未完成',error.message);} finally {button.disabled=false;button.textContent='检查更新';}
 });
+// 启动时读一次后台更新状态：已下载好就把按钮改成「更新待生效 vX」（2026-11-19）。
+// 读不到状态就保持原样，不影响任何功能。
+(async () => {
+  try {
+    const auto = await api('/api/update/status');
+    const data = auto && auto.result;
+    if (!data || data.stage !== 'ready' || !data.ready_version) return;
+    const button = document.querySelector('#updateButton');
+    if (!button) return;
+    button.textContent = `更新待生效 v${data.ready_version}`;
+    button.title = data.text || '';
+  } catch (error) { /* 状态文件还没写出来是正常的（首次启动），静默跳过 */ }
+})();
 document.querySelector('#saveProfileButton').addEventListener('click', async () => {
   try {
     const result = await saveIdentity(document.querySelector('#studentNameInput').value, document.querySelector('#schoolNameInput').value, document.querySelector('#recoveryCodeInput').value);
