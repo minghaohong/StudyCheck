@@ -41,9 +41,18 @@ test('Paused media earns zero effective watch time',()=>{const h=creditHarness()
 test('Normal playback earns real elapsed time',()=>{const h=creditHarness();h.step(0,0);assert.equal(h.step(5,5).totalWatched,5)});
 test('Buffering then recovery counts only real media progress',()=>{const h=creditHarness();h.step(0,0);h.step(5,5);h.step(20,0);assert.equal(h.step(5,5).totalWatched,10)});
 test('Backward seek and return cannot create watch credit',()=>{const h=creditHarness();h.step(0,0);h.step(5,5);h.c.video.seeking=true;h.step(1,-4);h.c.video.seeking=false;assert.equal(h.step(1,0).totalWatched,5)});
-test('Double speed earns elapsed viewing seconds rather than doubled time',()=>{const h=creditHarness();h.c.video.playbackRate=2;h.step(0,0);assert.equal(h.step(5,10).totalWatched,5)});
-test('A long background gap is bounded by the existing credit cap',()=>{const h=creditHarness();h.step(0,0);assert.equal(h.step(120,120).totalWatched,30)});
+test('Double speed credits the full video time (rate counts toward absolute duration)',()=>{const h=creditHarness();h.c.video.playbackRate=2;h.step(0,0);assert.equal(h.step(5,10).totalWatched,10)});
+test('Half speed credits only the media time actually advanced',()=>{const h=creditHarness();h.c.video.playbackRate=0.5;h.step(0,0);assert.equal(h.step(10,5).totalWatched,5)});
+test('A seek jump at double speed still earns nothing',()=>{const h=creditHarness();h.c.video.playbackRate=2;h.step(0,0);assert.equal(h.step(1,90).totalWatched,0)});
+test('A long background gap is bounded by the credit cap, scaled by rate',()=>{const h=creditHarness();h.step(0,0);assert.equal(h.step(120,120).totalWatched,30);const d=creditHarness();d.c.video.playbackRate=2;d.step(0,0);assert.equal(d.step(120,240).totalWatched,60)});
 test('Completion requires both 85 percent time and 90 percent position',()=>{const h=creditHarness();h.c.sessionWatched=85;h.c.video.currentTime=89;assert.equal(h.ready(),false);h.c.video.currentTime=90;assert.equal(h.ready(),true);h.c.sessionWatched=84;assert.equal(h.ready(),false)});
 const start=s=>s.indexOf('    function settleWatchCredit('),end=s=>s.indexOf('    function sendEvidence(',start(s));
-test('Watch credit, completion thresholds and throttling remain byte-identical',()=>assert.equal(old.slice(start(old),end(old)),fixed.slice(start(fixed),end(fixed))));
+// 0.11.4 的播放修复不许顺手改计时口径——但「倍速计入绝对播放时长」是
+// 2026-11-19 明确要的一次口径变更（旧版按墙钟记账，2 倍速只记一半），
+// 所以整段 settleWatchCredit 不再与历史快照逐字一致。仍然守住的边界：
+//   1) 完成门槛（85% 时长 + 90% 位置）与上报节流必须和历史版本逐字一致；
+//   2) 计时口径必须是「显式」不同，且差异只允许出现在记账那一行。
+const thresholds=s=>s.slice(s.indexOf('    function completionReady('),s.indexOf('    function maybeReportProgress(',s.indexOf('    function completionReady(')));
+test('Completion thresholds and report throttling remain byte-identical',()=>assert.equal(thresholds(old),thresholds(fixed)));
+test('Watch credit diverges from the wall-clock snapshot only by the rate formula',()=>{const creditOld=old.slice(start(old),end(old)),creditNew=fixed.slice(start(fixed),end(fixed));assert.notEqual(creditOld,creditNew);assert.ok(creditOld.includes('Math.min(deltaWall, deltaVideo'));assert.ok(creditNew.includes('Math.min(deltaVideo, creditCap)'))});
 console.log(JSON.stringify({passed:count,failed:0,results},null,2));fs.writeFileSync(require('path').join(__dirname,'results/regression_results.json'),JSON.stringify({passed:count,failed:0,results},null,2));

@@ -48,6 +48,18 @@ VIDEO_MEDIA_EXTENSIONS = {
     ".m4v",
 }
 LEARNING_IMAGE_ASSET_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+
+# 同一条视频连续失败多少次就停止自动重试。
+#
+# 现场（2026-11-20，谢尧明 / 汤锵华）：「第 63 条一直下载不成功」「下完之后
+# 突然跳到 63，一直在下」。批处理只按「有没有本地文件」挑待下载项，失败不计数，
+# 于是同一条失败视频每次都被重新挑中：整批下载永远结束不了，界面永远停在它上面。
+# 三条是「偶发网络问题」和「这条真的下不下来」的分界——再重试只是白等。
+MAX_AUTO_DOWNLOAD_ATTEMPTS = 3
+
+# 一个能播的视频文件的最小字节数。低于它的都当「没下载完」——
+# 见 is_non_empty_media_file()：0 字节空壳和半截文件都落在这一档。
+MIN_MEDIA_BYTES = 32 * 1024
 NON_RETRYABLE_VIDEO_INACTIVE_REASONS = frozenset(
     {
         "non_video_direct_link",
@@ -1098,6 +1110,25 @@ def filter_cleanup_protected_video_items(
     ]
 
 
+def is_non_empty_media_file(path: Path) -> bool:
+    """文件真的存在、并且是**完整到能播**的大小。
+
+    下载被打断（断网 / 磁盘满 / 进程被杀）会留下两种残骸，都会让这条视频
+    永远跳过下载、点开又播不出来：
+
+    - **0 字节空壳**：mp4 还没写头；
+    - **半截文件**：下到几 KB 就断，大小非零但远小于正常成片。
+
+    所以判据不只是「>0」，还要过一个下限。取 32 KB 是刻意的保守值：
+    最短的教学片段（十几秒 480p）也在几百 KB，而 32 KB 连一个像样的
+    moov 头都放不下。宁可用小一点的下限，也不要误杀真正的小文件。
+    """
+    try:
+        return path.is_file() and path.stat().st_size >= MIN_MEDIA_BYTES
+    except OSError:
+        return False
+
+
 def existing_local_files_for_item(
     item: dict[str, Any],
     task_dir: Path,
@@ -1113,10 +1144,11 @@ def existing_local_files_for_item(
     video_files = []
     for raw_path in item.get("files", []):
         path = path_context.normalize_runtime_path(str(raw_path))
-        if path.is_file():
+        if is_non_empty_media_file(path):
             video_files.append(str(path))
     if not video_files:
-        video_files = [str(path) for path in _collect_video_files_under(task_dir)]
+        video_files = [str(path) for path in _collect_video_files_under(task_dir)
+                       if is_non_empty_media_file(path)]
     if video_files and strict_quality:
         kept: list[str] = []
         declared, required = _declared_duration_pair(item)
@@ -1180,8 +1212,57 @@ def pending_download_items(
             continue
         if is_persistent_video_inactive_reason(saved.get("inactive_reason")):
             continue
+        # 反复失败的同一条不再自动重挑：它会把整批下载拖成「一直在下」的死循环。
+        # ``force_redownload``（学生明确点「重下这一条」）不受此限——人说了算。
+        if not force_redownload and is_exhausted_download_attempt(saved):
+            continue
         pending.append(item)
     return pending
+
+
+def is_exhausted_download_attempt(item: dict[str, Any]) -> bool:
+    """这条视频是不是已经「自动重试到上限、仍然失败」。"""
+    try:
+        attempts = int(float(item.get("download_failed_attempts") or 0))
+    except (TypeError, ValueError):
+        attempts = 0
+    if attempts < MAX_AUTO_DOWNLOAD_ATTEMPTS:
+        return False
+    return bool(str(item.get("download_last_error") or "").strip())
+
+
+def _is_failed_download_row(row: dict[str, Any]) -> bool:
+    """这一行算不算「下载失败」。
+
+    skip 行（在线观看 / 非视频作业 / 本地已有）没有 error，也可能 ``ok=False``，
+    它们不是失败，不能算进「重试也没用」那一堆里 —— 否则学生会被告知
+    「有 20 条再点也没用」，实际上那 20 条本来就不用下载。
+    """
+    if row.get("error"):
+        return True
+    if row.get("files") or row.get("skip_reason"):
+        return False
+    return row.get("ok") is False
+
+
+def download_failure_summary(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """把失败行按「可重试 / 已经重试到上限」分堆。
+
+    界面只说「N 个失败」时，学生只会反复点下载，看着像卡死；这里给出
+    「再点也没用的有哪几条」，学生才知道该换链接还是换网络。
+    """
+    failed = [row for row in results if _is_failed_download_row(row)]
+    retryable = [row for row in failed if row.get("retryable", True)]
+    exhausted = [row for row in failed if not row.get("retryable", True)]
+    return {
+        "failed_count": len(failed),
+        "retryable_count": len(retryable),
+        "exhausted_count": len(exhausted),
+        "exhausted_urls": [str(row.get("url") or "") for row in exhausted][:20],
+        "exhausted_titles": [
+            str(row.get("title") or row.get("url") or "") for row in exhausted
+        ][:20],
+    }
 
 
 _COOKIE_INFO_CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
@@ -1382,22 +1463,87 @@ def _quality_warnings(
     return warnings
 
 
+def _backfill_probed_durations(
+    markdown_path: Path,
+    filled_by_url: dict[str, int],
+    emit: Callable[[str], None] | None = None,
+) -> dict[str, int]:
+    """把探到的真实片长写回「进度卡 + task_config.video_tasks」。
+
+    只补 ``video_duration_seconds <= 0`` 的卡，已有声明一律不动；探不到的
+    不会进 ``filled_by_url``，这里也不补。永不抛异常——写回失败不能反过来
+    把一次成功的下载/体检判成失败，只记一条日志。
+    """
+    result = {"progress_updated": 0, "task_config_updated": 0}
+    if not filled_by_url:
+        return result
+    try:
+        from learning import duration_backfill
+
+        task_config_path = duration_backfill.resolve_task_config_path(Path(markdown_path))
+        result["task_config_updated"] = duration_backfill.patch_task_config_durations(
+            task_config_path, filled_by_url
+        )
+    except Exception as exc:  # noqa: BLE001 - 写回失败只记日志
+        if emit is not None:
+            emit(f"片长写回任务配置失败：{exc}")
+    try:
+        progress = progress_store.load_progress()
+        courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+        course_key = course_adoption.resolve_course_key(courses, Path(markdown_path).resolve())
+        course = courses.get(course_key)
+        if not isinstance(course, dict):
+            return result
+        raw_items = course.get("items")
+        items = list(raw_items.values()) if isinstance(raw_items, dict) else list(raw_items or [])
+        changed = 0
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "").strip()
+            duration = int(filled_by_url.get(url) or 0)
+            if duration <= 0:
+                continue
+            try:
+                current = int(float(item.get("video_duration_seconds") or 0))
+            except (TypeError, ValueError):
+                current = 0
+            if current > 0:
+                continue
+            item["video_duration_seconds"] = duration
+            changed += 1
+        if changed:
+            course["updated_at"] = runtime_utils.now_text()
+            progress_store.save_progress(progress)
+            result["progress_updated"] = changed
+    except Exception as exc:  # noqa: BLE001 - 写回失败只记日志
+        if emit is not None:
+            emit(f"片长写回课程进度失败：{exc}")
+    return result
+
+
 def _attach_and_store_quality(
     markdown_path: Path,
     completed: list[dict[str, Any]],
     emit: Callable[[str], None],
     declared_by_url: dict[str, tuple[int, int]] | None = None,
-) -> None:
+) -> dict[str, int]:
     """给本次真正下载成功的条目补媒体检查结果，并写回课程任务记录。
 
     只探测「这次下载下来的」条目：本地已存在的跳过，避免每次下载都重扫一遍磁盘。
     探测失败也写一条 `probe_failed`，那本身就是要排查的线索。
+
+    探到的真实片长会顺手返回给调用方（``{url: 秒数}``，只含「声明片长 <= 0
+    且探到正数」的条目），由调用方统一写回进度卡 + task_config——以前这里
+    只写 ``video_quality``，片长永远落不到 ``video_duration_seconds``，
+    短片下载完照样按 20 分钟算。
     """
     try:
         from services import douyin_browser_download as media_probe
     except Exception:  # pragma: no cover - 组件缺失时不影响下载主流程
-        return
+        return {}
     by_url: dict[str, dict[str, Any]] = {}
+    filled_by_url: dict[str, int] = {}
     for item in completed:
         if item.get("skipped"):
             continue
@@ -1426,6 +1572,17 @@ def _attach_and_store_quality(
             }
             quality["declared_duration_seconds"] = int(declared)
             quality["duration_fit"] = fit
+            if declared <= 0:
+                # 没声明片长的卡：探到的就是唯一真实片长，记下来给调用方写回。
+                try:
+                    probed_seconds = int(float(info.get("duration") or 0))
+                except (TypeError, ValueError):
+                    probed_seconds = 0
+                if probed_seconds > 0:
+                    item_url = str(item.get("url") or "").strip()
+                    if item_url:
+                        filled_by_url[item_url] = probed_seconds
+                        item["probed_duration_seconds"] = probed_seconds
         except Exception as exc:  # noqa: BLE001 - 探测失败不能影响下载结果
             quality = {
                 "checked_at": runtime_utils.now_text(),
@@ -1440,14 +1597,15 @@ def _attach_and_store_quality(
         if url:
             by_url[url] = quality
     if not by_url:
-        return
+        return filled_by_url
     try:
         written = progress_store.record_video_quality(markdown_path, by_url)
     except Exception as exc:  # noqa: BLE001
         emit(f"下载质量记录未写入课程任务记录：{exc}")
-        return
+        return filled_by_url
     if written:
         emit(f"已把 {written} 条媒体检查结果写入课程任务记录。")
+    return filled_by_url
 
 
 def download_learning_videos(
@@ -1537,6 +1695,9 @@ def download_learning_videos(
     download_dir = course_download_dir(markdown_path, course)
     download_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, Any]] = []
+    # 本批下载中探到的真实片长（只含「声明 <= 0 且探到正数」的卡）：_process_item
+    # 在线程池里往这里记，整批跑完后统一写回进度卡 + task_config。
+    probed_durations_by_url: dict[str, int] = {}
     existing_items_by_url = {str(item.get("url", "")): item for item in course.get("items", [])}
 
     progress_lock = threading.RLock()  # 可重入：emit 内部/一次提示逻辑会再次获取
@@ -2040,13 +2201,25 @@ def download_learning_videos(
                     emit(f"[{index}/{len(selected_items)}] 警告：目录里只有分离流残留，这条视频可能没有声音：{files[0]}")
             if files:
                 declared, required = _declared_duration_pair(course_item or video_item)
-                if declared > 0 and not str((course_item or video_item).get("online_stream_url") or "").strip():
+                probed: dict[str, Any] | None = None
+                probed_duration = 0
+                if not str((course_item or video_item).get("online_stream_url") or "").strip():
                     try:
                         from services import douyin_browser_download as media_probe
 
                         probed = media_probe.probe_video(files[0])
                     except Exception:
                         probed = {}
+                    try:
+                        probed_duration = int(float(probed.get("duration") or 0))
+                    except (TypeError, ValueError):
+                        probed_duration = 0
+                    if declared <= 0 and probed_duration > 0:
+                        # 没声明片长的卡：这次下载就是唯一能拿到真实片长的机会，
+                        # 先记下来，整批跑完后统一写回进度卡 + task_config。
+                        with progress_lock:
+                            probed_durations_by_url[url] = probed_duration
+                if declared > 0 and probed is not None:
                     fit = evaluate_duration_fit(probed.get("duration") or 0, declared, required)
                     if fit["status"] in {"mismatch", "unreadable"}:
                         # 下到错的分 P / 整片时，文件本身完全正常，只有时长不对。
@@ -2077,17 +2250,18 @@ def download_learning_videos(
                         )
                         emit(f"[{index}/{len(selected_items)}] 下载的分 P 与声明时长不符，已移入 {trash_dir} 等待重试。")
                         return
-                results.append(
-                    {
-                        "url": url,
-                        "ok": True,
-                        "title": (info or {}).get("title", ""),
-                        "day_key": item_day_key,
-                        "day_label": day_label,
-                        "task_dir": str(task_dir),
-                        "files": [str(path) for path in files],
-                    }
-                )
+                success = {
+                    "url": url,
+                    "ok": True,
+                    "title": (info or {}).get("title", ""),
+                    "day_key": item_day_key,
+                    "day_label": day_label,
+                    "task_dir": str(task_dir),
+                    "files": [str(path) for path in files],
+                }
+                if declared <= 0 and probed_duration > 0:
+                    success["probed_duration_seconds"] = probed_duration
+                results.append(success)
                 for file_path in files:
                     emit(f"[{index}/{len(selected_items)}] 已保存：{file_path}")
             else:
@@ -2148,6 +2322,11 @@ def download_learning_videos(
         if not item.get("inactive") and item.get("skip_reason") != "local_exists"
     ]
     online_items = [item for item in skipped if item.get("skip_reason") == "online_stream"]
+    # 这一批里有哪些是「已经连续失败到上限、被自动跳过」的：不点名，学生只会看到
+    # 「一共 N 个链接，成功 0 个」，然后一直点重试（现场「第 63 条一直在下」）。
+    course_items = course.get("items")
+    course_items = list(course_items.values()) if isinstance(course_items, dict) else list(course_items or [])
+    paused_items = [item for item in course_items if isinstance(item, dict) and is_exhausted_download_attempt(item)]
     completed = [
         item
         for item in results
@@ -2165,7 +2344,18 @@ def download_learning_videos(
             key = str(entry.get("url") or "").strip()
             if key and key not in declared_by_url:
                 declared_by_url[key] = _declared_duration_pair(entry)
-    _attach_and_store_quality(markdown_path, completed, emit, declared_by_url)
+    attached_filled = _attach_and_store_quality(markdown_path, completed, emit, declared_by_url)
+    # 两处探到的片长合起来一次写回：下载时现探的（本批新下/重下的）+
+    # 下载完成后复探的（本地已有的）：只补声明 <= 0 的卡，写进度卡 + task_config。
+    merged_filled = dict(attached_filled or {})
+    merged_filled.update(probed_durations_by_url)
+    if merged_filled:
+        backfilled = _backfill_probed_durations(markdown_path, merged_filled, emit)
+        if backfilled.get("progress_updated") or backfilled.get("task_config_updated"):
+            emit(
+                f"已把 {backfilled['progress_updated']} 条探到的片长写回课程进度，"
+                f"任务配置更新 {backfilled['task_config_updated']} 条。"
+            )
     final_result = {
         "ok": not failed,
         "markdown_path": str(markdown_path),
@@ -2194,9 +2384,17 @@ def download_learning_videos(
         "unavailable_items": [dict(item) for item in unavailable],
         "submittable_count": len(links) - len(unavailable),
         "retryable": any(bool(item.get("retryable")) for item in failed),
+        # 「哪几条再点也没用」必须单独点名：只报「N 个失败」时，学生会一直点重试，
+        # 而真正卡住整批的往往就是那一两条永久失效的链接（现场「第 63 条一直在下」）。
+        "failure_summary": download_failure_summary(results),
+        "paused_failed_count": len(paused_items),
         "suggestion": next(
             (str(item.get("suggestion")) for item in failed if str(item.get("suggestion") or "").strip()),
-            "",
+            (
+                f"有 {len(paused_items)} 个视频连续失败多次，已暂停自动重试："
+                "换网络或换链接后再试，也可以点那一条的「重下这一条」手动重试。"
+                if not failed and paused_items else ""
+            ),
         ),
         "summary": (
             f"{scope_label} 共识别 {len(links)} 个链接，成功下载/本地已有 {len(completed)} 个，"
@@ -2216,7 +2414,12 @@ def audit_video_quality(
     emit: ProgressCallback | None = None,
 ) -> dict[str, Any]:
     """全课程体检：逐卡比对「文件时长 vs 卡内声明」，一次性捞出下错分 P / 整片 /
-    损坏的卡。只读，不移动任何文件。
+    损坏的卡。不移动任何文件。
+
+    没声明片长的卡，探到的真实片长会顺手写回这张卡的
+    ``video_duration_seconds`` + ``task_config.video_tasks``（只补 <= 0 的，
+    已有声明不动；探不到留 0）。以前体检只看不写，下载完的卡照样没有片长，
+    下次播放又按 20 分钟算——体检是离下载完成最近的复探点，不写就白探了。
 
     给「诊断」或开机自检挂一个按钮即可。``force_probe`` 目前仅作调用契约保留：
     巡检始终实时探测，不复用 video_quality 缓存（缓存可能正是过期的那份）。
@@ -2229,7 +2432,9 @@ def audit_video_quality(
     report: dict[str, Any] = {
         "checked": 0, "ok": 0, "missing": [], "unreadable": [],
         "longer": [], "mismatch": [], "errors": [],
+        "backfilled": 0, "backfilled_task_config": 0,
     }
+    filled_by_url: dict[str, int] = {}
     for entry in raw_items:
         if not isinstance(entry, dict) or entry.get("active") is False:
             continue
@@ -2279,8 +2484,20 @@ def audit_video_quality(
             report["mismatch"].append(row)
         else:
             report["longer"].append(row)
+        if declared <= 0:
+            try:
+                probe_seconds = int(float(probed.get("duration") or 0))
+            except (TypeError, ValueError):
+                probe_seconds = 0
+            if probe_seconds > 0:
+                entry["video_duration_seconds"] = probe_seconds
+                filled_by_url[url] = probe_seconds
         if emit is not None:
             emit(f"体检：{entry.get('title') or url} → {fit['status']} {fit['warnings']}")
+    if filled_by_url:
+        backfilled = _backfill_probed_durations(markdown_path, filled_by_url, emit)
+        report["backfilled"] = int(backfilled.get("progress_updated") or 0)
+        report["backfilled_task_config"] = int(backfilled.get("task_config_updated") or 0)
     report["suspect_total"] = len(report["mismatch"]) + len(report["unreadable"])
     return report
 

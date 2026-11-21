@@ -232,3 +232,87 @@ def test_course_view_flags_missing_markdown(tmp_path: Path, monkeypatch) -> None
     view, _changed = course_view._build_course_view(missing_md, course, "key-b", {})
     assert view["markdown_missing"] is True
     assert view["task_config_missing"] is True
+
+
+# --------------------------------------------------------------------------- #
+# ensure_item_duration：打开视频时读「下载下来的那个文件」的真实片长并反补
+# （学生 2026-11-20：「无论什么时候都不要二十分钟去兜底」）
+# --------------------------------------------------------------------------- #
+
+
+def _prepare_course(tmp_path: Path, monkeypatch, *, duration: int = 0) -> tuple[Path, Path, str]:
+    from learning import progress_io, progress_store
+    from storage import runtime_utils
+
+    progress_path = tmp_path / "learning_progress.json"
+    monkeypatch.setattr(progress_store, "LEARNING_PROGRESS_PATH", progress_path)
+    md = tmp_path / "c.md"
+    md.write_text("# 课", encoding="utf-8")
+    video = _touch(tmp_path / "video.mp4")
+    course = {
+        "markdown_path": str(md),
+        "download_dir": str(tmp_path),
+        "items": {
+            "v1": {
+                "url": "u1",
+                "title": "第一集",
+                "video_duration_seconds": duration,
+                "task_dir": str(tmp_path),
+                "files": [str(video)],
+            }
+        },
+    }
+    key = runtime_utils.learning_course_key(md)
+    progress_io.save_progress(progress_path, {"courses": {key: course}})
+    return progress_path, md, key
+
+
+def test_ensure_item_duration_reads_file_and_backfills(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """卡上没片长 → 现场读视频文件 → 写回进度卡，下次打开不必再探。"""
+    from services import douyin_browser_download
+    from workflows import runtime_context
+
+    monkeypatch.setattr(runtime_context, "LEARNING_TASK_CONFIG_DIR", tmp_path / "cfgs")
+    progress_path, md, key = _prepare_course(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        douyin_browser_download, "probe_video", lambda path: {"duration": 41.0, "probe_engine": "fake"}
+    )
+    assert duration_backfill.ensure_item_duration(md, "v1") == 41
+    saved = json.loads(progress_path.read_text(encoding="utf-8"))
+    assert saved["courses"][key]["items"]["v1"]["video_duration_seconds"] == 41
+    # 第二次不必再探（已落盘）
+    assert duration_backfill.ensure_item_duration(md, "v1") == 41
+
+
+def test_ensure_item_duration_never_falls_back_to_answer_window(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """读不出来就是 0，绝不返回 1200 —— 学生要的是真片长，不是编一个分母。"""
+    from services import douyin_browser_download
+    from workflows import runtime_context
+
+    monkeypatch.setattr(runtime_context, "LEARNING_TASK_CONFIG_DIR", tmp_path / "cfgs")
+    progress_path, md, key = _prepare_course(tmp_path, monkeypatch)
+    monkeypatch.setattr(douyin_browser_download, "probe_video", lambda path: {"duration": 0})
+    assert duration_backfill.ensure_item_duration(md, "v1") == 0
+    saved = json.loads(progress_path.read_text(encoding="utf-8"))
+    assert saved["courses"][key]["items"]["v1"]["video_duration_seconds"] == 0
+
+
+def test_ensure_item_duration_keeps_existing_declaration(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """老师/解析器声明过的片长不动，也不再去探盘。"""
+    from services import douyin_browser_download
+    from workflows import runtime_context
+
+    monkeypatch.setattr(runtime_context, "LEARNING_TASK_CONFIG_DIR", tmp_path / "cfgs")
+    _prepare_course(tmp_path, monkeypatch, duration=600)
+    calls: list[Any] = []
+    monkeypatch.setattr(
+        douyin_browser_download, "probe_video", lambda path: calls.append(path) or {"duration": 41.0}
+    )
+    assert duration_backfill.ensure_item_duration(tmp_path / "c.md", "v1") == 600
+    assert calls == [], "已有声明不该再探盘"

@@ -1,15 +1,15 @@
 {
-  "version": "0.11.3",
-  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.11.3/StudyCheckSetup-v0.11.3.exe",
-  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.11.3.exe",
-  "file_name": "StudyCheckSetup-v0.11.3.exe",
-  "sha256": "5fdfe1832456cfc47985de608969505a1bc9bd6c1ee9dd6c4bc57f205495e9a6",
-  "file_size_bytes": 154316010,
-  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.11.3/StudyCheck-v0.11.3-portable.zip",
-  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.11.3-portable.zip",
-  "portable_sha256": "a5b6f9fcdc5a029173098139022a9092b23d0a22c53e22ea09fb948fc619af17",
-  "portable_size_bytes": 166671581,
-  "changelog": "v0.11.3：修复身份确认页调用缺失函数而无法进入学习平台的问题；保留已有本地学习任务并同步云端身份。包含 v0.11.2 的体检入口及补时过期后重新申请修复。",
+  "version": "0.12.1",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.0/StudyCheckSetup-v0.12.0.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.12.0.exe",
+  "file_name": "StudyCheckSetup-v0.12.0.exe",
+  "sha256": "689d074d355556683e68f80474ab8fc3a275e1d87b44d8aeb09fbe0a049ed8a7",
+  "file_size_bytes": 166386002,
+  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.0/StudyCheck-v0.12.0-portable.zip",
+  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.12.0-portable.zip",
+  "portable_sha256": "efbadb1c3d0f75ca5e0225252c612e8c51f012e80a78516a736a1316c24525b9",
+  "portable_size_bytes": 178802559,
+  "changelog": "v0.12.0：①首页布局重排+番茄钟移到末尾；②新增首启引导、提交前检查卡、番茄完成提醒、提交前自评；③联系管理员二维码与问题备注表入口；④批改按评分量表分项打分；⑤学习时长按真实片长、下载失败自动重试、半截视频自动重下；⑥换电脑/换盘后历史数据自动接回、已填答案不再被误判缺少；⑦修复双开导致界面空白、云端档案过大误报断网/写入失败。",
   "force_update": false,
-  "updated_at": "2026-11-14 22:37:00+08:00"
+  "updated_at": "2026-11-20 23:05:25+0800"
 }

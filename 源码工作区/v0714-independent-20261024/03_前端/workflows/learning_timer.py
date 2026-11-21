@@ -18,6 +18,44 @@ from workflows import runtime_context
 
 
 _client: timer_client_mod.LearningTimerClient | None = None
+_heartbeat_loop: timer_client_mod.HeartbeatLoop | None = None
+# 后台心跳循环最近一次看到的播放状态；on_learning_event 每次更新，
+# 循环每 5 秒按这份状态发心跳。位置/播放态不明时宁可少算，不伪造时长，
+# 所以初始 playing=False，直到第一条真实播放事件到来。
+_last_event_state: dict[str, Any] = {
+    "foreground": True,
+    "playing": False,
+    "video_key": "",
+    "position_seconds": 0.0,
+}
+
+
+def _timer_state_provider() -> dict[str, Any]:
+    return dict(_last_event_state)
+
+
+def _stop_heartbeat_loop() -> None:
+    global _heartbeat_loop
+    loop, _heartbeat_loop = _heartbeat_loop, None
+    if loop is not None:
+        try:
+            loop.stop()
+        except Exception:
+            pass
+
+
+def _start_heartbeat_loop(client: timer_client_mod.LearningTimerClient) -> None:
+    """建会话后真正启用后台心跳循环（P0-2）。
+
+    run_heartbeat_loop 以前只定义、从未被调用：本地模式进度 30 秒才落盘一次，
+    心跳只在落盘时发，服务端 15 秒无心跳就丢会话。同一时间只跑一个循环。
+    """
+    _stop_heartbeat_loop()
+    global _heartbeat_loop
+    try:
+        _heartbeat_loop = client.run_heartbeat_loop(_timer_state_provider)
+    except Exception:
+        _heartbeat_loop = None
 
 
 def _session_store_path() -> Path:
@@ -48,8 +86,10 @@ def on_learning_start(student_id: str, required_seconds: float, *, assignment_ke
     try:
         restored = client.restore_session()
         if restored is not None and client.status == "active":
+            _start_heartbeat_loop(client)
             return {"ok": True, "resumed": True, **restored}
         result = client.start_session(required_seconds)
+        _start_heartbeat_loop(client)
         return {"ok": True, "resumed": False, **result}
     except timer_client_mod.TimerNetworkError:
         return {"ok": False, "offline": True, "message": "计时暂停（离线）"}
@@ -87,6 +127,7 @@ def on_resume(student_id: str) -> dict[str, Any]:
 
 
 def on_learning_exit(student_id: str) -> dict[str, Any]:
+    _stop_heartbeat_loop()
     try:
         return get_client(student_id).finish()
     except timer_client_mod.TimerNetworkError:
@@ -104,6 +145,14 @@ def on_learning_event(
     assignment_key: str = "",
 ) -> dict[str, Any]:
     """Forward real player events to the server-authoritative timer."""
+    _last_event_state.update(
+        {
+            "foreground": True,
+            "playing": event not in {"pause", "close", "complete"},
+            "video_key": video_key,
+            "position_seconds": position_seconds,
+        }
+    )
     try:
         client = get_client(student_id, assignment_key=assignment_key)
         playing = event not in {"pause", "close", "complete"}

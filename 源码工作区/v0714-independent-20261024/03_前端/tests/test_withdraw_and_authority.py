@@ -81,6 +81,70 @@ def test_withdraw_unknown_id_raises(tmp_path: Path) -> None:
         raise AssertionError("不存在的提交应当报错")
 
 
+def test_resave_after_withdraw_keeps_revocation_marks(tmp_path: Path) -> None:
+    """撤销之后再保存同一行，撤销留痕不许被整行 REPLACE 清掉。
+
+    现场路径：学生撤销 → 发现只是名字写错 → 改完重新自查。重新自查构造的
+    记录里没有 ``withdrawn_at`` / ``previous_cloud_status``，而
+    ``save_submission`` 是 ``INSERT OR REPLACE`` 逐列全给，缺键就等于写 NULL：
+    撤销标记消失、``previous_cloud_status`` 丢失，重新提交拿不到 v+1。
+    """
+    db = _db(tmp_path)
+    submission_store.save_submission(db, _row())
+    submission_store.mark_submission_withdrawn(db, "sub-1", lambda: "2026-11-12 11:00:00", "传错文件")
+
+    resaved = _row(status="self_check_passed", updated_at="2026-11-12 13:00:00")
+    submission_store.save_submission(db, resaved)
+
+    row = submission_store.get_submission(db, "sub-1")
+    assert row is not None
+    assert row["withdrawn_at"] == "2026-11-12 11:00:00", "撤销时间不能被重存清空"
+    assert row["withdrawn_reason"] == "传错文件"
+    assert row["previous_cloud_status"] == "received", "原云端状态是 v+1 的依据，不能丢"
+
+
+def test_explicit_empty_revocation_marks_still_clear(tmp_path: Path) -> None:
+    """反过来：调用方显式给了空串，就按调用方为准（重新提交要能清标记）。"""
+    db = _db(tmp_path)
+    submission_store.save_submission(db, _row())
+    submission_store.mark_submission_withdrawn(db, "sub-1", lambda: "2026-11-12 11:00:00")
+
+    submission_store.save_submission(
+        db, _row(withdrawn_at="", withdrawn_reason="", previous_cloud_status="")
+    )
+    row = submission_store.get_submission(db, "sub-1")
+    assert row is not None
+    assert row["withdrawn_at"] == ""
+
+
+def test_save_submission_tolerates_missing_optional_columns(tmp_path: Path) -> None:
+    """最小记录（不带云端/撤销字段）也必须能写进去，不能撞 NOT NULL 约束。
+
+    ``withdrawn_*`` / ``cloud_*`` 在建表语句里是 ``NOT NULL DEFAULT ''``，
+    而 SQLite 的 DEFAULT 只对「INSERT 里没出现这一列」生效；整行写入时缺键
+    会传 NULL 直接触发 ``IntegrityError``，学生看到的是「保存记录失败」。
+    """
+    db = _db(tmp_path)
+    submission_store.save_submission(
+        db,
+        {
+            "id": "sub-min",
+            "student_name": "李四",
+            "student_id": "李四",
+            "class_name": "",
+            "assignment_name": "第 1 天作业",
+            "source_path": "D:/x/course.md",
+            "status": "self_check_failed",
+            "created_at": "2026-11-12 09:00:00",
+            "updated_at": "2026-11-12 09:00:00",
+        },
+    )
+    row = submission_store.get_submission(db, "sub-min")
+    assert row is not None
+    assert row["withdrawn_at"] == ""
+    assert row["cloud_status"] == ""
+
+
 def test_clear_self_check_state_writes_fresh_timestamp(tmp_path: Path, monkeypatch) -> None:
     """撤销后卡片回到「未自查」，且时间戳必须比磁盘更**新**。
 

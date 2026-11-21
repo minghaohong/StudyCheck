@@ -195,3 +195,37 @@ def test_p0_post_routes_are_before_fallback_404(contract):
             f"{route} 的 if 位于兜底 404 之后（pos={pos} >= fallback={fallback}），"
             "请求会被兜底拦截，永远返回「不支持的操作」"
         )
+
+
+# ==== 内联脚本里的路由（2026-11-20） ====
+# 「问题备注表」的调用写在 index.html 末尾的内联脚本里（不开新 js 文件是为了不碰
+# app.js 的状态机），因此上面的 app.js 静态提取覆盖不到它。这里单独钉三条：
+# 后端 do_POST 注册了、排在兜底 404 之前、前端 href 与后端常量是同一个地址。
+CONTACT_ROUTE = "/api/open/contact-form"
+INDEX_HTML = ROOT / "web_ui_probe" / "index.html"
+ACTIONS_PY = ROOT / "web_desktop" / "actions.py"
+
+
+def test_contact_form_route_registered_in_do_POST():
+    post_src = _handler_methods()["do_POST"]
+    fallback = post_src.find('if route != "/api/task/import"')
+    pos = post_src.find(f'if route == "{CONTACT_ROUTE}"')
+    assert pos >= 0, f"do_POST 里找不到 {CONTACT_ROUTE} 的 if 分支"
+    assert fallback >= 0, 'do_POST 里找不到兜底 404 行 if route != "/api/task/import"'
+    assert pos < fallback, f"{CONTACT_ROUTE} 排在兜底 404 之后，请求会被拦截"
+
+
+def test_contact_form_called_from_inline_script():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert f"'{CONTACT_ROUTE}'" in html, "index.html 内联脚本没有调用该接口"
+
+
+def test_contact_form_url_is_single_sourced():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    actions = ACTIONS_PY.read_text(encoding="utf-8")
+    match = re.search(r'CONTACT_FORM_URL\s*=\s*"([^"]+)"', actions)
+    assert match, "actions.py 里找不到 CONTACT_FORM_URL 常量"
+    assert match.group(1) in html, (
+        f"后端常量 {match.group(1)} 没出现在 index.html 的 href 里——"
+        "两处必须写同一个地址，否则学生点开的是旧表"
+    )

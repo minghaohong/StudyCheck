@@ -188,3 +188,25 @@ def test_grading_block_dict_rubric_is_flattened_not_printed_raw() -> None:
     })
     assert per_question == ["题110 分：准确 6 分；完整 4 分"], per_question
     assert "None" not in per_question[0], per_question
+
+
+def test_client_runtime_dependencies_are_importable() -> None:
+    """运行时依赖必须在跑用例前就装齐，缺了要立刻红在"环境"上。
+
+    2026-11-19 实测：`imageio_ffmpeg` / `requests` 缺失时，抖音下载引擎 18 条
+    用例里 7 条失败，报的是「下载组件异常，已尝试切换备用引擎」。这种红会被
+    当成"业务老问题"忽略，实际只是 venv 少包。所以单独钉一条：谁缺了，这里
+    第一时间说清楚缺什么、装哪里（`03_前端/requirements.txt`）。
+    """
+    import importlib
+
+    missing = []
+    for name in ("requests", "imageio_ffmpeg"):
+        try:
+            importlib.import_module(name)
+        except ImportError:
+            missing.append(name)
+    assert not missing, (
+        "客户端运行时依赖缺失：" + "、".join(missing)
+        + "；请执行 python -m pip install -r 03_前端/requirements.txt"
+    )

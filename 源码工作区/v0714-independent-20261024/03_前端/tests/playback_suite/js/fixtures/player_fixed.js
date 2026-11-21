@@ -533,7 +533,18 @@
         const maxExpectedVideo = deltaWall * Math.max(1, playbackRate) + seekJumpToleranceSeconds;
         const playbackActive = (options.forceActive === true || !video.paused || video.ended) && !video.seeking;
         if (playbackActive && deltaWall > 0 && deltaVideo > 0 && deltaVideo <= maxExpectedVideo) {
-          sessionWatched += Math.min(deltaWall, deltaVideo, maxWatchCreditSeconds);
+          // 倍速计入「绝对播放时长」：记的是**视频时间轴前进了多少**（deltaVideo），
+          // 不再是墙钟 deltaWall。于是 2 倍速看 10 分钟算有效观看 20 分钟，
+          // 1.25/1.5 倍按同比例放大，0.5 倍同理按比例缩小。
+          //
+          // 拖进度条仍然换不到时长：上面的 ``deltaVideo <= maxExpectedVideo``
+          // （墙钟 × 倍率 + 跳转容差）已经挡掉了「一秒蹦十分钟」；这一行只是把
+          // 校验通过的增量按真实速度记账。
+          //
+          // 单拍上限也要跟着倍率放大，否则 2 倍速时每拍最多只记 30 秒，
+          // 长片会被硬压成半速（学生看完了却显示 50%）。
+          const creditCap = maxWatchCreditSeconds * Math.max(1, playbackRate);
+          sessionWatched += Math.min(deltaVideo, creditCap);
         }
       }
       lastTick = now;
@@ -902,8 +913,9 @@
       });
     }
     if (playerRate) {
-      // 倍速：1.0 → 1.25 → 1.5 → 2.0 → 循环。计时侧用 min(墙钟, 视频前进)
-      // 累计有效观看，所以倍速不会把有效时长放大——2 倍速看 1 分钟仍只记 1 分钟。
+      // 倍速：1.0 → 1.25 → 1.5 → 2.0 → 循环。
+      // 计时侧按「视频时间轴前进量」累计绝对播放时长，倍率会如实放大
+      // （2 倍速看 1 分钟记 2 分钟）；拖进度条依旧换不到时长，见 settleWatchCredit。
       const RATES = [1.0, 1.25, 1.5, 2.0];
       playerRate.addEventListener('click', () => {
         // 改倍速前先用「旧倍率」把这一段的观看结算掉。否则 2.0x→1.0x 时，

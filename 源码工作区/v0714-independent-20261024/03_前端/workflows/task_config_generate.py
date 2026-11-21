@@ -34,6 +34,23 @@ ARCHIVE_CODEX_POLICY_VERSION = 1
 # 学生端看到的时长/门槛还是老样子（改了等于没改）。
 ARCHIVE_PARSER_VERSION = md_parser.MD_PARSER_VERSION
 
+ARCHIVE_CODEX_ENV = "STUDYCHECK_ARCHIVE_CODEX"
+
+
+def archive_codex_enabled() -> bool:
+    """课程册是否走模型解析（默认否）。
+
+    单一真源：`ensure_task_config` 的课程册分支与 `generate_with_codex` 的课程册
+    入口都读这一个判断。2026-10-30 定过铁律「课程册 → 本地全量解析，0 次 Codex
+    调用」，因为 Codex 未登录/额度用尽时会阻塞到 300s 超时，学生侧表现为导入卡死
+    （PIT-002）；11-07 又加了「课程级语义规则可选由模型复核」。两条规则并存时，
+    只要有一个入口没读同一个开关，卡死就会从别的门口回来。所以这里只留一个开关。
+    """
+    import os
+
+    return os.getenv(ARCHIVE_CODEX_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 
 def _verify_full_read(markdown_path: Path, markdown_text: str) -> None:
     """Refuse to build a config from a partially read markdown file.
@@ -336,6 +353,17 @@ def sanitize_task_config(markdown_path: Path, raw: dict[str, Any]) -> dict[str, 
         "parse_warnings": warnings,
         "updated_at": runtime_utils.now_text(),
     }
+    # 模型只负责语义规则，**视频任务清单是确定性的**：哪张卡、哪个链接、多长时长
+    # 只能由本地解析器从原文读出。以前这里不补 video_tasks，于是模型结果里任务恒为
+    # 0 条；而 `ensure_task_config` 后来又加了「模型结果必须与本地逐项对齐」的闸门，
+    # 两边一撞的后果是：**任何逐集 md 的模型结果都会被判成"任务数不一致"而丢弃**，
+    # 白跑两次模型（300s 级别的耗时）、页面却显示"已读取已有 Codex 解析结果"。
+    # 结构由本地补、语义由模型补，两边各管一段，闸门才有意义。
+    if not (config.get("video_tasks") or []):
+        local_basis = generate_local_config(markdown_path)
+        if local_basis and (local_basis.get("video_tasks") or []):
+            config["video_tasks"] = list(local_basis["video_tasks"])
+            config["_runtime_structure_source"] = "local-deterministic"
     return config
 
 
@@ -507,6 +535,10 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
 
     # 作业填写项
     fields: list[dict[str, str]] = []
+    # 「确实写在 ## 作业填写项 章节里」的字段 key。逐集分支后面要剔掉章节标题
+    # 兜底猜出来的噪声（"先看这里/课程进度"被当成题目），但它按「有没有
+    # video_url」一刀切，会把课程级三问一起删掉——三问本来就不属于任何一集。
+    section_field_keys: set[str] = set()
     fields_block = _section_lines(markdown_text, ("作业填写项", "作业问题", "填写项", "必答", "作业内容"))
     if fields_block:
         for index, (item_title, item_desc) in enumerate(_numbered_subsection_items(fields_block), start=1):
@@ -517,6 +549,7 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
                 continue
             key = _safe_entry_id(label, "question", index, set())
             fields.append(_field_entry(key, label, source_text, None, markdown_text))
+            section_field_keys.add(key)
     if not fields:
         # 兜底：找 md 里所有 "### N. 标题" 模式的作业项
         for index, match in enumerate(
@@ -647,9 +680,17 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
                 )
         # 逐集题已经一集一题挂在任务上，章节标题兜底产生的“答题项”会把
         # “先看这里/课程进度/逐集任务/每日分段”塞成额外题目，学生每集都会看到。
-        # 有逐集题时只保留绑定了 video_url 的字段。
+        # 有逐集题时只保留绑定了 video_url 的字段——**但「## 作业填写项」章节里
+        # 明确写出来的三问（学习总结/遇到的问题/改进计划）必须保住**：它们是课程级
+        # 通用题，本来就不挂在任何一集上，按 video_url 一刀切会让答题窗口只剩本集
+        # 题目，学生再也看不到总结项（2026-11-04 验收就是这么红的）。
         if any(str(field.get("video_url") or "").strip() for field in fields):
-            fields = [field for field in fields if str(field.get("video_url") or "").strip()]
+            fields = [
+                field
+                for field in fields
+                if str(field.get("video_url") or "").strip()
+                or str(field.get("key") or "") in section_field_keys
+            ]
     config: dict[str, Any] = {
         "schema_version": 2,
         "generated_by": "local",
@@ -1512,9 +1553,25 @@ def generate_with_codex(markdown_path: Path, *, cancel_event: Any | None = None)
     _verify_full_read(markdown_path, markdown_text)
     structure = md_parser.analyze_markdown_structure(markdown_path)
     if structure.get("kind") == "course_archive":
-        return _generate_archive_with_codex(
-            markdown_path, markdown_text, structure, cancel_event=cancel_event
+        if archive_codex_enabled():
+            return _generate_archive_with_codex(
+                markdown_path, markdown_text, structure, cancel_event=cancel_event
+            )
+        # 与 ensure_task_config 同一开关：默认本地全量拆卡，绝不把节选送进模型。
+        # 这里以前无条件调 Codex，于是「课程册不碰 Codex」这条 10-30 的铁律只在
+        # 一个入口成立，别的入口照样能触发 300s 阻塞（PIT-002 会从侧门回来）。
+        catalog = generate_catalog_config(markdown_path, analysis=structure)
+        catalog["archive_codex_policy_version"] = ARCHIVE_CODEX_POLICY_VERSION
+        warnings = [str(item) for item in (catalog.get("parse_warnings") or []) if str(item).strip()]
+        warnings.insert(
+            0,
+            f"课程册（{len(markdown_text)} 字符）已由本地解析器全量解析（读取 100%），"
+            f"未使用 Codex 的 {CODEX_PROMPT_EXCERPT_CHARS} 字符节选，避免截断；"
+            "卡片、题目与隐藏评分块照常可用，课程级语义规则未由模型复核"
+            f"（如需复核请设置 {ARCHIVE_CODEX_ENV}=1 后重新导入）。",
         )
+        catalog["parse_warnings"] = warnings
+        return catalog
     excerpt = _focused_markdown_excerpt(markdown_path, markdown_text)
     total_chars = len(markdown_text)
     if total_chars > CODEX_FULL_TEXT_MAX_CHARS or len(excerpt) < total_chars * CODEX_PROMPT_MIN_COVERAGE:
@@ -1842,6 +1899,24 @@ def _apply_archive_card_durations(markdown_path: Path, video_tasks: list[dict[st
         task.setdefault("answer_window_minutes", 20)
 
 
+def _fill_platform_durations(config: dict[str, Any]) -> dict[str, Any]:
+    """导入期最后一道补长：task_config 落盘前，对仍无片长的 B 站任务问平台接口。
+
+    md 文本、卡片行、Codex 三路都拿不到时长时才走到这里；同 bvid 只请求一次，
+    取不到留 0、绝不写 1200；网络失败绝不能让导入失败，只跳过。
+    返回平台补长的统计（供排查用）；调用方不依赖它决定导入成败。
+    """
+    tasks = config.get("video_tasks")
+    if not isinstance(tasks, list) or not tasks:
+        return {"checked": 0, "filled": 0, "failed": 0, "bvids_queried": 0, "filled_by_url": {}}
+    try:
+        from learning import duration_backfill
+
+        return duration_backfill.fill_missing_durations_from_platform(tasks)
+    except Exception:
+        return {"checked": 0, "filled": 0, "failed": 0, "bvids_queried": 0, "filled_by_url": {}}
+
+
 def _apply_episode_durations(video_tasks: list[dict[str, Any]], markdown_text: str) -> None:
     """给逐集任务补上视频时长与观看门槛。
 
@@ -1916,6 +1991,11 @@ def _compare_field_counts(primary: dict[str, Any], local: dict[str, Any]) -> lis
 def write_task_config(markdown_path: Path, config: dict[str, Any]) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
     runtime_context.ensure_dirs()
+    # 导入期补片长：md 文本 / 卡片行 / Codex 都没给出的时长，在落盘前问一次平台
+    # 接口（B 站按分 P 取，同 bvid 只请求一次；取不到留 0，绝不写 1200）。
+    # 这里是全部生成路径（本地 / 课程册 / Codex）的唯一落盘漏斗，缓存命中不走
+    # 这里，所以每次打开课程不会重复请求平台。
+    _fill_platform_durations(config)
     canonical_path = runtime_context.task_config_path_for_markdown(markdown_path)
     sidecar_path = task_store.task_config_sidecar_path_for_markdown(runtime_context.task_store_context(), markdown_path)
     persisted = {key: value for key, value in config.items() if not str(key).startswith("_runtime_")}
@@ -1991,7 +2071,7 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
             # 缓存还没生成时 load_task_config 必然取不到，后面写配置时会再补一次。
             pass
     if analysis.get("kind") == "course_archive":
-        # 完整课程册必须既有全量确定性拆卡，也有 Codex 语义规则解析。
+        # 完整课程册：默认本地确定性拆卡 + 可选模型复核课程级规则。
         try:
             config = _load_cached_config_sanitized(markdown_path)
             if (
@@ -2011,9 +2091,7 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
         # Codex 只补课程级语义规则，因此改为按需启用：
         #   STUDYCHECK_ARCHIVE_CODEX=1  -> 仍走模型解析
         #   未设置（默认）              -> 本地解析 + 明确 warning
-        import os as _os
-
-        want_codex = _os.getenv("STUDYCHECK_ARCHIVE_CODEX", "").strip().lower() in {"1", "true", "yes", "on"}
+        want_codex = archive_codex_enabled()
         catalog = None
         codex_error: Exception | None = None
         if want_codex:
@@ -2033,7 +2111,9 @@ def ensure_task_config(markdown_path: Path, *, prefer_codex: bool = False, cance
         if catalog is None:
             catalog = generate_catalog_config(markdown_path, analysis=analysis)
             catalog["archive_codex_policy_version"] = ARCHIVE_CODEX_POLICY_VERSION
-            catalog[RUNTIME_SOURCE_KEY] = "local"
+            # 不要把它改写成 "local"：来源值是学生端/教师端判断"这份配置是谁生成的"
+            # 的唯一凭据，抹平成 "local" 会让课程册和普通 md 无法区分（11-19 实测
+            # 与 `task_config_runtime_source == "local-archive"` 的约定不一致）。
             warnings = [str(item) for item in (catalog.get("parse_warnings") or []) if str(item).strip()]
             warnings.insert(
                 0,

@@ -276,11 +276,26 @@ def record_learning_download_results(markdown_path: Path, download_result: dict[
         for key in ("title", "day_key", "day_label", "task_dir"):
             if result.get(key):
                 item[key] = result.get(key)
+        result_files = list(result.get("files", []))
+        # 失败次数必须落盘：批处理是按「有没有本地文件」挑待下载项的，失败不计数，
+        # 同一条就会每批都被重新挑中 —— 现场「第 63 条一直下不下来，界面一直在下」。
+        if result.get("error") and not result_files:
+            try:
+                attempts = int(float(item.get("download_failed_attempts") or 0)) + 1
+            except (TypeError, ValueError):
+                attempts = 1
+            item["download_failed_attempts"] = attempts
+            item["download_last_error"] = str(result.get("error") or "")[:300]
+            item["download_last_failed_at"] = runtime_utils.now_text()
+        elif result_files:
+            # 成功一次就把失败计数清零：偶发网络问题不该永久挂着。
+            item["download_failed_attempts"] = 0
+            item.pop("download_last_error", None)
+            item.pop("download_last_failed_at", None)
         existing_files = item.setdefault("files", [])
         if not isinstance(existing_files, list):
             existing_files = []
             item["files"] = existing_files
-        result_files = list(result.get("files", []))
         for file_path in result_files:
             if file_path and file_path not in existing_files:
                 existing_files.append(file_path)

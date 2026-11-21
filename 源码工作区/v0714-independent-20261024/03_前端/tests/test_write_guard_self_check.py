@@ -188,13 +188,27 @@ def test_self_check_job_runner_puts_path_into_message(workdir, monkeypatch):
     """真正跑一次任务入口：/api/self-check 失败时 JOBS 里的 message 必须带路径。"""
     import web_desktop_app
 
-    def boom(day_key, progress=None, video_id="", video_ids=None):
+    received: dict[str, object] = {}
+
+    def boom(day_key, progress_callback=None, video_id="", video_ids=None, self_assessment=""):
+        received.update(
+            day_key=day_key,
+            video_id=video_id,
+            video_ids=video_ids,
+            self_assessment=self_assessment,
+        )
         raise PermissionError(13, "Permission denied", str(workdir / "05_submit" / "Day01_正式提交作业.md"))
 
     monkeypatch.setattr(web_desktop_app.actions, "run_self_check", boom)
     monkeypatch.setattr(web_desktop_app, "_job_failure", web_desktop_app._job_failure)
     job_id = "test-job"
-    web_desktop_app._run_self_check_job(job_id, "day01")
+    web_desktop_app._run_self_check_job(
+        job_id, "day01", "vid-1", ["vid-1", "vid-2"], "我认为要点已掌握"
+    )
+
+    # 任务入口必须用关键字把自评传到底；否则学生在弹窗写的话会丢在半路。
+    assert received["self_assessment"] == "我认为要点已掌握", received
+    assert received["video_ids"] == ["vid-1", "vid-2"], received
 
     job = web_desktop_app.JOBS[job_id]
     assert job["status"] == "failed"

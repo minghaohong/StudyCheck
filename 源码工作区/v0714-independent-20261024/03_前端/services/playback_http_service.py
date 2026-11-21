@@ -127,7 +127,7 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
                     online_url = str(record.get("online_stream_url") or "").strip()
                     if online_url:
                         # G 板块：抖音在线播放（套壳监控），本地壳远程代理，不落盘
-                        douyin_online.stream_remote_video(self, online_url)
+                        douyin_online.stream_remote_video(self, online_url, source_url=str(record.get("source_url") or ""))
                         return
                     playback_service.send_video_file(self, Path(str(record.get("video_path", ""))))
                 except (BrokenPipeError, ConnectionResetError):

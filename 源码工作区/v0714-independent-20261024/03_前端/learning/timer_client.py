@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
@@ -22,6 +23,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from services.http_compat import urlopen as compat_urlopen
+
+
+_log = logging.getLogger(__name__)
 
 
 DEFAULT_HEARTBEAT_INTERVAL = 5.0
@@ -291,6 +295,14 @@ class HeartbeatLoop:
         while not self._stop.wait(self.client.heartbeat_interval):
             try:
                 state = self.state_provider() or {}
+            except Exception as exc:
+                # 状态提供方异常不能杀死心跳循环：跳过本次，下个周期继续。
+                _log.warning("学习计时心跳取状态失败，已跳过本次：%s", exc)
+                continue
+            if not self.client.session_id:
+                # 会话已结束（finish 后）：不再发心跳，循环退出。
+                break
+            try:
                 result = self.client.heartbeat(
                     foreground=bool(state.get("foreground", True)),
                     playing=bool(state.get("playing", True)),
@@ -299,8 +311,16 @@ class HeartbeatLoop:
                 )
             except TimerNetworkError:
                 result = {"online": False, "offline": True, "message": "计时暂停（离线）"}
-            except TimerClientError:
-                break
+            except TimerClientError as exc:
+                # P0-2：单次服务端错误（4xx/5xx/非 JSON）以前直接 break，
+                # 整个心跳循环退出，服务端 15 秒无心跳就丢会话。
+                # 现在只记日志、跳过本次，下个周期继续。
+                _log.warning("学习计时心跳失败，已跳过本次：%s", exc)
+                continue
+            except Exception as exc:
+                # 状态里的脏数据（如 position_seconds 不是数字）同样不能杀死循环。
+                _log.warning("学习计时心跳异常，已跳过本次：%s", exc)
+                continue
             if self.on_tick is not None:
                 try:
                     self.on_tick(result)

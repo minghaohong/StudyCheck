@@ -32,7 +32,33 @@ SUBMISSION_COLUMNS = [
     "cloud_receipt_json",
     "cloud_status",
     "cloud_submitted_at",
+    # 撤销误传的留痕（软删除）。这三列必须在这里出现，否则 ``save_submission``
+    # 的整行 ``INSERT OR REPLACE`` 会把它们整体写回 NULL —— 学生「撤销」之后再
+    # 跑一次自查，撤销标记和 ``previous_cloud_status`` 就凭空消失，重新提交拿不到
+    # v+1，教师端回查也断链。与 ``_ensure_schema`` 的 ``extra_columns`` 保持同步。
+    "withdrawn_at",
+    "withdrawn_reason",
+    "previous_cloud_status",
 ]
+
+# 建表/升级时声明为 ``NOT NULL DEFAULT ''`` 的文本列。
+# SQLite 的 DEFAULT 只在「INSERT 语句里根本没出现这一列」时生效，显式传 NULL
+# 会直接撞 NOT NULL 约束；而 ``save_submission`` 是逐列全给的整行写入，
+# 所以这里必须把 None 折成空串。
+NOT_NULL_TEXT_COLUMNS = frozenset(
+    {
+        "school_name",
+        "cloud_receipt_json",
+        "cloud_status",
+        "cloud_submitted_at",
+        "withdrawn_at",
+        "withdrawn_reason",
+        "previous_cloud_status",
+    }
+)
+
+# 撤销留痕：整行 REPLACE 时若调用方没带这几个键，要沿用库里已有的值。
+REVOCATION_COLUMNS = ("withdrawn_at", "withdrawn_reason", "previous_cloud_status")
 
 
 def file_sha256(path: Path) -> str:
@@ -596,14 +622,53 @@ def delete_duplicate_submissions_by_scope(
 
 def save_submission(db_path: Path, data: dict[str, Any]) -> None:
     with _connect(db_path) as conn:
+        # 撤销是「学生说这份传错了」的留痕，不是本次写入想覆盖的字段。
+        # 调用方（自查重跑、重新打包、重试上传）构造的 data 里通常没有这三列，
+        # 整行 REPLACE 会把它们清空，所以先按 id 取回旧值兜底。
+        carried = _carry_over_revocation_marks(conn, data)
+        values = []
+        for key in SUBMISSION_COLUMNS:
+            if key in carried:
+                values.append(carried[key])
+                continue
+            value = data.get(key)
+            if value is None and key in NOT_NULL_TEXT_COLUMNS:
+                value = ""
+            values.append(value)
         conn.execute(
             f"""
             INSERT OR REPLACE INTO submissions ({",".join(SUBMISSION_COLUMNS)})
             VALUES ({",".join("?" for _ in SUBMISSION_COLUMNS)})
             """,
-            [data.get(key) for key in SUBMISSION_COLUMNS],
+            values,
         )
         conn.commit()
+
+
+def _carry_over_revocation_marks(
+    conn: sqlite3.Connection, data: dict[str, Any]
+) -> dict[str, Any]:
+    """取回库里已有的撤销留痕，供整行 REPLACE 复用。
+
+    只处理「调用方没提供该键」的情况：显式传了值（哪怕是空串）就以调用方为准，
+    这样「重新提交」时想主动清标记也做得到。
+    """
+    missing = [key for key in REVOCATION_COLUMNS if key not in data]
+    submission_id = data.get("id")
+    if not missing or not submission_id:
+        return {}
+    row = conn.execute(
+        "SELECT withdrawn_at, withdrawn_reason, previous_cloud_status FROM submissions WHERE id = ?",
+        (submission_id,),
+    ).fetchone()
+    if not row:
+        return {}
+    carried = {
+        "withdrawn_at": row[0],
+        "withdrawn_reason": row[1],
+        "previous_cloud_status": row[2],
+    }
+    return {key: carried[key] for key in missing}
 
 
 PASSED_SUBMISSION_STATES = {"self_check_passed", "cloud_submit_skipped", "submitted"}

@@ -7,24 +7,30 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import uuid
 import urllib.request
 import zipfile
 import base64
+import webbrowser
 from pathlib import Path
 from typing import Any
 
 from storage import path_context, runtime_utils
 from workflows import cloud_profile, cloud_status, cloud_submit, codex_setup, course_view, day_submit, download_video, import_md, learning_progress, runtime_context, submission_bus, submit_review, update_check
-from learning import day_submit_store, file_locator, homework_field_scope, homework_store, progress_store, student_markdown, video_items
+from learning import day_submit_store, duration_backfill, file_locator, homework_field_scope, homework_store, progress_store, student_markdown, video_items
 from learning import course_adoption, progress_authority, progress_io
-from services import playback_service, resubmit_gate, video_service
+from services import playback_service, resubmit_gate, single_flight, video_service
 from storage import config_store, runtime_utils, submission_store, write_guard
 
 
 MAX_MARKDOWN_BYTES = 2 * 1024 * 1024
 MAX_UPDATE_BYTES = 512 * 1024 * 1024
 MAX_UNPACKED_BYTES = 1024 * 1024 * 1024
+
+# 问题备注表（金山文档共享表格）。写死在这里，前端只按「打开它」调用，
+# 不接受任意 URL 参数，避免这个本地接口变成任意跳转的开口。
+CONTACT_FORM_URL = "https://365.kdocs.cn/l/csBzPcokknSs"
 
 
 def _safe_extract_zip(archive: Path, target: Path, *, max_bytes: int = MAX_UNPACKED_BYTES) -> int:
@@ -145,6 +151,16 @@ def open_course_item(item_id: str, playback: Any) -> dict[str, Any]:
                 player_url = ""
             return {"title": str(item.get("title") or "学习视频"), "online": True, "player_url": player_url}
         raise ValueError("视频尚未下载，请先使用下载功能。")
+    # 片长只认「下载下来的视频文件」自己报的数：读得到就反补到进度卡与 task_config，
+    # 读不到就按未知处理，**绝不拿 20 分钟作答窗口兜底**（学生 2026-11-20 明确要求）。
+    if int(float(item.get("video_duration_seconds") or 0)) <= 0:
+        seconds = duration_backfill.ensure_item_duration(
+            markdown_path, str(item_id), video_path=video_path
+        )
+        if seconds > 0:
+            item["video_duration_seconds"] = seconds
+            if int(float(item.get("declared_seconds") or 0)) <= 0:
+                item["declared_seconds"] = seconds
     try:
         player_url = playback.open_player(markdown_path, item, video_path, open_browser=False)
     except TypeError:
@@ -408,6 +424,10 @@ def download_course_item(
     if progress_callback:
         progress_callback(f"正在准备下载：{str(item.get('title') or '')[:24]}")
 
+    # 连续失败到上限的那条，自动批处理会跳过它（否则整批一直在下、永远结束不了）。
+    # 但学生是亲手点的这一条 —— 人的意志优先，这里当成「再试一次」放行。
+    # 试到上限还没下下来的卡必然没有本地文件，所以强行重下不会毁掉已下好的东西。
+    exhausted = video_service.is_exhausted_download_attempt(item)
     result = download_video.download_learning_videos(
         markdown_path,
         day_key="all",
@@ -415,24 +435,44 @@ def download_course_item(
         cookies_file="",
         progress_callback=progress_callback,
         only_urls=[url],
-        force_redownload=force,
+        force_redownload=force or exhausted,
     )
     rows = [row for row in (result.get("results") or []) if isinstance(row, dict)]
-    failed = [row for row in rows if row.get("error")]
-    ok_row = next((row for row in rows if not row.get("error")), {})
-    if failed and not ok_row:
+    # 「下载到了文件」才算成功。skip 行（在线播放 / 已失效 / 图文作品）也可能
+    # 不带 error 字段，以前被当成成功，界面于是报「已下载，可以开始学习」，
+    # 而卡片其实还是「在线学习」—— 学生再点一次又重新下载一遍，看起来就是卡住。
+    saved_files: list[str] = []
+    failed: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    for row in rows:
+        files = [str(path) for path in (row.get("files") or []) if str(path).strip()]
+        if row.get("error") and not files:
+            failed.append(row)
+        elif files:
+            saved_files.extend(files)
+        else:
+            skipped.append(row)
+    if failed and not saved_files:
         raise ValueError(str(failed[0].get("error") or "下载失败，请检查网络后重试。"))
-    summary = (
-        f"已下载：{str(item.get('title') or '这条视频')[:24]}，可以开始学习了。"
-        if ok_row
-        else str(result.get("summary") or "下载完成。")
-    )
+    if saved_files:
+        summary = f"已下载：{str(item.get('title') or '这条视频')[:24]}，可以开始学习了。"
+    elif skipped and not failed:
+        reason = str(skipped[0].get("skip_reason") or "")
+        summary = (
+            "这条视频走在线观看，不需要下载，已直接打开在线播放。"
+            if reason == "online_stream"
+            else f"这条视频本次没有需要下载的内容（{reason or '已就绪'}）。"
+        )
+    else:
+        summary = str(result.get("summary") or "下载完成。")
     return {
         "ok": True,
         "message": summary,
         "summary": summary,
         "item_id": str(item_id),
-        "video_path": str(ok_row.get("file") or ok_row.get("path") or ""),
+        "video_path": saved_files[0] if saved_files else "",
+        "downloaded_count": len(saved_files),
+        "skipped": not saved_files,
         "forced": bool(force),
         "failed_count": len(failed),
     }
@@ -769,6 +809,28 @@ def preview_homework_file(item_id: str, field_key: str, saved_path: str) -> dict
     }
 
 
+def open_contact_form() -> dict[str, str]:
+    """用系统默认浏览器打开「问题备注表」。
+
+    地址写死在这里、不接受前端传参——避免本地接口被当成「随便开个链接」的通道。
+    pywebview/WebView2 窗口里 `target="_blank"` 不一定能开新窗口，所以统一走
+    系统浏览器；浏览器打不开时把地址回给前端，由页面提示学生手动复制。
+    """
+    url = CONTACT_FORM_URL
+    opened = False
+    try:
+        opened = bool(webbrowser.open(url, new=2))
+    except Exception:
+        opened = False
+    if not opened and os.name == "nt":
+        try:
+            os.startfile(url)  # type: ignore[attr-defined]  # noqa: S606 - 打开固定常量地址
+            opened = True
+        except Exception:
+            opened = False
+    return {"url": url, "opened": "1" if opened else "0"}
+
+
 def open_runtime_location(kind: str, item_id: str = "") -> dict[str, str]:
     markdown_path, course = _current_course()
     if kind == "course":
@@ -844,6 +906,38 @@ def codex_status() -> dict[str, Any]:
         "message": str(result.get("user_message") or result.get("summary") or "Codex 检测完成。"),
         "status_code": str(result.get("status_code") or ""),
         "detail": result,
+    }
+
+
+def codex_status_badge(force: bool = False) -> dict[str, Any]:
+    """顶部状态栏用的 Codex 状态：四分类 + 一句结论 + 一句影响。
+
+    与体检面板共用 ``self_repair.codex_status()`` 同一个口径，
+    避免「状态栏说可用、点进去说没装」。带 60 秒进程内缓存，
+    刷新页面不会反复跑 ``codex --version``；``force=True`` 用于
+    刚点过「检测 / 修复 Codex」之后强制重探。
+    """
+    from learning import self_repair
+
+    try:
+        status = self_repair.codex_status(force=force)
+    except Exception as exc:  # noqa: BLE001 - 状态栏出错不能拖垮整个页面
+        return {
+            "available": False,
+            "state": "probe_error",
+            "label": "Codex 检测出错",
+            "detail": f"{type(exc).__name__}: {exc}",
+            "command": "",
+            "status_code": "",
+        }
+    return {
+        "available": bool(status.get("available")),
+        "state": str(status.get("state") or ""),
+        "label": str(status.get("label") or ""),
+        "detail": str(status.get("detail") or ""),
+        "command": str(status.get("command") or ""),
+        "version": str(status.get("version") or ""),
+        "status_code": str(status.get("status_code") or ""),
     }
 
 
@@ -1300,6 +1394,71 @@ def check_update() -> dict[str, Any]:
     }
 
 
+# P0-1（2026-11-21）：热更新竞态修复。手动更新（界面点按钮 → web_desktop_app →
+# actions.prepare_hot_update）与后台自动更新（services.auto_updater 后台线程 →
+# _default_prepare → actions.prepare_hot_update）曾经各走各的路：两条路径同时往
+# staging 里写同一个固定名 `0.12.0.zip.download`，下载没完成就占了固定名，失败
+# 清理时还可能删掉对方正在写的文件，Windows 上就报 WinError 32。
+# 修复收敛在这一处：两条路径唯一的下载入口就是 prepare_hot_update，同一把
+# 进程内锁（key "hot-update"）就放在这里，auto_updater 不用再包一层——
+# 同一个 key 在同一个 SingleFlight 实例上嵌套调用会自己等自己（死锁），
+# 见 services/single_flight.py 的约定。
+HOT_UPDATE_FLIGHT_KEY = "hot-update"
+_HOT_UPDATE_FLIGHT = single_flight.SingleFlight()
+
+# WinError 32：文件正被另一程序占用。原始报错贴给学生看不懂也做不了什么，
+# 统一换成能照着做的中文提示。
+FILE_LOCKED_MESSAGE = (
+    "更新文件正被占用，无法写入：请先彻底关闭正在运行的 StudyCheck"
+    "（含系统托盘里的图标），并暂停杀毒软件的文件扫描，然后重新点更新。"
+    "如果刚关掉就重试仍失败，等几秒再试一次。"
+)
+
+# os.replace 失败时的退避间隔：重试 3 次，间隔 0.5s → 1s → 2s。
+_HOT_UPDATE_REPLACE_DELAYS = (0.5, 1.0, 2.0)
+
+
+def _is_file_locked_error(exc: BaseException) -> bool:
+    """这个异常是不是"文件被占用"（WinError 32）？"""
+    if getattr(exc, "winerror", None) == 32:
+        return True
+    if isinstance(exc, PermissionError):
+        return True
+    return "[WinError 32]" in str(exc)
+
+
+def _remove_quietly(path: Path) -> None:
+    """删临时文件：文件已被别人删掉、或正被占用删不掉，都不该让更新流程炸掉。"""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _replace_with_retry(source: Path, target: Path) -> None:
+    """os.replace 带指数退避：目标文件刚被占用时（杀软扫描/旧进程未退出），
+    等 0.5s → 1s → 2s 各重试一次；3 次重试都失败才把原始异常抛出去。"""
+    last_error: OSError | None = None
+    for attempt in range(len(_HOT_UPDATE_REPLACE_DELAYS) + 1):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError as exc:
+            last_error = exc
+            if attempt < len(_HOT_UPDATE_REPLACE_DELAYS):
+                time.sleep(_HOT_UPDATE_REPLACE_DELAYS[attempt])
+        except OSError:
+            raise
+    assert last_error is not None
+    raise last_error
+
+
+def _unique_download_path(final_path: Path) -> Path:
+    """下载先写唯一临时名，校验通过后再 os.replace 到固定名。
+    两次更新并发时，各自写各自的临时文件，互不覆盖、互不删除。"""
+    return final_path.with_suffix(final_path.suffix + f".{uuid.uuid4().hex[:12]}.download")
+
+
 def _update_urlopen(request: urllib.request.Request, timeout: float):
     """更新包下载显式「不走系统代理」。
 
@@ -1321,6 +1480,24 @@ def _update_urlopen(request: urllib.request.Request, timeout: float):
 
 
 def prepare_hot_update(
+    manifest: dict[str, Any],
+    progress_callback: Any | None = None,
+    *,
+    base: str | Path | None = None,
+) -> dict[str, Any]:
+    """把新版本预置到本地，等下次启动生效（不打断当前使用）。
+
+    手动更新与后台自动更新共用同一把进程内锁（``HOT_UPDATE_FLIGHT_KEY``）：
+    并发调用时只有一个真正下载，其余等它的结果，不会再有两条路径同时写
+    同一个 staging 文件。真正的步骤在 :func:`_prepare_hot_update_impl`。
+    """
+    return _HOT_UPDATE_FLIGHT.run(
+        HOT_UPDATE_FLIGHT_KEY,
+        lambda: _prepare_hot_update_impl(manifest, progress_callback, base=base),
+    )
+
+
+def _prepare_hot_update_impl(
     manifest: dict[str, Any],
     progress_callback: Any | None = None,
     *,
@@ -1364,9 +1541,10 @@ def prepare_hot_update(
     layout = version_manager.ensure_layout(base)
     archive = layout.staging_dir / f"{version_manager.safe_version(version)}.zip"
     archive.parent.mkdir(parents=True, exist_ok=True)
-    temporary = archive.with_suffix(archive.suffix + ".download")
+    temporary = _unique_download_path(archive)
 
     source_errors: list[str] = []
+    source_exceptions: list[Exception] = []
     for source_index, url in enumerate(urls, start=1):
         hasher = hashlib.sha256()
         downloaded = 0
@@ -1389,16 +1567,18 @@ def prepare_hot_update(
                         progress_callback(f"{prefix}：{percent}%" if total else f"{prefix}：已下载 {downloaded // 1024 // 1024} MB")
             if hasher.hexdigest().lower() != expected:
                 raise ValueError("更新包校验失败，已拒绝安装。")
-            os.replace(temporary, archive)
+            _replace_with_retry(temporary, archive)
             break
         except Exception as exc:  # noqa: BLE001 - 换下一个源继续，最后一并报错
             source_errors.append(f"{url} -> {exc}")
-            if temporary.exists():
-                temporary.unlink(missing_ok=True)
+            source_exceptions.append(exc)
+            _remove_quietly(temporary)
             if source_index < len(urls):
                 if progress_callback:
                     progress_callback(f"源 {source_index} 不可用，正在切换备用下载源……")
                 continue
+            if any(_is_file_locked_error(item) for item in source_exceptions):
+                raise ValueError(FILE_LOCKED_MESSAGE) from exc
             raise ValueError(
                 "下载失败：所有更新源都不可用（"
                 + "；".join(source_errors[-2:])
@@ -1503,10 +1683,11 @@ def prepare_hot_update(
     except Exception as exc:
         if isinstance(exc, ValueError):
             raise
+        if _is_file_locked_error(exc):
+            raise ValueError(FILE_LOCKED_MESSAGE) from exc
         raise ValueError(f"热更新准备失败：{exc}")
     finally:
-        if temporary.exists():
-            temporary.unlink(missing_ok=True)
+        _remove_quietly(temporary)
 
 
 def _single_root_dir(root: Path) -> Path | None:
@@ -1547,7 +1728,7 @@ def download_update(manifest: dict[str, Any], progress_callback: Any | None = No
     updates_dir = path_context.USER_DATA_DIR / "updates"
     updates_dir.mkdir(parents=True, exist_ok=True)
     target = updates_dir / file_name
-    temporary = target.with_suffix(target.suffix + ".download")
+    temporary = _unique_download_path(target)
     last_error: Exception | None = None
     for index, url in enumerate(candidates):
         hasher = hashlib.sha256()
@@ -1575,7 +1756,7 @@ def download_update(manifest: dict[str, Any], progress_callback: Any | None = No
                         progress_callback(f"正在下载更新：{percent}%" if total else f"已下载 {downloaded // 1024 // 1024} MB")
             if hasher.hexdigest().lower() != expected:
                 raise ValueError("更新包校验失败，已拒绝安装。")
-            os.replace(temporary, target)
+            _replace_with_retry(temporary, target)
             return {"installer_path": str(target), "sha256": expected, "source_url": url}
         except Exception as exc:  # 主地址失败就换备用地址
             last_error = exc
@@ -1583,8 +1764,9 @@ def download_update(manifest: dict[str, Any], progress_callback: Any | None = No
                 progress_callback("当前下载地址不可用，正在尝试备用地址……")
             continue
         finally:
-            if temporary.exists():
-                temporary.unlink(missing_ok=True)
+            _remove_quietly(temporary)
+    if last_error is not None and _is_file_locked_error(last_error):
+        raise ValueError(FILE_LOCKED_MESSAGE) from last_error
     raise ValueError(f"更新包下载失败：{last_error}")
 
 
@@ -1735,9 +1917,16 @@ def run_self_check(
     progress_callback: Any | None = None,
     video_id: str = "",
     video_ids: list[str] | None = None,
+    self_assessment: str = "",
 ) -> dict[str, Any]:
     if not day_key or day_key == video_items.LEARNING_ALL_DAYS_KEY:
         raise ValueError("请选择具体学习日后再自查提交。")
+    # 学生自评（2026-11-20）：提交前写的一句判断，随提交交给老师，
+    # 老师看到的就不再只是模型的转述。前端限 300 字，这里保留换行、
+    # 去掉只含空白的行，并再截一次，避免超长文本拖垮上传 JSON。
+    student_self_assessment = "\n".join(
+        line.strip() for line in str(self_assessment or "").splitlines() if line.strip()
+    )[:500]
     # 多选面板一张都没勾时不要继续：否则会按整天范围自查并提交所有卡。
     # 放在读档案/课程之前，参数错误不会被「还没填姓名」之类的提示盖掉。
     if video_ids is not None and not any(str(value).strip() for value in video_ids):
@@ -1774,6 +1963,42 @@ def run_self_check(
             except (OSError, RuntimeError, ValueError) as exc:
                 outcomes.append({"ok": False, "submission_id": previous_id, "error": str(exc)})
         succeeded = [item for item in outcomes if item.get("ok") is True]
+        # 失败分两种，处置必须不同：
+        #   ①「找不到这条本地提交记录」→ 本地记录被去重物理删了，重试永远失败，
+        #      只能清标记重走一遍完整自查（否则学生永久卡死）；
+        #   ② 网络/云端失败 → 本地记录还在，等网络好了再点一次就交上了。
+        # 以前两种情况共用①的处理，结果是一次断网就会把「已通过」标记清掉、
+        # 逼学生把答案重做一遍，清不掉时还会抛异常把 UI 打爆。
+        missing_record = any(
+            "找不到这条本地提交记录" in str(item.get("error") or "") for item in outcomes
+        )
+        if not succeeded and not missing_record:
+            # 两个提交同时断网时错误文案一样，去重后再拼，避免给学生看
+            # 「无法连接云端；无法连接云端」这种重复句。
+            errors: list[str] = []
+            for item in outcomes:
+                text = str(item.get("error") or "").strip()
+                if text and text not in errors:
+                    errors.append(text)
+            cloud = {
+                "ok": False,
+                "error": "；".join(errors) or "云端提交失败，请稍后重试。",
+                "retryable": True,
+                "retry_of_unchanged_self_check": True,
+            }
+            return {
+                "passed": True,
+                "check_status": "passed",
+                "summary": "答案未改动，已保留上次自查结果；云端提交未成功，可在提交中心重试。",
+                "issues": [],
+                "suggestions": ["网络恢复后在提交中心点「重试」即可，不需要改动答案。"],
+                "report_path": "",
+                "cloud": cloud,
+                "cloud_retry_results": outcomes,
+                "replaced": False,
+                "deadline": bundle.get("deadline") or {},
+                "overdue": bool((bundle.get("deadline") or {}).get("overdue")),
+            }
         if not succeeded:
             # 本地提交记录已被去重清掉：``save_submission_dedup`` 会物理删除同
             # (学生, 作业名, 来源路径) 下的其他行，而 ``self_check_state/*.json``
@@ -1871,6 +2096,9 @@ def run_self_check(
             answers=bundle.get("submitted_answers") if isinstance(bundle.get("submitted_answers"), dict) else None,
             summary="本机 Codex 不可用，已跳过 AI 自查提交，等待老师人工复核。",
         )
+        # 自评必须跟着走：跳过 AI 自查的时候，老师能看到的就只有学生自己这句话。
+        if student_self_assessment:
+            unavailable_result["student_self_assessment"] = student_self_assessment
         submission, replaced = submit_review.save_local_submission(
             submission_id,
             fields,
@@ -1896,6 +2124,8 @@ def run_self_check(
             "codex_unavailable": True,
         }
     result = submit_review.run_student_codex_check(source_path, fields)
+    if student_self_assessment:
+        result["student_self_assessment"] = student_self_assessment
     result["answer_window_evidence"] = answer_window_evidence(markdown_path, day_key, submitted_ids)
     # 综合进度口径：以学生这次上传的最新一张卡为准。把它一起交给自查结果，
     # 云端提交记录里就带着「我学到第几张」，教师端据此核对后台。

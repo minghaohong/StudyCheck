@@ -359,7 +359,25 @@ def _merge_cleanup_state(current_item: dict[str, Any], outgoing_item: dict[str, 
     return False
 
 
-def _merge_current_item_state(
+def _merge_duration_state(current_item: dict[str, Any], outgoing_item: dict[str, Any]) -> None:
+    """片长防清零：出方向为 0（或缺失）而磁盘有正数时，保磁盘值。
+
+    2026-11-21 体检验证（v0.12.1 收尾④-②）：一份修复前的旧进度副本调
+    ``save_progress`` 存一次，就把磁盘上 281 张卡的片长从 284 清回 3——
+    旧副本里 ``video_duration_seconds`` 全是 0，直接覆盖了磁盘值。
+    其它状态（完成/观看/作业/自查/清理）都有合并保护，唯独片长没有。
+
+    只防「0 覆盖正数」：出方向已有正数时以出方向为准（可能是新探到的值），
+    绝不拿磁盘值无条件覆盖；出方向缺失按 0 计，同样保磁盘值。
+    """
+    if _safe_float(outgoing_item.get("video_duration_seconds")) > 0:
+        return
+    if _safe_float(current_item.get("video_duration_seconds")) <= 0:
+        return
+    outgoing_item["video_duration_seconds"] = current_item.get("video_duration_seconds")
+
+
+def _merge_current_item_state(
     progress_path: Path, progress: dict[str, Any], *, preserve_completed: bool,
     prefer_existing_course_on_content_conflict: bool = False,
 ) -> None:
@@ -425,6 +443,9 @@ def _merge_current_item_state(
             if not isinstance(outgoing_item, dict):
                 outgoing_items[video_id] = deepcopy(current_item)
                 continue
+            # 片长防清零必须在清理分支之前：清理分支一旦命中就 continue，
+            # 其它合并都不会跑，片长保护也不能被它绕过去。
+            _merge_duration_state(current_item, outgoing_item)
             if _merge_cleanup_state(current_item, outgoing_item):
                 continue
             _merge_completion_state(current_item, outgoing_item, preserve_completed)

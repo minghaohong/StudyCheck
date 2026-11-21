@@ -21,6 +21,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from web_desktop import state
 
 BILI = "https://www.bilibili.com/video/BV1nkpm6bEPJ/"
@@ -155,3 +157,92 @@ def test_dedup_deletes_and_resyncs_state_pointer(tmp_path: Path) -> None:
     # 不相干的文件不能被顺手改掉
     untouched = json.loads((state_dir / "other.json").read_text(encoding="utf-8"))
     assert untouched["submission_id"] == "unrelated"
+
+
+def _patch_single_download(monkeypatch, row: dict[str, Any], tmp_path: Path):
+    """把「单卡下载」的两处外部依赖换掉：当前课程 + 真正的下载器。"""
+    from web_desktop import actions
+    from workflows import download_video
+
+    course = {"items": [{"id": "v1", "url": BILI, "title": "第一集"}]}
+    monkeypatch.setattr(actions, "_current_course", lambda *, sync=False: (tmp_path / "c.md", course))
+    monkeypatch.setattr(
+        download_video, "download_learning_videos", lambda *a, **k: {"results": [row]}
+    )
+
+
+def test_single_download_skip_row_is_not_reported_as_success(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """skip 行不算「已下载」。
+
+    在线播放 / 作品失效 / 图文作品这几种结果可以不带 error，却被当成成功，
+    界面就会报「已下载，可以开始学习了」—— 而卡片还是「在线学习」，
+    学生再点一次又重新下载一遍，看起来就是「下载完卡住、播放器不出来」。
+    """
+    from web_desktop import actions
+
+    _patch_single_download(
+        monkeypatch,
+        {"url": BILI, "ok": True, "skipped": True, "skip_reason": "online_stream", "files": []},
+        tmp_path,
+    )
+    result = actions.download_course_item("v1")
+    assert result["video_path"] == ""
+    assert result["downloaded_count"] == 0
+    assert result["skipped"] is True
+    assert "在线观看" in result["summary"], result["summary"]
+
+
+def test_single_download_reports_real_file_path(tmp_path: Path, monkeypatch) -> None:
+    """真下到文件时要回真实路径（旧代码读 ``file``/``path``，两个字段都不存在）。"""
+    from web_desktop import actions
+
+    video = tmp_path / "video.mp4"
+    video.write_bytes(b"x")
+    _patch_single_download(
+        monkeypatch,
+        {"url": BILI, "ok": True, "task_dir": str(tmp_path), "files": [str(video)]},
+        tmp_path,
+    )
+    result = actions.download_course_item("v1")
+    assert result["video_path"] == str(video)
+    assert result["downloaded_count"] == 1
+    assert result["skipped"] is False
+    assert "可以开始学习" in result["summary"]
+
+
+def test_single_download_of_exhausted_item_forces_retry(tmp_path: Path, monkeypatch) -> None:
+    """连续失败到上限的卡：自动批处理会跳过它，但学生亲手点要照旧再试一次。
+
+    否则「第 63 条」会变成两边都不管：批处理怕死循环不再挑它，学生点了又
+    只回一句「没有需要下载的内容」。
+    """
+    from services import video_service
+    from web_desktop import actions
+
+    captured: dict[str, Any] = {}
+
+    def fake_download(*_args: Any, **kwargs: Any) -> dict[str, Any]:
+        captured.update(kwargs)
+        return {"results": [{"url": BILI, "ok": False, "error": "HTTP Error 403: Forbidden"}]}
+
+    course = {
+        "items": [
+            {
+                "id": "v1",
+                "url": BILI,
+                "title": "第63条",
+                "download_failed_attempts": video_service.MAX_AUTO_DOWNLOAD_ATTEMPTS,
+                "download_last_error": "HTTP Error 403: Forbidden",
+            }
+        ]
+    }
+    monkeypatch.setattr(
+        actions, "_current_course", lambda *, sync=False: (tmp_path / "c.md", course)
+    )
+    monkeypatch.setattr(actions.download_video, "download_learning_videos", fake_download)
+
+    with pytest.raises(ValueError, match="403"):
+        actions.download_course_item("v1")
+    assert captured["force_redownload"] is True, "人工点击要放行，不受自动重试上限限制"

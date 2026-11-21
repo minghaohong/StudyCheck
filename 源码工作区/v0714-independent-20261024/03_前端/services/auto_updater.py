@@ -12,7 +12,11 @@
 ----------------------
 1. **不打扰**：不弹窗、不打断任何当前操作；下载在后台线程，失败只写状态不提示。
 2. **不重复**：进程内单飞（复用 `services/single_flight.py`）；同一个版本连续失败 3 次就放弃，
-   直到清单里的版本号变化再试——避免坏包被无限重下。
+   直到清单里的版本号变化再试——避免坏包被无限重下。下载本身的互斥不在这里：
+   手动更新与后台自动更新共用同一把锁（`web_desktop.actions` 里的
+   `HOT_UPDATE_FLIGHT_KEY = "hot-update"`），因为两条路径最终都调同一个
+   `actions.prepare_hot_update`，锁就放在那个唯一的下载入口里；这里不要再包
+   一层同 key 的单飞——同 key 嵌套调用会自己等自己（死锁）。
 3. **不改现状**：这里只写 `pending.json`（由 `prepare_hot_update` 完成），**绝不 activate**。
    真正生效发生在**下次启动**，由 `update.version_manager.startup_plan` + `client_launcher` 完成。
 4. **可解释**：状态落在 `user_data/update_state.json`，排障时能回答"为什么没更新"。
@@ -290,6 +294,13 @@ def _default_fetch_manifest() -> Any:
 
 
 def _default_prepare(manifest: Any) -> Any:
+    """后台下载的唯一入口：转调 ``actions.prepare_hot_update``。
+
+    P0-1（2026-11-21）：手动更新与后台自动更新的互斥锁不在这里，而在
+    ``actions.prepare_hot_update`` 内部（`HOT_UPDATE_FLIGHT_KEY = "hot-update"`）。
+    本函数是自动路径唯一的下载入口，调它就等于过那把锁；这里不要再包一层
+    同 key 的 SingleFlight，同 key 嵌套会自己等自己（死锁）。
+    """
     import dataclasses
 
     from web_desktop import actions
@@ -325,6 +336,8 @@ def start_background_worker(*, delay_seconds: float = STARTUP_DELAY_SECONDS) -> 
         time.sleep(max(0.0, float(delay_seconds)))
         while True:
             try:
+                # "auto-update" 只 guard run_once 本身不被并发跑两轮；真正的下载互斥
+                # 在 prepare_hot_update 里的 "hot-update" 锁上（见 _default_prepare）。
                 _FLIGHT.run(
                     "auto-update",
                     lambda: run_once(

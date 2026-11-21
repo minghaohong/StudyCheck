@@ -1,0 +1,15 @@
+{
+  "version": "0.12.0",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.0/StudyCheckSetup-v0.12.0.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.12.0.exe",
+  "file_name": "StudyCheckSetup-v0.12.0.exe",
+  "sha256": "689d074d355556683e68f80474ab8fc3a275e1d87b44d8aeb09fbe0a049ed8a7",
+  "file_size_bytes": 166386002,
+  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.0/StudyCheck-v0.12.0-portable.zip",
+  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.12.0-portable.zip",
+  "portable_sha256": "efbadb1c3d0f75ca5e0225252c612e8c51f012e80a78516a736a1316c24525b9",
+  "portable_size_bytes": 178802559,
+  "changelog": "v0.12.0：①首页布局重排+番茄钟移到末尾；②新增首启引导、提交前检查卡、番茄完成提醒、提交前自评；③联系管理员二维码与问题备注表入口；④批改按评分量表分项打分；⑤学习时长按真实片长、下载失败自动重试、半截视频自动重下；⑥换电脑/换盘后历史数据自动接回、已填答案不再被误判缺少；⑦修复双开导致界面空白、云端档案过大误报断网/写入失败。",
+  "force_update": false,
+  "updated_at": "2026-11-20 23:05:25+0800"
+}

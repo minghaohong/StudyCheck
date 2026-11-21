@@ -111,7 +111,7 @@ def _course_items(course: dict[str, Any], declared_by_url: dict[str, int] | None
         quality = raw.get("video_quality") if isinstance(raw.get("video_quality"), dict) else {}
         quality_warnings = [str(value) for value in (quality.get("warnings") or []) if str(value).strip()]
         audio_missing = bool(has_video) and "no_audio_stream" in quality_warnings
-        declared = int(declared_by_url.get(str(raw.get("url") or "").strip()) or 0)
+        declared = repair_durations.declared_seconds_for_url(declared_by_url, raw.get("url"))
         local_duration = int(float(raw.get("video_duration_seconds") or 0) or 0)
         items.append(
             {
@@ -133,8 +133,14 @@ def _course_items(course: dict[str, Any], declared_by_url: dict[str, int] | None
                 # 片长缺失要能在卡片上标出来：声明 0 会让门槛回退 1200 秒，
                 # 学生看到的是「明明看完了却不动」，必须给出可解释的标记。
                 "declared_seconds": declared or local_duration,
+                # 与体检 _check_durations 同口径：没有链接的卡没有「片长」这个概念，
+                # 不计入缺失（否则快照会比体检多 1）；卡上声明字段也算已知片长。
                 "duration_missing": bool(
-                    not raw.get("no_video") and not declared and local_duration <= 0
+                    str(raw.get("url") or "").strip()
+                    and not raw.get("no_video")
+                    and not declared
+                    and not int(float(raw.get("declared_seconds") or raw.get("declared_video_duration_seconds") or 0) or 0)
+                    and local_duration <= 0
                 ),
                 "audio_missing": audio_missing,
                 "quality_warnings": quality_warnings[:8],
@@ -332,7 +338,12 @@ def snapshot() -> dict[str, Any]:
     total = len(items) + max(0, baseline_total)
     watch_seconds = sum(int(item["watch_seconds"]) for item in items)
     duration_missing_ids = [item["id"] for item in items if item.get("duration_missing")]
-    markdown_missing = bool(markdown_path) and not Path(markdown_path).is_file()
+    # 换机器 / 换用户名存下的旧绝对路径要先按 user_data 结构重映射，
+    # 否则界面会报「源文件已不在原位置」——而文件就在本机 imports/ 里。
+    located_markdown = path_context.locate_markdown(markdown_path) if markdown_path else Path("")
+    markdown_missing = bool(markdown_path) and not located_markdown.is_file()
+    if located_markdown.is_file():
+        markdown_path = str(located_markdown)
     days: list[dict[str, str]] = []
     seen_days: set[str] = set()
     for item in items:

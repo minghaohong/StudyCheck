@@ -6,7 +6,7 @@ from typing import Any
 
 from learning import course_adoption, md_parser, progress_io, task_store, video_items
 from services import video_service
-from storage import runtime_utils, submission_store
+from storage import path_context, runtime_utils, submission_store
 from workflows import course_view, runtime_context
 
 
@@ -43,11 +43,16 @@ def validate_markdown_path(path: Path) -> None:
 
 
 def restore_last_markdown_path(state: dict[str, Any]) -> Path | None:
-    """Find the most recent valid markdown task without returning a bare '.' path."""
+    """Find the most recent valid markdown task without returning a bare '.' path.
+
+    判定统一走 :func:`path_context.locate_markdown`：换机器、换用户名存下的旧
+    绝对路径先按 user_data 结构接回本机，再按文件名在 ``imports/`` 兜底。
+    以前直接 ``Path(text).exists()``，路径一漂移首页就报「原文件不在原位置」。
+    """
     learning_md_text = str(state.get("learning_md_path") or "").strip()
     if learning_md_text and learning_md_text not in {".", "./", ".\\"}:
-        candidate = Path(learning_md_text)
-        if candidate.exists() and candidate.is_file() and candidate.suffix.lower() in MARKDOWN_SUFFIXES:
+        candidate = path_context.locate_markdown(learning_md_text)
+        if candidate.is_file() and candidate.suffix.lower() in MARKDOWN_SUFFIXES:
             return candidate
 
     progress = progress_io.load_progress(LEARNING_PROGRESS_PATH)
@@ -61,10 +66,46 @@ def restore_last_markdown_path(state: dict[str, Any]) -> Path | None:
         candidate_text = str(course.get("markdown_path") or "").strip()
         if not candidate_text:
             continue
-        candidate = Path(candidate_text)
-        if candidate.exists() and candidate.is_file() and candidate.suffix.lower() in MARKDOWN_SUFFIXES:
+        candidate = path_context.locate_markdown(candidate_text)
+        if candidate.is_file() and candidate.suffix.lower() in MARKDOWN_SUFFIXES:
             return candidate
     return None
+
+
+def repoint_same_content_courses(
+    courses: dict[str, Any],
+    content_key: str,
+    new_path: Path,
+    *,
+    current_key: str = "",
+) -> int:
+    """同一份内容换了位置重新导入时，把还指向旧路径的课程记录一起改过来。
+
+    现场（2026-11-20）：C 盘装不下，学生把任务 md 挪到 D 盘重新导入，
+    旧记录仍指向 C 盘那个已经不存在的路径，首页照样报「源文件已不在原位置」，
+    看起来像"导入失败"，其实只是记录没跟着搬家。
+
+    判定只用 ``content_key``：内容哈希相同才算同一份任务，绝不按文件名猜
+    —— 两门课可能同名，指向错了会把别人的答案带进来。
+    旧文件仍然存在时不动它：学生可能真的想保留两份。
+    """
+    if not content_key:
+        return 0
+    moved = 0
+    for key, course in (courses or {}).items():
+        if key == current_key or not isinstance(course, dict):
+            continue
+        if str(course.get("content_key") or "") != content_key:
+            continue
+        old_text = str(course.get("markdown_path") or "").strip()
+        # 只看「记录指向的位置」本身能不能读到：不按文件名兜底到 imports，
+        # 因为刚导入的那份就在 imports 里，兜底会把旧记录也判成"还活着"。
+        if old_text and path_context.normalize_runtime_path(old_text).is_file():
+            continue
+        course["markdown_path"] = str(new_path)
+        course["updated_at"] = runtime_utils.now_text()
+        moved += 1
+    return moved
 
 
 def load_message(path: Path) -> str:
@@ -259,6 +300,11 @@ def _ensure_course_progress_from_config(path: Path, task_config: dict[str, Any])
         if isinstance(item, dict) and video_id not in active_ids:
             item["active"] = False
     course["updated_at"] = runtime_utils.now_text()
+    # 同一份内容换了位置重新导入（C 盘装不下挪到 D 盘）：把还指着旧路径的
+    # 同内容课程记录一起改过来，否则首页仍报「源文件已不在原位置」。
+    repoint_same_content_courses(
+        courses, content_key, path, current_key=course_key
+    )
     # 同一份 md 从不同路径导入会得到不同 course_key（key 含绝对路径哈希），
     # 课程列表因此多出好几门「同课」。按内容 sha256 把重复项移出列表，
     # 进度已由 adopt_previous_course 接续，这里只打归档标记、不删任何数据。

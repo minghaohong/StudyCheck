@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -138,7 +139,7 @@ def normalize_runtime_path(path: str | Path) -> Path:
             return target_root / resolved.relative_to(legacy_root)
         except ValueError:
             pass
-    return resolved
+    return _prefer_existing(resolved, remap_foreign_user_data(resolved))
 
 
 # user_data 下的目录名 → 实际根目录。存盘里若带着这层前缀，按前缀归位，
@@ -152,6 +153,52 @@ _USER_DATA_SUBDIRS: dict[str, Path] = {
     "imports": IMPORTS_DIR,
     "runtime": USER_RUNTIME_DIR,
 }
+
+
+def remap_foreign_user_data(path: Path | str) -> Path:
+    """把「别的机器 / 别的用户名」留下的 user_data 绝对路径接回本机。
+
+    现场（2026-11-20，学生截图）：升级或换机后课程记录里存的是
+
+        ``C:\\Users\\Lenovo\\AppData\\Local\\StudyCheck\\user_data\\imports\\xxx.md``
+
+    可当前登录用户根本不是 ``Lenovo``，这条绝对路径永远不存在，界面就直接报
+    「任务源文件已不在原位置，请重新导入」——而文件其实好好躺在 ``imports/`` 里，
+    学生却以为数据丢了。
+
+    判定只认结构、不认用户名：路径里出现相邻的 ``StudyCheck/user_data`` 两段，
+    后面的部分按 user_data 子目录归位（``imports/x.md`` → ``IMPORTS_DIR/x.md``）。
+    找不到这两段就原样返回，绝不猜。
+    """
+    candidate = Path(path).expanduser()
+    if not candidate.is_absolute():
+        return candidate
+    parts = candidate.parts
+    lowered = [part.lower() for part in parts]
+    for index in range(len(lowered) - 1, 0, -1):
+        if lowered[index - 1] != "studycheck" or lowered[index] != "user_data":
+            continue
+        relative = parts[index + 1:]
+        if not relative:
+            return candidate
+        target_root = _USER_DATA_SUBDIRS.get(str(relative[0]).lower())
+        if target_root is None:
+            return candidate
+        return target_root.joinpath(*relative[1:]).resolve(strict=False)
+    return candidate
+
+
+def _prefer_existing(original: Path, remapped: Path) -> Path:
+    """原路径存在就用原路径；原路径不在、重映射后有东西，才改用重映射。
+
+    学生真有两个 user_data（比如同时装了稳定版和测试版）时，不能把能读到的
+    那份"纠正"到别处去 —— 只救「已经读不到」的那种。
+    """
+    if remapped == original:
+        return original
+    if original.exists():
+        return original
+    return remapped
 
 
 def resolve_user_data_path(path: str | Path, *, base: Path | None = None) -> Path:
@@ -170,7 +217,8 @@ def resolve_user_data_path(path: str | Path, *, base: Path | None = None) -> Pat
     """
     candidate = Path(path).expanduser()
     if candidate.is_absolute():
-        return candidate.resolve(strict=False)
+        resolved = candidate.resolve(strict=False)
+        return _prefer_existing(resolved, remap_foreign_user_data(resolved))
     parts = candidate.parts
     if parts:
         target_root = _USER_DATA_SUBDIRS.get(parts[0].lower())
@@ -178,6 +226,54 @@ def resolve_user_data_path(path: str | Path, *, base: Path | None = None) -> Pat
             return target_root.joinpath(*parts[1:]).resolve(strict=False)
     root = USER_DATA_DIR if base is None else base
     return (root / candidate).resolve(strict=False)
+
+
+def _strip_import_suffix(stem: str) -> str:
+    return _IMPORT_SUFFIX_RE.sub("", stem)
+
+
+_IMPORT_SUFFIX_RE = re.compile(r"-[0-9a-f]{8,}$", re.IGNORECASE)
+
+
+def locate_imported_markdown(name_or_path: str | Path) -> Path | None:
+    """在 ``imports/`` 里按文件名找同一份任务文件。
+
+    导入时会把 md 复制成 ``<原名>-<内容哈希前10位>.md``，换一份同名课程再导入
+    后缀就变了。先精确匹配，再退化成「去掉后缀后同名」。
+
+    同名多份时**不猜**：不同课程可能同名（两个学期都叫「第 1 周作业」），
+    认错会把别人的答案读进来，比认不出更糟。
+    """
+    name = Path(str(name_or_path or "")).name
+    if not name:
+        return None
+    try:
+        candidates = sorted(IMPORTS_DIR.glob("*.md"))
+    except OSError:
+        return None
+    for candidate in candidates:
+        if candidate.name == name:
+            return candidate
+    base_stem = _strip_import_suffix(Path(name).stem)
+    relaxed = [p for p in candidates if _strip_import_suffix(p.stem) == base_stem]
+    return relaxed[0] if len(relaxed) == 1 else None
+
+
+def locate_markdown(raw: str | Path) -> Path:
+    """课程 md 的真实位置 —— 三处（体检 / 状态快照 / 课程视图）共用这一个口径。
+
+    顺序：原路径 → 按 user_data 结构重映射 → 按文件名在 ``imports/`` 兜底。
+    换机器、换用户名、重新导入同名文件，都能接回来；实在找不到才返回原路径，
+    让调用方如实报「源文件缺失」。
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return Path("")
+    path = normalize_runtime_path(text)
+    if path.is_file():
+        return path
+    located = locate_imported_markdown(path.name)
+    return located or path
 
 
 def resolve_task_path(path: str | Path) -> Path:

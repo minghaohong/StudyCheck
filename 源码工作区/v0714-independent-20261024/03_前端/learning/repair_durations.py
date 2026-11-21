@@ -112,6 +112,10 @@ def declared_seconds_by_url(task_config: dict[str, Any]) -> dict[str, int]:
     只用 ``video_duration_seconds`` 或 md 声明时长，**不用**
     ``watch_required_seconds``：后者可能是老师设的最低观看量（小于媒体长度），
     拿它当分母会把门槛越修越松。
+
+    **尾部斜杠要容错**：卡上的 url 来自 md 原文，配置里的 url 来自解析器，
+    同一个视频一个带 ``/`` 一个不带，精确匹配就会整门课「一集片长都没有」
+    （现场 281 条就是这么被放大的）。两种写法都登记，查询侧也按两种查。
     """
     result: dict[str, int] = {}
     for task in (task_config or {}).get("video_tasks") or []:
@@ -125,7 +129,24 @@ def declared_seconds_by_url(task_config: dict[str, Any]) -> dict[str, int]:
             declared = md_parser.parse_duration_text(str(task.get("duration") or ""))
         if declared > 0:
             result[url] = declared
+            result.setdefault(url.rstrip("/"), declared)
     return result
+
+
+def declared_seconds_for_url(declared_by_url: dict[str, int], url: Any) -> int:
+    """按 url 查声明片长，容忍「带不带尾部斜杠」两种写法。
+
+    卡上的 url 抄自 md 原文，配置里的 url 出自解析器，同一个视频经常一个带
+    ``/`` 一个不带。精确匹配一旦落空，整门课的片长都会被判成「不知道」。
+    """
+    key = str(url or "").strip()
+    if not key:
+        return 0
+    for candidate in (key, key.rstrip("/")):
+        value = declared_by_url.get(candidate)
+        if value:
+            return int(value)
+    return 0
 
 
 def _protected_fingerprint(item: dict[str, Any]) -> str:

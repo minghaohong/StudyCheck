@@ -316,7 +316,16 @@ def deliver(submission: dict[str, Any]) -> dict[str, Any]:
 
 
 def flush(limit: int = 5) -> dict[str, Any]:
-    """补传一批到期的排队任务。"""
+    """补传一批到期的排队任务。
+
+    P2：本轮只发 limit 条、失败即停，剩下的不会自动补传；调用方（弹窗）
+    原来只看到 processed/sent，不知道还剩多少。返回里加 ``remaining``：
+    本轮结束后 outbox 里仍待补传的条数（含退避中的失败项），让前端一次
+    说清「本次补传 N 条，还剩 M 条待补传」。不改成分批多跑几轮：失败项
+    已进阶梯退避（next_attempt_at 在未来），同一轮再 claim 也取不到它；
+    只能取到别的到期项，而失败多半是断网/服务端异常，再发也只会白等
+    超时；客户端已有 2 分钟轮询 + 恢复联网时自动补传，退避到期会再跑。
+    """
     claimed = submission_outbox.claim(runtime_context.DB_PATH, max(1, min(int(limit or 5), 20)))
     results: list[dict[str, Any]] = []
     for row in claimed:
@@ -347,10 +356,16 @@ def flush(limit: int = 5) -> dict[str, Any]:
         # 断网或服务器异常时同一轮继续发只会白等超时：失败即停，交给下一轮退避。
         if not outcome.get("ok"):
             break
+    try:
+        remaining = int(submission_outbox.stats(runtime_context.DB_PATH).get("pending") or 0)
+    except Exception:
+        # 统计读不到也不影响本轮结果：调用方按「无剩余」处理。
+        remaining = 0
     return {
         "ok": all(item["ok"] for item in results) if results else True,
         "processed": len(results),
         "sent": sum(1 for item in results if item["ok"]),
+        "remaining": remaining,
         "results": results,
     }
 

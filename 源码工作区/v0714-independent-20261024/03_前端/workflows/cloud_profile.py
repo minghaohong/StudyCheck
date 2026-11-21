@@ -171,6 +171,48 @@ class CloudProfileError(ValueError):
         self.code = code
 
 
+# 云端档案可能异常大（2026-11-20 现场：某账号快照 20MB，链路 ~22KB/s）。
+# 一次性 response.read() 配上 15s socket 超时，读到一半就超时、被误报成「无法连接」。
+# 改为分块读：每块仍走 socket 超时（卡住能发现），但整个响应给一个总预算；
+# 单块大小固定，内存中累积总量可控。
+READ_CHUNK_BYTES = 64 * 1024
+READ_TOTAL_TIMEOUT_SECONDS = 180.0
+
+
+class CloudProfileReadTimeout(TimeoutError):
+    """档案读取超过总预算：不是断网，别再说「暂时无法连接云端」。"""
+
+    def __init__(self, bytes_read: int, elapsed: float) -> None:
+        super().__init__(
+            f"云端档案较大，已读取 {bytes_read // 1024} KB 仍未完成，"
+            f"为避免卡住已停止（用时 {elapsed:.0f} 秒）。本地数据已保留，"
+            "可稍后重试；若一直如此请联系管理员整理云端档案。"
+        )
+        self.bytes_read = bytes_read
+        self.elapsed = elapsed
+
+
+def _read_response_bounded(response: Any) -> bytes:
+    """分块读取响应，单块走 socket 超时，整体受总预算约束。
+
+    每块 ``read(READ_CHUNK_BYTES)`` 之间会检查累计耗时；这样即使服务端极慢
+    （每块都在 socket 超时内返回一点点），也不会无限读下去把任务挂死。
+    """
+    started = time.monotonic()
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = response.read(READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+        elapsed = time.monotonic() - started
+        if elapsed >= READ_TOTAL_TIMEOUT_SECONDS:
+            raise CloudProfileReadTimeout(total, elapsed)
+    return b"".join(chunks)
+
+
 def _request(payload: dict[str, Any]) -> dict[str, Any]:
     config = runtime_context.load_config()
     if not config.backend_base_url.strip():
@@ -186,8 +228,12 @@ def _request(payload: dict[str, Any]) -> dict[str, Any]:
         request = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:
             with compat_urlopen(request, timeout=15) as response:
-                result = json.loads(response.read().decode("utf-8", errors="replace"))
+                result = json.loads(_read_response_bounded(response).decode("utf-8", errors="replace"))
             break
+        except CloudProfileReadTimeout:
+            # 档案太大读不完，不是断网也不是写盘失败。重试只会再等一遍，直接抛，
+            # 让 _job_failure 把「已读多少、请整理档案」原样显示给学生。
+            raise
         except urllib.error.HTTPError as exc:
             try:
                 error = json.loads(exc.read().decode("utf-8", errors="replace"))

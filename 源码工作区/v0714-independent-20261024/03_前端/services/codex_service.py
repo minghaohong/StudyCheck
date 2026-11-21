@@ -395,6 +395,47 @@ def probe_engine(
     }
 
 
+def _index_stats(input_index: dict[str, Any]) -> dict[str, Any]:
+    """P1-1：自查结果附索引统计——摘录字数 vs 提交 MD 总字数，一眼看出材料全不全。"""
+    completeness = input_index.get("index_completeness") or {}
+    excerpt_chars = int(input_index.get("excerpt_chars") or 0)
+    total_chars = int(completeness.get("submission_md_total_chars") or 0)
+    missing = completeness.get("missing_questions") or []
+    missing_task_ids = completeness.get("missing_task_ids") or []
+    missing_task_ranges = completeness.get("missing_task_id_ranges") or ""
+    missing_eval_blocks = int(completeness.get("missing_eval_blocks") or 0)
+    incomplete_reason = str(completeness.get("incomplete_reason") or "")
+    coverage_text = f"索引摘录 {excerpt_chars} 字 / 提交 MD {total_chars} 字"
+    if missing:
+        coverage_text += f"；缺第 {', '.join(str(n) for n in missing)} 题"
+    if missing_task_ids:
+        coverage_text += (
+            f"；缺 {missing_task_ranges or '、'.join(str(t) for t in missing_task_ids)}"
+            f"（{len(missing_task_ids)} 题）"
+        )
+    elif missing_eval_blocks:
+        coverage_text += f"；缺 {missing_eval_blocks} 个评分块"
+    elif incomplete_reason == "no_recognizable_question_ids":
+        coverage_text += "；提交 MD 无可识别题号，无法确认摘录完整"
+    return {
+        "file_count": input_index.get("file_count", 0),
+        "total_size": input_index.get("total_size", 0),
+        "extracted_count": input_index.get("extracted_count", 0),
+        "skipped_count": input_index.get("skipped_count", 0),
+        "index_chars": input_index.get("index_chars", 0),
+        "excerpt_chars": excerpt_chars,
+        "submission_md_total_chars": total_chars,
+        "truncated_files": input_index.get("truncated_files") or [],
+        "index_complete": bool(completeness.get("complete", True)),
+        "missing_questions": missing,
+        "missing_task_ids": missing_task_ids,
+        "missing_task_id_ranges": missing_task_ranges,
+        "missing_eval_blocks": missing_eval_blocks,
+        "incomplete_reason": incomplete_reason,
+        "coverage_text": coverage_text,
+    }
+
+
 def call_codex(
     work_dir: Path,
     rules_path: Path,
@@ -415,6 +456,58 @@ def call_codex(
     role_slug = "".join(ch if ch.isalnum() or ch in ("-", "_", ".") else "_" for ch in role.strip())[:80] or "role"
     output_file = reports_dir / f"codex-{role_slug}-{uuid.uuid4().hex}.json"
     input_index = build_input_index(work_dir, submission_meta, reports_dir=reports_dir)
+    completeness = input_index.get("index_completeness") or {}
+    if completeness and not completeness.get("complete", True):
+        # P1-1：索引不完整——提交 MD 里的题号在摘录里对不上，缺题就直接报错，
+        # 别让 Codex 拿半份材料判 failed。题号口径见
+        # codex_input_index.check_index_completeness（第 N 题 / T 编号 /
+        # STUDYCHECK_EVAL_V1 块三路并集；无任何可识别题号时按保守原则拦下）。
+        missing = completeness.get("missing_questions") or []
+        missing_task_ids = completeness.get("missing_task_ids") or []
+        missing_task_ranges = completeness.get("missing_task_id_ranges") or ""
+        missing_eval_blocks = int(completeness.get("missing_eval_blocks") or 0)
+        incomplete_reason = str(completeness.get("incomplete_reason") or "")
+        source_total = (
+            len(completeness.get("source_questions") or [])
+            or len(completeness.get("source_task_ids") or [])
+            or int(completeness.get("source_eval_blocks") or 0)
+        )
+        if missing_task_ids:
+            missing_text = f"缺 {missing_task_ranges}（{len(missing_task_ids)} 题）"
+        elif missing:
+            missing_text = f"缺第 {', '.join(str(n) for n in missing)} 题"
+        elif missing_eval_blocks:
+            missing_text = f"缺 {missing_eval_blocks} 个评分块"
+        elif incomplete_reason == "no_recognizable_question_ids":
+            missing_text = "提交 MD 无可识别题号（既无“第 N 题”，也无 T 编号/评分块），无法确认摘录是否含全部题目"
+        else:
+            missing_text = "摘录不完整"
+        excerpt_chars = int(input_index.get("excerpt_chars") or 0)
+        total_chars = int(completeness.get("submission_md_total_chars") or 0)
+        stats = _index_stats(input_index)
+        return {
+            "passed": False,
+            "status": "error",
+            "summary": f"索引不完整：提交 MD 共 {source_total} 题，"
+                f"索引摘录{missing_text}，"
+                f"摘录 {excerpt_chars} 字 / 提交 MD {total_chars} 字，未调用 Codex。",
+            "issues": [f"索引不完整，{missing_text}。"],
+            "suggestions": ["请缩小提交范围或检查提交 MD 是否完整后重试；如问题持续请转人工复核。"],
+            "evidence": [f"索引摘录 {excerpt_chars} 字 / 提交 MD {total_chars} 字。"],
+            "raw_output": "",
+            "engine": "codex",
+            "duration_seconds": 0,
+            "return_code": None,
+            "input_index_file": str(input_index.get("path", "")),
+            "input_index_stats": stats,
+            "index_coverage": stats.get("coverage_text", ""),
+            "technical_error": {
+                "code": "incomplete_input_index",
+                "message": f"索引不完整：{missing_text}。",
+                "retryable": False,
+            },
+            "retryable": False,
+        }
     prompt = f"""
 你是作业自查助手。只根据下面的“自查输入索引”判断本次提交是否通过；不要读取目录里的其他文件，不要修改、删除或创建文件。
 
@@ -483,12 +576,8 @@ passed:boolean; grade:string; score:number; grade_reason:string; summary:string;
     parsed["report_file"] = str(output_file)
     parsed["codex_command"] = " ".join(codex_command)
     parsed["input_index_file"] = str(input_index.get("path", ""))
-    parsed["input_index_stats"] = {
-        "file_count": input_index.get("file_count", 0),
-        "total_size": input_index.get("total_size", 0),
-        "extracted_count": input_index.get("extracted_count", 0),
-        "skipped_count": input_index.get("skipped_count", 0),
-    }
+    parsed["input_index_stats"] = _index_stats(input_index)
+    parsed["index_coverage"] = parsed["input_index_stats"].get("coverage_text", "")
     return parsed
 
 
@@ -640,7 +729,7 @@ def _extract_document_text(path: Path, max_chars: int = 8000) -> str:
 def build_input_index(
     work_dir: Path,
     meta: dict[str, str],
-    max_total_chars: int = 40000,
+    max_total_chars: int = 100000,
     *,
     reports_dir: Path = REPORTS_DIR,
 ) -> dict[str, Any]:

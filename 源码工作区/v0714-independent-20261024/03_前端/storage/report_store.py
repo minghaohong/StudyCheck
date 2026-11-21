@@ -386,6 +386,11 @@ def build_review_result_upload_payload(
             "progress_marker": _progress_marker_payload(self_check_result.get("progress_marker")),
             # 逐卡答案正文与附件清单：教师后台据此判断「答了什么」，不只看到「已填写」。
             "answers": _answers_payload(self_check_result.get("answers")),
+            # 学生自评（2026-11-20）：提交前学生自己写的一句判断。留空就是空串，
+            # 教师端显示「学生未填写自评」，绝不拿 AI 的结论冒充学生的话。
+            "student_self_assessment": str(
+                self_check_result.get("student_self_assessment") or ""
+            ).strip(),
             "evidence": {
                 "artifact_summary": artifact["summary"],
                 "sample_files": artifact["sample_files"],

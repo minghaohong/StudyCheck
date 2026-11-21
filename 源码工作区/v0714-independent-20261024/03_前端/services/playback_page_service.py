@@ -53,6 +53,10 @@ def render_player_page(page: dict[str, Any]) -> str:
     # D4：needs_download=true ⇒ 页面只提示「先拉取视频」，不暴露外部链接。
     needs_download = page.get("needs_download", "false")
     online_url = page.get("online_url", '""')
+    # P1-2：直链解析状态供页面脚本用（后台解析完成前页面靠重试拿新直链）。
+    stream_resolving = page.get("stream_resolving", "false")
+    has_online_stream = page.get("has_online_stream", "false")
+    has_online_source = page.get("has_online_source", "false")
     online_initial_status = (
         "正在连接抖音官方页面…请按左侧提示打开官方页面观看，观看期间本页会自动计时。"
         if online_mode == "true"
@@ -894,7 +898,6 @@ def render_player_page(page: dict[str, Any]) -> str:
               <p class="online-lead" id="onlineLead">视频无法在本页内嵌播放时，请点击下方按钮在新标签打开官方页面观看。</p>
               <div class="online-actions">
                 <button class="primary online-open" type="button" id="openOfficialButton" aria-label="打开抖音官方视频">打开抖音官方视频&nbsp;&nbsp;→</button>
-                <button class="secondary online-done" type="button" id="completeOnlineButton" disabled>完成观看</button>
               </div>
               <p class="online-timer" id="onlineTimer" hidden></p>
             </div>
@@ -911,6 +914,9 @@ def render_player_page(page: dict[str, Any]) -> str:
               </div>
             </div>
             <p class="watch-percent" id="watchPercent">有效观看：0%，播放位置：0%。</p>
+            <!-- P0-2：完成观看按钮移出 #onlinePanel，本地模式也渲染；
+                 自动标记失败后可点它立即重试，不用等 15 秒退避。 -->
+            <button class="secondary online-done" type="button" id="completeOnlineButton" disabled>完成观看</button>
             <p class="warn">规则：实际播放累计达到视频时长约 85%，并且播放位置到达 90% 以后，才会自动完成。</p>
             <div class="playback-help" id="playbackHelp" hidden>
               <p class="playback-help__title" id="playbackHelpTitle">播放似乎卡住了</p>
@@ -1019,6 +1025,29 @@ def render_player_page(page: dict[str, Any]) -> str:
     const onlineMode = {online_mode};
     const needsDownload = {needs_download};
     const onlineUrl = {online_url};
+    // P1-2：直链解析状态（后台解析完成前页面靠重试拿新直链）。
+    let streamResolving = {stream_resolving};
+    let hasOnlineStream = {has_online_stream};
+    const hasOnlineSource = {has_online_source};
+    const completeWatchButton = document.getElementById('completeOnlineButton');
+    // 服务端权威计时最近一次回显是否达标（由 sendEvidence 的响应更新）。
+    let serverTimerEligible = false;
+    // P0-2：本地模式「完成观看」按钮的可用状态由 authoritative_timer 驱动：
+    // 服务端计时已达标，或本地已满足 85% 观看 + 90% 位置，任一即亮起。
+    function refreshLocalCompleteButton() {{
+      if (onlineMode || !completeWatchButton) return;
+      if (sent) {{
+        completeWatchButton.disabled = true;
+        return;
+      }}
+      const state = currentWatchState();
+      completeWatchButton.disabled = !(serverTimerEligible || completionReady(state));
+    }}
+    function refreshCompleteButtonFromTimer(timer) {{
+      if (!timer || typeof timer !== 'object') return;
+      serverTimerEligible = Boolean(timer.eligible);
+      refreshLocalCompleteButton();
+    }}
     let learningSessionExpiresAt = {learning_session_expires_at};
     let learningSessionDurationSeconds = {learning_session_duration_seconds};
     const declaredDuration = Number({declared_video_duration_seconds}) || 0;
@@ -1468,6 +1497,10 @@ def render_player_page(page: dict[str, Any]) -> str:
       return Math.max(0, Math.min(1, value));
     }}
     function refreshWatchStatus(duration, watchedRatio, positionRatio) {{
+      // P0-2：按钮刷新放这里而不是 updateWatchProgress——后者处在
+      // JS 用例「完成门槛与上报节流逐字一致」的比对区里，一行都不能加。
+      // 放函数开头：已完成时也能把按钮禁掉，自动标记失败时也能亮起手动重试。
+      refreshLocalCompleteButton();
       if (sent) {{
         setWatchMeterPercent(100);
         if (watchPercent) {{
@@ -1502,7 +1535,18 @@ def render_player_page(page: dict[str, Any]) -> str:
         const maxExpectedVideo = deltaWall * Math.max(1, playbackRate) + seekJumpToleranceSeconds;
         const playbackActive = (options.forceActive === true || !video.paused || video.ended) && !video.seeking;
         if (playbackActive && deltaWall > 0 && deltaVideo > 0 && deltaVideo <= maxExpectedVideo) {{
-          sessionWatched += Math.min(deltaWall, deltaVideo, maxWatchCreditSeconds);
+          // 倍速计入「绝对播放时长」：记的是**视频时间轴前进了多少**（deltaVideo），
+          // 不再是墙钟 deltaWall。于是 2 倍速看 10 分钟算有效观看 20 分钟，
+          // 1.25/1.5 倍按同比例放大，0.5 倍同理按比例缩小。
+          //
+          // 拖进度条仍然换不到时长：上面的 ``deltaVideo <= maxExpectedVideo``
+          // （墙钟 × 倍率 + 跳转容差）已经挡掉了「一秒蹦十分钟」；这一行只是把
+          // 校验通过的增量按真实速度记账。
+          //
+          // 单拍上限也要跟着倍率放大，否则 2 倍速时每拍最多只记 30 秒，
+          // 长片会被硬压成半速（学生看完了却显示 50%）。
+          const creditCap = maxWatchCreditSeconds * Math.max(1, playbackRate);
+          sessionWatched += Math.min(deltaVideo, creditCap);
         }}
       }}
       lastTick = now;
@@ -1542,10 +1586,14 @@ def render_player_page(page: dict[str, Any]) -> str:
       lastReportWatched = totalWatchedNow;
       sendEvidence('progress');
     }}
-    function sendEvidence(eventName, useBeacon = false) {{
-      const payload = JSON.stringify(evidencePayload(eventName));
+    function sendEvidence(eventName, useBeacon = false, extra = null) {{
+      const payload = evidencePayload(eventName);
+      if (extra && typeof extra === 'object') {{
+        Object.assign(payload, extra);
+      }}
+      const body = JSON.stringify(payload);
       if (useBeacon && navigator.sendBeacon) {{
-        const queued = navigator.sendBeacon('{progress_url}', new Blob([payload], {{ type: 'application/json' }}));
+        const queued = navigator.sendBeacon('{progress_url}', new Blob([body], {{ type: 'application/json' }}));
         if (queued) {{
           return;
         }}
@@ -1553,8 +1601,17 @@ def render_player_page(page: dict[str, Any]) -> str:
       fetch('{progress_url}', {{
         method: 'POST',
         headers: {{ 'Content-Type': 'application/json' }},
-        body: payload,
+        body,
         keepalive: true
+      }}).then((response) => {{
+        if (!response || !response.ok) return null;
+        return response.json().catch(() => null);
+      }}).then((data) => {{
+        // record_progress 的响应里带 authoritative_timer：用它驱动本地
+        // 「完成观看」按钮的亮起（P0-2），顺带让服务端达标状态实时回显。
+        if (data && data.authoritative_timer && typeof data.authoritative_timer === 'object') {{
+          refreshCompleteButtonFromTimer(data.authoritative_timer);
+        }}
       }}).catch(() => {{}});
     }}
     function completePayload(reason) {{
@@ -1627,7 +1684,7 @@ def render_player_page(page: dict[str, Any]) -> str:
           completeError = String((error && error.message) || '自动标记失败');
           completeRetryAt = Date.now() + 15000;
           statusBox.className = 'warn';
-          statusBox.textContent = `自动标记失败：${{completeError}}（15 秒后自动重试，也可以点「完成观看」）`;
+          statusBox.textContent = `自动标记失败：${{completeError}}（15 秒后自动重试，也可以点「完成观看」立即重试）`;
         }});
     }}
     function tick() {{
@@ -1871,8 +1928,9 @@ def render_player_page(page: dict[str, Any]) -> str:
       }});
     }}
     if (playerRate) {{
-      // 倍速：1.0 → 1.25 → 1.5 → 2.0 → 循环。计时侧用 min(墙钟, 视频前进)
-      // 累计有效观看，所以倍速不会把有效时长放大——2 倍速看 1 分钟仍只记 1 分钟。
+      // 倍速：1.0 → 1.25 → 1.5 → 2.0 → 循环。
+      // 计时侧按「视频时间轴前进量」累计绝对播放时长，倍率会如实放大
+      // （2 倍速看 1 分钟记 2 分钟）；拖进度条依旧换不到时长，见 settleWatchCredit。
       const RATES = [1.0, 1.25, 1.5, 2.0];
       playerRate.addEventListener('click', () => {{
         // 改倍速前先用「旧倍率」把这一段的观看结算掉。否则 2.0x→1.0x 时，
@@ -1978,13 +2036,16 @@ def render_player_page(page: dict[str, Any]) -> str:
     requestAnimationFrame(layoutCatSprites);
     window.addEventListener('resize', layoutCatSprites);
     requestAnimationFrame(catFrameTick);
-    video.addEventListener('loadedmetadata', () => {{ tick(); sendEvidence('loaded'); }});
+    video.addEventListener('loadedmetadata', () => {{ tick(); sendEvidence('loaded'); onStreamLoaded(); }});
     // D4：本地没有可用视频文件时，只提示「先拉取视频」，不给任何外部链接，
     // 也不进入官方页低监管链路（旧行为会把外链观看误记成学习进度）。
     if (needsDownload) {{
       video.hidden = true;
       statusBox.className = 'warn';
-      statusBox.textContent = '本地还没有这条视频：请先在软件里点「拉取视频」下载本条，再重新打开播放页。';
+      // P1-2：直链还在后台解析时不判死刑，显示解析中、解析完成后自动播。
+      statusBox.textContent = streamResolving
+        ? '正在解析在线视频直链，请稍候，解析完成后自动开始播放…'
+        : '本地还没有这条视频：请先在软件里点「拉取视频」下载本条，再重新打开播放页。';
       const completeButton = document.getElementById('completeOnlineButton');
       if (completeButton) {{
         completeButton.hidden = true;
@@ -2115,6 +2176,31 @@ def render_player_page(page: dict[str, Any]) -> str:
     }}
     video.addEventListener('loadedmetadata', checkDurationMismatch);
     let stallHelpVisible = false;
+    // P1-2：直链后台解析中的重试计数（解析失败超过上限才判死刑）与
+    // stall 自动重试标记（每个卡顿回合只自动重试一次，恢复后重置）。
+    // 注意：这几个声明必须放在 stallHelpVisible 之后——播放链路 JS 用例
+    // 只截取从这里到 openExternalButton 之间的脚本跑 vm，beginStallWatch /
+    // clearRecoveredStall 引用它们，放在截取区外会报未定义。
+    let streamRetryCount = 0;
+    const STREAM_RETRY_MAX = 6;
+    let streamLoadedHandled = false;
+    let autoStallRetried = false;
+    // 直链解析完成、视频真正加载出来后：取消隐藏、恢复正常文案。
+    function onStreamLoaded() {{
+      if (streamLoadedHandled) return;
+      if (!streamResolving && streamRetryCount === 0) return;
+      streamLoadedHandled = true;
+      streamResolving = false;
+      hasOnlineStream = true;
+      if (video.hidden) video.hidden = false;
+      const completeButton = document.getElementById('completeOnlineButton');
+      if (completeButton) completeButton.hidden = false;
+      if (!sent && !completeError) {{
+        statusBox.className = '';
+        statusBox.textContent = '正在播放在线视频，看到接近结尾后会自动标记完成。';
+      }}
+      refreshLocalCompleteButton();
+    }}
     let retryMetadataHandler = null;
     let retryResumeAt = null;
     let retryGeneration = 0;
@@ -2142,6 +2228,12 @@ def render_player_page(page: dict[str, Any]) -> str:
         if (stallCount >= 2) {{
           markDegradedPlayback('当前画面停住，学习计时已暂停；恢复播放后继续累计。');
         }}
+        // P1-2：stall 到 3 次自动重试一次（重试前先重解析直链，见 retryVideoPlayback）。
+        if (stallCount >= 3 && !autoStallRetried) {{
+          autoStallRetried = true;
+          statusBox.textContent = '检测到连续卡顿，正在自动重试（重新解析直链）…';
+          retryVideoPlayback();
+        }}
       }}, 4000);
     }}
     function endStallWatch() {{
@@ -2152,6 +2244,9 @@ def render_player_page(page: dict[str, Any]) -> str:
       const position = Number(video.currentTime) || 0;
       if (!playbackHasStopped() && position - lastRecoveryPosition > 0.15) {{
         endStallWatch();
+        // 画面恢复即重置自动重试额度：不能只在 stallHelpVisible 时重置，
+        // 自动重试本身会先把 stallHelpVisible 清掉，那样额度永远回不来。
+        autoStallRetried = false;
         if (stallHelpVisible) {{
           stallHelpVisible = false;
           stallCount = 0;
@@ -2168,7 +2263,11 @@ def render_player_page(page: dict[str, Any]) -> str:
       endStallWatch();
       markDegradedPlayback('这个文件播放出错，学习计时已暂停；请重试本地播放。系统播放器观看不计入软件记录。');
     }});
-    if (retryPlaybackButton) retryPlaybackButton.addEventListener('click', () => {{
+    // 「重试本地播放」的完整逻辑抽成函数：手动点按钮和 stall 自动重试共用。
+    // 自动重试前先重解析直链：重新 load 会再请求 /video 代理，代理在 403/410 时
+    // 用原始链接重新解析一次（douyin_online.stream_remote_video），所以这里
+    // 只需重新 load，解析由代理完成。
+    function retryVideoPlayback() {{
       const observedPosition = Number(video.currentTime) || 0;
       // load() 会把 currentTime 重置为 0；连续重试时保留尚未恢复的原位置。
       const resumeAt = observedPosition > 0 ? observedPosition : (retryResumeAt ?? observedPosition);
@@ -2199,7 +2298,8 @@ def render_player_page(page: dict[str, Any]) -> str:
         retryMetadataHandler = null;
         showPlaybackHelp('重试失败', '播放器无法重新加载这个文件，请复制诊断。', {{ allowExternal: !onlineMode }});
       }}
-    }});
+    }}
+    if (retryPlaybackButton) retryPlaybackButton.addEventListener('click', () => {{ retryVideoPlayback(); }});
     if (openExternalButton) openExternalButton.addEventListener('click', async () => {{
       try {{
         const response = await fetch('/api/playback/external', {{
@@ -2287,10 +2387,21 @@ def render_player_page(page: dict[str, Any]) -> str:
       }}
     }});
     video.addEventListener('error', () => {{
+      // P1-2：直链还在后台解析时，先等解析完成再重试，不直接判死刑。
+      if (streamResolving && streamRetryCount < STREAM_RETRY_MAX) {{
+        streamRetryCount += 1;
+        statusBox.className = '';
+        statusBox.textContent = '正在解析在线视频直链，请稍候，解析完成后自动开始播放…';
+        setTimeout(() => {{
+          try {{ video.load(); }} catch (error) {{ /* 下个 error 事件会继续重试 */ }}
+        }}, 3000);
+        return;
+      }}
       statusBox.className = 'warn';
-      if (onlineMode) {{
-        statusBox.textContent = '在线视频服务暂时不可用，你的作业没有被判定为不合格。请稍后重试，或联系老师。';
-        showPlaybackHelp('在线视频打不开', '可以点「复制诊断」把信息发给老师；网络恢复后重新打开本页即可。', {{ allowExternal: false }});
+      // P1-2：走在线直链（或正在解析）的播放失败，不再写「本地视频文件不存在」。
+      if (onlineMode || hasOnlineStream || streamResolving || (needsDownload && hasOnlineSource)) {{
+        statusBox.textContent = '在线视频源暂时不可用（直链失效/限速），请稍后重试，或重新打开播放页。';
+        showPlaybackHelp('在线视频打不开', '直链可能已过期或被限速。可以点「重试本地播放」重新拉取直链；仍然不行请回到软件里重新下载这条视频。', {{ allowExternal: false }});
       }} else {{
         statusBox.textContent = '本地视频文件不存在，可能已被移动或删除。请重新下载该视频后再播放。';
         showPlaybackHelp('视频打不开', '文件可能已被移动、删除或损坏。先点「重试本地播放」；仍然不行请回到软件里重新下载这条视频。', {{ allowExternal: true, note: '系统播放器打开只看画面，这段时长不会计入软件内的观看记录。' }});
@@ -2342,6 +2453,31 @@ def render_player_page(page: dict[str, Any]) -> str:
     if (learningSessionExpiresAt && Number(learningSessionExpiresAt) <= Date.now() / 1000) pollResubmit();
     setInterval(refreshLearningSession, 1000);
     setInterval(tick, 1000);
+    // P0-2：本地模式「完成观看」手动重试：自动标记失败后可立即再试，不用等 15 秒退避。
+    // 注意：不要把这段放进 stall 截取区（let stallHelpVisible 到 openExternalButton 之间），
+    // 播放链路 JS 用例只截取那段跑 vm，这里的 completeWatchButton 在那段里未定义。
+    if (completeWatchButton && !onlineMode) {{
+      completeWatchButton.addEventListener('click', () => {{
+        if (sent) {{
+          statusBox.className = 'ok';
+          statusBox.textContent = '已完成，请回到软件查看进度。';
+          return;
+        }}
+        completeRetryAt = 0;
+        markComplete('manual');
+      }});
+    }}
+    // P0-2 本地模式独立心跳：每 5 秒发一次纯心跳（heartbeat_only，不落盘），
+    // 只保服务端会话不丢（服务端 15 秒无心跳就丢会话）；进度落盘仍走
+    // maybeReportProgress 的 30 秒节流，不受这条心跳影响。
+    // 在线模式已有自己的 5 秒 sendProgressWithTimer，不重复发。
+    // 暂停/播完时发 pause 事件：保活但不累计有效时长。
+    if (!onlineMode) {{
+      setInterval(() => {{
+        if (sent) return;
+        sendEvidence(video.paused || video.ended ? 'pause' : 'progress', false, {{ heartbeat_only: true }});
+      }}, 5000);
+    }}
     if (onlineMode) {{
       // 抖音在线模式：优先尝试内嵌官方页；失败则引导新标签打开。
       // 播放/观看发生在抖音官方页，本页只负责服务端权威计时回显与完成。

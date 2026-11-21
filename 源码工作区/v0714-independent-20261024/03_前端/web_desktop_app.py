@@ -11,7 +11,7 @@ import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from storage import path_context, startup_storage_check, submission_store, write_guard
+from storage import path_context, single_instance, startup_storage_check, submission_store, write_guard
 from workflows import runtime_context
 from workflows import cloud_flow
 from workflows import submission_bus
@@ -32,7 +32,36 @@ def _job_failure(exc: BaseException) -> dict[str, object]:
     既不知道是哪个文件，也不知道下一步做什么。这里的 message 会被前端原样弹出来
     （``web_ui_probe/app.js`` 的 ``throw new Error(payload.job.message)``），
     因此必须**自带绝对路径与中文动作**；``error`` 字段留给以后做结构化展示。
+
+    2026-11-20 现场：网络/档案过大类异常被无条件套进上面的「写入失败+修复权限」
+    模板，学生看到「写入失败（暂时无法连接云端）。请关闭 Word/WPS/修复权限」——
+    驴唇不对马嘴。这类异常自带对症中文消息，直接透传，不进写盘模板。
+    注意 ``ConnectionError``/``TimeoutError`` 是 ``OSError`` 子类、
+    ``CloudProfileError`` 是 ``ValueError`` 子类，必须按类型精确列出，
+    不能用 ``isinstance(exc, OSError)`` 判断（会把写盘失败也吞进来）。
     """
+    import urllib.error
+
+    from workflows.cloud_profile import CloudProfileError, CloudProfileReadTimeout
+
+    cloud_errors = (
+        ConnectionError,
+        TimeoutError,
+        urllib.error.URLError,
+        CloudProfileReadTimeout,
+        CloudProfileError,
+    )
+    if isinstance(exc, cloud_errors):
+        return {
+            "status": "failed",
+            "message": str(exc) or type(exc).__name__,
+            "error": {
+                "code": "CLOUD_UNAVAILABLE",
+                "path": "",
+                "hint": "本地数据已保留，联网后可点「同步云端」重试。",
+                "detail": f"{type(exc).__name__}: {exc}",
+            },
+        }
     try:
         code, path, message = write_guard.explain(exc)
     except Exception:  # 整形失败也不能把任务卡在 running
@@ -471,6 +500,18 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": f"读取更新状态失败：{exc}"}, 500)
             return
+        if route == "/api/codex/status":
+            # 顶部状态栏的 Codex 状态（2026-11-20）：只读、带 60 秒缓存。
+            # 学生要看清「是本机没装、还是装了起不来」，不能只给一句「检测到」。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                force = str((parse_qs(parsed.query).get("refresh") or [""])[0]) == "1"
+                self._json({"ok": True, "result": actions.codex_status_badge(force=force)})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取 Codex 状态失败：{exc}"}, 500)
+            return
         if route == "/api/task/requirements":
             if not self._authorized():
                 self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
@@ -659,6 +700,14 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
         route = urlparse(self.path).path
         if not self._authorized():
             self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+            return
+        if route == "/api/open/contact-form":
+            # 问题备注表（2026-11-20）：pywebview/WebView2 里 target="_blank" 不一定
+            # 能开新窗口，统一交给系统默认浏览器打开，两条启动路径行为一致。
+            try:
+                self._json({"ok": True, "result": actions.open_contact_form()})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"打开备注表失败：{exc}"}, 500)
             return
         if route.startswith("/api/schedule/"):
             # ==== 阶段① 我的课表：预览/确认只写本地；push/pull 才联网 ====
@@ -941,7 +990,10 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 )
             elif route == "/api/self-check":
                 video_ids = payload.get("video_ids") if isinstance(payload.get("video_ids"), list) else None
-                target_args = (_run_self_check_job, (job_id, day_key, str(payload.get("video_id") or ""), video_ids))
+                target_args = (
+                    _run_self_check_job,
+                    (job_id, day_key, str(payload.get("video_id") or ""), video_ids, str(payload.get("self_assessment") or "")),
+                )
             elif route == "/api/update/check":
                 target_args = (_run_update_check_job, (job_id,))
             elif route == "/api/update/download":
@@ -1267,14 +1319,22 @@ def _run_simple_job(job_id: str, message: str, callback: object, *args: object) 
         JOBS[job_id] = {"status": "completed", "message": "处理完成。", "result": result}
 
 
-def _run_self_check_job(job_id: str, day_key: str, video_id: str = "", video_ids: list[str] | None = None) -> None:
+def _run_self_check_job(job_id: str, day_key: str, video_id: str = "", video_ids: list[str] | None = None, self_assessment: str = "") -> None:
     def progress(message: str) -> None:
         with JOBS_LOCK:
             JOBS[job_id] = {"status": "running", "message": str(message)}
 
     progress("正在检查提交条件……")
     try:
-        result = actions.run_self_check(day_key, progress, video_id, video_ids)
+        # 全部用关键字传参：actions.run_self_check 的参数在增长中，
+        # 位置传参一改就会连带炸掉外部的 monkeypatch 替身。
+        result = actions.run_self_check(
+            day_key,
+            progress_callback=progress,
+            video_id=video_id,
+            video_ids=video_ids,
+            self_assessment=self_assessment,
+        )
     except Exception as exc:
         # 自查是学生唯一出路：失败信息必须说清「哪个文件、下一步做什么」。
         with JOBS_LOCK:
@@ -1528,10 +1588,17 @@ def main() -> None:
 
         legacy_main()
         return
-    # 单实例保护：绑端口之前先探活。Windows 上两个进程能同时绑上 8765，
-    # 靠「绑不上再退回随机端口」拦不住；已有实例就直接退出，不碰端口、
-    # 不建 WebView2，避免两实例 session_token / user-data-dir 互相争用。
+    # 单实例保护：先拿内核命名互斥体，再探活端口。
+    # 2026-11-20 现场：学生双击两次，两个进程都在对方监听前完成端口探活，
+    # 于是都绑上 8765（Windows allow_reuse_address 允许）、共用 WebView2 数据目录，
+    # 请求串台 → 「127.0.0.1 未发送任何数据」。端口探活拦不住「同时启动」这种竞态，
+    # 必须用进程级互斥体。锁要持有到 main 结束（存局部变量即可），进程退出自动释放。
+    instance_guard = single_instance.acquire_instance_lock()
+    if instance_guard is None:
+        _notify_already_running()
+        return
     if _already_running():
+        instance_guard.release()
         _notify_already_running()
         return
     startup_storage_check.ensure_startup_storage_ready()

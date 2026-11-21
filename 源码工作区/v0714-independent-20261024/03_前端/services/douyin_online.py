@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import html
 import json
+import queue
 import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -376,16 +378,95 @@ def _looks_like_douyin(url: str) -> bool:
     return host == "douyin.com" or host.endswith(".douyin.com") or host.endswith(".iesdouyin.com")
 
 
+class _ExpiredStream(Exception):
+    """上游直链已过期（403/410），可尝试用原始链接重解析。发出响应前才抛。"""
+
+
+# 单次读超时：CDN 只建连不吐数据时，socket 超时拦不住 read()，
+# 播放页会一直转圈。超时后直接掐断连接，让浏览器报加载失败走重试。
+_READ_CHUNK_TIMEOUT_SECONDS = 20.0
+
+
+def _send_upstream_error(handler: Any, message: str) -> None:
+    """代理上游失败时回 502 JSON。调用方原样保留「发完 502 再抛」的行为。"""
+    try:
+        payload = json.dumps({"ok": False, "error": message}, ensure_ascii=False).encode("utf-8")
+        handler.send_response(HTTPStatus.BAD_GATEWAY)
+        handler.send_header("Content-Type", "application/json; charset=utf-8")
+        handler.send_header("Content-Length", str(len(payload)))
+        handler.end_headers()
+        handler.wfile.write(payload)
+    except Exception:
+        pass
+
+
+def _try_refresh_stream_url(source_url: str, failed_url: str) -> str:
+    """直链过期时用记录里的原始链接重新解析一次，拿到新直链返回，失败返回 ""。
+
+    只调一次 resolve_online_stream；新直链与旧的相同也算失败，避免原地死循环。
+    """
+    if not source_url:
+        return ""
+    try:
+        resolved = resolve_online_stream(source_url)
+    except Exception:
+        return ""
+    if not isinstance(resolved, dict) or not resolved.get("ok"):
+        return ""
+    new_url = str(resolved.get("stream_url") or "").strip()
+    if not new_url or new_url == failed_url:
+        return ""
+    return new_url
+
+
+def _read_chunk(remote: Any, size: int) -> bytes:
+    """带单次超时保护的读：超时抛 TimeoutError，由调用方掐断连接。
+
+    读线程是 daemon，超时后它仍可能卡在 read() 上，但 remote.close()
+    会把它顶出来，进程退出也不受影响。
+    """
+    box: queue.Queue = queue.Queue(maxsize=1)
+
+    def _reader() -> None:
+        try:
+            box.put(remote.read(size))
+        except Exception as exc:  # noqa: BLE001 - 原样带回主线程再抛
+            box.put(exc)
+
+    thread = threading.Thread(target=_reader, daemon=True)
+    thread.start()
+    try:
+        item = box.get(timeout=_READ_CHUNK_TIMEOUT_SECONDS)
+    except queue.Empty:
+        raise TimeoutError(
+            f"读取远程视频流超时（单次读超过 {_READ_CHUNK_TIMEOUT_SECONDS:.0f} 秒）"
+        ) from None
+    if isinstance(item, Exception):
+        raise item
+    return item if isinstance(item, bytes) else bytes(item)
+
+
 # ---------------------------------------------------------------------------
 # 2. 远程流代理（本地播放壳 → 远程抖音 CDN，流式透传，支持 Range）
 # ---------------------------------------------------------------------------
-def stream_remote_video(handler: Any, stream_url: str, *, cookies: dict[str, str] | None = None) -> None:
+def stream_remote_video(
+    handler: Any,
+    stream_url: str,
+    *,
+    cookies: dict[str, str] | None = None,
+    source_url: str | None = None,
+) -> None:
     """把远程直链流式转发给本地播放壳（不落盘）。
 
     - 透传浏览器 Range 头（支持 seek）；
     - 带浏览器 UA / Referer（应对抖音 CDN 校验）；
     - 响应头只透传必要项，内容按块转发；
     - 失败返回 502 错误 JSON，由播放页 video error 呈现"暂不可用"。
+    - 直链过期（403/410）时，若传了 ``source_url``（记录里的原始链接），
+      用它重新解析一次拿新直链再重试一次；没传时保持原行为（直接 502）。
+      调用方在 playback_http_service.py 的 /video 分支，需把
+      ``record["source_url"]`` 传进来，刷新才会在生产链路真正生效。
+    - 读循环每次读带单次超时保护（见 _read_chunk），CDN 假死不再让播放页转圈。
     """
     range_header = handler.headers.get("Range", "")
     headers = {
@@ -397,26 +478,46 @@ def stream_remote_video(handler: Any, stream_url: str, *, cookies: dict[str, str
         headers["Range"] = range_header
     if cookies:
         headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
-    request = urllib.request.Request(stream_url, headers=headers)
     opener = _DIRECT_OPENER
+    current_url = stream_url
+    refreshed = False
+    while True:
+        try:
+            _stream_single_attempt(handler, current_url, headers=headers, opener=opener)
+            return
+        except _ExpiredStream:
+            if refreshed or not (source_url or "").strip():
+                _send_upstream_error(handler, "在线视频源已过期，请重新打开播放页重试。")
+                return
+            refreshed = True
+            new_url = _try_refresh_stream_url(str(source_url or ""), current_url)
+            if not new_url:
+                _send_upstream_error(handler, "在线视频源已过期，请重新打开播放页重试。")
+                return
+            current_url = new_url
+            continue
+
+
+def _stream_single_attempt(handler: Any, stream_url: str, *, headers: dict[str, str], opener: Any) -> None:
+    """一次流式转发尝试。直链过期（403/410）时抛 _ExpiredStream（未发任何响应），
+    其余上游失败按原行为发 502 后原样抛出。"""
+    request = urllib.request.Request(stream_url, headers=headers)
     try:
         remote = opener.open(request, timeout=DEFAULT_TIMEOUT)
-    except (urllib.error.URLError, OSError, TimeoutError) as exc:
-        try:
-            payload = json.dumps(
-                {"ok": False, "error": "在线视频服务暂时不可用，请稍后重试。"},
-                ensure_ascii=False,
-            ).encode("utf-8")
-            handler.send_response(HTTPStatus.BAD_GATEWAY)
-            handler.send_header("Content-Type", "application/json; charset=utf-8")
-            handler.send_header("Content-Length", str(len(payload)))
-            handler.end_headers()
-            handler.wfile.write(payload)
-        except Exception:
-            pass
+    except urllib.error.HTTPError as exc:
+        # HTTPError 是 URLError 的子类，必须先于 URLError 捕获。
+        if exc.code in (HTTPStatus.FORBIDDEN, HTTPStatus.GONE):
+            raise _ExpiredStream(f"直链已过期（HTTP {exc.code}）") from exc
+        _send_upstream_error(handler, "在线视频服务暂时不可用，请稍后重试。")
+        raise
+    except (urllib.error.URLError, OSError, TimeoutError):
+        _send_upstream_error(handler, "在线视频服务暂时不可用，请稍后重试。")
         raise
     try:
         status = int(getattr(remote, "status", 200) or 200)
+        if status in (HTTPStatus.FORBIDDEN, HTTPStatus.GONE):
+            # 有些 CDN 不抛异常、直接回 403/410 状态码，同样走刷新重试。
+            raise _ExpiredStream(f"直链已过期（HTTP {status}）")
         content_type = remote.headers.get("Content-Type") or "video/mp4"
         content_length = remote.headers.get("Content-Length")
         content_range = remote.headers.get("Content-Range")
@@ -454,7 +555,13 @@ def stream_remote_video(handler: Any, stream_url: str, *, cookies: dict[str, str
             return
         total = 0
         while True:
-            chunk = remote.read(512 * 1024)
+            try:
+                chunk = _read_chunk(remote, 512 * 1024)
+            except TimeoutError:
+                # CDN 假死：响应头已发出，无法改 502；直接掐断连接，
+                # 浏览器报加载失败，播放页走 video error / stall 重试。
+                handler.close_connection = True
+                return
             if not chunk:
                 break
             total += len(chunk)

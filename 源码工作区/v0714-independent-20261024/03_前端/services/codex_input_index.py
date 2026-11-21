@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import re
 import uuid
@@ -88,6 +89,194 @@ EVIDENCE_FILE_NAMES = {
 }
 SUBMIT_DIR_NAME = "05_submit"
 HOMEWORK_DIR_NAME = "homework"
+
+# P1-1：单文件摘录上限。20 题提交 MD 约 1.1 万字，旧值 5000 会在第 9 题
+# “关键操作”处截断、10–20 题直接缺失，Codex 拿半份材料判 failed。
+PER_FILE_MAX_CHARS = 20000
+
+QUESTION_NUMBER_RE = re.compile(r"第\s*(\d+)\s*题")
+
+# 逐集 MD（P001/T001 格式）：每题以 STUDENT_ANSWER_START/END:Tnnn 标记答案
+# 区，并在题后附一个 STUDYCHECK_EVAL_V1 评分块（urlsafe base64 的 JSON，
+# 内含 task_id:"Tnnn"）。这类 MD 一个“第 N 题”都没有，旧守卫只数第 N 题，
+# 截掉 121/143 题仍报 complete=True，静默送 Codex。
+TASK_ID_RE = re.compile(r"STUDENT_ANSWER_(?:START|END):(T\d+)")
+EVAL_BLOCK_RE = re.compile(r"STUDYCHECK_EVAL_V1:")
+# 评分块载荷是 urlsafe base64；它后面紧跟 HTML 注释收尾 "-->"，而 "-" 本身
+# 也是 urlsafe 字符，所以用 (?=-->|\s|$) 截断，不直接把 "-" 排除在外。
+EVAL_PAYLOAD_RE = re.compile(r"STUDYCHECK_EVAL_V1:([A-Za-z0-9_=\-]+?)(?=-->|\s|$)")
+
+
+def extract_question_numbers(text: str) -> list[int]:
+    """Return sorted question numbers (第 N 题) found in ``text``."""
+    return sorted({int(match) for match in QUESTION_NUMBER_RE.findall(text or "")})
+
+
+def _task_id_sort_key(task_id: str) -> tuple[int, str]:
+    digits = re.sub(r"\D", "", task_id)
+    return (int(digits) if digits else 0, task_id)
+
+
+def _eval_task_ids(text: str) -> list[str]:
+    """Best-effort task_ids decoded from STUDYCHECK_EVAL_V1 payloads."""
+    ids: list[str] = []
+    for match in EVAL_PAYLOAD_RE.finditer(text or ""):
+        payload = match.group(1)
+        try:
+            raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+            data = json.loads(raw.decode("utf-8"))
+        except Exception:
+            continue
+        task_id = data.get("task_id") if isinstance(data, dict) else None
+        if isinstance(task_id, str) and re.fullmatch(r"T\d+", task_id):
+            ids.append(task_id)
+    return sorted(set(ids), key=_task_id_sort_key)
+
+
+def extract_task_ids(text: str) -> list[str]:
+    """Return sorted T task ids (T001…) found in ``text``.
+
+    Two sources describe the same questions in the real 143-question MD:
+    ``STUDENT_ANSWER_START/END:Tnnn`` markers and the ``task_id`` inside
+    each ``STUDYCHECK_EVAL_V1`` block. Either source alone is enough.
+    """
+    ids = set(TASK_ID_RE.findall(text or ""))
+    ids.update(_eval_task_ids(text or ""))
+    return sorted(ids, key=_task_id_sort_key)
+
+
+def count_eval_blocks(text: str) -> int:
+    """Return how many STUDYCHECK_EVAL_V1 blocks ``text`` contains."""
+    return len(EVAL_BLOCK_RE.findall(text or ""))
+
+
+def format_task_id_ranges(task_ids: list[str]) -> str:
+    """Compress consecutive T ids: T023…T143 -> "T023–T143"."""
+    if not task_ids:
+        return ""
+    ordered = sorted(task_ids, key=_task_id_sort_key)
+    ranges: list[str] = []
+    start = prev = ordered[0]
+
+    def _close(first: str, last: str) -> str:
+        return first if first == last else f"{first}–{last}"
+
+    for current in ordered[1:]:
+        if _task_id_sort_key(current)[0] == _task_id_sort_key(prev)[0] + 1:
+            prev = current
+            continue
+        ranges.append(_close(start, prev))
+        start = prev = current
+    ranges.append(_close(start, prev))
+    return "、".join(ranges)
+
+
+def _read_full_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+
+
+def _submission_markdown_files(meta: dict[str, str], files: list[Path]) -> list[Path]:
+    """Submission MDs: the explicit submit snapshot first, then indexed .md files."""
+    ordered: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(candidate: Path) -> None:
+        key = str(candidate.resolve(strict=False))
+        if key not in seen:
+            seen.add(key)
+            ordered.append(candidate)
+
+    explicit = str(meta.get("learning_submit_markdown") or "").strip()
+    if explicit:
+        submit_path = Path(explicit).resolve(strict=False)
+        if submit_path.is_file() and submit_path.suffix.lower() == ".md":
+            _add(submit_path)
+    for file_path in files:
+        if file_path.suffix.lower() == ".md":
+            _add(file_path)
+    return ordered
+
+
+def check_index_completeness(
+    meta: dict[str, str],
+    files: list[Path],
+    index_text: str,
+) -> dict[str, Any]:
+    """Compare question ids in submission MDs against the excerpt.
+
+    Only the excerpt section (after ``## 可读文本摘录``) counts: question
+    numbers in the task/episode scopes above it are requirements, not
+    evidence that the answers were included.
+
+    Question identity is recognised by any of three schemes, unioned:
+    ``第 N 题`` numbers, ``Tnnn`` task ids (STUDENT_ANSWER markers and/or
+    the task_id inside STUDYCHECK_EVAL_V1 blocks), and — when no ids can
+    be extracted at all — the raw count of STUDYCHECK_EVAL_V1 blocks.
+    A scheme only judges completeness if the source MDs actually use it.
+
+    Conservative rule: when the submission MDs carry no recognisable
+    question identity under any scheme, the guard reports incomplete
+    instead of defaulting to complete=True. An index whose coverage
+    cannot be proven must not silently send a truncated submission to
+    Codex. The one vacuous exception is having no submission MDs at
+    all (e.g. attachment-only submissions): there is no MD whose
+    completeness is in question, so the guard stays out of the way.
+    """
+    excerpt = index_text.split("## 可读文本摘录", 1)[1] if "## 可读文本摘录" in index_text else ""
+    source_questions: set[int] = set()
+    source_task_ids: set[str] = set()
+    source_eval_blocks = 0
+    submission_md_total_chars = 0
+    for md_path in _submission_markdown_files(meta, files):
+        full_text = _read_full_text(md_path)
+        submission_md_total_chars += len(full_text)
+        source_questions.update(extract_question_numbers(full_text))
+        source_task_ids.update(extract_task_ids(full_text))
+        source_eval_blocks += count_eval_blocks(full_text)
+    excerpt_questions = set(extract_question_numbers(excerpt))
+    excerpt_task_ids = set(extract_task_ids(excerpt))
+    excerpt_eval_blocks = count_eval_blocks(excerpt)
+    missing = sorted(source_questions - excerpt_questions)
+    missing_task_ids = sorted(source_task_ids - excerpt_task_ids, key=_task_id_sort_key)
+    missing_eval_blocks = max(0, source_eval_blocks - excerpt_eval_blocks)
+    detected_schemes = [
+        scheme
+        for scheme, present in (
+            ("question_number", bool(source_questions)),
+            ("task_id", bool(source_task_ids)),
+            ("eval_block", source_eval_blocks > 0),
+        )
+        if present
+    ]
+    if missing:
+        incomplete_reason = "missing_questions"
+    elif missing_task_ids:
+        incomplete_reason = "missing_task_ids"
+    elif not source_task_ids and source_eval_blocks and missing_eval_blocks:
+        incomplete_reason = "missing_eval_blocks"
+    elif not detected_schemes and submission_md_total_chars > 0:
+        incomplete_reason = "no_recognizable_question_ids"
+    else:
+        incomplete_reason = ""
+    return {
+        "source_questions": sorted(source_questions),
+        "excerpt_questions": sorted(excerpt_questions),
+        "missing_questions": missing,
+        "source_task_ids": sorted(source_task_ids, key=_task_id_sort_key),
+        "excerpt_task_ids": sorted(excerpt_task_ids, key=_task_id_sort_key),
+        "missing_task_ids": missing_task_ids,
+        "missing_task_id_ranges": format_task_id_ranges(missing_task_ids),
+        "source_eval_blocks": source_eval_blocks,
+        "excerpt_eval_blocks": excerpt_eval_blocks,
+        "missing_eval_blocks": missing_eval_blocks,
+        "detected_schemes": detected_schemes,
+        "incomplete_reason": incomplete_reason,
+        "complete": not incomplete_reason,
+        "submission_md_total_chars": submission_md_total_chars,
+    }
 
 
 def is_likely_review_document(name: str) -> bool:
@@ -445,7 +634,7 @@ def _collect_submission_files(work_dir: Path, meta: dict[str, str]) -> list[Path
 def build_input_index(
     work_dir: Path,
     meta: dict[str, str],
-    max_total_chars: int = 12000,
+    max_total_chars: int = 100000,
     *,
     reports_dir: Path,
 ) -> dict[str, Any]:
@@ -609,6 +798,8 @@ def build_input_index(
     lines.extend(["", "## 可读文本摘录"])
     extracted_count = 0
     skipped_count = 0
+    excerpt_chars = 0
+    truncated_files: list[str] = []
     remaining = max_total_chars
     for file_path in files:
         if remaining <= 0:
@@ -624,21 +815,24 @@ def build_input_index(
             continue
         relative = _relative_path(file_path, work_dir)
         try:
-            text = extract_document_text(file_path, min(5000, remaining))
+            text = extract_document_text(file_path, min(PER_FILE_MAX_CHARS, remaining))
         except Exception as exc:
             text = f"提取失败：{exc}"
         if not text.strip():
             skipped_count += 1
             continue
         extracted_count += 1
+        excerpt_chars += len(text)
         remaining -= len(text)
+        if len(text) >= PER_FILE_MAX_CHARS and len(_read_full_text(file_path)) > len(text):
+            truncated_files.append(relative)
         lines.extend(
             [
                 "",
                 f"### {relative}",
                 "",
                 "```text",
-                text[:5000],
+                text[:PER_FILE_MAX_CHARS],
                 "```",
             ]
         )
@@ -646,6 +840,7 @@ def build_input_index(
     index_text = "\n".join(lines)
     index_path = reports_dir / f"codex-input-index-{uuid.uuid4().hex}.md"
     index_path.write_text(index_text, encoding="utf-8")
+    completeness = check_index_completeness(meta, files, index_text)
     return {
         "path": str(index_path),
         "text": index_text,
@@ -653,6 +848,10 @@ def build_input_index(
         "total_size": total_size,
         "extracted_count": extracted_count,
         "skipped_count": skipped_count,
+        "excerpt_chars": excerpt_chars,
+        "index_chars": len(index_text),
+        "truncated_files": truncated_files,
+        "index_completeness": completeness,
         "image_paths": [
             str(path.resolve())
             for path in files

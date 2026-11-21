@@ -106,14 +106,36 @@ def _progress_marker(
             position = int(measured["number"])
             total = int(measured["total"]) or total
         authority = progress_authority.course_progress_authority(course)
+    day_key = str(last.get("day_key") or "")
+    # 这一天的卡数只在算得出来时给：教师端拿它判断「这一天是不是交齐了」。
+    day_card_count = 0
+    if day_key and isinstance(course, dict) and isinstance(course.get("items"), dict):
+        day_card_count = sum(
+            1
+            for item in course["items"].values()
+            if isinstance(item, dict) and str(item.get("day_key") or "") == day_key
+        )
     marker = {
         "video_id": video_id,
+        # 下面这几个字段是云端载荷白名单（report_store._progress_marker_payload）
+        # 与教师端摘要（dashboard/progress.py）都在读的契约字段。
+        # 曾经只写 video_id / position_index，白名单取不到 day_key、card_title、
+        # video_number，教师端就只能显示「第 2 个」，显示不出「第 1 天·整流」。
+        "day_key": day_key,
+        "day_label": str(last.get("day_label") or video_items.day_label(day_key) or ""),
+        "video_number": position,
+        "card_title": str(last.get("title") or ""),
+        "day_card_count": day_card_count,
         "position_index": position,
         "submitted_episode": position,
         "submitted_card_count": len(submitted),
         "course_card_count": total,
         "total_episodes": total,
         "total_source": "md" if md_video_total(task_config) else "items",
+        # 时间戳必须在生成这一刻就写进 marker：这份 marker 会随自查结果上云，
+        # 教师端的「学生最后上报时间」直接读它。只靠本地落盘时补，云端那份
+        # 永远是空串，后端只能拿收件时间冒充。
+        "marked_at": runtime_utils.now_text(),
     }
     if authority:
         # 四个口径一起上云：观看完成 / 作业填写 / 自查通过 / 全部视频。
@@ -189,9 +211,34 @@ def _course_for_markdown(markdown_path: Path) -> dict[str, Any]:
                 continue
             candidate_name = runtime_utils.assignment_name_from_markdown_path(Path(candidate_path_text))
             if candidate_name == expected_name:
-                return candidate
-        raise RuntimeError("没有找到当前 md 的学习记录，请先导入 md 并刷新学习清单。")
+                course = candidate
+                break
+        else:
+            raise RuntimeError("没有找到当前 md 的学习记录，请先导入 md 并刷新学习清单。")
+    # 自愈历史数据：部分课程被「本地数据清理」清洗过，item 的 task_dir /
+    # markdown_path 被清空，但磁盘答案还在。给视图里的 item 补上溯源字段，
+    # 让 _homework_json_candidates 能按课程目录重建答案路径；不回写 progress。
+    _annotate_items_for_homework_lookup(course, markdown_path)
     return course
+
+
+def _annotate_items_for_homework_lookup(course: dict[str, Any], markdown_path: Path) -> None:
+    """给缺溯源字段的 item 补上课程 md / 下载目录，便于找回磁盘上的作业文件。
+
+    只补空字段，不覆盖真实值；只改内存里的 course，不回写 progress。
+    """
+    course_md = str(course.get("markdown_path") or markdown_path).strip() or str(markdown_path)
+    course_download = str(course.get("download_dir") or "").strip()
+    items = course.get("items")
+    if not isinstance(items, dict):
+        return
+    for item in items.values():
+        if not isinstance(item, dict):
+            continue
+        if not str(item.get("markdown_path") or "").strip():
+            item["markdown_path"] = course_md
+        if course_download and not str(item.get("download_dir") or "").strip():
+            item["download_dir"] = course_download
 
 
 def _task_config_for_course(markdown_path: Path, course: dict[str, Any]) -> dict[str, Any]:
@@ -211,26 +258,120 @@ def _read_homework_json(path: Path) -> dict[str, Any]:
             return data
     except Exception:
         pass
-    return {}
+    # 主文件是截断 JSON（写到一半断电 / 进程被杀 / 磁盘满）时，直接返回 {}
+    # 就等于告诉自查「这一天还没保存任何视频作业」：学生看到的是红字
+    # 「第 1 天 还没有保存任何视频作业」，而他刚填的答案其实还在 .bak 里。
+    # 原子写（write_json_if_changed）留下 .bak 就是为这一刻，读的时候必须用上。
+    # progress_store 早就是这么读的，只有自查这条链路漏了。
+    return runtime_utils.read_json_with_backup(path)
+
+
+def _course_download_dir_for_item(item: dict[str, Any]) -> Path | None:
+    """按 item 自己的 ``markdown_path`` 反查课程下载根目录。
+
+    用于自愈「进度里 task_dir 丢失、但磁盘答案还在」的历史数据（现场 P：
+    143 个视频 task_dir 全空，答案 JSON 却都在 downloads/<课程>/DayNN/VideoNNN/…）。
+    只读路径不跑 ``_sync_course_structure``，task_dir 不会自动重建，所以判定链必须
+    能自己按课程目录找到答案，否则已保存的作业会被误判成「还没保存任何作业」。
+    拿不到就返回 None，绝不瞎猜一个目录。
+    """
+    # 优先用调用方（_course_for_markdown）补好的课程下载目录，免去重复 load_progress。
+    item_download = str(item.get("download_dir") or "").strip()
+    if item_download:
+        try:
+            return path_context.resolve_task_path(item_download).resolve()
+        except Exception:
+            return None
+    md_text = str(item.get("markdown_path") or "").strip()
+    if not md_text:
+        return None
+    try:
+        markdown_path = Path(md_text).resolve()
+        progress = progress_store.load_progress()
+        courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+        course_key = course_adoption.resolve_course_key(courses, markdown_path)
+        course = courses.get(course_key) if isinstance(courses, dict) else None
+        if not isinstance(course, dict):
+            return None
+        download_dir_text = str(course.get("download_dir") or "").strip()
+        if not download_dir_text:
+            return None
+        return path_context.resolve_task_path(download_dir_text).resolve()
+    except Exception:
+        return None
+
+
+def _reconstructed_task_dirs(item: dict[str, Any], task_config: dict[str, Any]) -> list[Path]:
+    """task_dir 丢失时，按课程目录 + 学习日 + 视频序号重建候选任务目录。
+
+    目录命名与 course_view 落盘时一致（``DayNN/VideoNNN_标题``）。除规范目录外，
+    还扫描该学习日下 ``VideoNNN_*`` 前缀目录，兼容标题被截断/改名过的老数据。
+    """
+    download_dir = _course_download_dir_for_item(item)
+    if download_dir is None:
+        return []
+    day_key = video_items.day_key(
+        item.get("day_key"), safe_filename=runtime_utils.safe_filename
+    )
+    if day_key == video_items.LEARNING_ALL_DAYS_KEY:
+        day_dirs = [download_dir]
+    else:
+        day_dir = download_dir / video_items.day_dir_name(
+            day_key, safe_filename=runtime_utils.safe_filename
+        )
+        day_dirs = [day_dir]
+        # 历史课程的学习日目录名可能不规范（第一天 / Day1 等），扫一层兜底。
+        if download_dir.is_dir():
+            for child in download_dir.iterdir():
+                if child.is_dir() and child not in day_dirs:
+                    day_dirs.append(child)
+    try:
+        video_number = int(item.get("video_number") or item.get("index") or 0)
+    except (TypeError, ValueError):
+        video_number = 0
+    prefix = f"Video{video_number:03d}_" if video_number > 0 else ""
+    found: list[Path] = []
+    for day_dir in day_dirs:
+        if not day_dir.is_dir():
+            continue
+        if prefix:
+            for child in day_dir.iterdir():
+                if child.is_dir() and child.name.startswith(prefix) and child not in found:
+                    found.append(child)
+        # 规范名（VideoNNN_标题）也在扫出的结果里；没有则补一个精确目录名尝试。
+        canonical = day_dir / video_items.video_dir_name(
+            video_number, str(item.get("title") or ""), safe_filename=runtime_utils.safe_filename
+        )
+        if canonical.is_dir() and canonical not in found:
+            found.append(canonical)
+    return found
 
 
 def _homework_json_candidates(item: dict[str, Any], task_config: dict[str, Any]) -> list[Path]:
     """Return the canonical homework JSON and the supported 1.4 legacy fallback."""
-    task_dir_text = str(item.get("task_dir") or "").strip()
-    if not task_dir_text:
-        return []
-    task_dir = path_context.resolve_task_path(task_dir_text)
     output_files = homework_store.output_files_from_config(task_config)
-    configured_homework_dir = homework_store.homework_dir_from_config(
-        task_config,
-        task_dir,
-        safe_filename=runtime_utils.safe_filename,
-    )
-    configured_json = configured_homework_dir / output_files["json"]
-    candidates: list[Path] = [configured_json]
-    legacy_json = configured_homework_dir / "student_work.json"
-    if legacy_json != configured_json:
-        candidates.append(legacy_json)
+    candidates: list[Path] = []
+
+    def _from_task_dir(task_dir: Path) -> None:
+        configured_homework_dir = homework_store.homework_dir_from_config(
+            task_config,
+            task_dir,
+            safe_filename=runtime_utils.safe_filename,
+        )
+        configured_json = configured_homework_dir / output_files["json"]
+        candidates.append(configured_json)
+        legacy_json = configured_homework_dir / "student_work.json"
+        if legacy_json != configured_json:
+            candidates.append(legacy_json)
+
+    task_dir_text = str(item.get("task_dir") or "").strip()
+    if task_dir_text:
+        _from_task_dir(path_context.resolve_task_path(task_dir_text))
+    else:
+        # task_dir 丢失（历史数据/迁移残留）：按课程目录重建，避免把已保存作业
+        # 误判成「还没保存任何视频作业」。只认存在的目录，不会凭空造路径。
+        for rebuilt in _reconstructed_task_dirs(item, task_config):
+            _from_task_dir(rebuilt)
     return [candidate.resolve(strict=False) for candidate in candidates]
 
 
@@ -534,7 +675,13 @@ def mark_day_self_check_passed(
     except Exception:
         return []
     items_dict = course.get("items") if isinstance(course.get("items"), dict) else {}
-    wanted = {str(value) for value in (video_ids or []) if str(value)}
+    # 显式传空列表 = 这次一张卡都没真的提交，那就一个都不许标。
+    # 以前这里和 ``video_ids=None``（整天口径）走同一分支，空列表会把当天
+    # 所有卡记成「已自查」：学生在多选面板取消全部勾选，反而凭空多出几张
+    # 「已通过」，下次再自查还会被「内容没改」跳过 —— 相当于永久免检。
+    if video_ids is not None and not any(str(value).strip() for value in video_ids):
+        return []
+    wanted = {str(value).strip() for value in (video_ids or []) if str(value).strip()}
     marked: list[str] = []
     content_hashes: dict[str, str] = {}
     for key, item in items_dict.items():
@@ -618,6 +765,35 @@ def reset_day_self_check(
     return cleared
 
 
+def _marker_episode_pair(marker: dict[str, Any]) -> tuple[int, int]:
+    """从进度标记里取「第几集 / 共几集」。
+
+    取字段时**按名字存在与否**取第一个，而不是 ``a or b``：``a`` 明确写成 0
+    与「没有这个字段」是两件事。课程解析异常时 ``total_episodes`` 真的会是 0，
+    用 ``or`` 会掉到 ``course_card_count`` 上，把一个"分母缺失"的坏数据伪装成
+    正常值，教师端反而看不出问题（``test_bundle_flags_impossible_marker`` 就是
+    按这个口径断言的）。
+
+    负值一律抹成 0：``-3`` 这种值只可能来自脏数据或手工改档。
+    """
+
+    def _int(value: Any) -> int:
+        try:
+            return max(0, int(float(value)))
+        except (TypeError, ValueError):
+            return 0
+
+    def _first(mapping: dict[str, Any], keys: tuple[str, ...]) -> int:
+        for key in keys:
+            if key in mapping and mapping[key] not in (None, ""):
+                return _int(mapping[key])
+        return 0
+
+    episode = _first(marker, ("submitted_episode", "position_index", "video_number"))
+    total = _first(marker, ("total_episodes", "course_card_count", "course_video_total"))
+    return episode, total
+
+
 def remember_progress_marker(markdown_path: Path, marker: dict[str, Any]) -> bool:
     """把本次提交的进度标记写到课程进度上（course.last_progress_marker）。
 
@@ -656,8 +832,29 @@ def remember_progress_marker(markdown_path: Path, marker: dict[str, Any]) -> boo
             return False
         # 只保留云端白名单需要的字段，避免把任意结构塞进档案。
         clean = dict(marker)
-        clean["marked_at"] = runtime_utils.now_text()
-        course["last_progress_marker"] = clean
+        # 调用方自己带了时间（批量补记、云端回填）就以它为准；这里只兜底补齐。
+        # 以前无条件覆盖成 now()：回填一条 11-04 的历史提交，时间戳变成今天，
+        # 「补交」和「刚学到这里」就再也分不出来了。
+        clean.setdefault("marked_at", runtime_utils.now_text())
+        episode, _total = _marker_episode_pair(clean)
+        previous = course.get("last_progress_marker")
+        previous = previous if isinstance(previous, dict) else {}
+        previous_episode, _ = _marker_episode_pair(previous)
+        if previous and previous_episode and episode and episode < previous_episode:
+            # 补交旧卡：位置不能倒退（学生是在补历史作业，不是学回去了），
+            # 但这次动作必须留痕——教师端要能区分「学到第 2 集」和
+            # 「已学到第 2 集，今天回头补交第 1 集」。
+            stored = dict(previous)
+            stored["latest_backfill"] = clean
+            course["last_progress_marker"] = stored
+        else:
+            if (
+                isinstance(previous.get("latest_backfill"), dict)
+                and episode > previous_episode
+            ):
+                # 往前推进了：补交痕迹保留下来供追溯，但「本次」不再是补交。
+                clean["latest_backfill"] = previous["latest_backfill"]
+            course["last_progress_marker"] = clean
         progress_store.save_progress(progress)
         return True
     except Exception:
@@ -1200,6 +1397,24 @@ def _homework_sections(item: dict[str, Any], fields: list[dict[str, Any]], task_
             lines.append("附件：")
             lines.extend(f"- {_attachment_text(entry)}" for entry in field_attachments)
             lines.append("")
+    # 课程重新解析后题号（field key）会变，学生填过的答案会「对不上号」。
+    # 这些内容不能静默消失：学生看到的是「明明填了却说缺少答案」（2026-11-20
+    # 方梓霖现场）。原样附在后面并明确告诉判分方「不是没填」。
+    current_keys = {str(field.get("key") or "").strip() for field in fields}
+    leftovers = [
+        (key, value)
+        for key, value in answers.items()
+        if key not in current_keys and str(value or "").strip()
+    ]
+    if leftovers:
+        lines.extend([
+            f"> 说明：本视频另有 {len(leftovers)} 条历史答案，题号与当前任务文件对不上"
+            "（课程重新解析过），已原样保留。**不得据此判定「缺少答案」**。",
+            "",
+        ])
+        for key, value in leftovers[:10]:
+            lines.append(f"> - {key}：{str(value)[:200]}")
+        lines.append("")
     return lines
 
 
@@ -1242,6 +1457,59 @@ def _mark_stale_docx(submit_dir: Path, day_prefix: str) -> list[str]:
     return renamed
 
 
+def _explicit_selected_ids(video_ids: list[str] | None) -> set[str] | None:
+    """把「没传 video_ids」和「传了一个空列表」严格分开。
+
+    * ``None``：老界面 / 整天口径，返回 ``None`` 表示不按 id 过滤；
+    * ``["video-1", ...]``：只把这几张卡纳入本次范围；
+    * ``[]``（或全是空白）：学生在多选面板里把勾选全取消了 —— 必须直接报错。
+
+    第三种情况曾经和第一种共用 ``if selected_ids:`` 一个分支，结果学生取消
+    全部勾选后仍然按整天提交了所有卡（2026-11-04 修过一次，后来在多选/单选
+    合并入口里又退化回去）。这类「静默扩大范围」的 bug 不会有任何报错，
+    只能靠这道显式校验挡住。
+    """
+    if video_ids is None:
+        return None
+    selected = {str(value).strip() for value in video_ids if str(value).strip()}
+    if not selected:
+        raise RuntimeError("请至少选择一张作业卡后再自查提交。")
+    return selected
+
+
+_SELECTION_MISSING_MSG = "没有找到当前选择的视频作业"
+
+
+def _filter_day_items_by_selection(
+    day_items: list[dict[str, Any]],
+    id_by_item: dict[int, str],
+    selected_ids: set[str],
+    day_key: str,
+) -> list[dict[str, Any]]:
+    """按勾选缩小到「这一天里被选中的那几张卡」。
+
+    关键点：勾选里有不属于这一天的卡（或已经不存在）时必须**报错**。
+    以前的写法是「过滤后还剩至少一张就继续」，于是学生勾了第 1 天两张 +
+    第 2 天一张，第 2 天那张被默默丢掉，界面照旧显示「自查通过」——学生
+    以为交了三张，实际只交了两张，谁都没收到提示。少交作业比报错难查得多。
+
+    两种情况共用同一句前缀（``没有找到当前选择的视频作业``），方便前端按文案
+    做统一提示；后半句再说清是「一张都不属于这天」还是「其中几张不属于」。
+    """
+    matched = [item for item in day_items if id_by_item.get(id(item), "") in selected_ids]
+    if not matched:
+        raise RuntimeError(f"{_SELECTION_MISSING_MSG}，请刷新学习任务后重试。")
+    found = {id_by_item.get(id(item), "") for item in matched}
+    missing = sorted(selected_ids - found)
+    if missing:
+        raise RuntimeError(
+            f"{_SELECTION_MISSING_MSG}：勾选里的 {('、'.join(missing))} 不属于"
+            f"{video_items.day_label(day_key)}（可能已经被移动或删除），"
+            "请刷新学习任务后重新勾选。"
+        )
+    return matched
+
+
 def regenerate_day_submission(
     markdown_path: Path,
     day_key: str,
@@ -1275,14 +1543,10 @@ def regenerate_day_submission(
         if not day_items:
             raise RuntimeError("没有找到当前选择的视频作业，请刷新学习任务后重试。")
     # 多选提交：「做了几个就交几个」，只把勾选的卡纳入本次提交范围。
-    selected_ids = {str(value).strip() for value in (video_ids or []) if str(value).strip()}
-    if selected_ids:
-        day_items = [
-            item for item in day_items
-            if id_by_item.get(id(item), "") in selected_ids
-        ]
-        if not day_items:
-            raise RuntimeError("没有找到本次勾选的视频作业，请刷新学习任务后重试。")
+    # ``None`` 才是整天口径；空列表必须报错，不能退回整天（详见 ``_explicit_selected_ids``）。
+    selected_ids = _explicit_selected_ids(video_ids)
+    if selected_ids is not None:
+        day_items = _filter_day_items_by_selection(day_items, id_by_item, selected_ids, day_key)
     inactive_items = [
         item
         for item in day_items
@@ -1482,21 +1746,28 @@ def course_day_readiness(
     task_config = _task_config_for_course(markdown_path, course)
     items_dict = course.get("items") if isinstance(course.get("items"), dict) else {}
     selected_video_id = str(video_id or "").strip()
-    # 多选与单选合并成一个「要看哪些卡」的集合；空集合代表整天。
-    wanted = {str(value).strip() for value in (video_ids or []) if str(value).strip()}
+    # 多选与单选合并成一个「要看哪些卡」的集合；``None`` 代表整天。
+    # 空列表不是整天：学生取消全部勾选后条件清单还照整天算，等于没拦。
+    wanted = _explicit_selected_ids(video_ids) or set()
     if selected_video_id:
         wanted.add(selected_video_id)
     items = [
         item
-        for item_id, item in items_dict.items()
+        for item in items_dict.values()
         if isinstance(item, dict)
         and str(item.get("day_key") or "") == day_key
         and item.get("active", True)
         and not video_service.is_non_retryable_video_inactive_reason(item.get("inactive_reason"))
-        and (not wanted or str(item.get("id") or item_id) in wanted)
     ]
-    if wanted and not items:
-        raise RuntimeError("没有找到当前选择的视频作业，请刷新学习任务后重试。")
+    if wanted:
+        id_by_item = {
+            id(value): str(value.get("id") or key).strip()
+            for key, value in items_dict.items()
+            if isinstance(value, dict)
+        }
+        # 与 regenerate_day_submission 共用同一套「勾了哪几张」判定：混进别的
+        # 学习日的卡要当场报错，不能静默丢掉（条件清单与实际提交必须看同一批卡）。
+        items = _filter_day_items_by_selection(items, id_by_item, wanted, day_key)
     items.sort(key=lambda item: int(item.get("video_number") or item.get("index") or 0))
     fields = list(task_config.get("homework_fields") or [])
     field_days = homework_field_scope.resolve_field_days(

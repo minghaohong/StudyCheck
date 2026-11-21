@@ -81,15 +81,20 @@ def _run_node(workspace: Path, script: str) -> dict:
 
 
 def test_playback_recovery_behaviour(js_workspace: Path) -> None:
-    """21 条：卡顿判定/恢复/重试/计时口径，其中 2 条是"旧代码必须失败"的反向对照。"""
+    """24 条：卡顿判定/恢复/重试/计时口径，其中 2 条是「旧代码必须失败」的反向对照。
+
+    计时口径从 21 条涨到 24 条，是因为 2026-11-19 加了「倍速计入绝对播放时长」：
+    2 倍速、0.5 倍速、倍速下拖进度条各自要有一条，否则新口径只被正向证明一次，
+    哪天回退成按墙钟记账也没人拦。
+    """
     report = _run_node(js_workspace, "test_playback_recovery.cjs")
     assert report["failed"] == 0, report
-    assert report["passed"] == 21, report
+    assert report["passed"] == 24, report
     names = report["results"]
     # 反向对照必须在场：没有它们，这个套件就只是"自己证明自己对"。
     assert any(name.startswith("Reproduces original") for name in names), names
     assert names.count("Reproduces original false alarm after pause") == 1
-    assert "A long background gap is bounded by the existing credit cap" in names
+    assert "A long background gap is bounded by the credit cap, scaled by rate" in names
 
 
 def test_player_controls_do_not_repeat_layout_reads(js_workspace: Path) -> None:

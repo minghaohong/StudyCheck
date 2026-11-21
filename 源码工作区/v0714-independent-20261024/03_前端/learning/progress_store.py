@@ -1016,7 +1016,16 @@ def save_video_homework(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     existing_homework = _load_homework_payload(target_dir, output_files)
-    attachments = _normalize_attachments(existing_homework.get("attachments"), fields)
+    existing_attachments = existing_homework.get("attachments")
+    # 附件按「当前字段 + 学生已有的键」一起放开：重新解析课程后字段 key 会变，
+    # 只认当前 key 会把学生传过的附件整批丢掉（自查立刻报「缺少答案/附件」）。
+    attachment_fields = list(fields or [])
+    known_keys = {str(field.get("key") or "") for field in attachment_fields}
+    if isinstance(existing_attachments, dict):
+        attachment_fields.extend(
+            {"key": str(key)} for key in existing_attachments if str(key) not in known_keys
+        )
+    attachments = _normalize_attachments(existing_attachments, attachment_fields)
     existing_answers = existing_homework.get("answers") if isinstance(existing_homework.get("answers"), dict) else {}
     # The form only posts fields from the selected learning day. Preserve answers
     # saved for the other days instead of rebuilding the whole course as blanks.
@@ -1024,6 +1033,12 @@ def save_video_homework(
         str(field["key"]): str(existing_answers.get(str(field["key"])) or "").strip()
         for field in fields
     }
+    # 旧的（当前解析不再产出的）答案也要留着：字段 key 随 md 重新解析会变，
+    # 只保当前 key 等于「学生再点一次保存，之前填的就没了」。
+    for old_key, old_value in existing_answers.items():
+        key = str(old_key or "").strip()
+        if key and key not in answers:
+            answers[key] = str(old_value or "").strip()
     for field in fields:
         field_key = str(field["key"])
         if field_key in payload:

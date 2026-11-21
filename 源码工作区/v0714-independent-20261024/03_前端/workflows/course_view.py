@@ -702,7 +702,7 @@ def _backfill_declared_durations(course: dict[str, Any], declared_by_url: dict[s
     for item in items.values():
         if not isinstance(item, dict):
             continue
-        declared = declared_by_url.get(str(item.get("url") or "").strip())
+        declared = repair_durations.declared_seconds_for_url(declared_by_url, item.get("url"))
         if not declared:
             continue
         try:
@@ -1004,7 +1004,7 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
         # 时序（错一步就等于白修）：必须在 recover_watch_state_from_log 之后 —— watch_log.json
         # 里还留着 duration_seconds=1200 的旧事件，恢复逻辑按 max() 合并会把 41 抬回 1200；
         # 也必须在下面重算 watch_summary 之前 —— 否则学生要退出重进才看到修好的比例。
-        declared = declared_by_url.get(str(item.get("url") or "").strip())
+        declared = repair_durations.declared_seconds_for_url(declared_by_url, item.get("url"))
         if declared:
             try:
                 repair_changes.extend(
@@ -1051,13 +1051,25 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
                 # 声明片长单列一份：学生端要能一眼看出「这张卡到底知不知道多长」。
                 # 0 就是缺失（既没有 md 声明、也没探到本地文件），不是「0 秒」。
                 "declared_seconds": int(declared or 0),
+                # 与体检 _check_durations 同口径：没有链接的卡没有「片长」这个概念，
+                # 不计入缺失（否则视图会比体检多 1）；卡上声明字段也算已知片长。
                 "duration_missing": bool(
-                    not item.get("no_video") and not int(declared or 0) and not int(item.get("video_duration_seconds") or 0)
+                    str(item.get("url") or "").strip()
+                    and not item.get("no_video")
+                    and not int(declared or 0)
+                    and not int(item.get("declared_seconds") or item.get("declared_video_duration_seconds") or 0)
+                    and not int(item.get("video_duration_seconds") or 0)
                 ),
                 "watch_required_seconds": int(item.get("watch_required_seconds") or 0),
                 "task_tier": str(item.get("task_tier") or ""),
                 "estimated_task_minutes": int(item.get("estimated_task_minutes") or 0),
                 "answer_window_minutes": int(item.get("answer_window_minutes") or 0),
+                # 下载失败计数必须出现在视图里：挑「这批要下哪几条」用的是这份视图，
+                # 视图不带这三个字段，反复失败的那条就永远不会被停掉 —— 现场
+                # 「第 63 条一直在下、整批永远结束不了」就是这么来的。
+                "download_failed_attempts": int(item.get("download_failed_attempts") or 0),
+                "download_last_error": str(item.get("download_last_error") or ""),
+                "download_last_failed_at": str(item.get("download_last_failed_at") or ""),
             }
         )
     items.sort(key=lambda item: item["index"])
@@ -1130,7 +1142,8 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
         "duration_missing_count": len(duration_missing_ids),
         "duration_missing_item_ids": duration_missing_ids[:200],
         "task_config_missing": not bool((task_config or {}).get("video_tasks")),
-        "markdown_missing": not markdown_path.exists(),
+        # 旧绝对路径（别的用户名/别的机器）先重映射到本机 user_data，再判存在。
+        "markdown_missing": not path_context.locate_markdown(markdown_path).exists(),
         # 权威进度（第几个 / 共几个）：与首页同源，避免两处各算一套。
         "authority": progress_authority.course_progress_authority({"items": items}),
     }

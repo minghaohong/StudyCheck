@@ -150,7 +150,7 @@
     if (!els.list) return;
     if (!items.length) {
       els.list.className = 'empty';
-      els.list.innerHTML = '<div class="empty-art">◷</div><h3>今天还没有计划</h3><p>老师按你的课表排好任务并发布后，会出现在这里。点右上角「同步」可手动拉取。</p>';
+      els.list.innerHTML = '<div class="empty-art">◷</div><h3>今天还没有计划</h3><p>老师按你的课表排好任务并发布后，会出现在这里。点右上角「同步」可手动拉取。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="plan-sync">同步计划</button><button type="button" class="secondary small" data-empty-action="guide">看使用指南</button></div>';
       return;
     }
     els.list.className = '';

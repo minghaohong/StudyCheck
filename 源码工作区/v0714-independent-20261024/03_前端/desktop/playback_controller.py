@@ -8,6 +8,7 @@ from pathlib import Path
 import time
 from typing import Any, Callable
 
+from learning import duration_backfill
 from services import douyin_online, playback_http_service, playback_page_service, playback_service, resubmit_gate, video_service
 from workflows import assignment_sync, cloud_profile, learning_progress, learning_timer, playback_page
 
@@ -51,6 +52,10 @@ def resolve_watch_duration_seconds(
     for candidate in (
         player_duration,
         item.get("video_duration_seconds"),
+        # 0.11.x 起片长的权威来源是课程配置，课程视图把它单列成 ``declared_seconds``；
+        # 只读 ``video_duration_seconds`` 的话，片长只在配置里的整门课会被判成
+        # 「不知道多长」，门槛退回课程下限甚至 20 分钟 —— 学生看完也不动。
+        item.get("declared_seconds"),
         platform_duration,
         cached,
     ):
@@ -75,7 +80,12 @@ def resolve_required_seconds(
     """
     rule = rule or {}
     declared_required = _positive_seconds(item.get("watch_required_seconds"))
-    declared_duration = _positive_seconds(item.get("video_duration_seconds"))
+    # 卡上的 ``video_duration_seconds`` 是缓存，课程配置里那份才是源；
+    # 缓存空着而配置有值时，这里必须回落到 ``declared_seconds``，
+    # 否则「有片长的课」照样按「片长未知」判定。
+    declared_duration = _positive_seconds(item.get("video_duration_seconds")) or _positive_seconds(
+        item.get("declared_seconds")
+    )
     teacher_required = _positive_seconds(rule.get("min_learning_seconds"))
 
     if declared_required > 0:
@@ -139,26 +149,29 @@ class PlaybackController:
             record["needs_download"] = True
             if source_url and video_service.is_douyin_url(source_url):
                 record["source_url"] = source_url
-                try:
-                    resolved = douyin_online.resolve_online_stream(source_url, timeout=8)
-                except Exception as exc:  # 解析失败不能阻断普通播放器打开
-                    resolved = {"ok": False, "error": str(exc)}
-                if isinstance(resolved, dict) and resolved.get("ok") and resolved.get("stream_url"):
-                    record["online_stream_url"] = str(resolved["stream_url"])
-                    record["online_mode"] = False
-                    record["needs_download"] = False
-                    record["stream_source"] = str(resolved.get("source") or "resolved_stream")
-                    self.log_callback("抖音已切换为本地流式监控模式。")
-                else:
-                    record["online_mode"] = False
-                    record["stream_source"] = "missing_local_file"
-                    self.log_callback(
-                        "本地没有可用视频文件：请先在软件里「拉取视频」下载本条，再重新打开播放页。"
-                    )
+                record["online_mode"] = False
+                # P1-2：解析改后台线程（timeout 8 → 15），先开播放页骨架，
+                # 解析完成再把直链填进已保存的会话记录；/video 代理按请求时
+                # 读记录，解析完成前页面靠重试拿到新直链。同步等解析会让
+                # 打开播放页卡住 8 秒以上，超时失败还直接判死刑。
+                # 线程在 remember() 之后才启动（见下），保证它能拿到已保存的记录。
+                record["stream_resolving"] = True
+                record["stream_source"] = "resolving"
             else:
                 self.log_callback(
                     "本地没有可用视频文件：请先在软件里「拉取视频」下载本条，再重新打开播放页。"
                 )
+        # 片长只认「下载下来的那个文件」：读得到就反补回进度卡，读不到按未知处理。
+        # 学生 2026-11-20 明确要求：任何情况下都不要拿 20 分钟作答窗口兜底。
+        if int(_positive_seconds(item.get("video_duration_seconds"))) <= 0:
+            seconds = duration_backfill.ensure_item_duration(
+                markdown_path, str(item.get("id") or ""), video_path=video_path
+            )
+            if seconds > 0:
+                item = dict(item)
+                item["video_duration_seconds"] = seconds
+                if int(_positive_seconds(item.get("declared_seconds"))) <= 0:
+                    item["declared_seconds"] = seconds
         context = self.student_context_provider() or {}
         student_id = str(context.get("student_id") or "").strip()
         assignment_name = str(context.get("assignment_name") or markdown_path.stem).strip()
@@ -192,12 +205,53 @@ class PlaybackController:
         # callbacks receive a stale copy with no student_id and Douyin's
         # authoritative low-supervision timer can never advance.
         self.sessions.remember(token, record)
+        if record.get("stream_resolving"):
+            threading.Thread(
+                target=self._resolve_online_stream_in_background,
+                args=(token, str(record.get("source_url") or "")),
+                daemon=True,
+                name="studycheck-stream-resolve",
+            ).start()
         server_url = self.ensure_server()
         url = f"{server_url}/player?token={urllib.parse.quote(token)}"
         if open_browser:
             webbrowser.open(url)
         self.log_callback(f"已打开本地学习播放器：{item.get('title') or item.get('url')}")
         return url
+
+    def _resolve_online_stream_in_background(self, token: str, source_url: str) -> None:
+        """后台解析抖音直链（P1-2），解析完成直接更新已保存的会话记录。
+
+        注意：remember() 存的是 record 的副本，这里必须改 self.tokens 里
+        那份已保存的记录（/video 代理按请求时读它），改 open_player 的
+        局部 record 没有用。解析失败时只清 resolving 标志，页面按
+        needs_download 走「先拉取视频」提示，不阻断播放页打开。
+        """
+        try:
+            resolved = douyin_online.resolve_online_stream(source_url, timeout=15)
+        except Exception as exc:  # 解析失败不能阻断普通播放器打开
+            resolved = {"ok": False, "error": str(exc)}
+        stored = self.tokens.get(token)
+        if stored is None:
+            return  # 播放页已过期/关闭，本次解析结果不再有人消费
+        if isinstance(resolved, dict) and resolved.get("ok") and resolved.get("stream_url"):
+            stored["online_stream_url"] = str(resolved["stream_url"])
+            stored["online_mode"] = False
+            stored["needs_download"] = False
+            stored["stream_source"] = str(resolved.get("source") or "resolved_stream")
+            stored["stream_resolving"] = False
+            self.run_on_ui(self.log_callback, "抖音已切换为本地流式监控模式。")
+        else:
+            stored["stream_resolving"] = False
+            stored["stream_source"] = "missing_local_file"
+            self.run_on_ui(
+                self.log_callback,
+                "本地没有可用视频文件：请先在软件里「拉取视频」下载本条，再重新打开播放页。",
+            )
+        try:
+            self.sessions.write_sessions()
+        except Exception:
+            pass
 
     @staticmethod
     def expired_message() -> str:
@@ -221,6 +275,10 @@ class PlaybackController:
         page["pending_window_seconds"] = str(int(window.get("pending_window_seconds") or 0))
         page["pending_pickup_expires_at"] = str(float(window.get("pickup_expires_at") or 0))
         page["window_reopenable"] = "true" if window.get("reopenable") else "false"
+        # P1-2：直链解析状态供播放页脚本用（后台解析完成前页面靠重试拿新直链）。
+        page["stream_resolving"] = "true" if record.get("stream_resolving") else "false"
+        page["has_online_stream"] = "true" if str(record.get("online_stream_url") or "").strip() else "false"
+        page["has_online_source"] = "true" if str(record.get("source_url") or "").strip() else "false"
         return playback_page_service.render_player_page(page)
 
     def answer_window(self, record: dict[str, Any]) -> dict[str, Any]:
@@ -313,6 +371,23 @@ class PlaybackController:
         return result
 
     def record_progress(self, record: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+        # P0-2 纯心跳：播放页本地模式每 5 秒发一次，只保服务端会话不丢。
+        # 不调 record_video_watch（进度落盘仍保持 30 秒节流），只走服务端计时。
+        if payload.get("heartbeat_only"):
+            result: dict[str, Any] = {"ok": True, "heartbeat_only": True}
+            student_id = str(record.get("student_id") or "")
+            if student_id:
+                timer = learning_timer.on_learning_event(
+                    student_id,
+                    event=str(payload.get("event") or "progress"),
+                    video_key=str(record.get("video_id") or ""),
+                    position_seconds=float(payload.get("position_seconds") or 0),
+                    assignment_key=str(record.get("assignment_key") or ""),
+                )
+                record["authoritative_timer"] = timer
+                result["authoritative_timer"] = timer
+                self.run_on_ui(self.timer_status_callback, timer)
+            return result
         result = learning_progress.record_video_watch(Path(str(record["markdown_path"])), str(record["video_id"]), payload)
         student_id = str(record.get("student_id") or "")
         if student_id:
@@ -377,10 +452,15 @@ class PlaybackController:
     def complete_video(self, record: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
         progress = self.record_progress(record, payload)
         timer = progress.get("authoritative_timer") if isinstance(progress, dict) else None
-        # 绝对秒数闸门。门槛不得超过本集片长；片长未知时整道闸跳过——
+        # 绝对秒数闸门。门槛 = 本集片长 × 0.85，与播放页 completionReady
+        # （watchedRatio >= 0.85）同口径：以前用卡上声明的 required_seconds
+        # （常等于整集片长，即 100%），页面 85% 自动完成、服务端却要 100%，
+        # 255 秒看完仍被服务端判未达标。片长未知时整道闸跳过——
         # 「未知」只影响本次是否记为完成，不清已有进度、也不写 completed=false。
         required_gate = int(float(record.get("required_seconds") or 0))
         watch_duration = int(float(record.get("watch_duration_seconds") or 0))
+        if watch_duration > 0:
+            required_gate = round(watch_duration * 0.85)
         if watch_duration > 0 and required_gate > 0:
             required_gate = min(required_gate, watch_duration)
         if watch_duration > 0 and required_gate > 0:

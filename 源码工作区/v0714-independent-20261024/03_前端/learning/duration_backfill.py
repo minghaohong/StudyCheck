@@ -24,11 +24,26 @@
    ``item["video_quality"]``，92 张卡第二次打开不再跑 ffprobe。
 3. **不改判定**。只写 ``video_duration_seconds`` 这一个字段，其它字段
    （含 ``watch_required_seconds``）留给各自的既有逻辑。
+
+另外两条补链（2026-11-21，P1-3）：
+
+* **导入期问平台**：``fill_missing_durations_from_platform`` 在 task_config
+  落盘前，对 ``video_duration_seconds <= 0`` 的 B 站任务调作品接口按分 P
+  取时长（同 bvid 只请求一次）；取不到留 0，绝不写 1200。平台补长走导入期
+  惯例，与 ``_apply_episode_durations`` 同口径：``video_duration_seconds``
+  与 ``watch_required_seconds`` 两字段同值（后者只在本身也 <= 0 时补）；
+  媒体回填（探本地文件那条路）仍只写 ``video_duration_seconds`` 一个字段。
+* **一键修复多轮探**：``backfill_course_progress`` 单轮上限仍是 200，
+  但会循环多轮直到探完（281 张卡 2 轮），到顶仍有剩的由
+  ``remaining_missing`` 如实报出。
 """
 
 from __future__ import annotations
 
 import json
+import re
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
@@ -36,8 +51,23 @@ from learning import file_locator
 
 
 # 一次回填最多探多少个文件：ffprobe 单次约 60~200 ms，200 个约 40 s，
-# 足够覆盖一门课程册；再多的部分留给下一次（下次会命中缓存）。
+# 足够覆盖一门课程册；再多的部分由 ``backfill_course_progress`` 多轮接着探，
+# 直到探完（281 张卡两轮探完，不再要求学生点两次「一键修复」）。
 MAX_PROBES_PER_RUN = 200
+# 一键修复最多循环多少轮：281 张卡 2 轮、2000 张卡 10 轮；到顶就停，
+# 剩下的由返回值里的 ``remaining_missing`` 如实报出来。
+MAX_BACKFILL_ROUNDS = 10
+
+# B 站公开作品信息接口：一次请求返回全部分 P 时长（``data.pages[].duration``），
+# 导入期按分 P 取值。无 key、无登录；失败一律当「未知」，绝不猜时长。
+_BILIBILI_VIEW_API = "https://api.bilibili.com/x/web-interface/view"
+_BILIBILI_TIMEOUT_SECONDS = 5
+_BILIBILI_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/125.0.0.0 Safari/537.36"
+)
+_BILIBILI_VIDEO_RE = re.compile(r"bilibili\.com/video/(BV[0-9A-Za-z]+)", re.IGNORECASE)
 
 
 def _as_int(value: Any) -> int:
@@ -88,6 +118,133 @@ def _probe_duration(item: dict[str, Any], path: Path) -> int:
     return duration
 
 
+def _parse_bilibili_reference(url: str) -> tuple[str, int | None]:
+    """从 B 站链接里拆出 ``(bvid, 分 P 号)``；不是 B 站作品页返回 ``("", None)``。
+
+    分 P 号取 ``?p=N``（1 起）；没有 ``p`` 参数表示整条视频（单 P 时与第 1 集同值）。
+    """
+    match = _BILIBILI_VIDEO_RE.search(url or "")
+    if not match:
+        return "", None
+    page: int | None = None
+    try:
+        raw = (urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("p") or [""])[0]
+        number = int(raw)
+        page = number if number > 0 else None
+    except (TypeError, ValueError):
+        page = None
+    return match.group(1), page
+
+
+def _fetch_bilibili_view(bvid: str, *, timeout: float = _BILIBILI_TIMEOUT_SECONDS) -> dict[str, Any]:
+    """调 B 站作品接口取一次全部分 P 时长，失败返回 ``{}``（调用方当「未知」）。
+
+    只返回 ``{"duration": 整片总时长, "pages": [每集秒数]}``；不返回标题等无关字段。
+    """
+    try:
+        request = urllib.request.Request(
+            f"{_BILIBILI_VIEW_API}?bvid={urllib.parse.quote(bvid)}",
+            headers={"User-Agent": _BILIBILI_USER_AGENT},
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return {}
+    if not isinstance(payload, dict) or payload.get("code") != 0:
+        return {}
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        return {}
+    pages = [
+        _as_int(page.get("duration"))
+        for page in (data.get("pages") or [])
+        if isinstance(page, dict)
+    ]
+    return {"duration": _as_int(data.get("duration")), "pages": pages}
+
+
+def _platform_seconds_for_reference(view: dict[str, Any], page: int | None) -> int:
+    """按分 P 取值：有 ``?p=N`` 只取第 N 集，绝不拿整片总时长冒充单集。
+
+    ``?p=N`` 超出实际分 P 数（视频删过分 P、或 md 写错了）返回 0，不猜；
+    没有 ``p`` 参数时取整片总时长（单 P 视频与第 1 集同值）。
+    """
+    if not isinstance(view, dict):
+        return 0
+    pages = view.get("pages")
+    if page is not None:
+        if isinstance(pages, list) and 1 <= page <= len(pages):
+            return _as_int(pages[page - 1])
+        return 0
+    total = _as_int(view.get("duration"))
+    if total:
+        return total
+    if isinstance(pages, list) and len(pages) == 1:
+        return _as_int(pages[0])
+    return 0
+
+
+def fetch_platform_duration_seconds(url: str, *, timeout: float = _BILIBILI_TIMEOUT_SECONDS) -> int:
+    """取一条链接的平台片长（B 站按分 P），取不到返回 0，绝不返回 1200。"""
+    bvid, page = _parse_bilibili_reference(url)
+    if not bvid:
+        return 0
+    return _platform_seconds_for_reference(_fetch_bilibili_view(bvid, timeout=timeout), page)
+
+
+def fill_missing_durations_from_platform(
+    video_tasks: list[dict[str, Any]],
+    *,
+    view_fetcher: Callable[[str], dict[str, Any]] | None = None,
+    timeout: float = _BILIBILI_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """导入期补片长：只给 ``video_duration_seconds <= 0`` 的 B 站任务调平台接口取值。
+
+    同一个 ``bvid`` 只请求一次（一次返回全部分 P），200 集同属一个视频也只要
+    1 次请求；``view_fetcher`` 供测试注入假数据，生产默认走真实接口。
+    只写 ``video_duration_seconds`` 与 ``watch_required_seconds``（后者只在
+    本身也 <= 0 时补，与 ``_apply_episode_durations`` 同口径）；取不到留 0，
+    绝不写 1200；已有声明一律不动。
+    """
+    stats: dict[str, Any] = {
+        "checked": 0, "filled": 0, "failed": 0, "bvids_queried": 0,
+        "filled_by_url": {},
+    }
+    if not isinstance(video_tasks, list):
+        return stats
+    fetcher = view_fetcher or (lambda bvid: _fetch_bilibili_view(bvid, timeout=timeout))
+    cache: dict[str, dict[str, Any]] = {}
+    for task in video_tasks:
+        if not isinstance(task, dict):
+            continue
+        if _as_int(task.get("video_duration_seconds")):
+            continue
+        url = str(task.get("url") or "").strip()
+        if not url:
+            continue
+        bvid, page = _parse_bilibili_reference(url)
+        if not bvid:
+            continue
+        stats["checked"] += 1
+        if bvid not in cache:
+            try:
+                view = fetcher(bvid) or {}
+            except Exception:
+                view = {}
+            cache[bvid] = view if isinstance(view, dict) else {}
+            stats["bvids_queried"] += 1
+        seconds = _platform_seconds_for_reference(cache[bvid], page)
+        if seconds <= 0:
+            stats["failed"] += 1
+            continue
+        task["video_duration_seconds"] = seconds
+        if _as_int(task.get("watch_required_seconds")) <= 0:
+            task["watch_required_seconds"] = seconds
+        stats["filled"] += 1
+        stats["filled_by_url"][url] = seconds
+    return stats
+
+
 def _iter_raw_items(course: dict[str, Any]):
     """进度里的 items 是 ``{id: item}``，视图里是 ``[item]``；两种都要能遍历。"""
     items = course.get("items")
@@ -112,7 +269,14 @@ def backfill_course_from_media(
     只处理 ``video_duration_seconds <= 0`` 且本地有视频文件、且 ``no_video``
     为假的卡。已经有时长的卡一律不动（老师/解析器给的值优先）。
     """
-    stats = {"candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0}
+    # ``unknown`` 是「有本地文件、但没拿到片长」的总数，拆成两项以便定位：
+    # ``unknown_budget_exhausted`` —— 单轮探针预算（MAX_PROBES_PER_RUN）用完，
+    # 等下一轮就能探到；``unknown_probe_failed`` —— 探针本身失败（文件损坏 /
+    # 没有 ffmpeg / 超时），再探也一样。``unknown`` 保留为两者之和，旧调用方不断。
+    stats = {
+        "candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0,
+        "unknown_budget_exhausted": 0, "unknown_probe_failed": 0,
+    }
     filled_by_url: dict[str, int] = {}
     budget = max(0, int(max_probes))
     for item in _iter_raw_items(course):
@@ -127,6 +291,7 @@ def backfill_course_from_media(
         stats["candidates"] += 1
         if budget <= 0:
             stats["unknown"] += 1
+            stats["unknown_budget_exhausted"] += 1
             continue
         budget -= 1
         stats["probed"] += 1
@@ -135,6 +300,7 @@ def backfill_course_from_media(
         duration = _probe_duration(item, Path(media))
         if duration <= 0:
             stats["unknown"] += 1
+            stats["unknown_probe_failed"] += 1
             continue
         item["video_duration_seconds"] = duration
         stats["filled"] += 1
@@ -232,55 +398,99 @@ def resolve_task_config_path(markdown_path: Path) -> Path:
     return runtime_context.task_config_path_for_markdown(Path(markdown_path))
 
 
+def _count_missing_durations(course: dict[str, Any]) -> int:
+    """还差多少张卡没有片长（给多轮回填的收尾数用，与媒体是否在本地无关）。"""
+    count = 0
+    for item in _iter_raw_items(course):
+        if item.get("active") is False or bool(item.get("no_video")):
+            continue
+        if _as_int(item.get("video_duration_seconds")):
+            continue
+        count += 1
+    return count
+
+
 def backfill_course_progress(
     markdown_path: Path,
     *,
     progress_callback: Callable[[str], None] | None = None,
+    max_rounds: int = MAX_BACKFILL_ROUNDS,
 ) -> dict[str, Any]:
-    """直接对落盘的进度做一次片长回填，并把结果同步到 task_config。
+    """直接对落盘的进度做片长回填，并把结果同步到 task_config。
 
     刻意从 ``learning_progress.json`` 取**原始** course 而不是课程视图：
     视图里的 item 是拷贝，改了不会落盘；回填必须改到真身上才有效。
+
+    多轮循环：单轮最多探 ``MAX_PROBES_PER_RUN`` 个，探完一轮还有剩就再来一轮，
+    直到某一轮补不到新的、或再无候选、或达到 ``max_rounds`` 上限。281 张卡
+    2 轮探完，不再要求学生点两次「一键修复」；到顶仍有剩的由返回值里的
+    ``remaining_missing`` 如实报出来，不谎称补完了。
     """
     from learning import course_adoption, progress_io, progress_store
 
-    stats: dict[str, Any] = {
+    total: dict[str, Any] = {
         "candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0,
-        "task_config_updated": 0,
+        "unknown_budget_exhausted": 0, "unknown_probe_failed": 0,
+        "task_config_updated": 0, "rounds": 0, "remaining_missing": 0,
     }
     progress_path = progress_store.LEARNING_PROGRESS_PATH
     try:
         progress = progress_io.load_progress(progress_path)
     except Exception:
-        return stats
+        return total
     courses = progress.get("courses")
     if not isinstance(courses, dict):
-        return stats
+        return total
     try:
         course_key = course_adoption.resolve_course_key(courses, Path(markdown_path))
     except Exception:
-        return stats
+        return total
     course = courses.get(course_key)
     if not isinstance(course, dict):
-        return stats
-    stats = backfill_course_from_media(course, progress_callback=progress_callback)
-    filled_by_url = stats.get("filled_by_url") or {}
-    if stats.get("filled"):
-        course["updated_at"] = _now_text()
-        try:
-            progress_io.save_progress(progress_path, progress)
-        except Exception:
-            # 存不下就别声称补好了：不清零计数，由调用方按 task_config 的结果判断。
-            pass
+        return total
+    filled_by_url: dict[str, int] = {}
+    rounds = 0
+    while rounds < max(1, int(max_rounds)):
+        rounds += 1
+        total["rounds"] = rounds
+        # 注意：save_progress 会把课程换成合并后的深拷贝
+        # （progress_io._merge_current_item_state），每轮开始前必须重新取一次；
+        # 否则第二轮改的是已脱离 progress 的旧对象——计数说补完了、盘上却还是 0。
+        course = courses.get(course_key)
+        if not isinstance(course, dict):
+            break
+        stats = backfill_course_from_media(course, progress_callback=progress_callback)
+        for key in (
+            "candidates", "filled", "probed", "no_media", "unknown",
+            "unknown_budget_exhausted", "unknown_probe_failed",
+        ):
+            total[key] += int(stats.get(key) or 0)
+        filled_by_url.update(stats.get("filled_by_url") or {})
+        if stats.get("filled"):
+            course["updated_at"] = _now_text()
+            try:
+                progress_io.save_progress(progress_path, progress)
+            except Exception:
+                # 存不下就别声称补好了：不清零计数，由调用方按 task_config 的结果判断。
+                pass
+        if not stats.get("filled") or int(stats.get("filled") or 0) >= int(stats.get("candidates") or 0):
+            # 一轮补不到新的（剩下的是探坏的文件，再探也一样），或本轮已把
+            # 所有「本地有媒体」的候选探完 → 停；剩下的缺片长是没有本地文件
+            # 的卡，探盘解决不了，由 remaining_missing 如实报出。
+            break
     if filled_by_url:
         try:
-            stats["task_config_updated"] = patch_task_config_durations(
+            total["task_config_updated"] = patch_task_config_durations(
                 resolve_task_config_path(Path(markdown_path)), filled_by_url
             )
         except Exception:
-            stats["task_config_updated"] = 0
-    stats.pop("filled_by_url", None)
-    return stats
+            total["task_config_updated"] = 0
+    # 最后一轮若存过盘，course 变量同样可能已是旧对象：重新取再数。
+    final_course = courses.get(course_key)
+    total["remaining_missing"] = (
+        _count_missing_durations(final_course) if isinstance(final_course, dict) else 0
+    )
+    return total
 
 
 def _now_text() -> str:
@@ -301,3 +511,84 @@ def media_only_items_count(course: dict[str, Any]) -> int:
             continue
         count += 1
     return count
+
+
+def ensure_item_duration(
+    markdown_path: Path,
+    video_id: str,
+    *,
+    video_path: Path | str | None = None,
+) -> int:
+    """保证这张卡有「真实片长」：卡上没有，就现场读下载下来的视频文件，读到就写回。
+
+    学生原话（2026-11-20）：
+    > 「无论什么时候都不要二十分钟去兜底，我要他们真正的读取下载下来的视频的
+    >   时长，然后反补学习时长」
+
+    三条硬规则：
+
+    1. **绝不拿 20 分钟（1200 秒）兜底**。读不出来就返回 0，调用方按「未知」处理
+       并把选择权交回给学生（去下载 / 重新导入），而不是替他编一个分母。
+    2. **读到就反补**。写进度卡 + ``task_config.video_tasks``，下次打开不必再探，
+       体检里的「片长缺失」也随之归零。
+    3. **只补空值**。老师/解析器声明过的片长一个字节都不动。
+    """
+    from learning import course_adoption, progress_io, progress_store
+
+    progress_path = progress_store.LEARNING_PROGRESS_PATH
+    try:
+        progress = progress_io.load_progress(progress_path)
+    except Exception:
+        return 0
+    courses = progress.get("courses")
+    if not isinstance(courses, dict):
+        return 0
+    try:
+        course_key = course_adoption.resolve_course_key(courses, Path(markdown_path))
+    except Exception:
+        return 0
+    course = courses.get(course_key)
+    if not isinstance(course, dict):
+        return 0
+    items = course.get("items")
+    if not isinstance(items, dict):
+        return 0
+    item = items.get(str(video_id))
+    if not isinstance(item, dict):
+        return 0
+    declared = _as_int(item.get("video_duration_seconds"))
+    if declared:
+        return declared
+
+    media: Path | None = None
+    if video_path is not None:
+        candidate = Path(video_path)
+        if candidate.is_file():
+            media = candidate
+    if media is None:
+        found = file_locator.first_existing_video_file(item)
+        media = Path(found) if found else None
+    if media is None:
+        # 没下载过就真的没有片长可读 —— 这里返回 0，绝不返回 1200。
+        return 0
+
+    seconds = _probe_duration(item, media)
+    if seconds <= 0:
+        return 0
+
+    item["video_duration_seconds"] = seconds
+    course["updated_at"] = _now_text()
+    try:
+        progress_io.save_progress(progress_path, progress)
+    except Exception:
+        # 存不下就别声称补好了：返回值只反映「读到了」，落盘失败由体检再报一次。
+        return 0
+    url = str(item.get("url") or "").strip()
+    if url:
+        try:
+            patch_task_config_durations(
+                resolve_task_config_path(Path(markdown_path)), {url: seconds}
+            )
+        except Exception:
+            pass
+    return seconds
