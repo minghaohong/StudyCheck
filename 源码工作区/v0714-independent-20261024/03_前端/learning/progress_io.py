@@ -377,7 +377,7 @@ def _merge_duration_state(current_item: dict[str, Any], outgoing_item: dict[str,
     outgoing_item["video_duration_seconds"] = current_item.get("video_duration_seconds")
 
 
-def _merge_current_item_state(
+def _merge_current_item_state(
     progress_path: Path, progress: dict[str, Any], *, preserve_completed: bool,
     prefer_existing_course_on_content_conflict: bool = False,
 ) -> None:
