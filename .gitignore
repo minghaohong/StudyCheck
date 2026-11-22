@@ -14,10 +14,17 @@ out/
 *.spec
 
 # ---------- 前端运行时与用户数据 ----------
+# 用户数据（含学生 PII）不入库
 03_前端/user_data/
-03_前端/system/
 **/03_前端/user_data/
-**/03_前端/system/
+# 便携运行时（node 89MB + ffmpeg）不入库：
+# 由 03_前端/prepare_portable_node.ps1 从 nodejs.org 拉取 Node 24.21.0 并校验 SHA256
+**/03_前端/system/runtime/
+**/03_前端/system/tmp/
+**/03_前端/system/*.log
+# 注意：system/ 下的 vendor / rules / schemas / assets / licenses 是源码与配置，
+# 2026-11-22 起必须入库（此前整目录忽略，导致 douyin-downloader 222 个文件、
+# codex schema、学生自查规则、图标资源在克隆后全部缺失）。
 
 # ---------- 测试产物与临时运行时 ----------
 patch_0911_stale_build/
@@ -142,6 +149,14 @@ yarn-error.log*
 *.avi
 *.mp3
 *.wav
+
+# ---- 例外：界面必需资源必须入库 ----
+# 上面的全局媒体规则把前端图标/背景/logo 一起排除了，导致克隆后界面破图。
+# 2026-11-22 分发基线修复：以下路径明确放行（共 17 个文件，均为界面资源，无学生 PII）。
+!**/03_前端/system/assets/**
+!**/03_前端/web_ui_probe/assets/**
+!**/03_前端/system/vendor/douyin-downloader/img/**
+!**/02_后端/homework_web/static/img/**
 
 # ---------- 文档类二进制 ----------
 *.pdf
