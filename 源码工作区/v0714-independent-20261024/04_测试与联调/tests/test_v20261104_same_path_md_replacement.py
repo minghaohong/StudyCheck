@@ -57,5 +57,14 @@ def test_course_view_entry_also_isolates_replaced_md(tmp_path, monkeypatch):
     md.write_text("second, different homework", encoding="utf-8")
     course_view._ensure_course_progress(md, {"course_title": "课程"})
     courses = progress_io.load_progress(path)["courses"]
-    assert courses[key]["items"][runtime_utils.learning_video_id("https://example.com/1")]["completed"] is False
+    card = courses[key]["items"][runtime_utils.learning_video_id("https://example.com/1")]
+    # 这条断言曾经写的是 completed is False，现在按 course_adoption 的
+    # `same_course_watch_only` 口径改成 True：
+    # 同一门课（同标题）换了讲义时，「看完了哪几集」属于学生真实行为，可以接续；
+    # 不能继承的是**作业与自查结果**（旧答案、旧附件、旧判定）。要求 completed
+    # 也清零，等于「老师更新讲义就把学生的观看记录抹掉」，与 0.9.18 起的接续
+    # 设计直接冲突（口径见 test_v097_course_adoption）。真正的隔离边界在下面两条。
+    assert card["completed"] is True, "观看进度按接续口径保留"
+    assert not card.get("homework_status"), "旧作业状态不能继承"
+    assert not card.get("self_check_status"), "旧自查结论不能继承"
     assert any(name.startswith(key + "__archived__") for name in courses)

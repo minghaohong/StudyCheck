@@ -1,7 +1,19 @@
 # PROJECT_STATE.md — 当前状态
 
 > **开工必读。** 这里写的是"事实"，不是"计划"。核实不了的一律标 `待核实`。
-> 最后更新：2026-11-18 21:10（WorkBuddy：播放修复补丁落地活源）
+> 最后更新：2026-11-20 00:40（WorkBuddy：后端教师端代码结构重构）
+
+> 2026-11-20 增量状态（后端结构，本条为最新）：
+> **`dashboard/views.py` 已不存在**，2656 行 / 84 函数拆成 `dashboard/views/` 包——
+> 改页面看 `pages.py`、改 JSON 接口看 `api.py`、改表单跳转看 `actions.py`、导出看 `exports.py`、
+> 附件看 `files.py`、健康检查看 `health.py`、协作上传看 `collaboration.py`、跨文件工具看 `common.py`。
+> `dashboard/views/__init__.py` 重导出全部旧符号，所以 `views.xxx`、`from dashboard.views import _ensure_assignment_snapshot`
+> 这类外部写法**不用改**；新增视图请加到对应子模块，不要往 `__init__.py` 塞实现。
+> **教师端统计口径的唯一出口是 `dashboard/selectors.py`**（原来 178 行的 `_teacher_operations_context` 拆成 9 个纯函数）。
+> 以后算完成率、日矩阵、排名、范围裁剪，先看这里有没有现成的，不要再在视图里另写一遍。
+> 拆分前后做了等价验证：教师首页 HTML、提醒导出 CSV 在新旧实现下逐字相同（仅 CSRF 不同）；后端全量 505 测试通过。
+> **本次未部署到生产**：`/srv/studycheck/current` 仍是拆分前的单文件版本，线上行为未变。
+
 
 > 2026-11-18 增量状态（本条为最新，下面 §1/§2/§3 里写的 0.9.21 是 11-09 的历史基线，已过期）：
 > 实测学生端源码版本为 **0.11.4**（`03_前端/storage/_build_version.py` 与 `03_前端/VERSION` 一致），

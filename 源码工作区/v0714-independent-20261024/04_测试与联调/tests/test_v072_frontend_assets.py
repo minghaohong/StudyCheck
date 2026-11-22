@@ -47,19 +47,29 @@ def test_app_uses_shared_score_model():
 
 import re  # noqa: E402
 
-RELEASE_STAMP = "20261104-v001"
+RELEASE_STAMP = "20261120-v016"
 # 2026-10-23 缓存戳统一（Lead 决策）：index.html 中所有本地资源（CSS/JS）的
 # ?v= 统一为 RELEASE_STAMP，避免主题修复轮留下的 `20261023-theme-fix`
 # 与旧版 `YYYYMMDD-vNNN` 混用。
 # 2026-11-04 升版：本轮改动 app.js / styles.css / index.html（主题侧栏拆分、
 # 逐卡自查复选框、syncPill、失败诊断弹框），不升戳学生浏览器会继续用旧缓存
 # 的 JS/CSS 混版运行；此前 10-30 只 bump 了 app.js 系未同步本测试，一并统一。
+# 2026-11-20 升版 0.12.0：本轮改了 styles.css（首页/顶栏布局重排）与 app.js
+# （Codex 状态条、更新弹窗），index.html 结构也动了。必须整组一起换戳，否则
+# 只换 CSS 不换 JS 会出现「新布局配旧脚本」，页签切换直接错位。
+# 2026-11-20 v014：页脚版本行新增「联系管理员」入口（内嵌微信二维码），
+# 顶栏「更多」同步加同名入口，styles.css 追加 .contact-* 规则。CSS 变了就必须
+# 换戳，否则运行中的客户端会继续用缓存里的旧样式（新弹窗没有版式）。
+# 2026-11-20 v016：本轮把老版本 0.3.2 的番茄完成提醒搬进 pomodoro.js，
+# 之前它没带 ?v=，浏览器缓存里的旧文件不会更新，新提醒卡就不出现。
+# 这里把它纳入换戳保护，避免下次再漏。
 EXPECTED_STAMPS = {
     "app.js": RELEASE_STAMP,
     "styles.css": RELEASE_STAMP,
     "v06.js": RELEASE_STAMP,
     "p2.js": RELEASE_STAMP,
     "core/score.js": RELEASE_STAMP,
+    "pomodoro.js": RELEASE_STAMP,
 }
 
 

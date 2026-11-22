@@ -66,7 +66,10 @@ current.status, current.summary, current.issues_json, current.updated_at
 def _select_columns(connection: sqlite3.Connection) -> str:
     columns = {str(row["name"]) for row in connection.execute("PRAGMA table_info(review_results)")}
     student_id = "current.student_id" if "student_id" in columns else "'' AS student_id"
-    return f"{BASE_SELECT_COLUMNS}, {student_id}"
+    # 老库可能没有 extra_json 列（更早的收件端版本），缺列时补空串，
+    # 这样「学生自评」在历史库上只是不显示，而不是整页 500。
+    extra_json = "current.extra_json" if "extra_json" in columns else "'' AS extra_json"
+    return f"{BASE_SELECT_COLUMNS}, {student_id}, {extra_json}"
 
 
 class ReviewDataError(Exception):
@@ -108,6 +111,9 @@ class ReviewRecord:
     updated_at: str
     student_id: str = ""
     attachments: tuple[ReviewAttachment, ...] = ()
+    # 学生自评（2026-11-20）：提交前学生自己写的一句判断，存在 extra_json 里。
+    # 空串表示学生没写——教师端要显示「未填写」，不能拿 AI 的结论顶替。
+    student_self_assessment: str = ""
 
 
 @dataclass(frozen=True)
@@ -174,6 +180,23 @@ def _parse_issues(value: str) -> tuple[dict[str, str], ...]:
     return tuple(issues)
 
 
+def _parse_extra(row: sqlite3.Row) -> dict:
+    """读取收件端存下的 extra_json（学生自评、进度、逐卡答案都在里面）。
+
+    老库没有这一列、或内容被截断/写坏时返回空字典：详情页少显示一块，
+    但不能因为一条脏数据整页打不开。
+    """
+    try:
+        raw = row["extra_json"]
+    except (KeyError, IndexError):
+        return {}
+    try:
+        decoded = json.loads(str(raw or "{}"))
+    except (TypeError, ValueError):
+        return {}
+    return decoded if isinstance(decoded, dict) else {}
+
+
 def _record_from_row(
     row: sqlite3.Row,
     attachments: tuple[ReviewAttachment, ...] = (),
@@ -181,6 +204,7 @@ def _record_from_row(
     status = str(row["status"] or "").strip()
     learning_day_label = str(row["learning_day_label"] or "").strip()
     learning_day_key = str(row["learning_day_key"] or "").strip()
+    extra = _parse_extra(row)
     return ReviewRecord(
         id=int(row["id"]),
         school_name=str(row["school_name"] or "").strip(),
@@ -200,6 +224,7 @@ def _record_from_row(
         updated_at=str(row["updated_at"] or "").strip(),
         student_id=str(row["student_id"] or "").strip(),
         attachments=attachments,
+        student_self_assessment=str(extra.get("student_self_assessment") or "").strip(),
     )
 
 

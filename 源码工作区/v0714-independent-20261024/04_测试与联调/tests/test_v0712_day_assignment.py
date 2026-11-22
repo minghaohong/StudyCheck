@@ -125,7 +125,14 @@ def test_archive_tasks_are_split_into_auto_days(isolated, monkeypatch) -> None:
     summary = result["import_summary"]
     assert summary["day_count"] == 1
     assert summary["auto_assigned_days"] is True
-    assert any("自动分配" in str(item) for item in task_config["parse_warnings"])
+    # 自动分配这件事必须能从配置里读出来，但"1 天"的时候不该再补一条
+    # 「未发现 Day 结构，已自动分配 1 天」的警告——6 张卡本来就只有一天，
+    # 再提示一次等于自相矛盾（`task_config_generate.py` 里 auto_days and
+    # day_count > 1 的判据就是为这个写的）。所以判据放在 day_label 上：
+    # 每个任务都带「自动分配」字样，且没有被误判成老师显式排的天。
+    assert all("自动分配" in str(task.get("day_label") or "") for task in tasks)
+    assert not any("未发现 Day" in str(item) for item in task_config["parse_warnings"]), \
+        task_config["parse_warnings"]
 
 
 def test_assign_archive_task_days_caps_each_day_under_limit() -> None:

@@ -75,7 +75,7 @@
     <th>学生</th><th>小组</th><th>原目标</th><th>基线</th><th>实测观看</th><th>已填写</th><th>确认提交卡</th><th>待核对提交</th><th>今天建议</th><th>明天建议</th><th>截至今天超前/差</th><th>截止日</th><th>仍未认定</th><th>提交回执</th><th>续学 MD</th>
   </tr></thead><tbody>
     {% for row in students %}<tr><td class="result-table__primary">{{ row.name }}<small>{{ row.school }}</small></td>
-      <td>{{ row.group }}</td><td>{{ row.target_video_count }}</td><td>{{ row.student_report_or_cloud_baseline_count }}<small>统计表校准 {{ row.report_calibration_count }}{% if row.pending_review_baseline_count %}另有 {{ row.pending_review_baseline_count }} 集待核对{% endif %} {{ row.baseline_basis }}</small></td>
+      <td>{{ row.group }}</td><td>{{ row.target_video_count }}</td><td>{{ row.student_report_or_cloud_baseline_count }}<small>统计表校准 {{ row.report_calibration_count }}{% if row.calibrated_baseline_count > row.student_report_or_cloud_baseline_count %}（按校准补足 {{ row.calibrated_baseline_count }} 集计入“仍未认定”）{% endif %}{% if row.pending_review_baseline_count %}；另有 {{ row.pending_review_baseline_count }} 集待核对{% endif %}；{{ row.baseline_basis }}</small></td>
       <td>{{ row.measured_watch_count }}</td><td>{{ row.filled_count }}</td><td>{{ row.submitted_video_count }}</td><td>{{ row.unmatched_submission_count }}</td>
       <td>{% if row.pacing.active %}{{ row.pacing.today_suggested }}{% else %}待启用{% endif %}</td>
       <td>{% if row.pacing.active %}{{ row.pacing.tomorrow_suggested }}{% else %}—{% endif %}</td>

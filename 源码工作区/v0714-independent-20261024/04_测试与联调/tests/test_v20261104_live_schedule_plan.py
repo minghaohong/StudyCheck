@@ -193,7 +193,11 @@ def test_study_plan_sync_and_mark_round_trip(client_sandbox: Path, live_receiver
 
     database = live_receiver["database"]
     today = date.today()
-    start = today + timedelta(days=1)
+    # 起点固定到「下一个周一」，不用「明天」：下面 preferences 是 weekend_ok=False，
+    # 若今天是周四/周五，明天起的两天窗口就只剩周末，planner 会正确地给出
+    # 「排期窗口内没有可排日期」，于是这条测同步链路的用例在周末附近必红。
+    # 测的是「发布→同步→回写」，不该由"今天是周几"决定红绿。
+    start = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
     schedule = {
         "schema_version": "1.0",
         "semester": {"name": "2026 秋", "start_date": start.isoformat(), "weeks": 18},

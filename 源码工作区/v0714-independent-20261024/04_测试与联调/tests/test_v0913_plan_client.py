@@ -206,18 +206,31 @@ def test_client_absence_offline_does_not_pretend_success(cloud, monkeypatch) -> 
     assert study_plan_service.load_cache()["items"] == before["items"]
 
 
+def _sunday_after_plan_window() -> str:
+    """计划窗口结束之后的第一个周日。
+
+    `fill_sunday` 只挪 `plan_date < 目标周日` 且未完成的项；窗口是从「明天」起 5 天，
+    所以目标日必须晚于窗口末尾，否则一条都挪不动（moved=0）。这里写死过
+    "2026-11-08"，过了那天用例必红——和上面 PLAN_START 注释里记录的是同一个坑。
+    """
+    base = _date.today() + _timedelta(days=7)
+    return (base + _timedelta(days=(7 - base.isoweekday()) % 7 or 7)).isoformat()
+
+
 def test_client_fill_sunday(cloud) -> None:
+    sunday = _sunday_after_plan_window()
     study_plan_service.sync()
-    result = study_plan_service.fill_sunday("2026-11-08")
-    assert result["ok"] is True
-    assert result["moved"] >= 1
-    assert all(item["date"] == "2026-11-08" for item in study_plan_service.load_cache()["items"])
+    result = study_plan_service.fill_sunday(sunday)
+    assert result["ok"] is True, result
+    assert result["moved"] >= 1, result
+    assert all(item["date"] == sunday for item in study_plan_service.load_cache()["items"])
 
 
 def test_client_fill_sunday_rejects_weekday(cloud) -> None:
     study_plan_service.sync()
+    weekday = (_date.fromisoformat(_sunday_after_plan_window()) - _timedelta(days=1)).isoformat()
     with pytest.raises(study_plan_service.PlanSyncError) as excinfo:
-        study_plan_service.fill_sunday("2026-11-07")
+        study_plan_service.fill_sunday(weekday)
     assert excinfo.value.code == "NOT_SUNDAY"
 
 

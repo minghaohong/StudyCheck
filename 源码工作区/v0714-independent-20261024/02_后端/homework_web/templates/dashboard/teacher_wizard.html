@@ -169,7 +169,8 @@
               </div>
               <div class="wiz-field wiz-full">
                 <label for="wiz-rubric">评分量表 JSON（对象）</label>
-                <textarea class="form-control" id="wiz-rubric" name="rubric_json" rows="3"></textarea>
+                <textarea class="form-control" id="wiz-rubric" name="rubric_json" rows="3" placeholder='{"items":[{"name":"准确性","max_score":40},{"name":"完整性","max_score":20}]}'></textarea>
+                <small class="form-text">填了量表后，复核页会按维度逐项打分、总分自动汇总；留空则仍只打一个总分。各维度满分之和建议 100。</small>
               </div>
             </div>
           </details>

@@ -129,6 +129,7 @@ def _build(request, *, selected_group_override=None, selected_name_override=None
             "summary": {"people": len(output), "target": sum(row["target_video_count"] for row in output),
                         "baseline": sum(row["student_report_or_cloud_baseline_count"] for row in output),
                         "report_calibration": sum(row["report_calibration_count"] for row in output),
+                        "calibrated_baseline": sum(row["calibrated_baseline_count"] for row in output),
                         "pending_baseline": sum(row["pending_review_baseline_count"] for row in output),
                         "measured_watch": sum(row["measured_watch_count"] for row in output),
                         "filled": sum(row["filled_count"] for row in output),

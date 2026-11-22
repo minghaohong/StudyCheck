@@ -84,12 +84,18 @@ def _make_item(
     day_folder: str,
     title: str,
     answers: dict[str, str] | None = None,
+    index: int | None = None,
 ) -> dict:
     task_dir = root / day_folder / f"Video{number:03d}_{title}"
     if answers is not None:
         _write_homework(task_dir, answers)
     return {
         "id": video_id,
+        # 真实课程里 ``import_md`` / ``course_view`` 一定会写 ``index``（全课程
+        # 1-based 展示序号），而 ``progress_authority`` 的「第几个」就是按它排的。
+        # 以前夹具只给 ``video_number``：第 2 天的第一张卡和第一天第一张撞号，
+        # 排序只能掉到中文标题的码位序上，「第 2 个」于是算成「第 1 个」。
+        "index": number if index is None else index,
         "day_key": day_key,
         "video_number": number,
         "title": title,
@@ -118,7 +124,8 @@ def course_env(tmp_path, monkeypatch):
     v3 = _make_item(root, video_id="video-0003", number=3, day_key="day01",
                     day_folder="Day01", title="电容")  # 没保存作业
     v9 = _make_item(root, video_id="video-0009", number=1, day_key="day02",
-                    day_folder="Day02", title="整流的图", answers={"question_2": "画图"})
+                    day_folder="Day02", title="整流的图", answers={"question_2": "画图"},
+                    index=4)  # 全课程第 4 张
 
     items = {item["id"]: item for item in (v1, v2, v3, v9)}
     course = {

@@ -42,6 +42,12 @@ https://www.bilibili.com/video/BV1nkpm6bEPJ/
 问题：解释电阻作用
 """
 
+# 模型返回的配置必须带 `video_tasks` 与「题目挂到哪一集」的 `video_url`：
+# `ensure_task_config` 现在会拿模型结果和本地确定性解析逐项比对（任务 URL 序列、
+# 每集时长、每集题目数），不一致就退回本地并在告警里写明。旧夹具只有
+# homework_fields，于是永远"模型 0 条 / 本地 1 条"，本用例断言 source == codex
+# 注定红——红的是夹具不完整，不是产品退化。这两个字段补齐后，用例才真正在验
+# 「模型 404 → 去掉 --model 重试 → 采纳模型结果」。
 VALID_TASK_CONFIG = {
     "schema_version": 2,
     "generated_by": "codex",
@@ -49,8 +55,12 @@ VALID_TASK_CONFIG = {
     "subject": "general",
     "homework_dir": "homework",
     "output_files": {"json": "电阻练习.json", "markdown": "电阻练习.md"},
+    "video_tasks": [
+        {"url": "https://www.bilibili.com/video/BV1nkpm6bEPJ/", "title": "第1天 电阻练习"}
+    ],
     "homework_fields": [
-        {"key": "question_1", "label": "解释电阻作用", "source_text": "问题：解释电阻作用"}
+        {"key": "question_1", "label": "解释电阻作用", "source_text": "问题：解释电阻作用",
+         "video_url": "https://www.bilibili.com/video/BV1nkpm6bEPJ/"}
     ],
 }
 

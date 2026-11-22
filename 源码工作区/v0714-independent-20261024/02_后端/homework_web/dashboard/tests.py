@@ -561,11 +561,13 @@ class HealthViewTests(TestCase):
     def test_health_returns_json(self):
         # 两个预检源都 mock 成健康：这条用例只验视图的组装逻辑，
         # 不应该随本机装没装 openpyxl 而变绿变红。
+        # v0.12.1：views 拆成包后 health 视图在 dashboard.views.health，
+        # mock 必须打在「实际使用处」，打在包名上不会生效。
         with mock.patch(
-            "dashboard.views.migration_status",
+            "dashboard.views.health.migration_status",
             return_value={"state": "ok", "pending": [], "message": "已是最新。"},
         ), mock.patch(
-            "dashboard.views.dependency_status",
+            "dashboard.views.health.dependency_status",
             return_value={"state": "ok", "missing": [], "message": "可选依赖齐全。"},
         ):
             response = self.client.get(reverse("health"))
@@ -587,7 +589,7 @@ class HealthViewTests(TestCase):
             "missing": [{"module": "openpyxl", "impact": "导出会降级成 CSV"}],
             "message": "缺少可选依赖 openpyxl。",
         }
-        with mock.patch("dashboard.views.dependency_status", return_value=fake):
+        with mock.patch("dashboard.views.health.dependency_status", return_value=fake):
             body = self.client.get(reverse("health")).json()
 
         self.assertTrue(body["ok"])
@@ -601,7 +603,7 @@ class HealthViewTests(TestCase):
             "pending": ["dashboard.0012_masteredissue"],
             "message": "有 1 个迁移尚未应用。",
         }
-        with mock.patch("dashboard.views.migration_status", return_value=fake):
+        with mock.patch("dashboard.views.health.migration_status", return_value=fake):
             body = self.client.get(reverse("health")).json()
 
         self.assertTrue(body["ok"])
@@ -612,7 +614,7 @@ class HealthViewTests(TestCase):
     def test_health_treats_unknown_migration_state_as_degraded(self):
         """探测失败不能当成健康——这是本组用例最关键的一条。"""
         fake = {"state": "unknown", "pending": [], "message": "无法读取迁移状态。"}
-        with mock.patch("dashboard.views.migration_status", return_value=fake):
+        with mock.patch("dashboard.views.health.migration_status", return_value=fake):
             body = self.client.get(reverse("health")).json()
 
         self.assertTrue(body["ok"])

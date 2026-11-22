@@ -134,7 +134,7 @@ def _student_result() -> dict:
     }
 
 
-def _build_payload(source: Path, submission_id: str) -> dict:
+def _build_payload(source: Path, submission_id: str, result: dict | None = None) -> dict:
     """用生产代码的上下文构造上传 payload，但把报告目录换到临时目录。
 
     不换的话 ``ensure_dirs`` 会在真实 user_data 下建目录，测试就污染学生数据了。
@@ -159,7 +159,7 @@ def _build_payload(source: Path, submission_id: str) -> dict:
             "school_name": SCHOOL,
             "assignment_name": ASSIGNMENT,
         },
-        _student_result(),
+        _student_result() if result is None else result,
         source,
     )
     return payload
@@ -199,6 +199,36 @@ def test_real_upload_carries_episode_and_answers(live_receiver, tmp_path):
     answers = extra.get("answers") or {}
     assert answers["video-0009"]["answers"]["question_1"] == "稳压管把电压钳在 5V 左右"
     assert answers["video-0009"]["attachments"][0]["name"] == "draft.png"
+
+
+def test_student_self_assessment_reaches_backend(live_receiver, tmp_path):
+    """学生自评要随真实 HTTP 上传落到 extra_json（2026-11-20）。
+
+    学生在提交前写的一句话，是教师判断「学生自己怎么想」的唯一来源；
+    这条链路断了，教师端就只能看到模型结论，看不出学生的自我判断。
+    """
+    source = tmp_path / "source_self"
+    source.mkdir()
+    (source / "task.md").write_text("# 稳压电路\n", encoding="utf-8")
+
+    result = _student_result()
+    result["student_self_assessment"] = "第二题的例子太笼统，下次先写结论再补证据。"
+    payload = _build_payload(source, "live-sub-self-001", result=result)
+
+    response = cloud_submit.post_review_results_json(
+        f"{live_receiver['base']}/api/review-results", payload, TOKEN
+    )
+    assert response.get("ok") is True, response
+    assert response.get("accepted_count") == 1, response
+
+    with closing(sqlite3.connect(live_receiver["database"])) as connection:
+        connection.row_factory = sqlite3.Row
+        row = connection.execute(
+            "SELECT extra_json FROM review_results WHERE student_name = ?", (STUDENT,)
+        ).fetchone()
+    assert row is not None
+    extra = json.loads(row["extra_json"] or "{}")
+    assert extra.get("student_self_assessment") == result["student_self_assessment"], extra
 
 
 def test_backend_rejects_bad_token(live_receiver, tmp_path):

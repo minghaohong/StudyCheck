@@ -16,7 +16,13 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "source", "debug"))
+from tests._layout import client_root
+
+# 旧写法把路径写死成 `../source/debug`——那是 11-09 目录中文化改名之前的布局
+# （work/ → 源码工作区/，source/ → 03_前端/）。改名后这个模块在 import 阶段就
+# `ModuleNotFoundError`，整份用例（5 组热更新行为）从那天起一次都没跑过，
+# 而 pytest 只把它算成 1 error、混在几百行输出里。改用布局助手，两种形态都能定位。
+sys.path.insert(0, str(client_root()))
 
 from update import version_manager as vm  # noqa: E402
 

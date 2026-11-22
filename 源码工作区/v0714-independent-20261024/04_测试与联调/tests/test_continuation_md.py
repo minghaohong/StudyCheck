@@ -324,5 +324,55 @@ class TwoCourseRebuildTest(unittest.TestCase):
         self.assertIn("向老师报备的课程更换", candidate)  # EXTRA_NOTES 教师处理说明
 
 
+class LineageBaselineContractTest(unittest.TestCase):
+    """教师基线页两列的口径契约（11-19 修：v2.4.1 把两列改成了同一个数）。
+
+    `student_report_or_cloud_baseline_count` 名字说的是「按集核对过的基线」，
+    `report_calibration_count` 说的是「统计表校准了几集」。v2.4.1 把前者改成
+    校准底数后，页面上「已核对基线」与「统计表校准」永远同值，等于告诉老师
+    "表上写着"就是"我们核对过"。这里把两列钉回各自语义，并锁住"保守度不减"：
+    规划用的 `recognized_unique_count` 仍取证据与校准的较大值。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        path = BASE.parents[0] / "02_后端" / "homework_web" / "dashboard" / "course_lineage.py"
+        spec = importlib.util.spec_from_file_location("course_lineage", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        cls.module = module
+
+    @staticmethod
+    def _student(**extra):
+        student = {"lineage_id": "S:9", "student_id": "S", "name": "测试", "school": "测试学校",
+                   "episodes": [{"key": f"BV1UTNP62EU1:P{i}", "baseline_source": ""} for i in range(1, 6)]}
+        student.update(extra)
+        return student
+
+    def test_evidence_and_calibration_are_reported_separately(self):
+        student = self._student(baseline_count=3)
+        student["episodes"][0]["baseline_source"] = "student_report"
+        student["episodes"][1]["baseline_source"] = "cloud"
+        result = self.module.summarize_student_lineage(student, {}, [])
+        self.assertEqual(result["student_report_or_cloud_baseline_count"], 2)  # 真的按集核对过 2 集
+        self.assertEqual(result["report_calibration_count"], 0)  # 没有 sheet_baseline_credit
+        self.assertEqual(result["calibrated_baseline_count"], 3)  # 老师表上校准 3 集
+
+    def test_calibration_floor_never_lowers_planning_progress(self):
+        """校准值大于证据时，仍未认定按校准算——保守度不能因为修显示而变松。"""
+        student = self._student(baseline_count=4)
+        result = self.module.summarize_student_lineage(student, {}, [])
+        self.assertEqual(result["student_report_or_cloud_baseline_count"], 0)
+        self.assertEqual(result["recognized_unique_count"], 4)
+        self.assertEqual(result["remaining_video_count"], 1)
+
+    def test_calibration_is_clamped_to_target_and_ignores_garbage(self):
+        for raw, expected in ((99, 5), (-3, 0), ("x", 0), (None, 0)):
+            with self.subTest(raw=raw):
+                result = self.module.summarize_student_lineage(self._student(baseline_count=raw), {}, [])
+                self.assertEqual(result["calibrated_baseline_count"], expected)
+                self.assertLessEqual(result["remaining_video_count"], result["target_video_count"])
+
+
 if __name__ == "__main__":
     unittest.main()

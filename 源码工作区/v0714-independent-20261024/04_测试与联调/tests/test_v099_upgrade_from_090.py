@@ -58,7 +58,12 @@ def test_099_opens_090_database_without_migration(tmp_path: Path) -> None:
     assert cols_after == submission_store.SUBMISSION_COLUMNS, (
         "列集合必须与当前代码一致，否则旧库读不全新字段"
     )
-    assert len(cols_before) == len(cols_after)
+    # 升级只允许「补列」，不允许「少列」。
+    # 这里曾经写的是 ``len(cols_before) == len(cols_after)``——那等于要求升级
+    # 一个字段都不许加，和 ``_ensure_schema`` 的 ``ALTER TABLE ... ADD COLUMN``
+    # 机制正好相反：老库缺 withdrawn_* 三列时必然 22 != 25 假红，把「补列成功」
+    # 报成「升级失败」。
+    assert set(cols_before) <= set(cols_after), "升级不能丢掉 0.9.0 已有的列"
 
 
 @needs_v090_data

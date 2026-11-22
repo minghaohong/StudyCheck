@@ -30,4 +30,10 @@
 
 ## 校验信息
 
-本次只抬版本号与版本说明，未打包发版；安装包与便携包待打包后补校验信息（文件名、字节数、SHA-256）。
+| 产物 | 字节数 | SHA-256 |
+|---|---|---|
+| `StudyCheckSetup-v0.12.1.exe` | 166,387,523 | `6d0ca0aca51a593fde9ff928bddafc3f7f87c84395c8762e49ac0e0352a5c006` |
+| `StudyCheck-v0.12.1-portable.zip` | 178,806,232 | `1ff2fe11efa37c18a55be7ea1a38e78559c465bdd564f9a14b5dec069aa25845` |
+
+构建于 2026-11-21 18:09（构建日志 `C:\Users\hong2\build_0121.log`）。
+便携包结构自检：2108 条目、含 `system/StudyCheck.exe`、0 反斜杠条目、16 份 license；包内 yt_dlp 1056 条（含 `yt_dlp\YoutubeDL.py`）；`system/version.json` 为 0.12.1；新客户端启动后 `/api/health` 正常。

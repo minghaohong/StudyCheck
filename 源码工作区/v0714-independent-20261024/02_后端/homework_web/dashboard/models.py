@@ -223,6 +223,9 @@ class TeacherFeedback(models.Model):
     override_reason = models.TextField("覆盖理由", blank=True)
     comment = models.TextField("教师反馈", blank=True)
     teacher_score = models.FloatField("教师评分", null=True, blank=True)
+    # 分项得分：[{"name": "准确性", "score": 32, "max_score": 40}, ...]
+    # 有量表时 teacher_score 由它自动汇总（后端计算，不信任前端提交的总分）。
+    rubric_scores = models.JSONField("分项得分", default=list, blank=True)
     ai_weight_percent = models.PositiveSmallIntegerField("AI成绩权重(%)", default=40)
     final_score = models.FloatField("复合最终成绩", null=True, blank=True)
     # ==== v0.6.0 退回补做 begin ====

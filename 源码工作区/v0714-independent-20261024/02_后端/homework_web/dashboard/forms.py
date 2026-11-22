@@ -86,13 +86,22 @@ class AssignmentForm(forms.ModelForm):
 
 
 class TeacherFeedbackForm(forms.ModelForm):
+    """教师结论表单。
+
+    作业配了评分量表时（`rubric_items` 非空），表单会多出每个维度的
+    `rubric_score_<i>` 输入框，`teacher_score` 变成只读的「分项合计」，
+    并在后端重新求和——不信任前端传来的总分，避免能手改 POST 改分。
+    没配量表时行为与旧版完全一致。
+    """
+
     class Meta:
         model = TeacherFeedback
         fields = ("decision", "teacher_score", "ai_weight_percent", "comment")
         widgets = {"comment": forms.Textarea(attrs={"rows": 4, "maxlength": 2000})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, rubric_items=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.rubric_items = [item for item in (rubric_items or []) if str(item.get("name") or "").strip()]
         self.fields["teacher_score"].label = "教师评分（0–100）"
         self.fields["ai_weight_percent"].label = "AI 初评占最终成绩比例（%）"
         self.fields["ai_weight_percent"].help_text = "设为 0% 时，最终成绩完全采用教师评分。"
@@ -100,17 +109,87 @@ class TeacherFeedbackForm(forms.ModelForm):
         # platform default (AI 40% + teacher 60%), rather than an invalid form.
         self.fields["ai_weight_percent"].required = False
         self.fields["ai_weight_percent"].initial = 40
+        if self.rubric_items:
+            self._add_rubric_fields()
+
+    # ==== 分项打分 begin ====
+    def _add_rubric_fields(self) -> None:
+        names = []
+        for index, item in enumerate(self.rubric_items):
+            max_score = float(item.get("max_score") or 0)
+            attrs = {
+                "step": "0.5",
+                "class": "rubric-score-input",
+                "data-max": f"{max_score:g}",
+                "inputmode": "decimal",
+            }
+            extra = {"min_value": 0, "max_value": max_score} if max_score > 0 else {}
+            field = forms.FloatField(
+                label=str(item.get("name")),
+                required=False,
+                initial=0,
+                widget=forms.NumberInput(attrs=attrs),
+                help_text=(f"满分 {max_score:g} 分" if max_score else "该维度未设分值"),
+                **extra,
+            )
+            name = f"rubric_score_{index}"
+            self.fields[name] = field
+            names.append(name)
+        self.fields["teacher_score"].label = "教师评分（分项合计）"
+        self.fields["teacher_score"].widget.attrs.update(
+            {"readonly": "readonly", "class": "rubric-total-input"}
+        )
+        self.fields["teacher_score"].required = False
+        # 让 {{ form.as_p }} 与自定义模板都按「结论 → 各维度 → 合计 → 权重 → 评语」排列。
+        self.order_fields(["decision", *names, "teacher_score", "ai_weight_percent", "comment"])
+
+    def _collect_rubric_scores(self, cleaned) -> tuple[list[dict], float]:
+        rows: list[dict] = []
+        total = 0.0
+        for index, item in enumerate(self.rubric_items):
+            name = str(item.get("name"))
+            max_score = float(item.get("max_score") or 0)
+            value = cleaned.get(f"rubric_score_{index}")
+            value = float(value or 0)
+            if value < 0:
+                self.add_error(f"rubric_score_{index}", f"「{name}」不能是负数。")
+                continue
+            if max_score > 0 and value > max_score:
+                self.add_error(f"rubric_score_{index}", f"「{name}」不得超过 {max_score:g} 分。")
+                continue
+            rows.append({"name": name, "score": round(value, 2), "max_score": round(max_score, 2)})
+            total += value
+        return rows, round(total, 2)
+    # ==== 分项打分 end ====
 
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("decision") == TeacherFeedback.Decision.RETURNED and not str(cleaned.get("comment") or "").strip():
             self.add_error("comment", "退回修改时必须填写具体原因。")
-        score = cleaned.get("teacher_score")
-        if score is not None and not 0 <= score <= 100:
-            self.add_error("teacher_score", "教师评分必须在0到100分之间。")
+        if self.rubric_items:
+            rows, total = self._collect_rubric_scores(cleaned)
+            cleaned["rubric_scores"] = rows
+            if total > 100:
+                self.add_error("teacher_score", f"分项合计 {total:g} 分超过 100 分，请检查各维度分值。")
+            else:
+                cleaned["teacher_score"] = total
+        else:
+            cleaned["rubric_scores"] = []
+            score = cleaned.get("teacher_score")
+            if score is not None and not 0 <= score <= 100:
+                self.add_error("teacher_score", "教师评分必须在0到100分之间。")
         weight = cleaned.get("ai_weight_percent")
         if weight is None:
             weight = cleaned["ai_weight_percent"] = 40
         if weight is not None and not 0 <= weight <= 100:
             self.add_error("ai_weight_percent", "AI成绩权重必须在0%到100%之间。")
         return cleaned
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        # rubric_scores 不在 Meta.fields 里，construct_instance 不会赋值，这里补上。
+        instance.rubric_scores = self.cleaned_data.get("rubric_scores") or []
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance

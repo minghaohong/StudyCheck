@@ -164,9 +164,15 @@ def summarize_student_lineage(student: dict[str, Any], profile: dict[str, Any], 
         "lineage_id": student["lineage_id"],
         "student_id": student["student_id"],
         "target_video_count": target_count,
-        "student_report_or_cloud_baseline_count": calibrated_floor,
+        # 名字即契约：这一格是「按集核对过」的基线（自报/云端/校准落到具体集），
+        # 学生真的看过、填过、交过的证据。11-18 的 v2.4.1 改成返回统计表校准数，
+        # 于是这一格和旁边的 report_calibration_count 数值相同、"已核对"变成
+        # "老师表上写着"——数字重复，语义变假。恢复为证据口径，老师校准的底数
+        # 单独给出，规划进度（recognized_unique_count）仍取两者较大值，不减保守度。
+        "student_report_or_cloud_baseline_count": len(baseline),
         "report_calibration_count": calibration_count,
-        "evidence_baseline_count": len(baseline),
+        "evidence_baseline_count": len(proposed_baseline),
+        "calibrated_baseline_count": calibrated_floor,
         "pending_review_baseline_count": 0,
         "measured_watch_count": len(watched),
         "filled_count": len(filled),

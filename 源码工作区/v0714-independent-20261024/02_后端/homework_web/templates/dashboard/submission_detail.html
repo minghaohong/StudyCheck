@@ -55,6 +55,20 @@
       {% endif %}
     </section>
 
+    <!-- 学生自评（2026-11-20）：放在 AI 初评之前。
+         教师先看到学生自己怎么判断这次作业，再看模型说了什么；
+         学生没写就直说「未填写」，不拿模型的话冒充学生。 -->
+    <section class="detail-band" aria-labelledby="student-assessment-title">
+      <div><p class="section-kicker">学生自述</p><h2 id="student-assessment-title">学生自评</h2></div>
+      {% if record.student_self_assessment %}
+        <div class="review-content">
+          <p class="review-summary">{{ record.student_self_assessment|linebreaksbr }}</p>
+        </div>
+      {% else %}
+        <p class="muted-state">学生未填写自评</p>
+      {% endif %}
+    </section>
+
     <section class="detail-band" aria-labelledby="initial-review-title">
       <div><p class="section-kicker">自动检查</p><h2 id="initial-review-title">Codex 初评</h2></div>
       <div class="review-content">
@@ -108,6 +122,7 @@
               <strong>{{ latest_feedback.get_decision_display }}</strong>
               <small>{{ latest_feedback.reviewer.get_full_name|default:latest_feedback.reviewer.username }} · {{ latest_feedback.created_at|date:"Y-m-d H:i" }}</small>
               {% if latest_feedback.final_score != None %}<p><strong>复合最终成绩：{{ latest_feedback.final_score|floatformat:1 }} 分</strong><br>AI初评 {{ record.score|floatformat:1 }} 分 × {{ latest_feedback.ai_weight_percent }}% + 教师评分 {{ latest_feedback.teacher_score|floatformat:1 }} 分 × {{ latest_feedback.teacher_weight_percent }}%</p>{% endif %}
+              {% if latest_feedback.rubric_summary_text %}<p class="rubric-summary">分项得分：{{ latest_feedback.rubric_summary_text }}</p>{% endif %}
               {% if latest_feedback.comment %}<p>{{ latest_feedback.comment|linebreaksbr }}</p>{% endif %}
             </div>
           {% else %}
@@ -117,6 +132,12 @@
         {% if feedback_form %}
           <form method="post" action="{% url 'submission-feedback' record.id %}" class="stack-form teacher-feedback-form" id="teacherFeedbackForm">
             {% csrf_token %}
+            {% if rubric_items %}
+              <div class="rubric-panel" data-rubric-total="{{ rubric_total }}">
+                <strong>按评分量表打分</strong>
+                <p class="rubric-hint">每个维度单独给分，教师总分自动汇总（各维度满分合计 {{ rubric_total|floatformat:0 }} 分，最终仍按百分制计算）。量表来自作业设置里的「评分量表」。</p>
+              </div>
+            {% endif %}
             {{ feedback_form.as_p }}
             <div class="score-weight-panel" data-ai-score="{{ record.score|default_if_none:'' }}">
               <strong>AI 评分参考比例</strong>
@@ -136,7 +157,7 @@
         {% if feedback_history %}
           <ol class="feedback-history">
             {% for feedback in feedback_history %}
-              <li><strong>{{ feedback.get_decision_display }}</strong> · {{ feedback.reviewer.get_full_name|default:feedback.reviewer.username }} · {{ feedback.created_at|date:"Y-m-d H:i" }}{% if feedback.final_score != None %} · 最终 {{ feedback.final_score|floatformat:1 }} 分{% endif %}{% if feedback.comment %}<p>{{ feedback.comment|linebreaksbr }}</p>{% endif %}</li>
+              <li><strong>{{ feedback.get_decision_display }}</strong> · {{ feedback.reviewer.get_full_name|default:feedback.reviewer.username }} · {{ feedback.created_at|date:"Y-m-d H:i" }}{% if feedback.final_score != None %} · 最终 {{ feedback.final_score|floatformat:1 }} 分{% endif %}{% if feedback.rubric_summary_text %} · {{ feedback.rubric_summary_text }}{% endif %}{% if feedback.comment %}<p>{{ feedback.comment|linebreaksbr }}</p>{% endif %}</li>
             {% endfor %}
           </ol>
         {% else %}
@@ -194,6 +215,24 @@
     submit.disabled = true;
     submit.textContent = '正在保存……';
   });
+  // 分项打分：每个维度输入后把合计写进只读的「教师评分」，再触发预计成绩刷新。
+  // 后端 clean() 会重新求和，这里只是让教师即时看到结果。
+  const rubricInputs = [...form.querySelectorAll('.rubric-score-input')];
+  if (rubricInputs.length && teacherScore) {
+    const syncRubricTotal = () => {
+      const total = rubricInputs.reduce((sum, input) => {
+        const value = Number(input.value);
+        return sum + (Number.isFinite(value) ? value : 0);
+      }, 0);
+      const rounded = Math.round(total * 100) / 100;
+      if (Number(teacherScore.value) !== rounded) {
+        teacherScore.value = String(rounded);
+        teacherScore.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    };
+    rubricInputs.forEach(input => input.addEventListener('input', syncRubricTotal));
+    syncRubricTotal();
+  }
   refresh();
   refreshScore();
 })();
