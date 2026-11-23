@@ -818,9 +818,36 @@
       exportBtn.disabled = true;
       try {
         var result = await post('export', { id: p.id }, 20000);
-        window.alert(result.summary || '报告已导出。');
+        // 后端同时回传全文，直接给预览，别让学生去 user_data/reports 里翻文件。
+        var dlg = $('#thesisReportDialog');
+        if (dlg && result.content && dlg.showModal) {
+          var pre = $('#thesisReportContent'); if (pre) pre.textContent = result.content;
+          var pathEl = $('#thesisReportPath'); if (pathEl) pathEl.textContent = result.path || '';
+          dlg.showModal();
+        } else {
+          window.alert(result.summary || '报告已导出。');
+        }
       } catch (e) { window.alert('导出失败：' + e.message); }
       finally { exportBtn.disabled = false; }
+    });
+
+    var reportCopy = $('#thesisReportCopy');
+    if (reportCopy) reportCopy.addEventListener('click', async function () {
+      var pre = $('#thesisReportContent');
+      var text = pre ? pre.textContent : '';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          reportCopy.textContent = '已复制';
+        } else {
+          var range = document.createRange(); range.selectNodeContents(pre);
+          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+          reportCopy.textContent = '已选中，请按 Ctrl+C';
+        }
+      } catch (e) {
+        reportCopy.textContent = '复制失败，请手动选择';
+      }
+      window.setTimeout(function () { reportCopy.textContent = '复制全文'; }, 2000);
     });
 
     // 分析历史：查看 / 删除

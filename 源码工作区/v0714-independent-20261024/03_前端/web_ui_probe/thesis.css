@@ -180,6 +180,11 @@
   [data-page="thesis"] .thesis-rubric-row { flex-wrap: wrap; }
   [data-page="thesis"] .thesis-rubric-row input[type="number"] { width: 100%; }
 }
+/* 报告预览弹窗挂在 body 下，不在 thesis 页面内，故用类名直接选择 */
+.thesis-report-dialog { width: min(760px, calc(100% - 32px)); }
+.thesis-report-dialog .detail-content { max-height: 50vh; }
+.thesis-report-dialog .field-hint { margin-top: 10px; color: var(--muted); font-size: 11px; word-break: break-all; }
+
 @media (prefers-reduced-motion: reduce) {
   [data-page="thesis"] .thesis-item { transition: none; }
 }

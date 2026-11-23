@@ -499,6 +499,13 @@
     <p class="self-assess-meta"><span id="selfAssessmentCount">0 / 300</span><span>会随本次提交一起交给老师</span></p>
     <div class="dialog-actions"><button type="button" class="secondary" id="selfAssessCancel">取消</button><button type="button" class="primary" id="selfAssessConfirm">开始自查</button></div>
   </form></dialog>
+  <dialog id="thesisReportDialog" class="thesis-report-dialog"><form method="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">REPORT</p><h2>论文学习报告</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <p class="dialog-copy">报告已保存到本机。下面可以直接查看或复制全文。</p>
+    <pre id="thesisReportContent" class="detail-content"></pre>
+    <p class="field-hint" id="thesisReportPath"></p>
+    <div class="dialog-actions"><button type="button" class="secondary" id="thesisReportCopy">复制全文</button><button class="primary" value="done">关闭</button></div>
+  </form></dialog>
   <div class="toast" id="toast" role="status"></div>
   <script src="pomodoro.js?v=20261120-v016"></script>
   <script src="core/task-state.js?v=20261120-v016"></script>

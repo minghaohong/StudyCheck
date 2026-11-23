@@ -302,7 +302,12 @@ def import_from_file(filename: str, base64_data: str) -> dict[str, Any]:
         raise ValueError("文件太大（超过 12MB），请先精简内容再导入。")
 
     if ext == ".docx":
-        body = _docx_to_text(raw)
+        try:
+            body = _docx_to_text(raw)
+        except (zipfile.BadZipFile, ET.ParseError, KeyError, OSError) as exc:
+            # 损坏 / 旧版 .doc 改名 / 加密文档都会在这里炸。转成用户能照做的提示，
+            # 否则 HTTP 层只会把原始异常抛给前端，学生看到一堆 zipfile 报错。
+            raise ValueError("这个 Word 文档打不开或格式不对，请用 WPS / Word 重新另存为 .docx 后再试。") from exc
     else:
         body = _decode_text(raw).strip()
 
@@ -813,7 +818,13 @@ def export_report(paper_id: str) -> dict[str, Any]:
     safe_title = re.sub(r"[\\/:*?\"<>|]", "_", paper["title"])[:40] or "论文"
     path = reports_dir / f"论文报告_{safe_title}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
     path.write_text("\n".join(lines), encoding="utf-8")
-    return {"ok": True, "path": str(path), "summary": f"报告已导出到：{path}", "guard": guard}
+    return {
+        "ok": True,
+        "path": str(path),
+        "content": "\n".join(lines),  # 同时回传全文，前端可直接展示/复制，不必去找文件
+        "summary": f"报告已导出到：{path}",
+        "guard": guard,
+    }
 
 
 # ---------------------------------------------------------------------------
