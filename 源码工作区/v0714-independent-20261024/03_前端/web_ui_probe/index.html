@@ -21,7 +21,8 @@
         <button class="nav-item" data-view="homework"><span>✎</span>结果反馈</button>
         <button class="nav-item" data-view="results"><span>✓</span>评分详情</button>
         <button class="nav-item" data-view="schedule"><span>▤</span>我的课表</button>
-        <button class="nav-item" data-view="plan"><span>◷</span>今日计划</button>
+        <button class="nav-item" data-view="plan"><span>◷</span>今日计划</button>        <button class="nav-item" data-view="thesis"><span>📖</span>论文学习</button>
+
       </nav>
       <div class="sidebar-folds">
         <details class="sidebar-fold sidebar-fold-compass" data-fold="compass">
@@ -325,6 +326,100 @@
         </div>
 
         <!-- 版本行同时是「找管理员」的入口（2026-11-20）：学生自己搞不定时最容易卡在没人可问。 -->
+        <div class="workspace-view" data-page="thesis">
+          <article class="panel">
+            <div class="panel-head"><div><p class="eyebrow">PAPER</p><h2>论文学习</h2><p>把要读的论文放进来看：让 AI 带你读懂长论文、讲清不懂的公式术语、分析写得好的地方和可借鉴的方法。这里是用来学习别人的论文，不是用来写自己的论文；数据保存在本机，与其他板块隔离。</p></div><button class="secondary small" type="button" id="thesisConfigToggle">评分维度设置</button></div>
+
+            <div class="thesis-stats" id="thesisStats">
+              <div class="thesis-stat"><strong id="statTotal">0</strong><span>论文总数</span></div>
+              <div class="thesis-stat"><strong id="statChapters">0</strong><span>结构已读</span></div>
+              <div class="thesis-stat"><strong id="statPassed">0</strong><span>学习达标</span></div>
+              <div class="thesis-stat"><strong id="statDue">0</strong><span>7天内要看</span></div>
+            </div>
+
+            <div class="thesis-explain-panel" id="thesisExplainPanel">
+              <h3>不懂的公式 / 知识点？选中让 AI 讲给你听</h3>
+              <p class="field-hint">在下面粘贴或输入你不懂的一段内容（公式、定义、一段话都行），点「解释这段」用大白话讲清楚；点「找资料线索」给你该搜什么关键词、去哪找。复制资料时不用编网址，AI 只给线索，你自己搜更靠谱。</p>
+              <textarea id="thesisExplainText" rows="4" placeholder="例如：把这里粘贴你不理解的公式或定义……也可以先复制别处的文字再粘进来"></textarea>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <button class="primary small" type="button" id="thesisExplainBtn">📖 解释这段</button>
+                <button class="secondary small" type="button" id="thesisResourcesBtn">🔍 找资料线索</button>
+                <span id="thesisExplainStatus" role="status" style="font-size:12px;color:var(--muted);"></span>
+              </div>
+              <div id="thesisExplainResult" class="thesis-explain-result" hidden></div>
+            </div>
+
+            <div class="thesis-config-panel" id="thesisConfigPanel" hidden>
+              <p class="field-hint">按老师给的评分维度改名和分值即可自定义，分值合计建议为 100。论文结构一行一个。改完点保存，已有论文会自动补齐新字段。</p>
+              <div id="thesisConfigRubric"></div>
+              <label class="field-label">论文结构清单（每行一个）<textarea id="thesisConfigChapters" rows="5"></textarea></label>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <label class="field-label">达标线（%）<input type="number" id="thesisConfigPass" min="0" max="100" style="width:90px;"></label>
+                <label class="thesis-check"><input type="checkbox" id="thesisConfigAiRequired"><span>要求记录 AI 使用声明</span></label>
+              </div>
+              <p class="field-hint" id="thesisConfigWeightSum"></p>
+              <div style="display:flex;gap:10px;margin-top:8px;">
+                <button class="primary small" type="button" id="thesisConfigSave">保存配置</button>
+                <button class="secondary small" type="button" id="thesisConfigReset">恢复默认</button>
+              </div>
+              <p id="thesisConfigStatus" role="status" style="margin:6px 0 0;font-size:12px;color:var(--muted);"></p>
+            </div>
+
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
+              <label class="field-label">论文题目<input id="thesisNewTitle" maxlength="120" placeholder="例如：论某某问题的研究"></label>
+              <label class="field-label">课程（可选）<input id="thesisNewCourse" maxlength="80" placeholder="例如：模拟电子技术"></label>
+              <label class="field-label">学习日期（可选）<input type="date" id="thesisNewDeadline"></label>
+              <button class="primary" type="button" id="thesisAddBtn">添加论文</button>
+              <button class="secondary" type="button" id="thesisImportBtn" title="从电脑里选一个 Word / txt / md 文件，自动读取标题和正文">📂 从文件导入</button>
+              <input type="file" id="thesisFileInput" accept=".docx,.txt,.md,.markdown" hidden>
+            </div>
+            <p class="field-hint" id="thesisImportHint">也可以直接从文件导入：支持 Word（.docx）、txt、md，自动读出题目和正文，帮你把要读的论文放进来。</p>
+
+            <div class="thesis-layout">
+              <div class="thesis-list-wrap">
+                <h3>我的论文库</h3>
+                <label class="thesis-search">
+                  <span aria-hidden="true">⌕</span>
+                  <input id="thesisSearch" type="search" maxlength="80" autocomplete="off" placeholder="搜题目或课程，论文多了很好用" aria-label="搜索论文">
+                </label>
+                <div id="thesisList" class="thesis-list"></div>
+              </div>
+              <div class="thesis-detail-wrap" id="thesisDetail" hidden>
+                <div class="thesis-detail-head"><h3 id="thesisDetailTitle"></h3><button class="secondary small" type="button" id="thesisDeleteBtn">删除这篇</button></div>
+                <section class="thesis-section"><h4>论文结构（逐段读懂）</h4><div id="thesisChapterList" class="thesis-chapters"></div></section>
+                <section class="thesis-section"><h4>评分维度（学习参考）</h4><div id="thesisRubricList" class="thesis-rubric"></div><p class="thesis-total">合计：<strong id="thesisTotalScore">0 / 0</strong> <span class="badge" id="thesisPassBadge"></span></p></section>
+                <section class="thesis-section"><h4>AI 使用声明（学习记录）</h4>
+                  <label class="thesis-check"><input type="checkbox" id="aiDeclUsed"><span>我借助生成式 AI 来学习这篇论文</span></label>
+                  <label class="field-label">使用的工具（如 WorkBuddy / ChatGPT）<input id="aiDeclTool" maxlength="120" placeholder="没用可留空"></label>
+                  <label class="field-label">我自己读懂的部分（用自己的话写）<textarea id="aiDeclOwnWork" rows="3" placeholder="例如：自己看懂了哪段、核对了哪些资料……"></textarea></label>
+                </section>
+                <section class="thesis-section"><h4>论文正文（导入或粘贴，供 AI 带读分析）</h4>
+                  <p class="field-hint">把要读的论文正文粘进来（至少 30 字）。AI 只根据这段文字帮你读懂、分析哪里好、有哪些方法可借鉴，不会替你写论文；内容存本机业务层。</p>
+                  <textarea id="thesisBody" rows="6" placeholder="把要读的论文正文粘贴到这里……"></textarea>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                    <button class="primary small" type="button" id="thesisGuideBtn" title="论文太长读不懂？让 AI 像学长一样带你读：一句话说清讲什么、逐段大意、术语大白话、阅读顺序">📖 AI 导读（读不懂就用这个）</button>
+                    <button class="secondary small" type="button" id="thesisAnalyzeBtn">让 AI 分析这篇论文</button>
+                    <button class="secondary small" type="button" id="thesisExportBtn">导出报告</button>
+                    <span id="thesisAnalyzeStatus" role="status" style="font-size:12px;color:var(--muted);"></span>
+                  </div>
+                </section>
+                <section class="thesis-section" id="thesisGuideSection" hidden>
+                  <h4>📖 AI 导读（带你读懂这篇论文）</h4>
+                  <p class="field-hint">把长论文拆成能看懂的带读材料：一句话讲清主题、逐部分大意、术语公式大白话、阅读顺序。导读仅供参考，最终要自己读原文。</p>
+                  <div id="thesisGuideResult"></div>
+                </section>
+                <section class="thesis-section" id="thesisAnalysisSection" hidden><h4>AI 分析结果（仅供参考）</h4>
+                  <div id="thesisAnalysisResult"></div>
+                  <h4 style="margin-top:12px;">历史分析记录</h4>
+                  <div id="thesisAnalysisHistory" class="thesis-analysis-history"></div>
+                </section>
+                <section class="thesis-section"><h4>备注</h4><textarea id="thesisNote" rows="2" placeholder="其他要记的事"></textarea></section>
+                <p id="thesisSelfCheckStatus" role="status" class="thesis-check-status"></p>
+              </div>
+            </div>
+          </article>
+        </div>
+
         <footer>
           <span class="version-line">StudyCheck UI Next · <span id="appVersion">正在连接本地业务层</span></span>
           <button type="button" class="version-contact" data-contact-open title="有问题先填表备注，方便统一处理"><span aria-hidden="true">✆</span>有问题？填表备注</button>
@@ -413,7 +508,10 @@
   <script src="core/score.js?v=20261120-v016"></script>
   <script src="core/profile.js?v=20261120-v016"></script>
   <script src="core/review.js?v=20261120-v016"></script>
-  <script src="app.js?v=20261120-v016"></script>
+  <script src="app.js?v=20261120-v016"></script>  <link rel="stylesheet" href="thesis.css?v=20261123-thesis">
+  <script src="thesis_core.js?v=20261123-thesis"></script>
+  <script src="thesis.js?v=20261123-thesis"></script>
+
   <script src="schedule_core.js?v=20261120-v016" data-schedule-core="1"></script>
   <script src="schedule.js?v=20261120-v016"></script>
   <script src="plan_core.js?v=20261120-v016" data-plan-core="1"></script>

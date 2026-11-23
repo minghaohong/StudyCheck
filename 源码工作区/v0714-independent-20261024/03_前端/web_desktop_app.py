@@ -709,6 +709,110 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": f"打开备注表失败：{exc}"}, 500)
             return
+        if route.startswith("/api/thesis/"):
+            # ==== 论文板块：独立业务层，数据落 user_data/data，不碰现有板块 ====
+            try:
+                payload = self._payload(20 * 1024 * 1024)  # 论文正文/导入文件可能较长
+            except (ValueError, UnicodeError, json.JSONDecodeError) as exc:
+                self._json({"ok": False, "error": {"code": "INVALID_PAYLOAD", "message": str(exc)}}, 400)
+                return
+            from services import thesis_service
+
+            action = route.rsplit("/", 1)[-1]
+            try:
+                if action == "list":
+                    self._json({"ok": True, "result": {
+                        "papers": thesis_service.list_papers(),
+                        "config": thesis_service.get_config(),
+                        "stats": thesis_service.paper_stats(),
+                    }})
+                elif action == "config-get":
+                    self._json({"ok": True, "result": thesis_service.get_config()})
+                elif action == "config-save":
+                    self._json({"ok": True, "result": thesis_service.save_config(payload.get("config"))})
+                elif action == "config-reset":
+                    self._json({"ok": True, "result": thesis_service.reset_config()})
+                elif action == "add":
+                    paper = thesis_service.add_paper(
+                        str(payload.get("title") or ""),
+                        str(payload.get("course") or ""),
+                        str(payload.get("deadline") or ""),
+                    )
+                    self._json({"ok": True, "result": {"paper": paper, "papers": thesis_service.list_papers()}})
+                elif action == "import-file":
+                    parsed = thesis_service.import_from_file(
+                        str(payload.get("filename") or ""),
+                        str(payload.get("data") or ""),
+                    )
+                    self._json({"ok": True, "result": parsed})
+                elif action == "update":
+                    paper = thesis_service.update_paper(str(payload.get("id") or ""), payload.get("changes") or {})
+                    self._json({"ok": True, "result": {"paper": paper, "papers": thesis_service.list_papers()}})
+                elif action == "delete":
+                    result = thesis_service.delete_paper(str(payload.get("id") or ""))
+                    result["papers"] = thesis_service.list_papers()
+                    self._json({"ok": True, "result": result})
+                elif action == "analyze-status":
+                    self._json({"ok": True, "result": thesis_service.analyze_status(str(payload.get("id") or ""))})
+                elif action == "analyses":
+                    self._json({"ok": True, "result": {"items": thesis_service.list_analyses(str(payload.get("id") or ""))}})
+                elif action == "analysis-delete":
+                    self._json({"ok": True, "result": thesis_service.delete_analysis(str(payload.get("id") or ""))})
+                elif action == "export":
+                    self._json({"ok": True, "result": thesis_service.export_report(str(payload.get("id") or ""))})
+                elif action == "explain-status":
+                    self._json({"ok": True, "result": thesis_service.explain_status()})
+                elif action == "explain":
+                    # AI 解释选中内容（耗时），异步 job
+                    explain_text = str(payload.get("text") or "")
+                    explain_mode = str(payload.get("mode") or "explain")
+                    job_id = uuid.uuid4().hex
+                    with JOBS_LOCK:
+                        JOBS[job_id] = {"status": "queued", "message": "正在准备讲解……"}
+                    threading.Thread(
+                        target=_run_thesis_explain_job,
+                        args=(job_id, explain_text, explain_mode),
+                        daemon=True,
+                    ).start()
+                    self._json({"ok": True, "job_id": job_id, "result": {"job_id": job_id}}, 202)
+                elif action == "analyze":
+                    # AI 分析耗时，走异步 job（与 /api/self-check 一致）
+                    paper_id = str(payload.get("id") or "")
+                    job_id = uuid.uuid4().hex
+                    with JOBS_LOCK:
+                        JOBS[job_id] = {"status": "queued", "message": "正在准备 AI 分析……"}
+                    threading.Thread(
+                        target=_run_thesis_analyze_job, args=(job_id, paper_id), daemon=True
+                    ).start()
+                    self._json({"ok": True, "job_id": job_id, "result": {"job_id": job_id}}, 202)
+                elif action == "guide-status":
+                    from services import guide_service
+                    self._json({"ok": True, "result": guide_service.guide_status(str(payload.get("id") or ""))})
+                elif action == "guide-get":
+                    from services import guide_service
+                    self._json({"ok": True, "result": {"guide": guide_service.get_guide(str(payload.get("id") or ""))}})
+                elif action == "guide":
+                    # AI 导读耗时，走异步 job
+                    from services import guide_service
+                    paper_id = str(payload.get("id") or "")
+                    job_id = uuid.uuid4().hex
+                    with JOBS_LOCK:
+                        JOBS[job_id] = {"status": "queued", "message": "正在准备 AI 导读……"}
+                    threading.Thread(
+                        target=_run_thesis_guide_job, args=(job_id, paper_id), daemon=True
+                    ).start()
+                    self._json({"ok": True, "job_id": job_id, "result": {"job_id": job_id}}, 202)
+                else:
+                    self._json({"ok": False, "error": {"code": "UNKNOWN_ACTION", "message": "未知的论文操作。"}}, 404)
+            except ValueError as exc:
+                self._json({"ok": False, "error": {"code": "THESIS_INPUT", "message": str(exc)}}, 400)
+            except Exception as exc:
+                self._json({"ok": False, "error": {
+                    "code": str(getattr(exc, "code", "THESIS_ERROR")),
+                    "message": str(exc) or type(exc).__name__,
+                }}, 400)
+            return
+
         if route.startswith("/api/schedule/"):
             # ==== 阶段① 我的课表：预览/确认只写本地；push/pull 才联网 ====
             try:
@@ -1135,6 +1239,70 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
         threading.Thread(target=_run_import_job, args=(job_id, filename, content), daemon=True).start()
         self._json({"ok": True, "job_id": job_id}, 202)
 
+
+def _run_thesis_explain_job(job_id: str, text: str, mode: str) -> None:
+    """AI 解释选中内容的后台任务：把进度与结果写回 JOBS。"""
+    from services import thesis_service
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message)}
+
+    progress("正在准备讲解……")
+    try:
+        result = thesis_service.explain_text(text, mode, progress)
+    except Exception as exc:  # noqa: BLE001
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    summary = str(result.get("summary") or result.get("summary_text") or "讲解完成。")
+    with JOBS_LOCK:
+        JOBS[job_id] = {"status": "completed", "message": summary, "result": result}
+
+
+def _run_thesis_analyze_job(job_id: str, paper_id: str) -> None:
+    """论文 AI 分析后台任务：把 Codex 的进度与最终结果写回 JOBS。"""
+    from services import thesis_service
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message)}
+
+    progress("正在准备论文分析……")
+    try:
+        result = thesis_service.analyze_paper(paper_id, progress)
+    except Exception as exc:  # noqa: BLE001
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    # 业务层返回 ok=False 也是“正常完成”，把提示带到前端展示。
+    summary = str(result.get("summary") or "分析完成。")
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "status": "completed",
+            "message": summary,
+            "result": result,
+        }
+
+
+def _run_thesis_guide_job(job_id: str, paper_id: str) -> None:
+    """论文 AI 导读后台任务：把 Codex 的进度与最终导读写回 JOBS。"""
+    from services import guide_service
+
+    def progress(message: str) -> None:
+        with JOBS_LOCK:
+            JOBS[job_id] = {"status": "running", "message": str(message)}
+
+    progress("正在准备论文导读……")
+    try:
+        result = guide_service.guide_paper(paper_id, progress)
+    except Exception as exc:  # noqa: BLE001
+        with JOBS_LOCK:
+            JOBS[job_id] = _job_failure(exc)
+        return
+    summary = str(result.get("summary") or result.get("summary_text") or "导读完成。")
+    with JOBS_LOCK:
+        JOBS[job_id] = {"status": "completed", "message": summary, "result": result}
 
 def _run_import_job(job_id: str, filename: str, content: str) -> None:
     with JOBS_LOCK:
