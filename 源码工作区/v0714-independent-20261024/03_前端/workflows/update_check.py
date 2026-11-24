@@ -96,10 +96,9 @@ def resolve_manifest_url() -> UpdateRequest:
 
 def fetch_update_manifest(manifest_url: str) -> UpdateManifest:
     request = urllib.request.Request(manifest_url, headers={"Cache-Control": "no-cache", "Pragma": "no-cache"})
-    # 检查更新也走「显式直连」：urllib.request.urlopen 在 Windows 会读系统代理，
-    # 学生机开着 127.0.0.1:7897 之类本地代理而代理不通时，连清单都取不到。
-    # 复用 web_desktop.actions._update_urlopen（空 ProxyHandler 直连）；在函数内导入，
-    # 避免 workflows.update_check <-> web_desktop.actions 的模块级循环导入。
+    # 检查更新复用 web_desktop.actions._update_urlopen（直连优先、失败自动切系统代理）：
+    # 校园网里直连服务器域名 :443 常被拦、系统代理反而通；而代理没启动时直连又可用。
+    # 两条路都能走才不会再出现「连清单都取不到」。在函数内导入避免模块级循环导入。
     from web_desktop import actions
 
     with actions._update_urlopen(request, 8) as response:

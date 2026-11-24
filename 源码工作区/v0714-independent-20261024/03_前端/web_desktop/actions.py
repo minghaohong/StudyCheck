@@ -1460,23 +1460,37 @@ def _unique_download_path(final_path: Path) -> Path:
 
 
 def _update_urlopen(request: urllib.request.Request, timeout: float):
-    """更新包下载显式「不走系统代理」。
+    """更新链路统一入口：直连优先，失败自动切换系统代理，两路失败都保留报错。
 
-    ``urllib.request.urlopen`` 会读取 Windows 系统代理设置：学生机上开着
-    127.0.0.1:7897 这类本地代理、而代理没启动或不通时，更新下载会卡在 0 字节
-    直到超时（e2e 已实测复现）。更新包是公网 HTTPS 直连地址，这里用空
-    ProxyHandler 建一个独立的 opener，绕开系统代理；真失败时给出可操作提示。
-    只用于更新下载链路，其它云端调用保持原样。
+    历史坑（知识库 2026-11-21 / 11-24）：
+    - 旧实现用空 ProxyHandler 强制直连。校园网里服务器域名 :443 常在 TCP 层被拦、
+      直连 GitHub 也时好时坏，而系统代理（如 127.0.0.1:7897）反而通——强制直连让
+      这类学生连更新清单都取不到、更新包也下不动，表现为「网络或代理不可用」。
+    - 反过来，学生机开着代理但代理没启动时，默认 urlopen 读系统代理会卡在 0 字节
+      直到超时。所以也不能只走代理。
+    结论：两条路都要能走——直连先试、失败换系统代理；每路报错都留着，便于诊断。
+
+    只用于更新链路（清单 / 安装包 / 便携包下载），其它云端调用保持原样。
+    ValueError（如 URL 非法）属换路无法解决的问题，原样上抛。
     """
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        return opener.open(request, timeout=timeout)
-    except ValueError:
-        raise
-    except Exception as exc:
-        raise ValueError(
-            "下载失败：网络或代理不可用（已尝试直连，请关闭系统代理或稍后重试）。"
-        ) from exc
+    routes: list[tuple[str, urllib.request.OpenerDirector]] = [
+        ("直连", urllib.request.build_opener(urllib.request.ProxyHandler({}))),
+        ("系统代理", urllib.request.build_opener()),
+    ]
+    errors: list[str] = []
+    for label, opener in routes:
+        try:
+            return opener.open(request, timeout=timeout)
+        except ValueError:
+            raise
+        except Exception as exc:
+            errors.append(f"{label}：{exc}")
+            continue
+    raise ValueError(
+        "下载失败：网络或代理不可用（已依次尝试直连与系统代理，均失败："
+        + "；".join(errors)
+        + "）。请检查网络、按需关闭或开启系统代理后重试，或联系管理员获取离线安装包。"
+    )
 
 
 def prepare_hot_update(
