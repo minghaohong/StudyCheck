@@ -20,7 +20,7 @@ from storage import path_context, runtime_utils
 from workflows import cloud_profile, cloud_status, cloud_submit, codex_setup, course_view, day_submit, download_video, import_md, learning_progress, runtime_context, submission_bus, submit_review, update_check
 from learning import day_submit_store, duration_backfill, file_locator, homework_field_scope, homework_store, progress_store, student_markdown, video_items
 from learning import course_adoption, progress_authority, progress_io
-from services import playback_service, resubmit_gate, single_flight, video_service
+from services import http_compat, playback_service, resubmit_gate, single_flight, video_service
 from storage import config_store, runtime_utils, submission_store, write_guard
 
 
@@ -1463,34 +1463,28 @@ def _update_urlopen(request: urllib.request.Request, timeout: float):
     """更新链路统一入口：直连优先，失败自动切换系统代理，两路失败都保留报错。
 
     历史坑（知识库 2026-11-21 / 11-24）：
-    - 旧实现用空 ProxyHandler 强制直连。校园网里服务器域名 :443 常在 TCP 层被拦、
-      直连 GitHub 也时好时坏，而系统代理（如 127.0.0.1:7897）反而通——强制直连让
-      这类学生连更新清单都取不到、更新包也下不动，表现为「网络或代理不可用」。
-    - 反过来，学生机开着代理但代理没启动时，默认 urlopen 读系统代理会卡在 0 字节
-      直到超时。所以也不能只走代理。
-    结论：两条路都要能走——直连先试、失败换系统代理；每路报错都留着，便于诊断。
+    - 旧实现用空 ProxyHandler 强制单路直连。校园网里服务器域名 :443 常在 TCP 层
+      被拦、直连 GitHub 也时好时坏，而系统代理（如 127.0.0.1:7897）反而通——强制
+      直连让这类学生连更新清单都取不到、更新包也下不动，报「网络或代理不可用」。
+    - 反过来，学生机开着代理但代理没启动时，默认 urlopen 读系统代理会卡到超时，
+      所以也不能只走代理。
+    直接复用 services.http_compat.urlopen：它已是云端提交链路在用的成熟双路实现，
+    「官方后端域名直连优先、其余域名代理优先、换路重建 Request、业务 4xx 不重放」
+    都处理好了。更新链路和提交链路共用同一套出口逻辑，避免两处各写一份再走偏。
 
-    只用于更新链路（清单 / 安装包 / 便携包下载），其它云端调用保持原样。
-    ValueError（如 URL 非法）属换路无法解决的问题，原样上抛。
+    只用于更新链路（清单 / 安装包 / 便携包下载），签名与调用点不变。
     """
-    routes: list[tuple[str, urllib.request.OpenerDirector]] = [
-        ("直连", urllib.request.build_opener(urllib.request.ProxyHandler({}))),
-        ("系统代理", urllib.request.build_opener()),
-    ]
-    errors: list[str] = []
-    for label, opener in routes:
-        try:
-            return opener.open(request, timeout=timeout)
-        except ValueError:
-            raise
-        except Exception as exc:
-            errors.append(f"{label}：{exc}")
-            continue
-    raise ValueError(
-        "下载失败：网络或代理不可用（已依次尝试直连与系统代理，均失败："
-        + "；".join(errors)
-        + "）。请检查网络、按需关闭或开启系统代理后重试，或联系管理员获取离线安装包。"
-    )
+    try:
+        return http_compat.urlopen(request, timeout=timeout)
+    except ValueError:
+        raise
+    except Exception as exc:
+        # http_compat 双路都失败时抛 URLError（消息里已含两条路的失败原因）。
+        # 这里补一句可操作提示，并保留底层双路线索。
+        raise ValueError(
+            f"下载失败：网络或代理不可用（{exc}）。"
+            "请检查网络、按需关闭或开启系统代理后重试，或联系管理员获取离线安装包。"
+        ) from exc
 
 
 def prepare_hot_update(
