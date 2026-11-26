@@ -1,0 +1,14 @@
+# sc-test Caddy 反代片段模板（M8 第 2 段）
+#
+# 用法（定下测试域名后）：
+#   1. 把下面 <测试域名> 换成真实域名（例如 test.和美绣品.top），并做好 DNS 解析到服务器；
+#   2. 把本片段追加到 Caddyfile（与生产域名块分开，不要改生产块）；
+#   3. 把该域名追加到测试服 test.env 的 DJANGO_ALLOWED_HOSTS，
+#      并设 DJANGO_CSRF_TRUSTED_ORIGINS=https://<测试域名>；
+#   4. caddy reload（只重载配置，不重启 Caddy，不影响生产反代）。
+# 在此之前测试服只监听 127.0.0.1，需 SSH 隧道访问：
+#   ssh -L 18880:127.0.0.1:18880 ubuntu@<服务器>
+
+<测试域名> {
+    reverse_proxy 127.0.0.1:18880
+}

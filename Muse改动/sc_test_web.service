@@ -1,0 +1,19 @@
+[Unit]
+Description=StudyCheck test web (M8 test server)
+# M8 第 2 段：测试服 Django。与生产 web 服务的唯一区别是
+# 路径/端口/环境变量文件全部指向测试服树（/srv/studycheck/test/）。
+# 目标安装位置：/etc/systemd/system/sc-test-web.service（待上线，未安装、未启用）
+# 配套：sc-test-receiver.service（测试服接收端，18791）
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/srv/studycheck/test/current/cloud_services/homework_web
+EnvironmentFile=/srv/studycheck/test/secrets/test.env
+ExecStart=/srv/studycheck/test/venv/bin/gunicorn homework_web.wsgi:application --bind 127.0.0.1:18880 --workers 2 --timeout 60 --access-logfile /srv/studycheck/test/runtime/logs/web-access.log --error-logfile /srv/studycheck/test/runtime/logs/web-error.log
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

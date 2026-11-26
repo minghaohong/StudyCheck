@@ -1,0 +1,19 @@
+[Unit]
+Description=StudyCheck test receiver (M8 test server)
+# M8 第 2 段：测试服接收端。与生产接收端服务的唯一区别是
+# 工作目录/配置/环境变量文件全部指向测试服树（/srv/studycheck/test/）。
+# 目标安装位置：/etc/systemd/system/sc-test-receiver.service（待上线，未安装、未启用）
+# 配套：sc-test-web.service（测试服 Django，18880）
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/srv/studycheck/test/current/cloud_services/receiver
+EnvironmentFile=/srv/studycheck/test/secrets/test.env
+ExecStart=/usr/bin/python3 -u receiver_server.py --config /srv/studycheck/test/runtime/config/receiver.json
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
