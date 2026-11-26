@@ -106,3 +106,7 @@
 - M7 env：deploy.sh 默认 ENV_FILE 改为 /srv/studycheck/secrets/staging.env（与生产一致；可用 ENV_FILE 环境变量覆盖），只改代码，未应用生产。
 - M7 评审库 WAL：receiver_server.py 与 report_worker.py 的 init_db 各补一行 PRAGMA journal_mode=WAL；功能验证：真实 init_db 在临时库上跑，journal_mode 均为 wal（Muse改动/test_m7_wal.py，WAL_TEST PASS）。忙等待仍用各连接自带 timeout；review_hub 的只读/写连接未动（同库文件已是 WAL，读连接自动走 WAL）。
 - 提交：fb75678（M7 代码）。
+## 第二轮收尾：团队库上传完成（2026-11-26 19:45）
+- 第二轮产出 10 份 md 已传团队知识库（POST /api/upload-kb，by=洪铭浩；脚本 /tmp/kb-upload-20261126/kb_upload_server.py）：完成报告第二轮版、RUNLOG_M3/M5/M9/R2、M6 报告、SC-15 报告、M8 第 2 段报告、CHANGELOG 0.13.0 草稿、COMMIT_MANIFEST_M8_2。
+- 核验：10/10 OK、fail=0；篇数 793→803（+10）；文件已在 收件箱/上传（20261126-194549/50）；上传前扫过 10 份，无 11 位数字串、无令牌值、无口令。
+- 注意：传之前篇数已是 793（第一轮传完是 786），中间团队成员又传了 7 篇。
