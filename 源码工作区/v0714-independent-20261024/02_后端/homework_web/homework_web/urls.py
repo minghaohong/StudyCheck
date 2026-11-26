@@ -9,6 +9,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("accounts.urls")),
     path("", include("dashboard.urls")),
+    path("", include("telemetry.urls")),  # M5 SC-04b 错误回传
     path("ops-test/", include("collab_console.urls")),
     # ==== doubao grade_statistics begin ====
     path("teacher/statistics/", include("grade_statistics.urls")),

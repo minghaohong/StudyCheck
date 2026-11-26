@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     # ==== doubao grade_statistics begin ====
     "grade_statistics.apps.GradeStatisticsConfig",
     # ==== doubao grade_statistics end ====
+    "telemetry.apps.TelemetryConfig",
 ]
 
 MIDDLEWARE = [
@@ -184,3 +185,13 @@ LOGIN_REDIRECT_URL = "dashboard-home"
 LOGOUT_REDIRECT_URL = "login"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# M5(SC-04b): 客户端错误回传。令牌值只走环境变量 TELEMETRY_API_TOKEN，
+# 在视图里每次请求现读（便于测试与轮换），不进 settings、不进代码。
+TELEMETRY_RETENTION_DAYS = int(os.getenv("TELEMETRY_RETENTION_DAYS", "90"))
+TELEMETRY_MAX_EVENTS_PER_HOUR = int(os.getenv("TELEMETRY_MAX_EVENTS_PER_HOUR", "30"))
+TELEMETRY_MAX_BATCH_EVENTS = int(os.getenv("TELEMETRY_MAX_BATCH_EVENTS", "50"))
+TELEMETRY_MAX_LOG_PACKAGE_BYTES = int(os.getenv("TELEMETRY_MAX_LOG_PACKAGE_BYTES", str(5 * 1024 * 1024)))
+TELEMETRY_LOG_PACKAGES_DIR = Path(
+    os.getenv("TELEMETRY_LOG_PACKAGES_DIR", BASE_DIR.parent / "data" / "telemetry_log_packages")
+)
