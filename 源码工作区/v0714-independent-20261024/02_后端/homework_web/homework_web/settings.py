@@ -15,7 +15,7 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [value.strip() for value in os.getenv(name, default).split(",") if value.strip()]
 
 
-DEBUG = env_flag("DJANGO_DEBUG", True)
+DEBUG = env_flag("DJANGO_DEBUG", False)
 SECRET_KEY = os.getenv(
     "DJANGO_SECRET_KEY",
     "django-insecure-local-development-only-change-me",
@@ -83,8 +83,28 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": Path(os.getenv("DJANGO_DATABASE_PATH", BASE_DIR / "db.sqlite3")),
+        # M7(SC-06): busy_timeout（秒）。Django 的 sqlite3 后端把 OPTIONS
+        # 的 timeout 原样传给 sqlite3.connect，即 busy timeout。
+        "OPTIONS": {"timeout": 30},
     }
 }
+
+# M7(SC-06): SQLite WAL。journal_mode 是按库文件持久化的 PRAGMA，
+# Django 的 sqlite3 OPTIONS 里没有对应的键，只能在建连时执行；
+# 已是 WAL 的库上重复执行是空操作。busy_timeout 在此再显式设一次，
+# 与 OPTIONS 的 timeout=30 保持一致（毫秒）。
+from django.db.backends.signals import connection_created
+
+
+def _enable_sqlite_wal(*, sender, connection, **kwargs) -> None:
+    if connection.vendor != "sqlite":
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA busy_timeout = 30000;")
+
+
+connection_created.connect(_enable_sqlite_wal)
 
 REVIEW_DATABASE_PATH = Path(
     os.getenv("REVIEW_DATABASE_PATH", BASE_DIR.parent / "data" / "review_results.db")

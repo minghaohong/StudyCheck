@@ -73,6 +73,11 @@ fi
 
 cd "${APP_DIR}"
 "${APP_DIR}/.venv/bin/python" manage.py check
+# M7(SC-06): 部署检查。check 默认只在 ERROR 级别失败，警告不中断部署。
+# 注意：当前部署仍为 HTTP（DJANGO_FORCE_HTTPS=false，nginx 8800 端口），
+# check --deploy 会报 W004/W008/W012/W016 四项警告，属已知可接受项；
+# 改为 HTTPS 后应把这四项清零。
+"${APP_DIR}/.venv/bin/python" manage.py check --deploy
 "${APP_DIR}/.venv/bin/python" manage.py migrate --noinput
 "${APP_DIR}/.venv/bin/python" manage.py collectstatic --noinput
 
