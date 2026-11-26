@@ -31,6 +31,9 @@ CLIENT_CONFIG_KEYS = {
     "backend_api_token",
     "update_manifest_url",
     "allow_submit_when_codex_unavailable",
+    # M6(SC-05): 设备令牌与设备标识是本机私有字段，只进 client_settings.json。
+    "device_token",
+    "device_id",
 }
 
 # These values describe the official service connection, not student-owned
@@ -53,6 +56,9 @@ class AppConfig:
     backend_api_token: str
     update_manifest_url: str
     allow_submit_when_codex_unavailable: bool
+    # M6(SC-05): 设备令牌原文（只存本机）与设备标识。
+    device_token: str = ""
+    device_id: str = "" 
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -84,4 +90,6 @@ def load_config(
         backend_api_token=str(raw.get("backend_api_token", "")),
         update_manifest_url=str(raw.get("update_manifest_url", DEFAULT_UPDATE_MANIFEST_URL)),
         allow_submit_when_codex_unavailable=bool(raw.get("allow_submit_when_codex_unavailable", False)),
+        device_token=str(raw.get("device_token", "")),
+        device_id=str(raw.get("device_id", "")),
     )

@@ -131,6 +131,8 @@ def cloud_error_message(status_code: int, response_body: str) -> str:
     message = str(data.get("message") or "").strip()
     if error_code == "ASSIGNMENT_CLOSED":
         return message or "作业已截止，云端不再接收本作业提交。"
+    if error_code == "LEGACY_TOKEN_READ_ONLY":
+        return "云端已切换到设备令牌：旧共享凭证只读，请在客户端激活设备令牌后再提交。"
     if error_code == "UNAUTHORIZED":
         return "云端拒绝提交：提交凭证无效或已变更，请联系老师更新软件。"
     if error_code == "INVALID_PAYLOAD":
@@ -193,6 +195,9 @@ def fetch_submission_receipt(
     if config.backend_api_token.strip():
         headers["Authorization"] = f"Bearer {config.backend_api_token.strip()}"
         headers["X-Homework-Token"] = config.backend_api_token.strip()
+    # M6(SC-05): 有设备令牌就带上，接收端按令牌归属改写提交身份。
+    if config.device_token.strip():
+        headers["X-Device-Token"] = config.device_token.strip()
     request = urllib.request.Request(url, headers=headers, method="GET")
     try:
         with compat_urlopen(request, timeout=timeout) as response:
@@ -230,13 +235,18 @@ def receipt_from_lookup(lookup: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def post_review_results_json(url: str, payload: dict[str, Any], token: str) -> dict[str, Any]:
+def post_review_results_json(
+    url: str, payload: dict[str, Any], token: str, device_token: str = ""
+) -> dict[str, Any]:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers = {
         "Content-Type": "application/json; charset=utf-8",
     }
     if token.strip():
         headers["Authorization"] = f"Bearer {token.strip()}"
+    # M6(SC-05): 有设备令牌就带上，接收端按令牌归属改写提交身份。
+    if str(device_token or "").strip():
+        headers["X-Device-Token"] = str(device_token).strip()
 
     last_result: dict[str, Any] = {"ok": False, "error": "云端提交未完成（未知网络错误）。"}
     for attempt in range(1, NETWORK_RETRY_COUNT + 1):
@@ -330,6 +340,7 @@ def submit_review_result(submission: dict[str, Any]) -> dict[str, Any]:
             config.backend_base_url.rstrip("/") + "/api/review-results",
             payload,
             config.backend_api_token,
+            config.device_token,
         )
     except Exception as exc:
         return {"ok": False, "error": str(exc)}

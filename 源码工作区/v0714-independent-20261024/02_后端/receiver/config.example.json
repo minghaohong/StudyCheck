@@ -6,5 +6,7 @@
   "admin_token": "",
   "auto_close_after_final": true,
   "auto_close_time": "10:00",
-  "auto_close_check_interval_seconds": 300
+  "auto_close_check_interval_seconds": 300,
+  "device_token_verify_url": "",
+  "legacy_token_read_only": false
 }

@@ -5,6 +5,7 @@ import base64
 import binascii
 import hashlib
 import json
+import os
 import sqlite3
 import sys
 import threading
@@ -23,6 +24,13 @@ if _receiver_dir not in sys.path:
     sys.path.insert(0, _receiver_dir)
 
 from student_profile_store import (MAX_REQUEST_BYTES, ProfileSyncError, bind_profile, init_profile_tables, save_snapshot, save_answer_windows, save_avatar)
+# M6(SC-05): 设备令牌核验与归属改写（只做加法，旧共享令牌路不动）。
+from device_auth import (
+    apply_device_identity,
+    init_device_auth_tables,
+    record_auth_submissions,
+    resolve_device_identity,
+)
 
 _web_dir = str(Path(__file__).resolve().parent.parent / "homework_web")
 if _web_dir not in sys.path:
@@ -116,6 +124,12 @@ class ReceiverConfig:
     # they are upgraded in place.  Keep a bounded, explicit compatibility list
     # during the migration window instead of weakening authentication.
     api_tokens: tuple[str, ...] = ()
+    # M6(SC-05): Django 设备令牌核验接口地址；留空 = 设备令牌功能关闭，
+    # 行为与改前完全一致。内部密钥走环境变量 DEVICE_TOKEN_VERIFY_SECRET。
+    device_token_verify_url: str = ""
+    # M6(SC-05): 两版本过渡期开关。True = 旧共享令牌只读不可写
+    # （新提交 / 新建计时会话 403）；默认 False，行为与改前一致。
+    legacy_token_read_only: bool = False
 
 
 class PayloadValidationError(ValueError):
@@ -182,6 +196,8 @@ def load_config(path: Path) -> ReceiverConfig:
         clock_skew_tolerance_seconds=float(raw.get("clock_skew_tolerance_seconds", 120.0)),
         # ==== doubao authoritative_timer end ====
         api_tokens=api_tokens,
+        device_token_verify_url=str(raw.get("device_token_verify_url") or "").strip(),
+        legacy_token_read_only=raw.get("legacy_token_read_only") is True,
     )
 
 
@@ -316,6 +332,7 @@ def init_db(database_path: Path) -> None:
             """
         )
         _create_review_results_table(conn)
+        init_device_auth_tables(conn)  # M6(SC-05)
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS review_attachments (
@@ -2673,6 +2690,17 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 )
                 return
             payload = require_teacher_confirmation(json.loads(self.rfile.read(length).decode("utf-8")))
+            # M6(SC-05): 设备令牌——有令牌以令牌为准改写归属；令牌无效直接 401。
+            device_identity, failed = self._resolve_device_identity()
+            if failed:
+                return
+            auth_method = "legacy"
+            if device_identity is not None:
+                apply_device_identity(payload, device_identity)
+                auth_method = "device"
+            if auth_method == "legacy" and self.server.config.legacy_token_read_only:
+                self.respond(*make_json_response(HTTPStatus.FORBIDDEN, {"success": False, "error_code": "LEGACY_TOKEN_READ_ONLY", "message": "shared token is read-only during the migration window; activate a device token"}))
+                return
             stats = save_payload(
                 self.server.config.database_path,
                 payload,
@@ -2727,6 +2755,8 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             return
 
         submitted_receipts = stats.get("receipts", [])
+        # M6(SC-05): 按认证方式记日计数，供过渡期统计页读；记数失败不影响回执。
+        record_auth_submissions(self.server.config.database_path, auth_method, stats.get("accepted_count", 0))
         self.respond(
             *make_json_response(
                 HTTPStatus.OK,
@@ -3212,6 +3242,15 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         payload = self._timer_read_json_body()
         if payload is None:
             return
+        # M6(SC-05): 创建计时会话时绑定令牌身份——冒名建会话直接归到令牌本人名下。
+        device_identity, failed = self._resolve_device_identity()
+        if failed:
+            return
+        if device_identity is not None:
+            payload["student_id"] = device_identity["username"]
+        if device_identity is None and self.server.config.legacy_token_read_only:
+            self.respond(*make_json_response(HTTPStatus.FORBIDDEN, {"success": False, "error_code": "LEGACY_TOKEN_READ_ONLY", "message": "shared token is read-only during the migration window; activate a device token"}))
+            return
         student_id = str(payload.get("student_id") or "").strip()
         if not student_id:
             self.respond(*make_json_response(HTTPStatus.BAD_REQUEST, {"success": False, "error_code": "MISSING_STUDENT_ID", "message": "student_id is required"}))
@@ -3247,6 +3286,13 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         payload = self._timer_read_json_body()
         if payload is None:
             return
+        # M6(SC-05): 心跳/完成只验令牌有效性（无效令牌 401）；不改写 student_id，
+        # 否则刚激活的学生会立刻丢掉旧会话，会话归属仍由 timer_store 校验守。
+        device_identity, failed = self._resolve_device_identity()
+        if failed:
+            return
+        if device_identity is not None and not str(payload.get("student_id") or "").strip():
+            payload["student_id"] = device_identity["username"]
         student_id = str(payload.get("student_id") or "").strip()
         if not student_id:
             self.respond(*make_json_response(HTTPStatus.BAD_REQUEST, {"success": False, "error_code": "MISSING_STUDENT_ID", "message": "student_id is required"}))
@@ -3296,6 +3342,13 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         payload = self._timer_read_json_body()
         if payload is None:
             return
+        # M6(SC-05): 完成会话只验令牌有效性（无效令牌 401）；不改写 student_id，
+        # 理由同心跳：过渡期不断旧会话，会话归属仍由 timer_store 校验守。
+        device_identity, failed = self._resolve_device_identity()
+        if failed:
+            return
+        if device_identity is not None and not str(payload.get("student_id") or "").strip():
+            payload["student_id"] = device_identity["username"]
         student_id = str(payload.get("student_id") or "").strip()
         if not student_id:
             self.respond(*make_json_response(HTTPStatus.BAD_REQUEST, {"success": False, "error_code": "MISSING_STUDENT_ID", "message": "student_id is required"}))
@@ -3647,6 +3700,18 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             self.respond(*make_json_response(HTTPStatus.BAD_REQUEST, {
                 "ok": False, "error_code": "INVALID_PAYLOAD", "message": str(exc),
             }))
+
+    def _resolve_device_identity(self):
+        """M6(SC-05): 读 X-Device-Token；无效令牌直接回 401，返回 (None, True)。"""
+        identity, error = resolve_device_identity(
+            self.headers,
+            verify_url=self.server.config.device_token_verify_url,
+            verify_secret=os.environ.get("DEVICE_TOKEN_VERIFY_SECRET", ""),
+        )
+        if error:
+            self.respond(*make_json_response(HTTPStatus.UNAUTHORIZED, {"success": False, "error_code": "UNAUTHORIZED", "message": "device token invalid or revoked"}))
+            return None, True
+        return identity, False
 
     def authorized(self) -> bool:
         authorization = str(self.headers.get("Authorization", "")).strip()
