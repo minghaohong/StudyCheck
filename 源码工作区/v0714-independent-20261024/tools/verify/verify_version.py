@@ -29,7 +29,9 @@ FRONTEND = Path(__file__).resolve().parents[2] / "03_前端"
 VERSION_FILE = FRONTEND / "VERSION"
 BUILD_VERSION_FILE = FRONTEND / "storage" / "_build_version.py"
 MANIFEST_FILE = FRONTEND / "update_manifest.json"
+MANIFEST_DEV_FILE = FRONTEND / "update_manifest_dev.json"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+DEV_VERSION_RE = re.compile(r"^(\d+\.\d+\.\d+)-dev\.(\d+)$")
 
 
 def read_version() -> str:
@@ -60,7 +62,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="StudyCheck 版本一致性自检")
     parser.add_argument("--installer", default="", help="安装包路径，用于校验 manifest 的 sha256 与大小")
     parser.add_argument("--strict", action="store_true", help="把警告也当作失败")
+    # SC-15：--channel dev 时校验开发者版清单（update_manifest_dev.json），
+    # 生效版本是 "{VERSION}-dev.N"（与 _build_version.py 的 APP_VERSION 一致）。
+    parser.add_argument("--channel", choices=["stable", "dev"], default="stable")
+    parser.add_argument("--manifest", default="", help="清单路径；留空按通道取默认")
     args = parser.parse_args()
+    manifest_file = Path(args.manifest) if args.manifest else (
+        MANIFEST_DEV_FILE if args.channel == "dev" else MANIFEST_FILE
+    )
 
     problems: list[str] = []
     warnings: list[str] = []
@@ -72,26 +81,36 @@ def main() -> int:
 
     build_version = read_build_version()
     print(f"_build_version.py  = {build_version}")
-    if build_version != version:
+    # SC-15：dev 通道下 APP_VERSION 是 "{VERSION}-dev.N"，基线一致即通过。
+    dev_match = DEV_VERSION_RE.match(build_version)
+    if build_version != version and not (
+        args.channel == "dev" and dev_match and dev_match.group(1) == version
+    ):
         problems.append(f"APP_VERSION({build_version}) 与 VERSION({version}) 不一致：构建会打出与源标记不同的版本")
+    effective_version = build_version if args.channel == "dev" else version
 
     manifest: dict = {}
-    if MANIFEST_FILE.is_file():
+    if manifest_file.is_file():
         try:
-            manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8-sig"))
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
-            problems.append(f"update_manifest.json 不是合法 JSON：{exc}")
+            problems.append(f"{manifest_file.name} 不是合法 JSON：{exc}")
         else:
             manifest_version = str(manifest.get("version") or "")
             print(f"manifest.version   = {manifest_version or '(空)'}")
-            if manifest_version != version:
+            manifest_channel = str(manifest.get("channel") or "stable")
+            if manifest_channel != args.channel:
                 warnings.append(
-                    f"manifest 仍是 {manifest_version or '(空)'}，与源码 {version} 不同；只在正式发布时同步清单"
+                    f"{manifest_file.name} 的 channel 是 {manifest_channel}，与本次校验通道({args.channel})不同"
+                )
+            if manifest_version != effective_version:
+                warnings.append(
+                    f"manifest 仍是 {manifest_version or '(空)'}，与源码 {effective_version} 不同；只在正式发布时同步清单"
                 )
             else:
                 for key in ("file_name", "sha256", "file_size_bytes"):
                     if not manifest.get(key):
-                        problems.append(f"manifest.version 已等于 {version}，但缺少 {key}")
+                        problems.append(f"manifest.version 已等于 {effective_version}，但缺少 {key}")
                 if args.installer:
                     installer = Path(args.installer)
                     if not installer.is_file():
@@ -105,11 +124,11 @@ def main() -> int:
                             problems.append("安装包 sha256 与 manifest 不一致")
                         if manifest.get("file_size_bytes") and size != int(manifest["file_size_bytes"]):
                             problems.append("安装包大小与 manifest 不一致")
-                        expected_name = f"StudyCheckSetup-v{version}.exe"
+                        expected_name = f"StudyCheckSetup-v{effective_version}.exe"
                         if manifest.get("file_name") and manifest["file_name"] != expected_name:
                             warnings.append(f"manifest.file_name={manifest['file_name']} 与约定 {expected_name} 不同")
     else:
-        warnings.append("仓库里没有 update_manifest.json（本地构建可能未生成）")
+        warnings.append(f"仓库里没有 {manifest_file.name}（本地构建可能未生成）")
 
     for item in warnings:
         print(f"[警告] {item}")

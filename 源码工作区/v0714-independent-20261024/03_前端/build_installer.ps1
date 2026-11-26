@@ -1,4 +1,9 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+  [string]$Channel = "stable",
+  [int]$DevBuild = 0
+)
+
+$ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
 $versionFile = Join-Path $PSScriptRoot "VERSION"
@@ -12,13 +17,26 @@ $version = if ($env:STUDYCHECK_VERSION) {
 if (-not $version) {
   throw "StudyCheck version is empty."
 }
+# SC-15 开发者版：-Channel dev -DevBuild N 时，生效版本是 "{基线}-dev.N"。
+# VERSION 文件永远只写基线（正式版号），dev 后缀只进产物与清单。
+if ($Channel -notin @("stable", "dev")) {
+  throw "Channel 必须是 stable 或 dev：$Channel"
+}
+if ($Channel -eq "dev") {
+  if ($DevBuild -lt 1) {
+    throw "开发者版构建必须指定 -DevBuild <正整数>（例如 -DevBuild 1）"
+  }
+  $version = "$version-dev.$DevBuild"
+}
 # VERSION 是唯一手改入口（2026-11-09）：构建时以实际版本回写，避免文件长期落后于产物
 $versionOnDisk = if (Test-Path -LiteralPath $versionFile) { (Get-Content -LiteralPath $versionFile -Raw).Trim() } else { "" }
-if ($versionOnDisk -ne $version) {
+# SC-15：开发者版不回写 VERSION（VERSION 只写正式基线）。
+if ($Channel -eq "stable" -and $versionOnDisk -ne $version) {
   [System.IO.File]::WriteAllText($versionFile, $version, (New-Object System.Text.UTF8Encoding($false)))
   Write-Host "VERSION synced to $version"
 }
 $env:STUDYCHECK_VERSION = $version
+$env:STUDYCHECK_CHANNEL = $Channel
 
 & powershell -NoProfile -ExecutionPolicy Bypass -File .\prepare_portable_node.ps1
 if ($LASTEXITCODE -ne 0) {
@@ -205,7 +223,9 @@ if ($script:portableZip) {
   Write-Host "PORTABLE_SHA256: $($script:portableSha256)"
   Write-Host "PORTABLE_BYTES: $($script:portableBytes)"
   # 本地构建不改变正式更新清单；只有发布流程显式启用才生成候选清单。
-  $manifestPath = Join-Path $PSScriptRoot "update_manifest.json"
+  # SC-15：开发者版写独立的 update_manifest_dev.json，绝不碰正式清单。
+  $manifestFileName = if ($Channel -eq "dev") { "update_manifest_dev.json" } else { "update_manifest.json" }
+  $manifestPath = Join-Path $PSScriptRoot $manifestFileName
   if ($env:STUDYCHECK_WRITE_MANIFEST -eq "1" -and (Test-Path -LiteralPath $manifestPath)) {
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     # 安装包与便携包必须作为同一个不可拆分的发布单元写入清单。
@@ -217,6 +237,7 @@ if ($script:portableZip) {
     # 顺序尝试，主源不可达时先白白撞一次超时才开始回落，所以把稳定可达的
     # 自有服务器放第一位；GitHub 仍保留在清单里，并在 Releases 留档。
     $manifest | Add-Member -NotePropertyName version -NotePropertyValue $version -Force
+    $manifest | Add-Member -NotePropertyName channel -NotePropertyValue $Channel -Force
     $manifest | Add-Member -NotePropertyName download_url -NotePropertyValue "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v$version.exe" -Force
     $manifest | Add-Member -NotePropertyName fallback_url -NotePropertyValue "https://github.com/minghaohong/StudyCheck/releases/download/v$version/StudyCheckSetup-v$version.exe" -Force
     $manifest | Add-Member -NotePropertyName file_name -NotePropertyValue "StudyCheckSetup-v$version.exe" -Force
@@ -236,7 +257,7 @@ if ($script:portableZip) {
 # 构建后自检（2026-11-09）：版本号三处必须一致，否则明确告警，避免再出现"源码/清单/线上各一个版本"
 $verifyScript = Join-Path (Split-Path -Parent $PSScriptRoot) "tools\verify\verify_version.py"
 if ((Test-Path -LiteralPath $verifyScript) -and (Get-Command py -ErrorAction SilentlyContinue)) {
-  & py -3.14 $verifyScript --installer $installer
+  & py -3.14 $verifyScript --installer $installer --channel $Channel
   if ($LASTEXITCODE -ne 0) {
     Write-Warning "版本一致性自检未通过（exit $LASTEXITCODE）：请检查 VERSION / storage\_build_version.py / update_manifest.json"
   }
@@ -246,7 +267,11 @@ if ((Test-Path -LiteralPath $verifyScript) -and (Get-Command py -ErrorAction Sil
 # 仅发布流程（STUDYCHECK_WRITE_MANIFEST=1）才写清单，本地构建不改变正式更新清单。
 $makeManifestScript = Join-Path (Split-Path -Parent $PSScriptRoot) "tools\release\make_manifest.py"
 if (($env:STUDYCHECK_WRITE_MANIFEST -eq "1") -and (Test-Path -LiteralPath $makeManifestScript) -and (Get-Command py -ErrorAction SilentlyContinue)) {
-  & py -3.14 $makeManifestScript
+  if ($Channel -eq "dev") {
+    & py -3.14 $makeManifestScript --channel dev --dev-version $version
+  } else {
+    & py -3.14 $makeManifestScript
+  }
   if ($LASTEXITCODE -ne 0) {
     Write-Warning "清单自动生成未通过（exit $LASTEXITCODE）：请检查 VERSION / storage\_build_version.py / 构建产物与 update_manifest.json"
   }

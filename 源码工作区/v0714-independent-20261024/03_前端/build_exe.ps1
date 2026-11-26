@@ -34,12 +34,16 @@ if (-not $version) {
 }
 # VERSION 是唯一手改入口（2026-11-09）：构建时以实际版本回写，避免文件长期落后于产物
 $versionOnDisk = if (Test-Path -LiteralPath $versionFile) { (Get-Content -LiteralPath $versionFile -Raw).Trim() } else { "" }
-if ($versionOnDisk -ne $version) {
+# SC-15：只有正式版号（X.Y.Z）才回写 VERSION；dev 构建不碰它。
+if ($version -match '^\d+\.\d+\.\d+$' -and $versionOnDisk -ne $version) {
   [System.IO.File]::WriteAllText($versionFile, $version, (New-Object System.Text.UTF8Encoding($false)))
   Write-Host "VERSION synced to $version"
 }
 $buildVersionModule = Join-Path $PSScriptRoot "storage\_build_version.py"
-Set-Content -LiteralPath $buildVersionModule -Encoding UTF8 -Value "APP_VERSION = `"$version`""
+# SC-15：构建期通道一起烘进 _build_version.py（dev 构建为 "dev"）。
+$channel = if ($env:STUDYCHECK_CHANNEL) { $env:STUDYCHECK_CHANNEL } else { "stable" }
+if ($channel -notin @("stable", "dev")) { $channel = "stable" }
+Set-Content -LiteralPath $buildVersionModule -Encoding UTF8 -Value @("APP_VERSION = `"$version`"", "APP_CHANNEL = `"$channel`"")
 
 $running = @()
 $running += Get-Process -Name $appName -ErrorAction SilentlyContinue

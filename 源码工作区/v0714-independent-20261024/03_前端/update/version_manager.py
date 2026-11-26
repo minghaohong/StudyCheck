@@ -88,12 +88,28 @@ def safe_version(version: str) -> str:
 
 
 def version_tuple(version: str) -> tuple:
-    """把 ``0.7.4`` 变成可比较的元组 ``(0, 7, 4)``，非数字段按 0 处理。"""
+    """把 ``0.7.4`` 变成可比较的元组 ``(0, 7, 4, 1, 0)``，非数字段按 0 处理。
+
+    SC-15 通道感知排序：尾部两段是 (是否正式版, dev 号)。
+    正式版 ``0.13.0`` -> (0, 13, 0, 1, 0)；开发者版 ``0.13.0-dev.2`` ->
+    (0, 13, 0, 0, 2)。同基线时正式版永远大于开发者版（dev 是未发布的
+    预览），dev 号越大越新；不同基线时基线说了算。旧的三段比较
+    （如 >= (0, 9, 21)）不受影响，因为前三段不变。
+    """
+    # 注意顺序：先拆 -dev.N 后缀，再去掉 leading "v"——因为 "dev" 里就有个 v，
+    # 先 replace("v", "") 会把 "-dev." 变成 "-de."，后缀就再也认不出来了。
+    text = str(version or "")
+    stable, dev = 1, 0
+    head, sep, tail = text.rpartition("-dev.")
+    if sep and tail.isdigit():
+        stable, dev = 0, int(tail)
+        text = head
     parts = []
-    for chunk in str(version or "").replace("v", "").split("."):
+    for chunk in text.replace("v", "").split("."):
         digits = "".join(ch for ch in chunk if ch.isdigit())
         parts.append(int(digits) if digits else 0)
-    return tuple(parts) if parts else (0,)
+    parts = parts or [0]
+    return tuple(parts) + (stable, dev)
 
 
 def is_newer(candidate: str, current: str) -> bool:
