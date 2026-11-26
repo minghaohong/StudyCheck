@@ -7,5 +7,9 @@
   "file_size_bytes": 166387523,
   "changelog": "v0.12.1：①修复手动与自动更新同时下载抢文件；②学习计时改走 5 秒心跳、门槛对齐 85%；③自查索引上限提到 2 万字、超限会被守卫拦下；④失效直链自动重解析、卡住自动重试；⑤片长回填与体检防清零、一键修复一次清完；⑥同步失败给对症提示；⑦自查守卫补数评分块与 T 编号；⑧yt-dlp 依赖补齐。",
   "force_update": false,
-  "updated_at": "2026-11-21 18:18:26+08:00"
+  "updated_at": "2026-11-21 18:18:26+08:00",
+  "portable_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.12.1-portable.zip",
+  "portable_fallback_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.1/StudyCheck-v0.12.1-portable.zip",
+  "portable_sha256": "1ff2fe11efa37c18a55be7ea1a38e78559c465bdd564f9a14b5dec069aa25845",
+  "portable_size_bytes": 178806232
 }

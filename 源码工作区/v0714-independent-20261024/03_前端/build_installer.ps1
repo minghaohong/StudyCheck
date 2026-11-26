@@ -241,3 +241,13 @@ if ((Test-Path -LiteralPath $verifyScript) -and (Get-Command py -ErrorAction Sil
     Write-Warning "版本一致性自检未通过（exit $LASTEXITCODE）：请检查 VERSION / storage\_build_version.py / update_manifest.json"
   }
 }
+
+# 清单自动生成（2026-11-26 M2）：按构建产物生成 update_manifest.json，三处不一致即非 0 退出；
+# 仅发布流程（STUDYCHECK_WRITE_MANIFEST=1）才写清单，本地构建不改变正式更新清单。
+$makeManifestScript = Join-Path (Split-Path -Parent $PSScriptRoot) "tools\release\make_manifest.py"
+if (($env:STUDYCHECK_WRITE_MANIFEST -eq "1") -and (Test-Path -LiteralPath $makeManifestScript) -and (Get-Command py -ErrorAction SilentlyContinue)) {
+  & py -3.14 $makeManifestScript
+  if ($LASTEXITCODE -ne 0) {
+    Write-Warning "清单自动生成未通过（exit $LASTEXITCODE）：请检查 VERSION / storage\_build_version.py / 构建产物与 update_manifest.json"
+  }
+}
