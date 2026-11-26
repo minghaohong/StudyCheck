@@ -3,7 +3,8 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/cloud_services/homework_web}"
 DATA_DIR="${DATA_DIR:-/opt/cloud_services/data}"
-ENV_FILE="${ENV_FILE:-/etc/homework-web.env}"
+# M7(SC-06): 默认 env 与生产一致（生产用 /srv/studycheck/secrets/staging.env；可用 ENV_FILE 环境变量覆盖）。
+ENV_FILE="${ENV_FILE:-/srv/studycheck/secrets/staging.env}"
 SERVICE_FILE="/etc/systemd/system/homework-web.service"
 NGINX_SITE="/etc/nginx/sites-available/studycheck"
 REPORTER_CONFIG="${REPORTER_CONFIG:-$(dirname "${APP_DIR}")/reporter/config.json}"

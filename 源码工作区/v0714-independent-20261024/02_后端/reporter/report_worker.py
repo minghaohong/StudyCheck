@@ -123,6 +123,9 @@ def load_config(path: Path) -> ReporterConfig:
 def init_db(database_path: Path) -> None:
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(database_path) as conn:
+        # M7(SC-06): 评审库 WAL。journal_mode 是文件级持久属性，init_db 在reporter启动时跑一次，
+        # 此后 receiver/reporter/Django 的所有连接自动走 WAL；忙等待仍用各连接自带的 timeout。
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS review_uploads (
