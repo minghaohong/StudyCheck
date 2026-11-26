@@ -1,0 +1,14 @@
+[Unit]
+Description=StudyCheck health alert check (M8, every 5 minutes)
+# 目标安装位置：/etc/systemd/system/sc_health_alert.timer（待上线，未安装）
+# 查三项：正式服 /health、接收端 /api/health、更新清单地址；任一不通记日志。
+# 告警通道待定（需铭浩提供企业微信 webhook），未配 webhook 前只记日志、不对外发。
+# 未经铭浩点头不得安装、不得启用。
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+Unit=sc_health_alert.service
+
+[Install]
+WantedBy=timers.target

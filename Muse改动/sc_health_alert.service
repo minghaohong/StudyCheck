@@ -1,0 +1,12 @@
+[Unit]
+Description=StudyCheck health alert check (M8)
+# 目标安装位置：/etc/systemd/system/sc_health_alert.service（待上线，未安装）
+# 配套 timer：sc_health_alert.timer（每 5 分钟）
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash /opt/heimei-backup/sc_health_alert.sh
+# 日志：/var/log/sc-health-alert.log；状态：/var/lib/sc-health-alert.state
+StandardOutput=append:/var/log/sc-health-alert.log
+StandardError=append:/var/log/sc-health-alert.log

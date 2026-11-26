@@ -1,0 +1,14 @@
+[Unit]
+Description=StudyCheck daily database backup timer (M8, daily 03:00)
+# 目标安装位置：/etc/systemd/system/sc_backup_daily.timer（待上线，未安装）
+# 注意：/opt/heimei-backup/auto-backup.sh（和美站备份）也占每日 03:00；
+# 两者错峰更稳，若铭浩同意，装机时可把本 timer 改为 03:30（只改 OnCalendar 一行）。
+# 未经铭浩点头不得安装、不得启用。
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+Unit=sc_backup_daily.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=StudyCheck daily database backup (M8)
+# M8 第 1 段：每日备份三个真实库。只备份、不重启服务、不动生产数据库。
+# 目标安装位置：/etc/systemd/system/sc_backup_daily.service（待上线，未安装）
+# 配套 timer：sc_backup_daily.timer（每日 03:00）
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/heimei-backup/sc_backup_daily.py
+# 脚本自带 flock 锁（/run/lock/sc-backup-daily.lock），重复触发会自动跳过。
+# 日志：/var/log/sc-backup-daily.log
+StandardOutput=append:/var/log/sc-backup-daily.log
+StandardError=append:/var/log/sc-backup-daily.log
