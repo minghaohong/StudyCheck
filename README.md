@@ -1,5 +1,8 @@
 # StudyCheck
 
+[![CI](https://github.com/<ORG>/<REPO>/actions/workflows/ci.yml/badge.svg)](https://github.com/<ORG>/<REPO>/actions/workflows/ci.yml)
+<!-- TODO(M3): <ORG>/<REPO> is a placeholder — replace with the private org repo address once created; online verification pending remote. -->
+
 > ## 🤖 如果你是 AI，请先读 [`HANDOVER.md`](HANDOVER.md)
 > 那份文件写了"上一个 AI 干到哪、你从哪接、有哪些坑"，读完直接能开工。
 > 本项目属于 `D:\Dev` 统一开发项目本地库，库级协议见 [`D:\Dev\AI_HANDOVER_PROTOCOL.md`](../AI_HANDOVER_PROTOCOL.md)。

@@ -1,0 +1,108 @@
+# StudyCheck CI（M3 / SC-03）——已做好、待上线
+#
+# 验收口径（任务书 M3）：PR 自动跑双端测试；故意提交失败测试 -> PR 红且不可合并；
+# 恢复后绿，日志可见双端通过数；单次 <= 20 分钟；README 加徽章。
+#
+# 待办（本文件不含以下两项，见各步骤内标注）：
+#   - SC-45 依赖锁定：requirements-lock.txt 未交付，安装步骤先用现行
+#     02_后端/homework_web/requirements.txt + pytest 兜底；锁文件一到自动改走锁文件。
+#   - SC-42 MD 体检：skills/video-study-md-builder 未并入主干，md-check 作业
+#     目前只做存在性检查并跳过告警；Skill 入口待 SC-42 定稿后接线。
+#   - 线上验证待远端：统一库暂无 GitHub org 远端可推，GitHub Actions 未真实跑过；
+#     main 分支保护（必须 PR + 1 人审批 + CI 通过）待组织仓库建好后配置。
+# 本地验证（MING）：CI 里的三个测试任务已在本地实际跑过，见 Muse改动/RUNLOG_M3_20261126.md。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: 后端测试（manage.py test dashboard）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: 安装依赖（待 SC-45：锁文件未到，先用现行 requirements.txt）
+        shell: pwsh
+        run: |
+          if (Test-Path requirements-lock.txt) {
+            python -m pip install -r requirements-lock.txt
+          } else {
+            Write-Host "::warning::requirements-lock.txt 缺失（待 SC-45），本次用 02_后端/homework_web/requirements.txt + pytest 兜底"
+            python -m pip install -r "源码工作区/v0714-independent-20261024/02_后端/homework_web/requirements.txt"
+            python -m pip install pytest
+          }
+      - name: 后端测试
+        working-directory: 源码工作区/v0714-independent-20261024/02_后端/homework_web
+        run: python manage.py test dashboard
+
+  frontend-tests:
+    name: 学生端 + 联调测试（pytest）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: 安装依赖（待 SC-45：锁文件未到，先用现行 requirements.txt）
+        shell: pwsh
+        run: |
+          if (Test-Path requirements-lock.txt) {
+            python -m pip install -r requirements-lock.txt
+          } else {
+            Write-Host "::warning::requirements-lock.txt 缺失（待 SC-45），本次用 02_后端/homework_web/requirements.txt + pytest 兜底"
+            python -m pip install -r "源码工作区/v0714-independent-20261024/02_后端/homework_web/requirements.txt"
+            python -m pip install pytest
+          }
+      - name: 学生端测试（03_前端/tests）
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: python -m pytest 03_前端/tests -q
+      - name: 联调测试（04_测试与联调/tests）
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: python -m pytest 04_测试与联调/tests -q
+
+  version-consistency:
+    name: 版本一致性（make_manifest.py --check-only）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: 版本一致性检查
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: python tools/release/make_manifest.py --check-only
+
+  md-check:
+    name: MD 体检（待 SC-42）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: MD 体检（skills/video-study-md-builder 未并入时跳过并告警）
+        shell: pwsh
+        run: |
+          $skill = $null
+          foreach ($p in @("skills/video-study-md-builder", "源码工作区/v0714-independent-20261024/skills/video-study-md-builder")) {
+            if (Test-Path $p) { $skill = $p; break }
+          }
+          if (-not $skill) {
+            Write-Host "::warning::skills/video-study-md-builder 未并入主干（待 SC-42），MD 体检跳过"
+            exit 0
+          }
+          Write-Host "::warning::Skill 已并入但体检入口待 SC-42 定稿，暂不执行（TODO M3/SC-42）"
+          exit 0
