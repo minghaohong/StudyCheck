@@ -31,6 +31,10 @@ urlpatterns = [
     path("teacher/md-library/<int:item_id>/publish/", md_library.publish, name="teacher-md-library-publish"),
     path("teacher/assignments/<int:assignment_id>/update/", views.teacher_assignment_update, name="teacher-assignment-update"),
     # ==== doubao assignment_delivery begin ====
+    # M4 SC-04a 只读按时率洞察（新增只读端点）：必须排在
+    # ``api/assignments/<str:assignment_id>/`` 之前，否则 "insights" 会被
+    # 当成 assignment_id 吃掉，落到作业详情接口。
+    path("api/assignments/insights/", views.api_assignment_insights, name="api-assignments-insights"),
     path("api/assignments/", views.api_assignment_list, name="api-assignment-list"),
     path("api/assignments/<str:assignment_id>/versions/<int:task_version>/", views.api_assignment_version, name="api-assignment-version"),
     path("api/assignments/<str:assignment_id>/", views.api_assignment_detail, name="api-assignment-detail"),

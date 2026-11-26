@@ -60,6 +60,7 @@ from .api import (
     _reviewer_display,
     _student_rule_snapshot,
     api_assignment_detail,
+    api_assignment_insights,
     api_assignment_list,
     api_assignment_version,
     teacher_api_analytics,

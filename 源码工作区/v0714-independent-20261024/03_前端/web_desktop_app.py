@@ -188,6 +188,237 @@ def build_v06_overview(params: dict[str, str]) -> dict[str, object]:
     }
 
 
+# ==== M4 SC-04a 本地按时率洞察 begin ====
+# 客户端本地 GET /api/learning/insights 的纯函数：只读本机快照，不写任何
+# 本地状态、不联网。口径与服务端 dashboard/on_time_readonly.py 对齐（七条，
+# 见该文件头注释），差别只在数据来源：本机快照里的 watch_summary（与服务端
+# 同源：接收端按同一批会话重算）、回执时间只取本机最近一次上报标记
+# （last_progress_marker.marked_at）、截止时间从本机任务 MD 里解析。
+# 服务端端点才是联调的权威来源；本地端点供学生本机分析页离线查看。
+
+
+def _local_episode_key(url: str) -> str | None:
+    """本机版集键，与服务端 dashboard/course_lineage.episode_key 同一算法。
+
+    ``https://www.bilibili.com/video/BVxxxx/?p=3`` -> ``BVXXXX:P3``；
+    非 B 站链接或取不到 p 号时返回 None。
+    """
+    import re
+    from urllib.parse import parse_qs, urlparse
+
+    parsed = urlparse(str(url or "").strip())
+    if parsed.hostname not in {"bilibili.com", "www.bilibili.com", "m.bilibili.com"}:
+        return None
+    match = re.search(r"/video/(BV[A-Za-z0-9]+)", parsed.path, re.I)
+    page = parse_qs(parsed.query).get("p", ["1"])[0]
+    if not match or not page.isdigit():
+        return None
+    return f"{match.group(1).upper()}:P{int(page)}"
+
+
+def build_learning_insights(params: dict[str, str] | None = None, snapshot: dict | None = None) -> dict:
+    """组装本机单学生的按时率洞察（local /api/learning/insights）。
+
+    ``params`` 可带 ``assignment_title``（精确匹配课程 MD 文件名，不过滤时
+    若本机有多门课程则返回 needs_manual_match）。``snapshot`` 仅供测试注入；
+    正常调用读 ``state.snapshot()``。
+    """
+    from datetime import datetime, timezone as dt_timezone
+
+    from learning import homework_deadline, progress_store
+
+    params = params or {}
+    if snapshot is None:
+        try:
+            snapshot = state.snapshot()
+        except Exception:
+            snapshot = {}
+    if not isinstance(snapshot, dict):
+        snapshot = {}
+    identity = _identity_from_snapshot(snapshot)
+    student_name = identity["student_name"]
+    school_name = identity["school_name"]
+    assignment_title = str(params.get("assignment_title") or "").strip()
+
+    courses = (snapshot.get("progress") or {}).get("courses") if isinstance(snapshot, dict) else None
+    if not isinstance(courses, dict):
+        courses = {}
+    matched: list[tuple[str, dict]] = []
+    for course in courses.values():
+        if not isinstance(course, dict):
+            continue
+        basename = str(course.get("markdown_path") or "").replace("\\", "/").rsplit("/", 1)[-1]
+        if assignment_title:
+            if basename and basename == assignment_title:
+                matched.append((basename, course))
+        else:
+            matched.append((basename, course))
+    if not matched:
+        return {
+            "ok": True,
+            "metric": "on_time_insights",
+            "source": "local",
+            "school_name": school_name or None,
+            "assignment_title": assignment_title or None,
+            "student_name": student_name or None,
+            "definition": (
+                "一集算按时，当且仅当看完（effective_watch_ratio>=0.85 且 "
+                "max_position_ratio>=0.90）且有回执（received_at 存在）且回执时间"
+                "不晚于有效截止时间；总集数为 0 或无截止时间时 on_time_rate 为「未设置」。"
+            ),
+            "students": [],
+            "summary": {"student_count": 0, "on_time_rate_unset": 0},
+            "note": "本机没有该作业的课程档案",
+        }
+    if len({basename for basename, _ in matched}) > 1:
+        return {
+            "ok": False,
+            "error": "needs_manual_match",
+            "reason": "assignment_title_matches_multiple_courses",
+            "candidates": sorted({basename for basename, _ in matched if basename}),
+            "metric": "on_time_insights",
+            "source": "local",
+        }
+    title, course = matched[0]
+    items = course.get("items") if isinstance(course.get("items"), dict) else {}
+
+    marker = course.get("last_progress_marker") if isinstance(course.get("last_progress_marker"), dict) else {}
+    marker_video_id = str(marker.get("video_id") or "")
+    marker_at = str(marker.get("marked_at") or "")
+
+    deadline_iso = ""
+    markdown_path = str(course.get("markdown_path") or "")
+    if markdown_path:
+        try:
+            text = Path(markdown_path).read_text(encoding="utf-8", errors="ignore")
+            parsed_deadline = homework_deadline.extract_deadline(text)
+            if parsed_deadline.get("enabled"):
+                deadline_iso = str(parsed_deadline.get("deadline_iso") or "")
+        except OSError:
+            deadline_iso = ""
+    deadline_parsed = None
+    if deadline_iso:
+        try:
+            deadline_parsed = datetime.fromisoformat(deadline_iso.replace("Z", "+00:00"))
+            if deadline_parsed.tzinfo is None:
+                deadline_parsed = deadline_parsed.replace(tzinfo=dt_timezone.utc)
+        except ValueError:
+            deadline_parsed = None
+
+    episodes: list[dict] = []
+    unkeyed = 0
+    for item_id, item in items.items():
+        if not isinstance(item, dict) or item.get("active") is False:
+            continue
+        url = str(item.get("url") or "").strip()
+        key = _local_episode_key(url) if url else None
+        if not key:
+            unkeyed += 1
+            continue
+        try:
+            number = int(item.get("video_number") or item.get("index") or 0)
+        except (TypeError, ValueError):
+            number = 0
+        try:
+            summary = progress_store.watch_summary(item)
+        except Exception:
+            summary = {}
+        if not isinstance(summary, dict):
+            summary = {}
+        duration = summary.get("duration_seconds")
+        try:
+            duration_value = float(duration) if duration is not None else None
+        except (TypeError, ValueError):
+            duration_value = None
+        if duration_value is not None and duration_value <= 0:
+            effective = None
+            position = None
+        else:
+            effective = summary.get("effective_watch_ratio")
+            position = summary.get("max_position_ratio")
+            try:
+                effective = round(min(max(float(effective), 0.0), 1.0), 4) if effective is not None else None
+            except (TypeError, ValueError):
+                effective = None
+            try:
+                position = round(min(max(float(position), 0.0), 1.0), 4) if position is not None else None
+            except (TypeError, ValueError):
+                position = None
+        item_id_text = str(item.get("id") or item_id or "").strip()
+        received_at = marker_at if marker_video_id and marker_video_id == item_id_text else None
+        received_parsed = None
+        if received_at:
+            try:
+                received_parsed = datetime.fromisoformat(received_at.replace("Z", "+00:00"))
+                if received_parsed.tzinfo is None:
+                    received_parsed = received_parsed.replace(tzinfo=dt_timezone.utc)
+            except ValueError:
+                received_parsed = None
+        qualified = (
+            effective is not None
+            and position is not None
+            and effective >= 0.85
+            and position >= 0.90
+        )
+        if deadline_parsed is None:
+            on_time = None
+        else:
+            on_time = bool(qualified and received_parsed is not None and received_parsed <= deadline_parsed)
+        episodes.append({
+            "key": key,
+            "title": str(item.get("title") or ""),
+            "video_number": number,
+            "effective_watch_ratio": effective,
+            "max_position_ratio": position,
+            "received_at": received_at,
+            "on_time": on_time,
+        })
+    episodes.sort(key=lambda episode: (episode["video_number"], episode["title"]))
+    total = len(episodes)
+    on_time_count = sum(1 for episode in episodes if episode["on_time"])
+    if total == 0:
+        rate: object = "未设置"
+        note = "该作业下没有带 BV 集键的视频，分母为空"
+    elif deadline_parsed is None:
+        rate = "未设置"
+        note = "该作业没有截止时间，无法判定按时"
+    else:
+        rate = round(on_time_count / total, 4)
+        note = ""
+    student_entry = {
+        "student_name": student_name,
+        "school_name": school_name,
+        "assignment_title": title,
+        "received_at": marker_at or None,
+        "effective_deadline": deadline_parsed.astimezone(dt_timezone.utc).isoformat().replace("+00:00", "Z") if deadline_parsed else None,
+        "episodes": episodes,
+        "on_time_count": on_time_count,
+        "total_episodes": total,
+        "unkeyed_items": unkeyed,
+        "on_time_rate": rate,
+        "on_time_note": note,
+        "needs_manual_match": None,
+    }
+    return {
+        "ok": True,
+        "metric": "on_time_insights",
+        "source": "local",
+        "school_name": school_name or None,
+        "assignment_title": title or None,
+        "student_name": student_name or None,
+        "definition": (
+            "一集算按时，当且仅当看完（effective_watch_ratio>=0.85 且 "
+            "max_position_ratio>=0.90）且有回执（received_at 存在）且回执时间"
+            "不晚于有效截止时间；总集数为 0 或无截止时间时 on_time_rate 为「未设置」。"
+        ),
+        "students": [student_entry],
+        "summary": {"student_count": 1, "on_time_rate_unset": 1 if rate == "未设置" else 0},
+    }
+
+
+# ==== M4 SC-04a 本地按时率洞察 end ====
+
+
 # ==== v0.6.0 提交可靠性中心 begin ====
 OUTBOX_AUTO_FLUSH_SECONDS = 30
 _outbox_worker_started = False
@@ -470,6 +701,17 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
         route = parsed.path
         if route == "/api/health":
             self._json({"ok": True, "service": "studycheck-local"})
+            return
+        if route == "/api/learning/insights":
+            # M4 SC-04a 本地按时率洞察（新增只读端点）：只读本机快照。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                params = {key: str((values or [""])[0]) for key, values in parse_qs(parsed.query).items()}
+                self._json(build_learning_insights(params))
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取本地洞察失败：{exc}"}, 500)
             return
         if route == "/api/state":
             if not self._authorized():

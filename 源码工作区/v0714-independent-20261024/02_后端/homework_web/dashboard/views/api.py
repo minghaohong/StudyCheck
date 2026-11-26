@@ -37,6 +37,7 @@ from ..forms import AssignmentForm, TeacherFeedbackForm
 from ..models import (Assignment, AssignmentVersion, BoardStudent, StudentGroup, StudentNotification,
                      TeacherFeedback)
 from ..access import roles_required
+from ..on_time_readonly import build_insights
 from ..migration_health import dependency_status, migration_status
 from .. import (audience, grading, logical_assignment, notifications as notification_center,
                plan_store, resubmit_store, schedule_ai, schedule_board, schedule_planner,
@@ -575,6 +576,32 @@ def api_assignment_version(request, assignment_id, task_version):
     if version is None:
         return _api_error("unknown_version", "该作业不存在此任务版本快照。", 404)
     return _api_json(_student_rule_snapshot(version.snapshot))
+
+
+@require_GET
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def api_assignment_insights(request):
+    """只读按时率洞察（M4 SC-04a）：教师端按时率页面取数用。
+
+    只做加法：新视图 + 新路由，不动既有接口/路由/输出口径；底层只读层见
+    ``dashboard/on_time_readonly.py``（七条口径见该文件头注释）。
+    参数：school_name（可选）、assignment_title（必填）、student_name（可选）。
+    同名不同校、或同一作业名对应多份课程档案/多个截止时间时，返回
+    ``{"ok": false, "error": "needs_manual_match", ...}``，不合并。
+    """
+    school_name = str(request.GET.get("school_name") or "").strip()
+    assignment_title = str(request.GET.get("assignment_title") or "").strip()
+    student_name = str(request.GET.get("student_name") or "").strip()
+    try:
+        payload = build_insights(school_name, assignment_title, student_name)
+    except ValueError as exc:
+        code = str(exc)
+        if code == "missing_assignment_title":
+            return _api_error("missing_assignment_title", "缺少 assignment_title 参数。", 400)
+        return _api_error("invalid_params", "参数非法。", 400)
+    if payload.get("error") == "review_store_unavailable":
+        return _api_json(payload, status=503)
+    return _api_json(payload)
 
 
 @require_GET
