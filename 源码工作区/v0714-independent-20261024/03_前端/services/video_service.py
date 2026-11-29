@@ -1303,12 +1303,33 @@ def _load_cookie_info_cached(cookies_file_path: Path | None, cookies_from_browse
 
 
 def _douyin_course_concurrency(max_workers: int | None) -> int:
-    """默认 6 路；显式设置可覆盖，但最多 8 路以限制 Range 请求叠加。"""
-    raw = max_workers if max_workers is not None else os.environ.get("STUDYCHECK_DOUYIN_MAX_WORKERS", "6")
+    """默认 2 路；显式设置可覆盖，但最多 8 路以限制 Range 请求叠加。
+
+    6 路并行解析曾触发抖音限流（现场 346 次解析失败、152 个 PARSE_FAILED），
+    且单条解析本身就很重。默认降到 2 路，需要更快时用
+    STUDYCHECK_DOUYIN_MAX_WORKERS 显式调高。
+    """
+    raw = max_workers if max_workers is not None else os.environ.get("STUDYCHECK_DOUYIN_MAX_WORKERS", "2")
     try:
         return max(1, min(8, int(raw)))
     except (TypeError, ValueError):
-        return 6
+        return 2
+
+
+def _douyin_batch_size() -> int:
+    """每批推进的条数（默认 20，可用 STUDYCHECK_DOUYIN_BATCH_SIZE 覆盖，1-50）。"""
+    try:
+        return max(1, min(50, int(os.environ.get("STUDYCHECK_DOUYIN_BATCH_SIZE", "20"))))
+    except (TypeError, ValueError):
+        return 20
+
+
+def _douyin_batch_pause_seconds() -> float:
+    """批次之间的停顿秒数（默认 5s，给平台风控喘息；可用环境变量覆盖，0-120）。"""
+    try:
+        return max(0.0, min(120.0, float(os.environ.get("STUDYCHECK_DOUYIN_BATCH_PAUSE_SECONDS", "5"))))
+    except (TypeError, ValueError):
+        return 5.0
 
 
 def _douyin_concurrency_after_result(current: int, result: dict[str, Any]) -> int:
@@ -1328,35 +1349,62 @@ def _run_adaptive_download_pool(
     process_item: Callable[[int, dict[str, Any]], None],
     result_for_url: Callable[[str], dict[str, Any] | None],
     emit: ProgressCallback,
+    *,
+    batch_size: int | None = None,
+    batch_pause_seconds: float | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
 ) -> None:
-    """仅按完成结果补位；风险出现后不再提交超出降档目标的新任务。"""
-    target_concurrency = concurrency
-    with ThreadPoolExecutor(max_workers=min(concurrency, len(items)), thread_name_prefix="studydl") as pool:
-        pending = {}
-        remaining = iter(enumerate(items, start=1))
+    """分批推进的自适应下载池。
 
-        def fill_slots() -> None:
-            while len(pending) < target_concurrency:
-                try:
-                    index, item = next(remaining)
-                except StopIteration:
-                    break
-                future = pool.submit(process_item, index, item)
-                pending[future] = str(item["url"])
+    - 每批 ``batch_size`` 条（默认 20），批内按 ``concurrency`` 并行、按完成
+      结果补位；风险出现后不再提交超出降档目标的新任务；
+    - 批次之间停顿 ``batch_pause_seconds`` 秒（默认 5s），避免 143 集一口气
+      连续解析触发平台限流，也让解析出的签名地址尽快进入下载、减少过期；
+    - 每批跑完后才推进下一批，失败项的重试也按同样批次走。
+    """
+    total = len(items)
+    size = max(1, int(batch_size if batch_size is not None else _douyin_batch_size()))
+    pause = max(0.0, float(batch_pause_seconds if batch_pause_seconds is not None else _douyin_batch_pause_seconds()))
+    offset = 0
+    while offset < total:
+        if is_cancelled is not None and is_cancelled():
+            break
+        chunk = items[offset:offset + size]
+        base_index = offset
+        target_concurrency = concurrency
+        with ThreadPoolExecutor(max_workers=min(concurrency, len(chunk)), thread_name_prefix="studydl") as pool:
+            pending = {}
+            remaining = iter(enumerate(chunk, start=base_index + 1))
 
-        fill_slots()
-        while pending:
-            done, _ = wait(pending, return_when=FIRST_COMPLETED)
-            for future in done:
-                url = pending.pop(future)
-                future.result()
-                result = result_for_url(url)
-                if result is not None:
-                    lowered = _douyin_concurrency_after_result(target_concurrency, result)
-                    if lowered < target_concurrency:
-                        target_concurrency = lowered
-                        emit(f"抖音下载遇到风控或登录风险，课程并发已降至 {target_concurrency} 路。")
+            def fill_slots() -> None:
+                while len(pending) < target_concurrency:
+                    try:
+                        index, item = next(remaining)
+                    except StopIteration:
+                        break
+                    future = pool.submit(process_item, index, item)
+                    pending[future] = str(item["url"])
+
             fill_slots()
+            while pending:
+                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    url = pending.pop(future)
+                    future.result()
+                    result = result_for_url(url)
+                    if result is not None:
+                        lowered = _douyin_concurrency_after_result(target_concurrency, result)
+                        if lowered < target_concurrency:
+                            target_concurrency = lowered
+                            emit(f"抖音下载遇到风控或登录风险，课程并发已降至 {target_concurrency} 路。")
+                fill_slots()
+        offset += size
+        if offset < total:
+            if is_cancelled is not None and is_cancelled():
+                break
+            if pause > 0:
+                emit(f"本批 {len(chunk)} 集处理完成，停顿 {pause:g} 秒后继续下一批（共 {total} 集）。")
+                time.sleep(pause)
 
 
 # 声明时长与文件时长的分档。团队定下的口径 + ui-player 的"学生体感"档：
@@ -1608,6 +1656,47 @@ def _attach_and_store_quality(
     return filled_by_url
 
 
+def cleanup_course_download_partials(download_dir: str | Path) -> dict[str, Any]:
+    """清理入口：扫描课程下载目录，删除多候选切换残留的分片。
+
+    - ``.part.alt*`` 一律删除（多候选的落选分片，没有续传价值）；
+    - 规范 ``.mp4.part``：最终 ``.mp4`` 已存在且非空时当作陈旧残留删掉，
+      最终 ``.mp4`` 不在时保留（下次重试可断点续传）；
+    - 已完成的 ``.mp4``、``task.json``、作业记录和学习进度文件绝不动。
+    返回 {"deleted": [...], "freed_bytes": n, "scanned": n}。
+    供界面「清理残留分片」按钮与下载前自检调用。
+    """
+    root = Path(download_dir).expanduser()
+    deleted: list[str] = []
+    freed = 0
+    scanned = 0
+    if not root.exists():
+        return {"deleted": deleted, "freed_bytes": 0, "scanned": 0}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        scanned += 1
+        suffixes = {suffix.lower() for suffix in path.suffixes}
+        if not (suffixes & {".part", ".tmp", ".download", ".ytdl"}):
+            continue
+        # 规范 .part 断点续传文件：如果同名最终 .mp4 已存在且非空，说明下载已完成，
+        # 这个 .part 是陈旧残留；否则保留（下次重试可续传）。
+        if path.name.endswith(".mp4.part") and not path.name.startswith("."):
+            final = path.with_name(path.name[: -len(".part")])
+            if final.is_file() and final.stat().st_size >= 1024:
+                pass  # 成品已在，.part 是残留，继续删
+            else:
+                continue  # 成品不在，保留 .part 供断点续传
+        try:
+            size = path.stat().st_size
+            path.unlink()
+            deleted.append(str(path))
+            freed += size
+        except OSError:
+            continue
+    return {"deleted": deleted, "freed_bytes": freed, "scanned": scanned}
+
+
 def download_learning_videos(
     markdown_path: Path,
     *,
@@ -1721,6 +1810,11 @@ def download_learning_videos(
         # 先清历史残留：否则下面 existing_local_files_for_item 会把它当成
         # 「本地已有视频」直接跳过下载，残留永远留着，学生永远没声音。
         _quarantine_media_artifacts(task_dir, download_dir, emit)
+        # 再清上次多候选切换留下的 .part.alt* 分片（落选候选的残留，没有续传
+        # 价值；规范 .part 断点续传文件不动）。只删本任务目录的，不碰成品。
+        stale_parts = douyin_service.cleanup_stale_candidate_parts(task_dir)
+        if stale_parts:
+            emit(f"[{index}/{len(selected_items)}] 已清理上次残留的候选分片 {len(stale_parts)} 个。")
         existing_files = existing_local_files_for_item(course_item, task_dir, True)
         if force_redownload and existing_files:
             trash_dir = download_dir / "_trash" / f"{time.strftime('%Y%m%d_%H%M%S')}_force_{task_dir.name[:40]}"

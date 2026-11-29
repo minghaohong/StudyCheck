@@ -301,7 +301,73 @@ def _cache_get(video_id: str) -> dict[str, Any] | None:
     urls = [url for url in (entry.get("stream_urls") or []) if isinstance(url, str) and url.startswith("https://")]
     if not urls:
         return None
+    # 缓存条目本身的 TTL（30 分钟）不等于地址签名有效期：抖音播放地址自带
+    # dy_q 过期时间戳，可能比缓存条目更早到期。过期地址必须剔除，全部过期
+    # 则视作未命中并重新解析，否则下载端拿着过期地址硬下只会失败。
+    urls = [url for url in urls if not _is_play_url_expired(url)]
+    if not urls:
+        return None
     return {**entry, "stream_urls": urls}
+
+
+def _cache_drop(video_id: str) -> None:
+    """删除指定视频的解析缓存条目（地址过期/失效后强制下次重新解析）。"""
+    cache = _load_cache()
+    if str(video_id) in cache:
+        cache.pop(str(video_id), None)
+        _save_cache(cache)
+
+
+def _play_url_signature_expiry(url: str) -> float | None:
+    """解析播放地址里的 dy_q 签名过期时间戳；没有 dy_q 返回 None。"""
+    try:
+        raw = parse_qs(urlparse(str(url or "")).query).get("dy_q")
+    except Exception:
+        return None
+    if not raw:
+        return None
+    try:
+        value = float(raw[0])
+    except (TypeError, ValueError, IndexError):
+        return None
+    return value if value > 0 else None
+
+
+def _is_play_url_expired(url: str, margin_seconds: float = 60.0) -> bool:
+    """播放地址是否已过期（或即将在 margin 内过期）。没有 dy_q 时不判过期。"""
+    expiry = _play_url_signature_expiry(url)
+    if expiry is None:
+        return False
+    return time.time() + max(0.0, float(margin_seconds)) >= expiry
+
+
+def _cleanup_candidate_parts(output_dir: Path, video_id: str, keep: Path | None = None) -> list[str]:
+    """删除指定视频的多候选残留分片（``<video_id>.mp4.part.alt*``）。
+
+    较慢的候选即使下载成功也会被丢弃，但它的 ``.part.altN`` 文件之前没人删
+    （现场 16 个目录、33 个文件、约 1.29GB）。``keep`` 指定的胜出文件保留；
+    最终 ``.mp4`` 成品和 ``task.json`` 等绝不动；规范 ``.part`` 断点续传文件
+    也保留（失败重试可续传）。
+    """
+    deleted: list[str] = []
+    if not video_id:
+        return deleted
+    keep_resolved = keep.resolve() if keep is not None else None
+    try:
+        candidates = list(Path(output_dir).glob(f"{video_id}.mp4.part.alt*"))
+    except OSError:
+        return deleted
+    for path in candidates:
+        if not path.is_file():
+            continue
+        if keep_resolved is not None and path.resolve() == keep_resolved:
+            continue
+        try:
+            path.unlink()
+            deleted.append(str(path))
+        except OSError:
+            pass
+    return deleted
 
 
 def _cache_put(video_id: str, urls: list[str], user_agent: str, cookies: list[dict], title: str = "") -> None:
@@ -1231,6 +1297,7 @@ def download_public_video(
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     canonical_part: Path | None = None
+    video_id = ""
     timings: dict[str, Any] = {}
     started = time.monotonic()
     try:
@@ -1315,6 +1382,11 @@ def download_public_video(
                 emit(f"抖音公开浏览器回退：该候选吞吐 {throughput} MB/s < 5MB/s，尝试下一个候选…")
         timings["download_seconds"] = round(time.monotonic() - download_started, 2)
         if best is None:
+            # 全部候选都失败：如果候选地址的签名已过期，缓存里的就是脏地址，
+            # 直接清掉该条缓存，下次重试会重新解析而不是继续用过期地址硬下。
+            if any(_is_play_url_expired(candidate) for candidate in urls):
+                _cache_drop(video_id)
+                emit("抖音公开浏览器回退：候选地址签名已过期，已清除解析缓存，下次重试会重新解析。")
             raise last_error if last_error is not None else ParseFailedError("所有候选地址均无法下载有效视频。")
         best_part = Path(best["part"])
         size = int(best["file_size"])
@@ -1333,6 +1405,9 @@ def download_public_video(
         if final.exists():
             raise VerifyFailedError("目标文件已被其他进程创建，未覆盖。")
         canonical_part.replace(final)
+        # 胜出者已落盘为最终 .mp4：其余候选的 .part.alt* 残留不再有用，立即清理，
+        # 否则每次多候选切换都会留下一堆分片（现场 16 个目录、33 个文件）。
+        cleaned_alt_parts = _cleanup_candidate_parts(output_dir, video_id)
         timings["total_seconds"] = round(time.monotonic() - started, 2)
         emit(f"抖音公开浏览器回退：校验通过（{timings['validate_seconds']}s）")
         return {
@@ -1347,6 +1422,7 @@ def download_public_video(
             "file_size": size,
             "media": info,
             "timings": timings,
+            "cleaned_alt_parts": cleaned_alt_parts,
         }
     except DouyinDownloadError as exc:
         if canonical_part is not None and exc.error_code in {"VERIFY_FAILED"}:
@@ -1354,6 +1430,8 @@ def download_public_video(
                 canonical_part.unlink(missing_ok=True)
             except OSError:
                 pass
+        # 失败时也清掉多候选残留分片（.part.alt*），只保留规范 .part 供下次断点续传。
+        cleaned_alt_parts = _cleanup_candidate_parts(output_dir, video_id)
         timings["total_seconds"] = round(time.monotonic() - started, 2)
         emit(f"抖音公开浏览器回退：失败（{exc.error_code}）{exc}")
         return {
@@ -1369,8 +1447,10 @@ def download_public_video(
             "source_trace": ["public_browser"],
             "timings": timings,
             "partial_kept": bool(canonical_part is not None and canonical_part.exists()),
+            "cleaned_alt_parts": cleaned_alt_parts,
         }
     except Exception as exc:  # noqa: BLE001
+        cleaned_alt_parts = _cleanup_candidate_parts(output_dir, video_id)
         timings["total_seconds"] = round(time.monotonic() - started, 2)
         code, suggestion, retryable = _classify_failure(str(exc))
         emit(f"抖音公开浏览器回退：失败（{code}）{exc}")
@@ -1387,4 +1467,5 @@ def download_public_video(
             "source_trace": ["public_browser"],
             "timings": timings,
             "partial_kept": bool(canonical_part is not None and canonical_part.exists()),
+            "cleaned_alt_parts": cleaned_alt_parts,
         }

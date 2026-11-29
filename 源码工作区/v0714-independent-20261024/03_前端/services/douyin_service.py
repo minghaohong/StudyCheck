@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import sqlite3
+import tempfile
 from contextlib import contextmanager
 import json
 import logging
@@ -57,6 +60,64 @@ LEARNING_INTERNAL_DOWNLOAD_NAMES = {
 }
 LEARNING_PARTIAL_DOWNLOAD_EXTENSIONS = {".part", ".tmp", ".download", ".ytdl"}
 DOUYIN_REQUIRED_COOKIE_KEYS = {"ttwid", "odin_tt", "passport_csrf_token"}
+
+# 仅凭 ttwid/odin_tt 只能证明是「抖音访客」；出现以下任一键才算登录态。
+# 访客态反爬更严、大量作品解析失败，必须在界面上明确提示用户去登录，
+# 而不能静默按游客态跑完一整批。
+DOUYIN_LOGIN_COOKIE_KEYS = {"passport_csrf_token", "sessionid", "sid_guard", "sid_tt"}
+DOUYIN_GUEST_COOKIE_KEYS = {"ttwid", "odin_tt"}
+
+
+class CookieDatabaseLockedError(RuntimeError):
+    """浏览器 Cookie 数据库被占用（浏览器正在运行，库文件被独占锁定）。
+
+    与「没有 Cookie」是两回事：锁定时不要静默按游客态跑，而要明确告诉用户
+    关闭浏览器后重试。``browser`` 为来源名（edge/chrome/webview）。
+    """
+
+    def __init__(self, browser: str, detail: str = ""):
+        self.browser = str(browser or "")
+        message = f"{self.browser} 的 Cookie 数据库被浏览器占用，无法读取"
+        if detail:
+            message += f"：{detail}"
+        super().__init__(message + "。请关闭浏览器后重试。")
+
+
+def detect_douyin_login_state(cookies: dict[str, str] | None) -> str:
+    """判定抖音 Cookie 的登录态：logged_in / guest / unknown。
+
+    - logged_in：含 passport_csrf_token 或 sessionid/sid_guard 任一登录键；
+    - guest：只有 ttwid/odin_tt 等访客指纹；
+    - unknown：空或没有任何抖音键。
+    """
+    cookies = cookies or {}
+    present = {str(k) for k, v in cookies.items() if str(v or "").strip()}
+    if present & DOUYIN_LOGIN_COOKIE_KEYS:
+        return "logged_in"
+    if present & DOUYIN_GUEST_COOKIE_KEYS:
+        return "guest"
+    return "unknown"
+
+
+# 浏览器 Cookie 库被锁定时，底层抛出的典型错误文本（yt-dlp 复制库失败、
+# sqlite 打开被占用文件、Windows 共享冲突等）。命中即判定为「被占用」，
+# 而不是「没有 Cookie」。
+_COOKIE_DB_LOCKED_MARKERS = (
+    "could not copy",
+    "cookie database",
+    "database is locked",
+    "being used by another process",
+    "the process cannot access the file",
+    "winerror 32",
+    "winerror 5",
+    "permission denied",
+    "operation not permitted",
+)
+
+
+def _is_cookie_db_locked_error(exc: BaseException) -> bool:
+    text = str(exc or "").lower()
+    return any(marker in text for marker in _COOKIE_DB_LOCKED_MARKERS)
 
 
 def _host_matches(host: str, domains: tuple[str, ...]) -> bool:
@@ -325,6 +386,16 @@ def is_learning_download_asset_file(path: Path) -> bool:
     return True
 
 
+def is_partial_download_file(path: Path) -> bool:
+    """是否半成品下载文件。
+
+    注意 ``Path.suffix`` 只取最后一段：``x.mp4.part.alt1`` 的 suffix 是
+    ``.alt1``，不在 PARTIAL 集合里。多候选切换产生的 ``.part.alt*`` 残留
+    因此逃过了旧清理。改为检查全部后缀段，任一段命中即算半成品。
+    """
+    return any(suffix.lower() in LEARNING_PARTIAL_DOWNLOAD_EXTENSIONS for suffix in Path(path).suffixes)
+
+
 def cleanup_new_learning_download_files(task_dir: Path, before_files: set[Path]) -> list[str]:
     deleted: list[str] = []
     if not task_dir.exists():
@@ -333,8 +404,34 @@ def cleanup_new_learning_download_files(task_dir: Path, before_files: set[Path])
         if path in before_files:
             continue
         suffix = path.suffix.lower()
-        is_download_artifact = is_learning_download_asset_file(path) or suffix in LEARNING_PARTIAL_DOWNLOAD_EXTENSIONS
+        is_download_artifact = is_learning_download_asset_file(path) or is_partial_download_file(path)
         if not is_download_artifact or path.name in LEARNING_INTERNAL_DOWNLOAD_NAMES:
+            continue
+        try:
+            path.unlink()
+            deleted.append(str(path))
+        except OSError:
+            pass
+    return deleted
+
+
+def cleanup_stale_candidate_parts(task_dir: Path, video_id: str = "") -> list[str]:
+    """删除任务目录里多候选切换残留的 ``.part.alt*`` 分片。
+
+    只删 ``*.mp4.part.alt*``（且 video_id 匹配时只删该视频的），最终 ``.mp4``
+    成品、``task.json``、作业记录和规范 ``.part`` 断点续传文件绝不动。
+    供下载前清理与「清理残留分片」入口调用。
+    """
+    deleted: list[str] = []
+    if not task_dir.exists():
+        return deleted
+    for path in sorted(task_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        name = path.name
+        if ".part.alt" not in name:
+            continue
+        if video_id and not name.startswith(f"{video_id}.mp4.part.alt"):
             continue
         try:
             path.unlink()
@@ -399,7 +496,15 @@ def load_cookie_dict_from_browser(browser_name: str) -> dict[str, str]:
         return {}
     from yt_dlp.cookies import extract_cookies_from_browser  # type: ignore
 
-    jar = extract_cookies_from_browser(browser)
+    try:
+        jar = extract_cookies_from_browser(browser)
+    except Exception as exc:
+        # 浏览器正在运行时 Cookie 库被独占锁定，yt-dlp 复制库失败。
+        # 这不是「没有 Cookie」，必须单独报出来，让上层提示用户关闭浏览器，
+        # 而不是静默按游客态跑完一整批。
+        if _is_cookie_db_locked_error(exc):
+            raise CookieDatabaseLockedError(browser, str(exc)[:200]) from exc
+        raise
     cookies: dict[str, str] = {}
     for cookie in jar:
         domain = str(getattr(cookie, "domain", "") or "")
@@ -422,6 +527,167 @@ def load_cookie_dict_from_edge_profile(profile_dir: Path) -> dict[str, str]:
         if "douyin.com" in domain and name and value:
             cookies[name] = value
     return cookies
+
+
+# ---------------------------------------------------------------------------
+# WebView2（应用内嵌浏览器）Cookie 读取：直接读 Chromium Cookie 库。
+#
+# 只用标准库（sqlite3 + DPAPI），不依赖 yt-dlp：先把库文件复制到临时目录再读，
+# 复制失败即判定为「被占用」（浏览器/WebView 正在运行，库被独占锁定），而不是
+# 静默返回空。值解密分两档：
+# - 无 v10/v11 前缀：老式 DPAPI 直接解密（CryptUnprotectData）；
+# - v10/v11 前缀：AES-256-GCM，需 Local State 里的密钥 + cryptography 库；
+#   库不可用时该值记为 undecryptable、如实报告，不让整批读取因此失败。
+# ---------------------------------------------------------------------------
+def _webview2_cookies_paths() -> list[tuple[Path, Path | None]]:
+    """候选 (Cookies 库, Local State) 路径：EBWebView/Default 优先，其余 profile 其次。"""
+    base = Path(path_context.USER_RUNTIME_DIR) / "web_client_profile" / "EBWebView"
+    candidates: list[tuple[Path, Path | None]] = []
+    for profile in [base / "Default", *sorted(base.glob("*"))]:
+        cookies_db = profile / "Network" / "Cookies"
+        local_state = base / "Local State"
+        if cookies_db not in [c[0] for c in candidates]:
+            candidates.append((cookies_db, local_state if local_state.exists() else None))
+    return candidates
+
+
+def _dpapi_unprotect(data: bytes) -> bytes | None:
+    """Windows DPAPI 解密；非 Windows 或失败返回 None。"""
+    if os.name != "nt" or not data:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+        crypt32 = ctypes.windll.crypt32
+        blob_in = DATA_BLOB(len(data), ctypes.cast(ctypes.create_string_buffer(data, len(data)), ctypes.POINTER(ctypes.c_char)))
+        blob_out = DATA_BLOB()
+        if not crypt32.CryptUnprotectData(ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)):
+            return None
+        try:
+            return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+        finally:
+            ctypes.windll.kernel32.LocalFree(blob_out.pbData)
+    except Exception:
+        return None
+
+
+def _chromium_cookie_key(local_state_path: Path | None) -> bytes | None:
+    """从 Local State 读 os_crypt.encrypted_key 并 DPAPI 解密出 AES 密钥。"""
+    if local_state_path is None or not local_state_path.exists():
+        return None
+    try:
+        raw = json.loads(local_state_path.read_text(encoding="utf-8", errors="ignore"))
+        encrypted_key = base64.b64decode(str(raw.get("os_crypt", {}).get("encrypted_key") or ""))
+    except Exception:
+        return None
+    if not encrypted_key.startswith(b"DPAPI"):
+        return None
+    return _dpapi_unprotect(encrypted_key[5:])
+
+
+def _decrypt_chromium_cookie_value(encrypted_value: bytes, key: bytes | None) -> str | None:
+    """解密一条 Chromium Cookie 值；解不出返回 None（不抛异常）。"""
+    if not encrypted_value:
+        return None
+    if encrypted_value[:3] in (b"v10", b"v11"):
+        if key is None:
+            return None
+        try:
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # type: ignore
+        except Exception:
+            return None
+        try:
+            nonce, ciphertext = encrypted_value[3:15], encrypted_value[15:]
+            return AESGCM(key).decrypt(nonce, ciphertext, None).decode("utf-8", errors="replace")
+        except Exception:
+            return None
+    plain = _dpapi_unprotect(encrypted_value)
+    if plain is None:
+        return None
+    return plain.decode("utf-8", errors="replace")
+
+
+def _read_chromium_cookies_db(
+    cookies_db_path: Path, local_state_path: Path | None
+) -> dict[str, Any]:
+    """读一个 Chromium Cookie 库的 douyin.com 记录。
+
+    返回 {"cookies": {...}, "undecryptable": [name...], "error": str|None}。
+    库文件被占用导致复制失败时抛 CookieDatabaseLockedError。
+    """
+    if not cookies_db_path.exists():
+        return {"cookies": {}, "undecryptable": [], "error": "Cookie 库不存在"}
+    tmp_path: Path | None = None
+    try:
+        try:
+            handle, tmp_name = tempfile.mkstemp(prefix="studycheck-cookies-", suffix=".db")
+            os.close(handle)
+            tmp_path = Path(tmp_name)
+            import shutil
+
+            shutil.copyfile(cookies_db_path, tmp_path)
+        except PermissionError as exc:
+            raise CookieDatabaseLockedError("webview", f"复制 {cookies_db_path} 失败：{exc}") from exc
+        except OSError as exc:
+            if _is_cookie_db_locked_error(exc):
+                raise CookieDatabaseLockedError("webview", f"复制 {cookies_db_path} 失败：{exc}") from exc
+            return {"cookies": {}, "undecryptable": [], "error": f"复制 Cookie 库失败：{exc}"}
+        key = _chromium_cookie_key(local_state_path)
+        cookies: dict[str, str] = {}
+        undecryptable: list[str] = []
+        try:
+            conn = sqlite3.connect(f"file:{tmp_path}?mode=ro", uri=True)
+            try:
+                rows = conn.execute(
+                    "SELECT host_key, name, encrypted_value FROM cookies "
+                    "WHERE host_key LIKE '%douyin.com%'"
+                ).fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error as exc:
+            return {"cookies": {}, "undecryptable": [], "error": f"读取 Cookie 库失败：{exc}"}
+        for host_key, name, encrypted_value in rows:
+            if not name:
+                continue
+            raw = encrypted_value if isinstance(encrypted_value, bytes) else str(encrypted_value or "").encode("utf-8", errors="ignore")
+            value = _decrypt_chromium_cookie_value(raw, key)
+            if value:
+                cookies[str(name)] = value
+            else:
+                undecryptable.append(str(name))
+        return {"cookies": cookies, "undecryptable": undecryptable, "error": None}
+    finally:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def load_cookie_dict_from_webview() -> dict[str, str]:
+    """从应用内嵌 WebView2 的 Cookie 库读抖音 Cookie。
+
+    库被占用时抛 CookieDatabaseLockedError；没有库/没有抖音记录返回 {}。
+    v10 加密值在 cryptography 库不可用时解不出，会被跳过（不抛异常）。
+    """
+    errors: list[str] = []
+    for cookies_db, local_state in _webview2_cookies_paths():
+        if not cookies_db.exists():
+            continue
+        result = _read_chromium_cookies_db(cookies_db, local_state)
+        if result.get("error"):
+            errors.append(str(result["error"]))
+            continue
+        cookies = result.get("cookies") or {}
+        if cookies:
+            return dict(cookies)
+    if errors and any("占用" in err for err in errors):
+        raise CookieDatabaseLockedError("webview", "；".join(errors[:2]))
+    return {}
 
 
 def _find_free_local_port() -> int:
@@ -604,11 +870,37 @@ def load_cookie_dict_with_source(
     *,
     try_common_browsers: bool = False,
 ) -> dict[str, Any]:
+    """按优先级读抖音 Cookie：cookies.json → 指定浏览器 → 常用浏览器 → WebView2。
+
+    返回（兼容旧字段，并新增结构化状态）：
+    - cookies / source / errors：与旧版一致；
+    - login_state：logged_in / guest / unknown（见 detect_douyin_login_state）；
+    - locked_browsers：Cookie 库被占用读不出来的来源（edge/chrome/webview），
+      命中时上层应明确提示「浏览器占用、请关闭浏览器后重试」，而不是静默
+      按游客态跑；
+    - sources_tried：[{source, status, detail}]，status ∈ ok / locked /
+      empty / error / missing。
+    """
     cookies_file_path = Path(str(cookies_file)).expanduser() if cookies_file else DOUYIN_COOKIES_PATH
-    cookies = load_cookie_dict(cookies_file_path)
     errors: list[str] = []
+    locked_browsers: list[str] = []
+    sources_tried: list[dict[str, str]] = []
+
+    def _note(source: str, status: str, detail: str = "") -> None:
+        sources_tried.append({"source": source, "status": status, "detail": detail})
+
+    cookies = load_cookie_dict(cookies_file_path)
     if cookies:
-        return {"cookies": cookies, "source": str(cookies_file_path), "errors": errors}
+        _note(str(cookies_file_path), "ok", f"{len(cookies)} 个键")
+        return {
+            "cookies": cookies,
+            "source": str(cookies_file_path),
+            "errors": errors,
+            "login_state": detect_douyin_login_state(cookies),
+            "locked_browsers": locked_browsers,
+            "sources_tried": sources_tried,
+        }
+    _note(str(cookies_file_path), "missing" if not cookies_file_path.exists() else "empty")
 
     browsers: list[str] = []
     normalized_browser = str(browser_name or "").strip().lower()
@@ -620,8 +912,14 @@ def load_cookie_dict_with_source(
     for browser in browsers:
         try:
             cookies = load_cookie_dict_from_browser(browser)
+        except CookieDatabaseLockedError as exc:
+            locked_browsers.append(browser)
+            errors.append(str(exc))
+            _note(browser, "locked", str(exc)[:160])
+            continue
         except Exception as exc:
             errors.append(f"{browser}: {exc}")
+            _note(browser, "error", str(exc)[:160])
             continue
         if cookies:
             picked = {
@@ -633,9 +931,50 @@ def load_cookie_dict_with_source(
                 DOUYIN_COOKIES_PATH.parent.mkdir(parents=True, exist_ok=True)
                 DOUYIN_COOKIES_PATH.write_text(json.dumps(picked, ensure_ascii=False, indent=2), encoding="utf-8")
                 cookies = picked
-            return {"cookies": cookies, "source": f"{browser} 浏览器 cookies", "errors": errors}
+            _note(browser, "ok", f"{len(cookies)} 个键")
+            return {
+                "cookies": cookies,
+                "source": f"{browser} 浏览器 cookies",
+                "errors": errors,
+                "login_state": detect_douyin_login_state(cookies),
+                "locked_browsers": locked_browsers,
+                "sources_tried": sources_tried,
+            }
+        _note(browser, "empty", "没有抖音记录")
 
-    return {"cookies": {}, "source": str(cookies_file_path), "errors": errors}
+    # 浏览器都没读到：再试应用内嵌 WebView2 的 Cookie 库。
+    try:
+        cookies = load_cookie_dict_from_webview()
+    except CookieDatabaseLockedError as exc:
+        locked_browsers.append("webview")
+        errors.append(str(exc))
+        _note("webview", "locked", str(exc)[:160])
+        cookies = {}
+    except Exception as exc:
+        errors.append(f"webview: {exc}")
+        _note("webview", "error", str(exc)[:160])
+        cookies = {}
+    if cookies:
+        _note("webview", "ok", f"{len(cookies)} 个键")
+        return {
+            "cookies": cookies,
+            "source": "WebView 浏览器 cookies",
+            "errors": errors,
+            "login_state": detect_douyin_login_state(cookies),
+            "locked_browsers": locked_browsers,
+            "sources_tried": sources_tried,
+        }
+    if not any(item["source"] == "webview" for item in sources_tried):
+        _note("webview", "empty", "没有抖音记录")
+
+    return {
+        "cookies": {},
+        "source": str(cookies_file_path),
+        "errors": errors,
+        "login_state": "unknown",
+        "locked_browsers": locked_browsers,
+        "sources_tried": sources_tried,
+    }
 
 
 def validate_cookies(cookies: dict[str, str]) -> tuple[bool, list[str]]:

@@ -124,6 +124,40 @@ def _alias_task_config(source: Path, markdown_path: Path) -> None:
         pass
 
 
+def _find_task_config_backup(markdown_path: Path, expected_content_key: str) -> Path | None:
+    """规范文件丢失时，从最新的有效 ``.bak-*`` 备份恢复。
+
+    故障模式（报告 §6.4）：重新导入/保存配置时旧配置先被备份为
+    ``.bak-时间戳``，随后新配置未能成功落盘，规范文件丢失、播放页报错
+    「缺少 task_config.json」。备份本身是有效的（JSON 合法、source_policy
+    正确、正文摘要匹配），直接复制回规范文件名即可恢复，不用逼学生重新导入 md。
+    """
+    config_path = _task_config_path_for_markdown(markdown_path)
+    parent = config_path.parent
+    if not parent.is_dir():
+        return None
+    try:
+        candidates = sorted(parent.glob(config_path.name + ".bak-*"), reverse=True)
+    except OSError:
+        return None
+    for candidate in candidates:
+        try:
+            raw = json.loads(candidate.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, UnicodeError):
+            continue
+        if not isinstance(raw, dict):
+            continue
+        if raw.get("source_policy") != LEARNING_TASK_CONFIG_SOURCE_POLICY:
+            continue
+        if str(raw.get("generated_by") or "") == "local-md-parser":
+            continue
+        if not course_adoption.content_digest_matches(str(raw.get("source_content_key") or ""), expected_content_key):
+            continue
+        _alias_task_config(candidate, markdown_path)
+        return config_path if config_path.exists() else candidate
+    return None
+
+
 def _load_task_config(markdown_path: Path) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
     expected_content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
@@ -131,6 +165,9 @@ def _load_task_config(markdown_path: Path) -> dict[str, Any]:
     if not config_path.exists():
         # 路径换了但正文没换：先按内容找回落点，别逼学生重导 md。
         recovered = _find_task_config_by_content(markdown_path, expected_content_key)
+        if recovered is None:
+            # 内容找回也失败：再试 .bak-* 备份（新配置落盘失败的残留）。
+            recovered = _find_task_config_backup(markdown_path, expected_content_key)
         if recovered is None:
             raise FileNotFoundError("缺少当前 md 对应的有效 task_config.json，请重新导入 md。")
         config_path = recovered

@@ -14,12 +14,45 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 CACHE_VERSION = 1
 DEFAULT_TTL_SECONDS = 1800
 CACHE_ENV = "STUDYCHECK_PARSE_CACHE"
+
+# 抖音播放地址自带签名过期参数 dy_q（Unix 时间戳）。缓存 TTL（30 分钟）只是
+# 「缓存条目最长存活」，不等于地址本身的有效期：服务端下发的 dy_q 可能比缓存
+# TTL 更早到期。读取缓存时必须同时校验 dy_q，过期地址视作未命中并重新解析，
+# 否则排队靠后的下载会拿着过期地址硬下（现场 195/199 会话创建时链接已过期）。
+SIGNATURE_EXPIRY_PARAM = "dy_q"
+SIGNATURE_EXPIRY_MARGIN_SECONDS = 60.0
+
+
+def play_url_signature_expiry(url: str) -> float | None:
+    """解析播放地址里的 dy_q 签名过期时间戳；没有 dy_q 返回 None。"""
+    try:
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(str(url or "")).query)
+    except Exception:
+        return None
+    raw = query.get(SIGNATURE_EXPIRY_PARAM)
+    if not raw:
+        return None
+    try:
+        value = float(raw[0])
+    except (TypeError, ValueError, IndexError):
+        return None
+    return value if value > 0 else None
+
+
+def is_play_url_expired(url: str, now: float | None = None, margin_seconds: float = SIGNATURE_EXPIRY_MARGIN_SECONDS) -> bool:
+    """播放地址是否已过期（或即将在 margin 内过期）。没有 dy_q 时不判过期。"""
+    expiry = play_url_signature_expiry(url)
+    if expiry is None:
+        return False
+    current = time.time() if now is None else float(now)
+    return current + max(0.0, float(margin_seconds)) >= expiry
 
 
 def default_cache_path() -> Path:
@@ -96,6 +129,17 @@ class ParseCache:
         except (TypeError, ValueError):
             expires_at = 0
         if self.ttl_seconds and expires_at and self._clock() >= expires_at:
+            self._entries.pop(key, None)
+            self.misses += 1
+            try:
+                self._flush()
+            except OSError:
+                pass
+            return None
+        # 地址本身的签名可能比缓存 TTL 更早到期（dy_q）：过期地址不能再用，
+        # 否则下载端拿着它硬下只会失败；按未命中处理并清理条目。
+        play_addr = str(entry.get("play_addr") or "")
+        if play_addr and is_play_url_expired(play_addr, now=self._clock()):
             self._entries.pop(key, None)
             self.misses += 1
             try:

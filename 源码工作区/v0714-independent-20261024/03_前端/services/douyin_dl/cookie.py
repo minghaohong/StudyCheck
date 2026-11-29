@@ -14,6 +14,28 @@ logger = logging.getLogger("douyin_dl.cookie")
 
 REQUIRED_COOKIE_KEYS = {"ttwid", "odin_tt", "passport_csrf_token"}
 
+# 仅凭 ttwid/odin_tt 只能证明是「抖音访客」；出现以下任一键才算登录态。
+# 访客态反爬更严、大量作品解析失败，必须在界面上明确提示用户去登录，
+# 而不能静默按游客态跑完一整批。
+LOGIN_COOKIE_KEYS = {"passport_csrf_token", "sessionid", "sid_guard", "sid_tt"}
+GUEST_COOKIE_KEYS = {"ttwid", "odin_tt"}
+
+
+def detect_login_state(cookies: dict[str, str] | None) -> str:
+    """判定抖音 Cookie 的登录态：logged_in / guest / unknown。
+
+    - logged_in：含 passport_csrf_token 或 sessionid/sid_guard 任一登录键；
+    - guest：只有 ttwid/odin_tt 等访客指纹；
+    - unknown：空或没有任何抖音键。
+    """
+    cookies = cookies or {}
+    present = {str(k) for k, v in cookies.items() if str(v or "").strip()}
+    if present & LOGIN_COOKIE_KEYS:
+        return "logged_in"
+    if present & GUEST_COOKIE_KEYS:
+        return "guest"
+    return "unknown"
+
 
 def validate_cookies(cookies: dict[str, str]) -> tuple[bool, list[str]]:
     missing = [k for k in sorted(REQUIRED_COOKIE_KEYS) if not cookies.get(k)]
