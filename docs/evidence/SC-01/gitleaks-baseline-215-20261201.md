@@ -1,8 +1,8 @@
-# gitleaks 基线更新：210 → 215 → 217
+# gitleaks 基线更新：210 → 215 → 217 → 222
 
 > 日期：2026-12-01  
 > 分支：`release/0.13.0`  
-> 结论：全历史扫描 `EXIT=0`，`no leaks found`。新增指纹均来自 fixture / 日志验收样例的假值，不是真实凭据。
+> 结论：全历史扫描 `EXIT=0`，`no leaks found`。新增指纹均来自 fixture / 日志验收样例 / Gate5 验证事件的假值，不是真实凭据。
 
 ## 背景
 
@@ -14,7 +14,7 @@ R3 主控落库 `app_logging.py` 与 `tests/test_app_logging.py` 后，gitleaks 
 2. 将历史提交中已存在的 5 条指纹加入 `.gitleaksignore`；
 3. 全历史重扫确认归零。
 
-2026-12-01 03:24 复扫，`h2_error_fixture_negative.json` 的 2 条 `dedup-sc34-neg-*` 假值再命中 2 条指纹；已核对为负例 fixture 假值并加入基线，当前基线 **217 行**，108 commits 重扫 `EXIT=0 / no leaks found`。
+2026-12-01 05:35 复扫，SC-08/SC-34 证据与测试中的 5 条假值再命中 5 条指纹；已核对为验收样例 / Gate5 验证专用假值并加入基线，当前基线 **222 行**，138 commits 重扫 `EXIT=0 / no leaks found`。
 
 ## 命令与结果
 
@@ -25,15 +25,15 @@ tmp/m1-gitleaks/gitleaks.exe detect --source . --log-opts=--all --report-format 
 最新原始日志末尾：
 
 ```text
-3:24AM INF 108 commits scanned.
-3:24AM INF scanned ~124819699 bytes (124.82 MB) in 5.77s
-3:24AM INF no leaks found
+5:35AM INF 138 commits scanned.
+5:35AM INF scanned ~125404549 bytes (125.40 MB) in 6.11s
+5:35AM INF no leaks found
 ```
 
 基线行数：
 
 ```text
-217
+222
 ```
 
 ## 纪律
