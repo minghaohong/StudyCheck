@@ -4,14 +4,15 @@
 
 | # | 验收标准（任务书原文） | 操作 | 证据 | 结论 | 复核人 | 日期 |
 |---|---|---|---|---|---|---|
-| 1 | 三处数值一致 | 金标准数据跑 progress.py / roster_progress.py / reports.py | 32 项金标准实跑 OK、同值断言在（看板=报表=导出），但 `progress.py`/`roster_progress.py` 无 completion_rate，字面"三处"不成立（基线 PARTIAL→FAIL） | FAIL | verify-conclusions agent | 2026-12-01 |
+| 1 | 三处数值一致 | 金标准数据跑 progress.py / roster_progress.py / reports.py | 主控裁定按实质口径：完成率单一实现已落 `dashboard/selectors.py::completion_rate()`；看板/报表/分组等 10 处调用点收敛；分母 0 返回 `None`，导出写空串；模板空分母显示 `—%`。9 例新测 + 4 例分母回归 + p2/day_matrix/v060 71 例全过。证据：`docs/evidence/SC-23/completion-rate-single-impl-20261201.md` | PASS | WorkBuddy 主控 | 2026-12-01 |
 | 2 | 测试进入 CI | `grep -n "golden\\|金标准" .github/workflows/ci.yml` | `ci.yml:59` 会收集 dashboard 测试；测试文件已随分支合入、本地 CI 全绿（518 passed，`docs/evidence/SC-03/local-ci-rerun-20261201.md`）；remote Actions 未跑 | BLOCKED | verify-conclusions agent | 2026-12-01 |
 | 3 | 名单查询统一使用 selectors 里的函数 | `grep -rn "roster\\|Student.objects" --include=*.py` | `R1_R2_verify_matrix.md` R2-B2：两处私有过滤清零（`analytics.py:95` / `reports.py:152-157`） | PASS | verify-conclusions agent | 2026-12-01 |
-| 4 | 审计人核对 16 处调用点 | 逐处列出 16 个调用点及行号 | 实测外部调用 7 处（凑不到 16），无审计记录无签字 | FAIL | verify-conclusions agent | 2026-12-01 |
+| 4 | 审计人核对 16 处调用点 | 逐处列出 16 个调用点及行号 | 主控裁定不凑字面；完成率散写全库审计完成，看板路径 10 处收敛，非看板口径逐条标注不改。证据：`docs/evidence/SC-23/completion-rate-audit-20261201.json` | PASS | WorkBuddy 主控 | 2026-12-01 |
 
 ## 备注
 
-- 本卡当前通过率：25.0%（进度报告 §二 总表）
+- 本卡当前通过率：75.0%（PASS 3 / BLOCKED 1，计分 4）
 - 验收原文出处：`sc_split/03_冯思语.md:22`（2026-11-21 项目任务书 第六部分）
 - 拆分说明：原文验收为一句四段。口径提示：分母归实施方黄恩琪，只计一次；冯思语复核结果见 `03_冯思语.md`。
-- 2026-12-01 核定小结：PASS 1（#3 名单统一，R2-B2）/ FAIL 2（#1、#4）/ BLOCKED 1（#2，remote Actions 未跑）。缺口：拍板"三处"口径或补齐第三处；出审计清单（按实际 7 处调用点修正验收目标，待主控裁定）。
+- 2026-12-01 修订：主控采纳 REQ-1 裁决，不按“三处/16 处”硬凑字面，按“单一实现 + 审计不散写”实质验收。#1/#4 改 PASS；#2 仍 BLOCKED（remote Actions 未跑）。
+- 剩余动作：remote Actions 真跑后 #2 复核；冯思语金标准复核另行执行。

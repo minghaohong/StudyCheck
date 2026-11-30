@@ -95,7 +95,7 @@
       <div class="analytics-kpi"><small>在读人数</small><strong>{{ summary.target_count }}</strong><span>按当前筛选范围计算</span></div>
       <div class="analytics-kpi"><small>已交人数</small><strong>{{ summary.submitted_count }}</strong><span>未提交 {{ summary.missing_count }} 人</span></div>
       <div class="analytics-kpi">
-        <small>完成率</small><strong>{{ summary.completion_rate }}%</strong>
+        <small>完成率</small><strong>{% if summary.completion_rate is not None %}{{ summary.completion_rate }}{% else %}—{% endif %}%</strong>
         <div class="analytics-bar{% if summary.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ summary.completion_rate }}%"></i></div>
         <span>已交 / 在读</span>
       </div>

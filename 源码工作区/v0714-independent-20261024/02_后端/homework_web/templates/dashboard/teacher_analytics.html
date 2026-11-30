@@ -61,7 +61,7 @@
       <div class="analytics-kpi"><small>纳入统计学生</small><strong>{{ learning_groups.summary.tracked_count }}</strong><span>当前学校与分组范围</span></div>
       <div class="analytics-kpi"><small>应完成作业卡</small><strong>{{ learning_groups.summary.target }}</strong><span>个人目标汇总</span></div>
       <div class="analytics-kpi"><small>已识别完成</small><strong>{{ learning_groups.summary.completed }}</strong><span>观看、作答或提交证据归并</span></div>
-      <div class="analytics-kpi"><small>组总进度</small><strong>{{ learning_groups.summary.completion_rate }}%</strong><span>已完成 / 应完成</span></div>
+      <div class="analytics-kpi"><small>组总进度</small><strong>{% if learning_groups.summary.completion_rate is not None %}{{ learning_groups.summary.completion_rate }}{% else %}—{% endif %}%</strong><span>已完成 / 应完成</span></div>
       <div class="analytics-kpi"><small>仍需完成</small><strong>{{ learning_groups.summary.remaining }}</strong><span>不会把不同组任务混算</span></div>
       <div class="analytics-kpi"><small>风险学生</small><strong>{{ learning_groups.summary.at_risk }}</strong><span>落后计划或完成率低于 60%</span></div>
     </div>
@@ -101,7 +101,7 @@
     <div class="analytics-kpis">
       <div class="analytics-kpi"><small>目标学生</small><strong>{{ summary.target_count }}</strong><span>按当前筛选范围计算</span></div>
       <div class="analytics-kpi"><small>已提交</small><strong>{{ summary.submitted_count }}</strong><span>未提交 {{ summary.missing_count }} 人</span></div>
-      <div class="analytics-kpi"><small>完成率</small><strong>{{ summary.completion_rate }}%</strong><span>已提交 / 目标学生</span></div>
+      <div class="analytics-kpi"><small>完成率</small><strong>{% if summary.completion_rate is not None %}{{ summary.completion_rate }}{% else %}—{% endif %}%</strong><span>已提交 / 目标学生</span></div>
       <div class="analytics-kpi"><small>AI 平均分</small><strong>{% if summary.average_ai_score is not None %}{{ summary.average_ai_score }}{% else %}—{% endif %}</strong><span>百分制换算</span></div>
       <div class="analytics-kpi"><small>教师平均分</small><strong>{% if summary.average_teacher_score is not None %}{{ summary.average_teacher_score }}{% else %}—{% endif %}</strong><span>仅统计已评分</span></div>
       <div class="analytics-kpi"><small>最终平均分</small><strong>{% if summary.average_final_score is not None %}{{ summary.average_final_score }}{% else %}—{% endif %}</strong><span>AI 与教师复合</span></div>

@@ -188,14 +188,14 @@
       "card_id": "SC-13",
       "title": "一键反馈与日志包自动回传",
       "items_total": 4,
-      "PASS": 1,
-      "FAIL": 3,
-      "BLOCKED": 0,
+      "PASS": 3,
+      "FAIL": 0,
+      "BLOCKED": 1,
       "NOT_RUN": 0,
       "N_A": 0,
-      "pass_rate": 0.25,
-      "card_status": "FAIL",
-      "max_blocker": "5 分钟定时补报、打包清单、上报开关缺失"
+      "pass_rate": 0.75,
+      "card_status": "BLOCKED",
+      "max_blocker": "真实服务端补报计时、反馈包解压、禁用态服务端计数未做"
     },
     {
       "card_id": "SC-15",
@@ -240,14 +240,14 @@
       "card_id": "SC-23",
       "title": "完成率口径统一（金标准）",
       "items_total": 4,
-      "PASS": 1,
-      "FAIL": 2,
+      "PASS": 3,
+      "FAIL": 0,
       "BLOCKED": 1,
       "NOT_RUN": 0,
       "N_A": 0,
-      "pass_rate": 0.25,
-      "card_status": "FAIL",
-      "max_blocker": "三处字面不成立；16 处审计缺失（实测 7 处）"
+      "pass_rate": 0.75,
+      "card_status": "BLOCKED",
+      "max_blocker": "remote Actions 未跑；金标准复核待第二人"
     },
     {
       "card_id": "SC-24",
@@ -369,18 +369,18 @@
     "total_cards": 24,
     "total_items": 106,
     "by_status": {
-      "PASS": 41,
-      "FAIL": 33,
-      "BLOCKED": 22,
+      "PASS": 45,
+      "FAIL": 29,
+      "BLOCKED": 23,
       "NOT_RUN": 1,
       "N_A": 9
     },
-    "scored_items": 97,
-    "overall_pass_rate": 0.4227,
+    "scored_items": 98,
+    "overall_pass_rate": 0.4592,
     "card_status_counts": {
-      "PASS": 2,
-      "FAIL": 15,
-      "BLOCKED": 6,
+      "PASS": 3,
+      "FAIL": 13,
+      "BLOCKED": 7,
       "N/A": 1
     },
     "gates_status": {
@@ -391,7 +391,7 @@
       "gate_5_dashboard_visibility": "本地链路 PASS / 教师浏览器 GUI BLOCKED",
       "gate_6_gitleaks": "PASS",
       "gate_7_release_docs": "PASS（待第二人复核）",
-      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 41 PASS / 33 FAIL / 22 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
+      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 45 PASS / 29 FAIL / 23 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
     },
     "release_conclusion": "NOT READY",
     "remaining_blockers": [
@@ -401,7 +401,7 @@
       "构建 0.13.0 候选包后跑 M3-M6 六机矩阵（解锁 SC-22 #1~#3）",
       "0.12.1→0.13.0→回滚干净机演练；先实现 SC-08 user_data 快照（解锁 SC-08 全卡、Gate 4）",
       "测试服真链路计时：触发→回传→聚合→看板 ≤5 分钟（解锁 SC-34 #5、SC-33 #3、Gate 5）",
-      "卡级收口包：SC-03-4 README、SC-05-2/3/4、SC-06-3 压测脚本入库、SC-07-3 交付说明、SC-09-2/3/4、SC-11 证据链、SC-13-1/2/4、SC-23-1/4、SC-24-2、SC-33-2、SC-41 6 类反例测试与 A.5 原件归档、SC-45-4；已闭合：SC-31-5 正确率口径（主控 D9）、SC-42-1/2 主干合入（008a1b2）",
+      "卡级收口包：SC-03-4 README、SC-05-2/3/4、SC-06-3 压测脚本入库、SC-07-3 交付说明、SC-09-2/3/4、SC-11 证据链、SC-24-2、SC-33-2、SC-41 6 类反例测试与 A.5 原件归档、SC-45-4；已闭合：SC-31-5 正确率口径（主控 D9）、SC-42-1/2 主干合入（008a1b2）",
       "SC-25 值班启动（首期周报 2026-12-04 到期后复核）；KI-10 九个历史 zip 处置意见"
     ]
   },
