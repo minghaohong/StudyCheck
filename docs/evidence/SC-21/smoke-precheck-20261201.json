@@ -1,15 +1,18 @@
 {
   "schema": "studycheck.smoke_precheck.v1",
-  "generated_at": "2026-12-01T04:07:24",
+  "generated_at": "2026-12-01T04:46:08",
+  "command": "C:\\Users\\hong2\\AppData\\Local\\Programs\\Python\\Python314\\python.exe 源码工作区/v0714-independent-20261024/tools/verify/smoke_precheck.py --version 0.13.0 --out docs/evidence/SC-21",
+  "exit_code": 1,
+  "duration_s": 3.69,
   "version": "0.13.0",
   "workspace": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024",
-  "conclusion": "PASS",
+  "conclusion": "BLOCKED",
   "checks": [
     {
       "name": "冒烟清单 docs/smoke_checklist.md",
       "path": "D:\\Dev\\StudyCheck\\docs\\smoke_checklist.md",
       "status": "PASS",
-      "detail": "exists=True, size=6900"
+      "detail": "exists=True, size=8657"
     },
     {
       "name": "发版门禁 docs/release_gate.md",
@@ -36,10 +39,54 @@
       "detail": "missing=[]"
     },
     {
+      "name": "冒烟清单每步字段完整（目的/前置条件/操作/期望/证据/失败看/判定）",
+      "path": "D:\\Dev\\StudyCheck\\docs\\smoke_checklist.md",
+      "status": "PASS",
+      "detail": "missing={}"
+    },
+    {
       "name": "发版门禁 P0 清单结构",
       "path": "D:\\Dev\\StudyCheck\\docs\\release_gate.md",
       "status": "PASS",
       "detail": "需要包含 8 条发版门禁与 P0 快速否决项"
+    },
+    {
+      "name": "版本一致（候选版本 / VERSION / update_manifest.json）",
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\03_前端\\VERSION",
+      "status": "BLOCKED",
+      "detail": "candidate=0.13.0; 03_前端/VERSION=0.12.1; update_manifest.json version=0.12.1；三处不一致——发版前需先打版本戳"
+    },
+    {
+      "name": "桌面 UI 端口探活 127.0.0.1:8765",
+      "path": "127.0.0.1:8765",
+      "status": "PASS",
+      "detail": "FREE（netstat 无监听，端口空闲，客户端未运行——属预期，未启动程序；TCP 直连超时（本机回环疑似被拦截，仅作观测））"
+    },
+    {
+      "name": "客户端必需依赖可导入（requests / imageio_ffmpeg）",
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\03_前端\\requirements.txt",
+      "status": "PASS",
+      "detail": {
+        "cmd": "C:\\Users\\hong2\\AppData\\Local\\Programs\\Python\\Python314\\python.exe -c import requests, imageio_ffmpeg; print('deps-ok')",
+        "cwd": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024",
+        "exit_code": 0,
+        "duration_s": 0.686,
+        "stdout_tail": "deps-ok",
+        "stderr_tail": ""
+      }
+    },
+    {
+      "name": "测试命令可用（pytest --version）",
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\03_前端\\tests",
+      "status": "PASS",
+      "detail": {
+        "cmd": "C:\\Users\\hong2\\AppData\\Local\\Programs\\Python\\Python314\\python.exe -m pytest --version",
+        "cwd": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024",
+        "exit_code": 0,
+        "duration_s": 0.721,
+        "stdout_tail": "pytest 9.2.0",
+        "stderr_tail": ""
+      }
     },
     {
       "name": "核心入口语法预检",
