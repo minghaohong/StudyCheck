@@ -1,0 +1,762 @@
+{
+  "schema_version": 1,
+  "tool": "tools/verify/clean_machine_matrix.py",
+  "candidate": {
+    "version": "0.13.0",
+    "channel": "stable",
+    "commit": "",
+    "installer": {
+      "expected_name": "StudyCheckSetup-v0.13.0.exe",
+      "path": "",
+      "sha256": "",
+      "size_bytes": null,
+      "status": "BLOCKED"
+    },
+    "portable": {
+      "expected_name": "StudyCheck-v0.13.0-portable.zip",
+      "path": "",
+      "sha256": "",
+      "size_bytes": null,
+      "status": "BLOCKED",
+      "package_version": ""
+    },
+    "manifest": {
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\03_前端\\update_manifest.json",
+      "version": "0.12.1",
+      "status": "BLOCKED"
+    },
+    "status": "BLOCKED",
+    "source_version": "0.12.1"
+  },
+  "generated_at": "2026-12-01T03:06:29+08:00",
+  "generated_by": "clean_machine_matrix.py --plan --version 0.13.0",
+  "sources": {
+    "task_book": "文件库/板块交付/20261125_任务书/03_冯思语_任务书_v2_20261125.md（F6 SC-22、F5 SC-21）",
+    "verify_table": "plans/SC-22-verify.md",
+    "machine_spec_note": "任务书 F6 原文为 6 个虚拟机快照 M1–M6；任务简报所写 Hyper-V 4 + 实机 2 与任务书不一致，以任务书为准"
+  },
+  "machines": [
+    {
+      "id": "M1",
+      "name": "Win11 管理员英文名",
+      "os": "Windows 11",
+      "account": "本地管理员，英文用户名",
+      "install_method": "安装包 StudyCheckSetup-v<ver>.exe，管理员运行",
+      "data_dir": "程序目录下 user_data/（日志 user_data/logs/、回执 user_data/reports/）；执行时核对实际落点",
+      "network": "直连",
+      "focus": "基线全流程；管理员权限下安装、启动、更新均正常",
+      "snapshot_id": "",
+      "operator": "",
+      "started_at": "",
+      "finished_at": "",
+      "elapsed_seconds": null,
+      "budget_seconds": 570,
+      "steps": [
+        {
+          "id": "S01",
+          "name": "安装",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S02",
+          "name": "首启引导",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S03",
+          "name": "导入 MD",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S04",
+          "name": "在线播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S05",
+          "name": "下载播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S06",
+          "name": "作答",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S07",
+          "name": "自查",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S08",
+          "name": "提交",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S09",
+          "name": "回执",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S10",
+          "name": "检查更新",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S11",
+          "name": "一键反馈",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "Win11 非管理员中文名",
+      "os": "Windows 11",
+      "account": "标准用户（非管理员），中文用户名",
+      "install_method": "安装包 exe，标准用户运行；或便携包解压即用",
+      "data_dir": "程序目录下 user_data/；执行时核对实际落点",
+      "network": "直连",
+      "focus": "中文路径下安装/数据落点/权限不足时的提示是否对症",
+      "snapshot_id": "",
+      "operator": "",
+      "started_at": "",
+      "finished_at": "",
+      "elapsed_seconds": null,
+      "budget_seconds": 570,
+      "steps": [
+        {
+          "id": "S01",
+          "name": "安装",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S02",
+          "name": "首启引导",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S03",
+          "name": "导入 MD",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S04",
+          "name": "在线播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S05",
+          "name": "下载播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S06",
+          "name": "作答",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S07",
+          "name": "自查",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S08",
+          "name": "提交",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S09",
+          "name": "回执",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S10",
+          "name": "检查更新",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S11",
+          "name": "一键反馈",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "M3",
+      "name": "Win10 无 WebView2",
+      "os": "Windows 10（未装 WebView2 Runtime）",
+      "account": "本地管理员",
+      "install_method": "安装包 exe；首启时按提示处理 WebView2 缺失",
+      "data_dir": "程序目录下 user_data/；执行时核对实际落点",
+      "network": "直连",
+      "focus": "无 WebView2 时首启提示是否明确、能否引导安装或降级",
+      "snapshot_id": "",
+      "operator": "",
+      "started_at": "",
+      "finished_at": "",
+      "elapsed_seconds": null,
+      "budget_seconds": 570,
+      "steps": [
+        {
+          "id": "S01",
+          "name": "安装",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S02",
+          "name": "首启引导",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S03",
+          "name": "导入 MD",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S04",
+          "name": "在线播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S05",
+          "name": "下载播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S06",
+          "name": "作答",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S07",
+          "name": "自查",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S08",
+          "name": "提交",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S09",
+          "name": "回执",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S10",
+          "name": "检查更新",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S11",
+          "name": "一键反馈",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "M4",
+      "name": "Defender＋国产杀软",
+      "os": "Windows 11（Defender 开启＋一款国产杀软）",
+      "account": "本地管理员",
+      "install_method": "安装包 exe；杀软拦截时按提示加白后重试",
+      "data_dir": "程序目录下 user_data/；执行时核对实际落点",
+      "network": "直连",
+      "focus": "安装包/启动是否被误报拦截；加白后能否正常跑全流程",
+      "snapshot_id": "",
+      "operator": "",
+      "started_at": "",
+      "finished_at": "",
+      "elapsed_seconds": null,
+      "budget_seconds": 570,
+      "steps": [
+        {
+          "id": "S01",
+          "name": "安装",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S02",
+          "name": "首启引导",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S03",
+          "name": "导入 MD",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S04",
+          "name": "在线播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S05",
+          "name": "下载播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S06",
+          "name": "作答",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S07",
+          "name": "自查",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S08",
+          "name": "提交",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S09",
+          "name": "回执",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S10",
+          "name": "检查更新",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S11",
+          "name": "一键反馈",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "M5",
+      "name": "代理＋限速 1Mbps",
+      "os": "Windows 11",
+      "account": "本地管理员",
+      "install_method": "便携包解压即用（或安装包，二选一并注明）",
+      "data_dir": "程序目录下 user_data/；执行时核对实际落点",
+      "network": "系统代理开启，下行限速 1Mbps",
+      "focus": "S10 检查更新在代理下能否拉到清单、超时重试表现；S05 下载播放在限速下能否完成",
+      "snapshot_id": "",
+      "operator": "",
+      "started_at": "",
+      "finished_at": "",
+      "elapsed_seconds": null,
+      "budget_seconds": 570,
+      "steps": [
+        {
+          "id": "S01",
+          "name": "安装",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S02",
+          "name": "首启引导",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S03",
+          "name": "导入 MD",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S04",
+          "name": "在线播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S05",
+          "name": "下载播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S06",
+          "name": "作答",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S07",
+          "name": "自查",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S08",
+          "name": "提交",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S09",
+          "name": "回执",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S10",
+          "name": "检查更新",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S11",
+          "name": "一键反馈",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "M6",
+      "name": "4GB 内存从上一正式版升级",
+      "os": "Windows 11，内存 4GB",
+      "account": "本地管理员",
+      "install_method": "先装上一正式版（当前为 0.12.1），再用候选包热更新/覆盖升级",
+      "data_dir": "沿用上一正式版的 user_data/；升级前后核对学习进度与作答",
+      "network": "直连",
+      "focus": "升级后数据保留（进度/作答与升级前一致）；低内存下启动与播放是否可用；失败回退是否生效",
+      "snapshot_id": "",
+      "operator": "",
+      "started_at": "",
+      "finished_at": "",
+      "elapsed_seconds": null,
+      "budget_seconds": 570,
+      "steps": [
+        {
+          "id": "S01",
+          "name": "安装",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S02",
+          "name": "首启引导",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S03",
+          "name": "导入 MD",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S04",
+          "name": "在线播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S05",
+          "name": "下载播放",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S06",
+          "name": "作答",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S07",
+          "name": "自查",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S08",
+          "name": "提交",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S09",
+          "name": "回执",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S10",
+          "name": "检查更新",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        },
+        {
+          "id": "S11",
+          "name": "一键反馈",
+          "status": "NOT RUN",
+          "p0": false,
+          "feedback_id": "",
+          "evidence": "",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total": 66,
+    "passed": 0,
+    "failed": 0,
+    "blocked": 0,
+    "not_run": 66
+  },
+  "p0_open": [],
+  "verdict": "BLOCKED",
+  "signatures": {
+    "executor": "",
+    "independent_reviewer": "",
+    "quality": "",
+    "release": ""
+  },
+  "signature_rules": [
+    "独立复跑人不得与首执人相同",
+    "质量签字与发版签字不得为同一人",
+    "P0 清单以 SC-21 docs/release_gate.md 为准；该文件未合入真源前，P0 项逐格待确认，任何 FAIL 均按否决发版处理（从严）"
+  ]
+}
