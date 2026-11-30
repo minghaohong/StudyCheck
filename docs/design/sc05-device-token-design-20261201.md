@@ -152,8 +152,10 @@ D:\Dev\StudyCheck\.venv-studycheck\Scripts\python.exe manage.py test accounts.te
 D:\Dev\StudyCheck\.venv-studycheck\Scripts\python.exe manage.py test accounts -v 1
 
 :: 学生端：设备令牌前端侧（含本次新增 4 例）
+:: 注意：不要直接点名单文件（pytest 收集时 services 不在 sys.path 上）；
+:: 按 CI 做法跑目录级收集，再用 -k 圈定。
 cd /d D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024
-D:\Dev\StudyCheck\.venv-studycheck\Scripts\python.exe -m pytest 03_前端\tests\test_device_token.py -v
+D:\Dev\StudyCheck\.venv-studycheck\Scripts\python.exe -m pytest 03_前端\tests -v -k device_token
 
 :: 学生端回归：03_前端\tests 全套
 D:\Dev\StudyCheck\.venv-studycheck\Scripts\python.exe -m pytest 03_前端\tests -q
