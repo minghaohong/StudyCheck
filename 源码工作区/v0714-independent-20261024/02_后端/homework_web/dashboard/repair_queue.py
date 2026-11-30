@@ -257,9 +257,11 @@ def _collect(events: Iterable[Any]) -> tuple[dict[tuple[str, str, int], dict], d
             # assignment_id 空、bvid 不符 BV+10、p 非正整数（含 bool）
             stats["invalid_key"] += 1
             assignment_id = _as_text(_get(event, "assignment_id"))
+            bvid = _as_text(_payload(event).get("bvid"))
             part = _as_int(_payload(event).get("p"))
-            if assignment_id and part is not None:
-                stats["invalid_key_groups"].add((assignment_id, part))
+            if assignment_id and bvid and part is not None:
+                # 与 group_id 同口径：(assignment_id, bvid, p)，含 bvid、不含 course/reason。
+                stats["invalid_key_groups"].add((assignment_id, bvid, part))
             continue
         reason, _ = _reason_detail(event)
         if reason is None:
@@ -435,8 +437,8 @@ def build_repair_queue(
             "invalid_reason": stats["invalid_reason"],
             "no_timestamp": stats["no_timestamp"],
         }
-        # 整组消失：坏 bvid 的 (assignment_id, p) 在该组没有任何其他有效上报。
-        live = {(key[0], key[2]) for key in buckets}
+        # 整组消失：坏 bvid 的 (assignment_id, bvid, p) 在该组没有任何其他有效上报。
+        live = {(key[0], key[1], key[2]) for key in buckets}
         lost_groups = stats["invalid_key_groups"] - live
         logger.warning(
             "SKIPPED_EVENTS: %d 条事件未进入清单 %s%s",

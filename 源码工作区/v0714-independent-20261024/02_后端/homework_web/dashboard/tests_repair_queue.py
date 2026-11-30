@@ -366,6 +366,15 @@ def test_real_fixture_reports_key_fallback_64_of_64(caplog):
     assert "payload.reason_code" in caplog.text
 
 
+# 16b ----------------------------------------------------------------------- #
+def test_real_fixture_lost_groups_use_group_id_rule(caplog):
+    """整组消失必须与 group_id 同口径：(assignment_id, bvid, p)，结果是 7 组。"""
+    with caplog.at_level(logging.WARNING):
+        items = build_repair_queue(real_events())
+    assert len(items) == 27
+    assert "invalid_key 涉及 7 个组整组消失" in caplog.text
+
+
 # 17 ------------------------------------------------------------------------ #
 def test_key_fallback_counts_single_degraded_event(caplog):
     event = make_event()
