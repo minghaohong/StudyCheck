@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, group_admin, md_library, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, error_dashboard, group_admin, md_library, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
 
 urlpatterns = [
     # Loopback-only source contract consumed by analytics v2.4.1.  Caddy does
@@ -40,8 +40,14 @@ urlpatterns = [
     path("teacher/api/telemetry-visibility", telemetry_visibility.telemetry_visibility, name="teacher-api-telemetry-visibility"),
     # ==== SC-33 #2 begin ====
     # GET 读当前参数/配置路径/最后审计；POST 改参数并写审计（校验在 receiver）。
+    # ==== SC-33 #2 begin ====
+    # GET 读当前参数/配置路径/最后审计；POST 改参数并写审计（校验在 receiver）。
     path("teacher/api/sc33-params", sc33_config.sc33_params, name="teacher-api-sc33-params"),
     # ==== SC-33 #2 end ====
+    # ==== SC-34 begin ====
+    # 教师/管理员只读错误看板：基于 ClientEvent 聚合，默认最近 30 天。
+    path("teacher/api/error-dashboard", error_dashboard.error_dashboard, name="teacher-api-error-dashboard"),
+    # ==== SC-34 end ====
     # ==== Gate 5 / SC-34 end ====
     path("api/assignments/", views.api_assignment_list, name="api-assignment-list"),
     path("api/assignments/<str:assignment_id>/versions/<int:task_version>/", views.api_assignment_version, name="api-assignment-version"),
