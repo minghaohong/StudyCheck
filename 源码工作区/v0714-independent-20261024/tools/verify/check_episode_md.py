@@ -17,7 +17,7 @@ r"""逐集作业 MD 体检（2026-11-09 起）。
 py -3.14 tools\verify\check_episode_md.py 某学生包.md
 
 # 批量（递归扫描目录下的 md），并出报告
-py -3.14 tools\verify\check_episode_md.py D:\Dev\StudyCheck\文件库\学生作业 --report 体检报告.md --json 体检.json
+py -3.14 tools\verify\check_episode_md.py <仓库根>\文件库\学生作业 --report 体检报告.md --json 体检.json
 ```
 
 退出码：0 = 没有 ERROR；1 = 有 ERROR（``--strict`` 时 WARN 也算失败）。

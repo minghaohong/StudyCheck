@@ -20,8 +20,10 @@ TMP_ROOT.mkdir(parents=True)
 USER_DATA = TMP_ROOT / "user_data"
 os.environ["STUDYCHECK_USER_DATA_DIR"] = str(USER_DATA)
 
-SRC = r"D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\03_前端"
-sys.path.insert(0, SRC)
+# 客户端根目录：默认按脚本自身位置推断（本文件在 03_前端/tools/ 下，上一级就是根），
+# 需要时用环境变量 STUDYCHECK_CLIENT_DIR 覆盖，不再写死某个盘符下的绝对路径。
+SRC = Path(os.environ.get("STUDYCHECK_CLIENT_DIR") or Path(__file__).resolve().parents[1])
+sys.path.insert(0, str(SRC))
 
 from storage import config_store
 SETTINGS = {

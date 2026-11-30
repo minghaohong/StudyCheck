@@ -41,7 +41,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[2]        # 源码工作区/v0714-independent-20261024
 FRONTEND = PROJECT / "03_前端"
-REPO_ROOT = PROJECT.parents[1]                        # D:\Dev\StudyCheck
+REPO_ROOT = PROJECT.parents[1]                        # 仓库根（本 checkout 顶层）
 DEFAULT_PACKAGE = REPO_ROOT / "交付" / "StudyCheck_归档_20261118" / "09_二进制产物" / "StudyCheck-v0.11.3-portable.zip"
 
 if str(FRONTEND) not in sys.path:

@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -19,6 +20,17 @@ from pathlib import Path
 import pytest
 
 from tests._layout import client_root
+
+
+def _repo_root() -> Path:
+    """仓库根（含 文件库/ 的那一层）；归档布局里找不到就退回固定层级。"""
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "文件库").is_dir():
+            return parent
+    return Path(__file__).resolve().parents[4]
+
+
+REPO_ROOT = _repo_root()
 
 CLIENT_ROOT = client_root()
 if str(CLIENT_ROOT) not in sys.path:
@@ -31,9 +43,17 @@ from workflows import import_md, runtime_context, submit_review  # noqa: E402
 import workflows.course_view as course_view  # noqa: E402
 
 def _resolve_new_md_dir() -> Path:
-    """续学 MD 母本目录（2026-11-09 统一开发库整理后换了位置，见 real_md_import 测试）。"""
-    candidates = [
-        Path(r"D:\Dev\StudyCheck\文件库\学生作业\20261104_续学MD重制_v2\20261105_01_可发放续学MD"),
+    """续学 MD 母本目录（2026-11-09 统一开发库整理后换了位置，见 real_md_import 测试）。
+
+    按「环境变量 STUDYCHECK_MD_LIB → 仓库内相对路径 → 旧 output 路径」依次找，
+    不写死盘符：换台机器 clone 下来、母本放在别处，只要设了 STUDYCHECK_MD_LIB 就能跑。
+    """
+    override = os.environ.get("STUDYCHECK_MD_LIB")
+    candidates = []
+    if override:
+        candidates.append(Path(override))
+    candidates += [
+        REPO_ROOT / "文件库" / "学生作业" / "20261104_续学MD重制_v2" / "20261105_01_可发放续学MD",
         Path(r"C:\Users\hong2\Documents\ChatGPT\学习实验平台开发\output\续学MD重制_20261104_v2\01_可发放续学MD"),
     ]
     for candidate in candidates:

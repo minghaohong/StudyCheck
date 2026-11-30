@@ -336,3 +336,68 @@ def test_real_fixture_explicit_cap_must_warn_not_silent(caplog):
     assert "TRUNCATED" in caplog.text
     assert "kept 10 of 27 groups" in caplog.text
     assert "dropped 17" in caplog.text
+
+
+# 16 ------------------------------------------------------------------------ #
+def test_real_fixture_reports_key_fallback_64_of_64(caplog):
+    """上游 64 条视频事件全写 payload.reason_code，兜底必须留痕，不许静默。"""
+    with caplog.at_level(logging.WARNING):
+        items = build_repair_queue(real_events())
+    assert len(items) == 27
+    assert "KEY_FALLBACK: 64/64" in caplog.text
+    assert "payload.reason_code" in caplog.text
+
+
+# 17 ------------------------------------------------------------------------ #
+def test_key_fallback_counts_single_degraded_event(caplog):
+    event = make_event()
+    event["payload"].pop("failure_reason")
+    event["payload"]["reason_code"] = "invalid_video_link"
+    with caplog.at_level(logging.WARNING):
+        items = build_repair_queue([event])
+    assert len(items) == 1
+    assert "KEY_FALLBACK: 1/1" in caplog.text
+
+
+# 18 ------------------------------------------------------------------------ #
+def test_course_mixed_refuses_to_export(tmp_path, capsys):
+    """不带 --course 且多课程时，必须 exit 2，且不得落盘半合规文档。"""
+    sample = tmp_path / "sample.json"
+    sample.write_text(
+        json.dumps({"events": real_events()}, ensure_ascii=False), encoding="utf-8"
+    )
+    out = tmp_path / "out.json"
+    code = main([f"--sample={sample}", f"--out={out}"])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "ERROR COURSE_MIXED" in err
+    assert "3 个课程" in err
+    assert "§3.1 #3" in err
+    assert not out.exists()
+
+
+# 19 ------------------------------------------------------------------------ #
+def test_course_flag_filters_instead_of_relabelling(tmp_path, capsys):
+    sample = tmp_path / "sample.json"
+    sample.write_text(
+        json.dumps({"events": real_events()}, ensure_ascii=False), encoding="utf-8"
+    )
+    out = tmp_path / "out.json"
+    code = main([f"--sample={sample}", f"--out={out}", "--course=英语精读（造数据）"])
+    assert code == 0
+    capsys.readouterr()
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert doc["course"] == "英语精读（造数据）"
+    assert {item["course"] for item in doc["items"]} == {"英语精读（造数据）"}
+    assert len(doc["items"]) == 4
+
+
+# 20 ------------------------------------------------------------------------ #
+def test_course_flag_with_unknown_course_fails(tmp_path, capsys):
+    sample = tmp_path / "sample.json"
+    sample.write_text(json.dumps({"events": real_events()}), encoding="utf-8")
+    out = tmp_path / "out.json"
+    code = main([f"--sample={sample}", f"--out={out}", "--course=不存在的课"])
+    assert code == 2
+    assert "ERROR COURSE_EMPTY" in capsys.readouterr().err
+    assert not out.exists()

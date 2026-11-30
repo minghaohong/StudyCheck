@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 CODE_ROOT = Path(__file__).resolve().parents[2]          # v0714-independent-20261024
-REPO_ROOT = CODE_ROOT.parents[1]                           # D:\Dev\StudyCheck
+REPO_ROOT = CODE_ROOT.parents[1]                           # 仓库根（本 checkout 顶层）
 CLIENT = CODE_ROOT / "03_前端"
 DEFAULT_SOURCE_ROOT = Path(r"C:\Users\hong2\WorkBuddy\2026-11-08-23-44-31")
 PACKS = DEFAULT_SOURCE_ROOT / "packs"
