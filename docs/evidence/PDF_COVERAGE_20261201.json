@@ -35,8 +35,8 @@
     "by_status": {
       "N_A": 17,
       "PASS": 40,
-      "FAIL": 40,
-      "BLOCKED": 9,
+      "FAIL": 38,
+      "BLOCKED": 11,
       "NOT_RUN": 22
     },
     "scored_items": 128,
@@ -374,16 +374,16 @@
         {
           "item_id": "SC-08-2",
           "summary": "崩溃版第 2 次启动自动回退+上报错误事件",
-          "status": "FAIL",
+          "status": "BLOCKED",
           "evidence": "回退机制+36 项测试实跑通过；上报错误事件未接、无实机崩溃版验证（基线 PARTIAL→FAIL）",
-          "remaining_action": "接错误上报+实机演练（Gate 4）"
+          "remaining_action": "实现 user_data 快照/错误上报后，0.13.0 候选包真机演练"
         },
         {
           "item_id": "SC-08-3",
           "summary": "快照恢复后学习进度/作答哈希一致",
-          "status": "FAIL",
+          "status": "BLOCKED",
           "evidence": "无快照即无恢复；设置页无恢复入口",
-          "remaining_action": "随快照实现补恢复与对比记录"
+          "remaining_action": "实现 user_data 快照/错误上报后，0.13.0 候选包真机演练"
         },
         {
           "item_id": "SC-08-4",
@@ -395,8 +395,8 @@
       ],
       "evidence": "update/version_manager.py；04_测试与联调/tests/test_hotupdate_version_manager.py（36 passed）",
       "remaining_blockers": [
-        "user_data 快照机制整体未实现（挡 Gate 4）",
-        "实机回退演练未做"
+        "user_data 快照与磁盘空间检查未实现",
+        "实机崩溃回退与真机恢复 BLOCKED"
       ]
     },
     {
