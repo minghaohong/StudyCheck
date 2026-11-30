@@ -6,6 +6,7 @@
 > **生产方**：黄恩琪 H2（聚合产出）　**消费方**：黄君御 K3（`md_repair.py`）、K6（精确下发）
 > **事实基准**：`mds_1130/02_相关源码/md_studio/md_repair.py`（2026-11-30 版本，逐键核对）
 > **配套**：K3 侧待改代码见 §11；与现有实现的差异见附录 A；与 H2 官方 11 字段原文（`H2_归纳维度与清单格式定义.md` 第 4.2 节，2026-11-23 定稿）的逐字段对账与四条裁决见**附录 B**。
+> **修订 2026-12-01**：§3.1 #12 / §3.6 / §8.4 / §11 #1 —— `old_url` 由「逐字节一致」改为「规范化后等值」，`non_video_direct_link` 豁免（见 `contracts/OPEN-ISSUES.md` OI-01）。投产前修正，§10.4 允许原地改，不升 v2。
 
 ---
 
@@ -187,7 +188,7 @@
 | 9 | `last_seen` | string | 是 | ISO 8601，**固定 `+08:00`，禁止 `Z`**；且 ≥ `first_seen` | 仅透传；缺失或早于 `first_seen` → 数据自身矛盾，无法判断是否仍在恶化 |
 | 10 | `sample_event_ids` | array&lt;string&gt; | 是 | 1–20 个，元素为 H2 的 **`dedup_key`**（按 H2 口径，非自增主键） | 仅透传；缺失 → 无法抽原始证据复核 |
 | 11 | `uploader` | string | 是 | UP 主昵称；**允许空字符串，但键不得省略** | 空串 → K3 必须显式记录 `uploader_missing: true` 并降级（放弃同 UP 主候选源），**不得静默跳过**（见 3.5） |
-| 12 | `old_url` | string | 是 | 完整分 P URL；**必须与工程内该集 `episode.url` 逐字节一致** | 不一致 → K3 必须拒绝该条、落 `manual_required`、内部原因记 `url_mismatch`，**严禁按工程值静默修正**（见 3.6） |
+| 12 | `old_url` | string | 是（`non_video_direct_link` 下允许空串） | 完整分 P URL；**规范化后须与工程内该集 `episode.url` 等值**（规范化口径与测试向量表见 §3.6.2 / §3.6.3）。**当 `reason_code = non_video_direct_link` 时，`old_url` 允许空串 `""`**，此时豁免等值校验，只校验"是字符串且长度 ≤ 2048"——理由：该原因码的定义就是"链接压根不是视频"，没有分P形态可对；强行合成必然与工程值不符，会导致这一类问题 100% 被自己拒收 | 不等 → K3 必须拒绝该条、落 `manual_required`、内部原因记 `url_mismatch`，**严禁按工程值静默修正**（见 3.6） |
 | 13 | `duration_seconds` | integer | 是 | ≥ 0；`0` 表示原链接非视频、无法取得时长 | K3 当前不读（用工程内 `duration`，`md_repair.py:92`）；K6 用它做同名同长二次确认。缺失 → K6 唯一候选判据失效 |
 | 14 | `reason_codes_extra` | array&lt;string&gt; | 是 | 元素取自同一三值白名单；**必填，可为 `[]`，不得为 `null`，不得省略该键** | K3 不读（不报错），但违反契约；更实际的后果是：同集多原因码无处安放时只能拆条，而拆条会触发 §3.7 的重复拒收 |
 
@@ -220,15 +221,62 @@
 
 ### 3.6 `old_url` 一致性：契约级硬约束
 
-`old_url` 必须与工程内该集的 `episode.url` **逐字节一致**。
+`old_url` 必须与工程内该集的 `episode.url` **规范化后等值**，不要求逐字节相同。
+
+#### 3.6.1 数据来源：H2 只能合成，不得反查工程文件
+
+H2 的输入是 `ClientEvent`，其中只有 `(bvid, p)`，**没有 URL 字符串**。因此 H2 **必须**由 `(bvid, p)` 合成：
+
+```
+https://www.bilibili.com/video/{bvid}/?p={p}
+```
+
+**禁止 H2 反查工程 `source_markdown` 取原文。** 理由不是"越界"，而是**反查会让断言退化成恒真式**：H2 抄到的是当前工程值，`old_url` 恒等于 `episode.url`，`!=` 永不成立；而本节要抓的场景恰恰是"H2 基于旧快照、工程在此期间被改过"——反查让这个场景**永远不可检测**。投入一条 P0 断言却拦不住任何东西，比不做更坏，因为团队会以为已有保护。
+
+唯一例外：`reason_code = non_video_direct_link` 时 `old_url` 允许空串 `""`（见 §3.1 #12），因为该场景没有分P形态可对。
+
+#### 3.6.2 `normalize_video_url()` 口径（契约写死，两侧各自实现）
+
+K3 在 `md_studio`（独立工具、独立仓）、K6 在 `02_后端`，**跨仓共享模块做不到**。因此不在代码层共享，改为**契约写死规则 + §3.6.3 测试向量表**：两侧各自实现，都跑同一张表，表一致即行为一致。这比"共享模块"在所有分布式场景下都可靠。
+
+规则按序执行（顺序影响结果）：
+
+1. 去首尾空白；`strip()` 后为空 → 视为空串（仅 `non_video_direct_link` 合法）。
+2. scheme 一律归一为 `https`（`http` 与无 scheme 的 `//host/...` 均补 `https:`）。
+3. host 归一：**仅** `bilibili.com` / `m.bilibili.com` / `www.bilibili.com` 三者互为等价，统一写成 `www.bilibili.com`。
+   **不在上述三者之列的主机名原样保留**（如 `space.bilibili.com` 合集页——它是 `bilibili.com` 子域，但不属上述三者，不得被改成 `www.`）。
+4. 路径归一为 `/video/{BV}/`：补尾斜杠；`BV` 段**大小写保持原样**（不 `upper()`，避免掩盖上游大小写错误）。
+5. 查询串**只保留 `p`**，其余参数（`t` / `vd_source` / `spm_id_from` / `from` 等）全部丢弃。
+6. `p` 去前导零（`05` → `5`），缺省视作 `1`；`p` 非数字 → 原样保留并视为不等（不猜测）。
+7. 丢弃 fragment（`#...`）。
+8. 不含 `/video/` 路径的 URL（合集页、专栏、动态、频道页）**只做 scheme/host 归一**，其余原样保留。
+
+**不得用 `stable_video_key` 代替本节口径**：那是含工程状态的计算，回答的是"这条记录属于哪个视频"，与"两个 URL 是否指向同一分 P"不是同一个问题；混用会让断言的失败原因失去可读性。
+
+#### 3.6.3 测试向量表（8 例，K3 与 K6 必须逐例通过）
+
+| # | 输入 | 期望输出 | 考什么 |
+|---|---|---|---|
+| 1 | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | 标准形态，恒等 |
+| 2 | `https://www.bilibili.com/video/BV1xx411c7mD?p=5` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | 尾斜杠缺失 |
+| 3 | `https://www.bilibili.com/video/BV1xx411c7mD/?p=05` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | 前导零 |
+| 4 | `http://www.bilibili.com/video/BV1xx411c7mD/?p=5` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | `http` |
+| 5 | `https://m.bilibili.com/video/BV1xx411c7mD/?p=5` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | 移动域 |
+| 6 | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5&t=0` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | 丢弃非定位参数 |
+| 7 | `https://www.bilibili.com/video/BV1xx411c7mD/?vd_source=abc&p=5` | `https://www.bilibili.com/video/BV1xx411c7mD/?p=5` | 参数顺序无关 + 丢弃 |
+| 8 | `https://space.bilibili.com/123456789/channel/collectiondetail?sid=998877` | `https://space.bilibili.com/123456789/channel/collectiondetail?sid=998877` | 非视频页：只归一 scheme/host，内容原样 |
+
+另需两条**判不等**用例（不进表，实现须自测）：`BV1xx411c7mD` vs `BV1yy411c7mE`（bvid 不同）、`?p=5` vs `?p=6`（p 不同）——这两条是断言真正要拦的错配，必须保持不等。
+
+#### 3.6.4 不一致时的处理
 
 不一致时（典型成因：H2 基于旧快照，工程在此期间被人改过）：
 
 1. K3 **必须拒绝该条**，落 `manual_required`；
-2. 内部原因记 `url_mismatch`，并在对照表中写明"清单 URL 与工程 URL 不一致，需人工确认以哪个为准"；
+2. 内部原因记 `url_mismatch`，并在对照表中写明"清单 URL 与工程 URL 不一致，需人工确认以哪个为准"，**同时附两侧规范化后的值**，便于人工一眼比出差异；
 3. **绝不允许按工程值静默修正**。
 
-为什么必须是硬约束：K3 当前用工程内 `episode["url"]` 反推定位（`md_repair.py:93`），完全不读清单的 `old_url`。一旦两者错位，K3 会把 A 集的候选写进 B 集，而 `stable_video_key` 比对的也是工程内 URL，所有校验都会通过——**这是全契约唯一"错修且无人发现"的路径**。宁可多一条人工，不许错修一集。
+为什么必须是硬约束：K3 当前用工程内 `episode["url"]` 反推定位（`md_repair.py:93`），完全不读清单的 `old_url`。一旦两者错位，K3 会把 A 集的候选写进 B 集，而 `stable_video_key` 比对的也是工程内 URL，所有校验都会通过——**这是全契约唯一"错修且无人发现"的路径**。宁可多一条人工，不许错修一集。规范化只抹写法差异，**不抹 `bvid`、不抹 `p`**，因此错配依然会被拦住。
 
 当前未实现，已列入 §11 第 1 条，P0。
 
@@ -471,7 +519,7 @@ published → closed
 [ ] reason_codes_extra 存在且是数组（可为 []），不是 null
 [ ] p 为 int 且 ≥1（不是 "5"，不是 true）
 [ ] bvid 能被 extract_bvid 解析
-[ ] old_url 与工程内该集 episode.url 逐字节一致
+[ ] old_url 能通过 normalize_video_url()，且非 non_video_direct_link 时其 (bvid, p) 与工程内该集一致（该原因码允许空串）
 [ ] 所有时间字段以 +08:00 结尾，无 Z 结尾
 [ ] 文件 ≤ 2 MB，items ≤ 500
 ```
@@ -536,7 +584,7 @@ v2 发布时，K3 须同时接受 v1 与 v2 至少一个双周周期（`schema i
 |---|---|---|---|
 | 多原因码表达 | 主因 `reason_code` + 附加 `reason_codes_extra`，同集唯一 | **已裁决**，依据见 H2 2026-11-23 定稿字段表与本契约附录 B 裁决 2（她的 `group_id` 规则含 `reason_code`，与同集唯一矛盾） | §5、§3.1 #14 |
 | `uploader` | 必填、允许空串、禁止静默（须记 `uploader_missing`） | 拍板 2；K3 `md_repair.py:99` 依赖 | §3.5、§11 #7 |
-| `old_url` 一致性 | 逐字节一致，不一致拒收该条、内部记 `url_mismatch` | 拍板 3；K3 `md_repair.py:93` 反推工程值 | §3.6、§11 #1 |
+| `old_url` 一致性 | **规范化后等值**（不要求逐字节）；`non_video_direct_link` 允许空串并豁免等值校验；不一致拒收该条、内部记 `url_mismatch` | 拍板 3；**2026-12-01 修订**——逐字节在结构上不可满足（H2 输入无 URL 字符串 + 同视频多种合规写法 + `non_video_direct_link` 无分P形态），见 `contracts/OPEN-ISSUES.md` OI-01；K3 `md_repair.py:93` 反推工程值 | §3.1 #12、§3.6、§11 #1 |
 | `queue_kind` | 仅 `video`，非 `video` 整份拒收且须明确报错 | 拍板 4；`md_repair.py:135` 现仅校验 schema | §2.2、§11 #3 |
 | `other_bvids` | 可选，缺省 `[]`；不提供即放弃跨 BV 兜底 | 拍板 5；K3 `md_repair.py:69-72` | §3.2、§11 #4 |
 | 分批投递 | 强烈建议，非硬约束 | 拍板 6；`md_repair.py:223` 全批阻塞 | §9、§11 #5 |
@@ -560,11 +608,11 @@ v2 发布时，K3 须同时接受 v1 与 v2 至少一个双周周期（`schema i
 
 | 项 | 内容 |
 |---|---|
-| 改什么 | `repair_project()`（`md_repair.py:132-236`）。在 `episode = locations.get(key)`（L175）成功分支之后、`_candidate()` 调用（L191）之前，插入约 8–12 行：取 `failure.get("old_url")`，与 `episode["url"]` 做**逐字节**比较（`!=`，不是 `stable_video_key` 归一化比较）；不一致则构造一条 `manual` 行，`reason` 写"清单 URL 与工程 URL 不一致（url_mismatch），需人工确认"，`processing_result="needs_manual"`，并 `continue`，不进 `_candidate` |
-| 为什么 | K3 现在用工程内 `episode["url"]` 反推（L93），完全不读清单 `old_url`。H2 基于旧快照、工程已变更时，会把 A 集候选写进 B 集，而 `stable_video_key` 比对也用工程值，**所有校验都会通过** |
+| 改什么 | `repair_project()`（`md_repair.py:132-236`）。在 `episode = locations.get(key)`（L175）成功分支之后、`_candidate()` 调用（L191）之前，插入约 15–20 行，做三件事：① 实现 `normalize_video_url()`，**逐例通过 §3.6.3 的 8 例向量表**（K3 侧独立实现，不跨仓共享）；② 取 `failure.get("old_url")`，按 §3.1 #12 判断——`reason_code == "non_video_direct_link"` 且值为 `""` 时跳过等值校验，仅校验"是字符串且长度 ≤ 2048"；③ 其余情况两侧都过 `normalize_video_url()` 后做 `!=` 比较（**仍不是** `stable_video_key` 归一化比较）；不一致则构造一条 `manual` 行，`reason` 写"清单 URL 与工程 URL 不一致（url_mismatch），需人工确认"并附**两侧规范化后的值**，`processing_result="needs_manual"`，`continue`，不进 `_candidate` |
+| 为什么 | K3 现在用工程内 `episode["url"]` 反推（L93），完全不读清单 `old_url`。H2 基于旧快照、工程已变更时，会把 A 集候选写进 B 集，而 `stable_video_key` 比对也用工程值，**所有校验都会通过**。另：2026-12-01 修订前此处要求"逐字节一致"，但 H2 输入只有 `(bvid, p)`、无 URL 字符串，且同一视频存在 `?p=05`/尾斜杠/`http` 等多种合规写法，逐字节在结构上不可满足（详见 `contracts/OPEN-ISSUES.md` OI-01） |
 | 不改的后果 | 全契约唯一"错修且无人发现"路径。错修一集不被任何现有检查拦截，学生端看到的是另一集的内容，且状态会被写成 `staged`，看起来一切正常 |
-| 优先级 | **P0**（对应拍板 3） |
-| 备注 | 需同时新增内部原因常量 `url_mismatch`，**只出现在 K3 输出的 `reason`/`processing_result` 旁注中，不写入 H2 的 `reason_code` 列**（H2 三码不变） |
+| 优先级 | **P0**（对应拍板 3；2026-12-01 修订口径） |
+| 备注 | ① 需同时新增内部原因常量 `url_mismatch`，**只出现在 K3 输出的 `reason`/`processing_result` 旁注中，不写入 H2 的 `reason_code` 列**（H2 三码不变）。② **K6 必须用同一张 §3.6.3 向量表独立实现**其"不下发即校验"的比对，两侧不得各写一套口径——否则同一条目会出现 K3 判通过、K6 判不过。③ 规范化只抹写法差异，不抹 `bvid`/`p`，因此 §3.6.3 的两条判不等用例必须保持不等 |
 
 ### #2 重复 identity：保留拒收，但错误信息必须指认具体条目 —— P1
 
