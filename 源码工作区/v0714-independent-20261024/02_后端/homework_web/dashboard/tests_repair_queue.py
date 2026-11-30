@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,6 +36,23 @@ REAL_FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "h2_error_f
 def real_events() -> list[dict]:
     data = json.loads(REAL_FIXTURE.read_text(encoding="utf-8-sig"))
     return data["events"] if isinstance(data, dict) else data
+
+
+# 用仓库内临时目录，不依赖系统 Temp（沙箱下 pytest 的 tmp_path 清理会 PermissionError）。
+_SANDBOX = Path(__file__).resolve().parent / "_tb1_sandbox"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _sandbox_cleanup():
+    yield
+    shutil.rmtree(_SANDBOX, ignore_errors=True)
+
+
+def write_sample(events) -> Path:
+    _SANDBOX.mkdir(exist_ok=True)
+    path = _SANDBOX / "sample.json"
+    path.write_text(json.dumps({"events": events}, ensure_ascii=False), encoding="utf-8")
+    return path
 
 
 def make_event(
@@ -360,13 +378,10 @@ def test_key_fallback_counts_single_degraded_event(caplog):
 
 
 # 18 ------------------------------------------------------------------------ #
-def test_course_mixed_refuses_to_export(tmp_path, capsys):
+def test_course_mixed_refuses_to_export(capsys):
     """不带 --course 且多课程时，必须 exit 2，且不得落盘半合规文档。"""
-    sample = tmp_path / "sample.json"
-    sample.write_text(
-        json.dumps({"events": real_events()}, ensure_ascii=False), encoding="utf-8"
-    )
-    out = tmp_path / "out.json"
+    sample = write_sample(real_events())
+    out = _SANDBOX / "mixed.json"
     code = main([f"--sample={sample}", f"--out={out}"])
     assert code == 2
     err = capsys.readouterr().err
@@ -377,12 +392,9 @@ def test_course_mixed_refuses_to_export(tmp_path, capsys):
 
 
 # 19 ------------------------------------------------------------------------ #
-def test_course_flag_filters_instead_of_relabelling(tmp_path, capsys):
-    sample = tmp_path / "sample.json"
-    sample.write_text(
-        json.dumps({"events": real_events()}, ensure_ascii=False), encoding="utf-8"
-    )
-    out = tmp_path / "out.json"
+def test_course_flag_filters_instead_of_relabelling(capsys):
+    sample = write_sample(real_events())
+    out = _SANDBOX / "english.json"
     code = main([f"--sample={sample}", f"--out={out}", "--course=英语精读（造数据）"])
     assert code == 0
     capsys.readouterr()
@@ -393,10 +405,9 @@ def test_course_flag_filters_instead_of_relabelling(tmp_path, capsys):
 
 
 # 20 ------------------------------------------------------------------------ #
-def test_course_flag_with_unknown_course_fails(tmp_path, capsys):
-    sample = tmp_path / "sample.json"
-    sample.write_text(json.dumps({"events": real_events()}), encoding="utf-8")
-    out = tmp_path / "out.json"
+def test_course_flag_with_unknown_course_fails(capsys):
+    sample = write_sample(real_events())
+    out = _SANDBOX / "empty.json"
     code = main([f"--sample={sample}", f"--out={out}", "--course=不存在的课"])
     assert code == 2
     assert "ERROR COURSE_EMPTY" in capsys.readouterr().err

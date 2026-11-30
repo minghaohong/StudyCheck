@@ -1,0 +1,91 @@
+{
+  "schema": "studycheck.video_repair_queue.v1",
+  "contract_version": "studycheck.video_repair_queue.v1",
+  "queue_kind": "video",
+  "course": "英语精读（造数据）",
+  "generated_at": "2026-12-01T00:41:11+08:00",
+  "source": {
+    "producer": "H2",
+    "pipeline_version": "h2-agg-0.1.0",
+    "h2_table": "h2_video_repair_queue",
+    "batch_id": "h2-queue-20261201T0041"
+  },
+  "items": [
+    {
+      "assignment_id": "ASSIGN-DEMO-002",
+      "group_id": "VID-ASSIGN-DEMO-002-BV1WWWWWWWWW-p18",
+      "course": "英语精读（造数据）",
+      "bvid": "BV1WWWWWWWWW",
+      "p": 18,
+      "reason_code": "non_video_direct_link",
+      "reason_codes_extra": [],
+      "uploader": "",
+      "affected_students": 1,
+      "first_seen": "2026-11-17T13:47:59+08:00",
+      "last_seen": "2026-11-17T13:47:59+08:00",
+      "sample_event_ids": [
+        "dedup-sc34-0076"
+      ],
+      "old_url": "",
+      "duration_seconds": 0,
+      "other_bvids": []
+    },
+    {
+      "assignment_id": "ASSIGN-DEMO-003",
+      "group_id": "VID-ASSIGN-DEMO-003-BV1WWWWWWWWW-p9",
+      "course": "英语精读（造数据）",
+      "bvid": "BV1WWWWWWWWW",
+      "p": 9,
+      "reason_code": "invalid_video_link",
+      "reason_codes_extra": [],
+      "uploader": "",
+      "affected_students": 1,
+      "first_seen": "2026-11-19T22:26:44+08:00",
+      "last_seen": "2026-11-19T22:26:44+08:00",
+      "sample_event_ids": [
+        "dedup-sc34-0034"
+      ],
+      "old_url": "https://www.bilibili.com/video/BV1WWWWWWWWW/?p=9",
+      "duration_seconds": 0,
+      "other_bvids": []
+    },
+    {
+      "assignment_id": "ASSIGN-DEMO-003",
+      "group_id": "VID-ASSIGN-DEMO-003-BV1ZZZZZZZZZ-p7",
+      "course": "英语精读（造数据）",
+      "bvid": "BV1ZZZZZZZZZ",
+      "p": 7,
+      "reason_code": "non_video_direct_link",
+      "reason_codes_extra": [],
+      "uploader": "",
+      "affected_students": 1,
+      "first_seen": "2026-11-18T14:32:33+08:00",
+      "last_seen": "2026-11-18T14:32:33+08:00",
+      "sample_event_ids": [
+        "dedup-sc34-0022"
+      ],
+      "old_url": "",
+      "duration_seconds": 0,
+      "other_bvids": []
+    },
+    {
+      "assignment_id": "ASSIGN-DEMO-003",
+      "group_id": "VID-ASSIGN-DEMO-003-BV1ZZZZZZZZZ-p9",
+      "course": "英语精读（造数据）",
+      "bvid": "BV1ZZZZZZZZZ",
+      "p": 9,
+      "reason_code": "non_video_direct_link",
+      "reason_codes_extra": [],
+      "uploader": "",
+      "affected_students": 1,
+      "first_seen": "2026-11-17T04:24:27+08:00",
+      "last_seen": "2026-11-17T04:24:27+08:00",
+      "sample_event_ids": [
+        "dedup-sc34-0064"
+      ],
+      "old_url": "",
+      "duration_seconds": 0,
+      "other_bvids": []
+    }
+  ]
+}
