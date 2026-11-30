@@ -30,6 +30,13 @@ _TEST_ROOT = Path(__file__).resolve().parent
 if str(_TEST_ROOT) not in sys.path:
     sys.path.insert(0, str(_TEST_ROOT))
 
+# 2026-12-01：联调套件单文件/单用例运行时也必须能 import 03_前端 的
+# services / workflows / learning 包。此前依赖“先跑 03 套件把路径注入进程”
+# 的隐式顺序，一旦只跑 04 的一条例子就会 ModuleNotFoundError。
+_CLIENT_ROOT = _TEST_ROOT.parent.parent / "03_前端"
+if str(_CLIENT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_CLIENT_ROOT))
+
 
 @pytest.fixture(autouse=True)
 def disable_external_codex(monkeypatch: pytest.MonkeyPatch):
