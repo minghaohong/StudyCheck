@@ -151,6 +151,66 @@ record(
 ci = read(ROOT / ".github" / "workflows" / "ci.yml")
 record("R2-E2E3E4 CI 真跑", "check_episode_md.py" in ci and "::warning::skills/video-study-md-builder 未并入主干" not in ci, "CI 文本判据")
 
+# R3 · C1C2C3 客户端 telemetry
+sink_path = WS / "03_前端" / "services" / "telemetry_sink.py"
+sink = read(sink_path) if sink_path.exists() else ""
+app_js = read(WS / "03_前端" / "web_ui_probe" / "app.js")
+client_ev = ROOT / "docs" / "evidence" / "SC-04" / "client-integration.md"
+record(
+    "R3-C1C2C3 客户端 telemetry",
+    sink_path.exists()
+    and "def report_event" in sink
+    and "def report_feedback" in sink
+    and "window.onerror" in app_js
+    and "unhandledrejection" in app_js
+    and client_ev.exists(),
+    "sink + JS 错误转发 + 证据",
+)
+
+# R3 · D2D3 反馈 UI
+support_path = WS / "03_前端" / "web_ui_probe" / "core" / "support.js"
+support = read(support_path) if support_path.exists() else ""
+index_html = read(WS / "03_前端" / "web_ui_probe" / "index.html")
+support_categories = len(
+    [name for name in ("video_playback", "download", "ai_check", "submission", "login_sync", "ui_display", "performance", "other") if name in support]
+)
+ui_markers = sum(
+    1 for marker in ("submitFeedbackButton", "feedbackDialog", "core/support.js", "difficultyBadgeHost") if marker in index_html
+)
+record(
+    "R3-D2D3 反馈/难度 UI",
+    support_path.exists() and support_categories == 8 and ui_markers == 4 and "renderDifficultyBadge" in app_js,
+    f"categories={support_categories}, ui_markers={ui_markers}",
+)
+
+# R3 · 主控红级 REQ
+desktop_py = read(WS / "03_前端" / "desktop_app.py")
+web_desktop_py = read(WS / "03_前端" / "web_desktop_app.py")
+app_logging_path = WS / "03_前端" / "app_logging.py"
+record(
+    "R3 主控红级 REQ",
+    app_logging_path.exists()
+    and "import app_logging" in desktop_py
+    and "setup_logging()" in desktop_py
+    and "install_all_hooks()" in desktop_py
+    and "/api/telemetry/report" in web_desktop_py
+    and "/api/feedback/submit" in web_desktop_py
+    and "setup_logging()" in web_desktop_py,
+    "app_logging + 双入口钩子 + 本地桥接端点",
+)
+
+# R3 · 隔离见证
+h1 = ROOT / "docs" / "evidence" / "SC-WITNESS" / "H1_smoke.md"
+h2 = ROOT / "docs" / "evidence" / "SC-WITNESS" / "H2_recompute.md"
+h1_text = read(h1) if h1.exists() else ""
+h2_text = read(h2) if h2.exists() else ""
+h2_numbers = all(text in h2_text for text in ("15", "27", "7"))
+record(
+    "R3-H1H2 隔离见证",
+    h1.exists() and h2.exists() and "隔离 agent" in h1_text and "隔离 agent" in h2_text and h2_numbers,
+    "H1 11 步 BLOCKED 可见；H2 15/27/7 独立复算",
+)
+
 
 def main() -> int:
     lines = ["# R1/R2 机器判矩阵", "", "| 卡 | 结论 | 说明 |", "|---|---|---|"]
