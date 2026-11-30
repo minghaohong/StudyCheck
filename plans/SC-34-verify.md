@@ -16,6 +16,7 @@
 - 验收原文出处：`sc_split/04_黄恩琪.md:30-31`（2026-11-21 项目任务书 第六部分）
 - 拆分说明：原文「按版本展示错误率、Top10 指纹和趋势、受影响学生数」为并列宾语，逐项拆行。
 - 2026-12-01 核定小结：PASS 4（#1~#4 展示层四项）/ FAIL 1（#5 灰度）。
-- 口径注记（PDF SC-34-1）：PDF 验收行"在 SC-04 数据之上做看板"判 FAIL——看板仍读造数据 fixture（`ERROR_FIXTURE_PATH`），非 SC-04 真实入库数据；该行不在本表行内，缺口单列于此。Gate 5 本地链路 PASS：真实 HTTP telemetry 投递 0.470s 可见（ClientEvent/H2 聚合）+ 教师只读路由 200/JSON（`docs/evidence/SC-34/dashboard-visibility-20261201.md`）；教师浏览器 GUI BLOCKED。
+- 口径注记（PDF SC-34-1）：PDF 验收行"在 SC-04 数据之上做看板"判 FAIL——看板仍读造数据 fixture（`ERROR_FIXTURE_PATH`），非 SC-04 真实入库数据；该行不在本表行内，缺口单列于此。
+- 口径注记（任务特别口径）：五分钟端到端真实触发（触发→回传→聚合→看板 ≤5 分钟）未发生，本卡不 claim 该项 PASS——#1~#4 仅为展示层单测证据；#5 灰度判 FAIL。Gate 5 本地链路 PASS：真实 HTTP telemetry 投递 0.470s 可见（ClientEvent/H2 聚合）+ 教师只读路由 200/JSON（`docs/evidence/SC-34/dashboard-visibility-20261201.md`）；教师浏览器 GUI BLOCKED。
 - H2 fixture 已契约化修正：修正前 27 组 / 7 个整组消失（`docs/evidence/SC-WITNESS/H2_recompute.md` 独立复算）；修正后 **34 组 / 0 个整组消失**（`docs/evidence/SC-34/h2-fixture-corrected-20261201.md`，26 passed）。证据链风险解除。
 - 剩余动作：接测试服/生产真实数据；灰度真链路计时证据（Gate 5）+ 默认配对。

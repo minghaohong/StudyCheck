@@ -142,8 +142,8 @@
       "NOT_RUN": 0,
       "N_A": 0,
       "pass_rate": 0.0,
-      "card_status": "FAIL",
-      "max_blocker": "user_data 快照机制未实现（#1/#4 FAIL）；崩溃回退 R3 与真机恢复 R4 均 NOT RUN，无真实演练（#2/#3 BLOCKED）"
+      "card_status": "BLOCKED",
+      "max_blocker": "user_data 快照/磁盘空间检查未实现；实机崩溃回退与真机恢复 BLOCKED"
     },
     {
       "card_id": "SC-09",
@@ -370,8 +370,8 @@
     "total_items": 106,
     "by_status": {
       "PASS": 38,
-      "FAIL": 38,
-      "BLOCKED": 21,
+      "FAIL": 36,
+      "BLOCKED": 23,
       "NOT_RUN": 1,
       "N_A": 9
     },
@@ -379,8 +379,8 @@
     "overall_pass_rate": 0.3918,
     "card_status_counts": {
       "PASS": 2,
-      "FAIL": 17,
-      "BLOCKED": 4,
+      "FAIL": 16,
+      "BLOCKED": 5,
       "N/A": 1
     },
     "gates_status": {
@@ -391,7 +391,7 @@
       "gate_5_dashboard_visibility": "本地链路 PASS / 教师浏览器 GUI BLOCKED",
       "gate_6_gitleaks": "PASS",
       "gate_7_release_docs": "PASS（待第二人复核）",
-      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 38 PASS / 38 FAIL / 21 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
+      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 38 PASS / 36 FAIL / 23 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
     },
     "release_conclusion": "NOT READY",
     "remaining_blockers": [
