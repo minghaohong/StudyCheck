@@ -133,6 +133,15 @@ def cloud_error_message(status_code: int, response_body: str) -> str:
         return message or "作业已截止，云端不再接收本作业提交。"
     if error_code == "LEGACY_TOKEN_READ_ONLY":
         return "云端已切换到设备令牌：旧共享凭证只读，请在客户端激活设备令牌后再提交。"
+    if is_device_token_invalid(status_code, response_body):
+        # M6(SC-05): 接收端对无效/已撤销设备令牌回 401 UNAUTHORIZED，
+        # message 为 "device token invalid or revoked"。只有这一种 401
+        # 才提示重新激活——共享令牌错仍走下面的通用文案，避免误导。
+        return (
+            "设备令牌已失效，请重新激活设备："
+            "在本机客户端打开设备激活入口，用账号密码或一次性激活码重新领令牌后再提交。"
+            "本地作业数据不会删除，也不会自动登录。"
+        )
     if error_code == "UNAUTHORIZED":
         return "云端拒绝提交：提交凭证无效或已变更，请联系老师更新软件。"
     if error_code == "INVALID_PAYLOAD":
@@ -144,6 +153,26 @@ def cloud_error_message(status_code: int, response_body: str) -> str:
     if message:
         return f"云端返回 HTTP {status_code}：{message}"
     return f"云端返回 HTTP {status_code}"
+
+
+def is_device_token_invalid(status_code: int, response_body: str) -> bool:
+    """判断一次提交失败是否由设备令牌失效引起（重新激活可恢复）。
+
+    接收端只在一种情况下回 401 UNAUTHORIZED 且 message 含 "device token"：
+    客户端带了 X-Device-Token，但核验失败（未知、已撤销、核验接口未配置）。
+    其余 401（如共享令牌错）返回 False，不触发重新激活提示。
+    """
+    try:
+        data = json.loads(response_body) if response_body.strip() else {}
+    except json.JSONDecodeError:
+        data = {}
+    if not isinstance(data, dict):
+        return False
+    if status_code != 401:
+        return False
+    if str(data.get("error_code") or "").strip() != "UNAUTHORIZED":
+        return False
+    return "device token" in str(data.get("message") or "").lower()
 
 
 # 网络层错误：自动重试，文案对用户友好
@@ -270,6 +299,11 @@ def post_review_results_json(
                 "status_code": exc.code,
                 "raw": response_body,
             }
+            # M6(SC-05): 设备令牌失效时给调用方一个机器可读的标记，
+            # 供 workflow 层写出 DEVICE_TOKEN_INVALID 并挂重新激活入口；
+            # 文案本身已在 cloud_error_message 里给清。
+            if is_device_token_invalid(exc.code, response_body):
+                last_result["needs_reactivation"] = True
             # 401/400/403/404/409 为业务性拒绝，重试无意义；5xx/网络错误才重试
             if exc.code in (401, 400, 403, 404, 409):
                 return last_result

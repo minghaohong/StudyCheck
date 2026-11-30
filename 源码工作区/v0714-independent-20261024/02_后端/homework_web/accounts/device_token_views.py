@@ -23,12 +23,13 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.cache import cache
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import ActivationCode, DeviceToken
+from .models import ActivationCode, DeviceToken, Profile
 
 VERIFY_SECRET_ENV = "DEVICE_TOKEN_VERIFY_SECRET"
 ISSUE_FAIL_LIMIT = 10
@@ -223,7 +224,13 @@ def _receiver_auth_counts(days: int = 7) -> dict:
 
 @staff_member_required
 def token_stats(request):
-    """过渡期统计（staff 可见）：设备令牌数 + 近 7 天新旧认证提交量。"""
+    """过渡期统计（staff 可见）：按设备去重的设备数 + 近 7 天新旧认证提交量。
+
+    设备数按 device_id 去重（不是按令牌行数、不是按提交量）：
+    同一台设备换账号会产生多个令牌行，但 device_id 只有一个；反过来
+    一个学生多台设备时，设备数 > 学生数。旧共享令牌的请求不带设备
+    标识，无法按设备去重，legacy_transition_devices 给 None 并写明原因。
+    """
     counts = _receiver_auth_counts(days=7)
     return JsonResponse(
         {
@@ -234,6 +241,39 @@ def token_stats(request):
             "device_tokens_revoked": DeviceToken.objects.filter(
                 revoked_at__isnull=False
             ).count(),
+            # 按设备 ID 去重的设备数（M6 SC-05-3 收口：旧口径只给了提交量）。
+            "devices_active": DeviceToken.objects.filter(
+                revoked_at__isnull=True
+            )
+            .values("device_id")
+            .distinct()
+            .count(),
+            "devices_revoked": DeviceToken.objects.filter(
+                revoked_at__isnull=False
+            )
+            .values("device_id")
+            .distinct()
+            .count(),
+            "students_total": _student_base().count(),
+            "students_with_active_device": _student_base()
+            .annotate(active_devices=Count(
+                "user__device_tokens",
+                filter=Q(user__device_tokens__revoked_at__isnull=True),
+                distinct=True,
+            ))
+            .filter(active_devices__gt=0)
+            .count(),
+            "students_without_device_token": _student_base()
+            .annotate(total_devices=Count("user__device_tokens", distinct=True))
+            .filter(total_devices=0)
+            .count(),
+            # 旧共享令牌的请求不带设备标识，无法按设备去重；这里给 None
+            # 并写明原因，与 M1 盘点结论一致（过渡期仍以提交量趋势跟踪）。
+            "legacy_transition_devices": None,
+            "legacy_transition_note": (
+                "旧共享令牌不带设备标识，无法按设备去重；"
+                "过渡期以 legacy_submissions_7d 提交量趋势跟踪。"
+            ),
             "device_tokens_by_auth_mode": {
                 mode: DeviceToken.objects.filter(
                     revoked_at__isnull=True, auth_mode=mode
@@ -249,4 +289,16 @@ def token_stats(request):
             "device_submissions_7d": counts["device"],
             "receiver_counts_available": counts["available"],
         }
+    )
+
+
+def _student_base():
+    """统计口径里的“学生”：Profile 角色为学生，且不是教职工/超级用户。
+
+    Profile 在建账号时自动建、默认角色就是学生（含管理员账号也会自动
+    建一条学生角色的 Profile），所以必须把 staff / superuser 排除掉，
+    否则分母会把管理员也算成学生。
+    """
+    return Profile.objects.filter(
+        role=Profile.Role.STUDENT, user__is_staff=False, user__is_superuser=False
     )

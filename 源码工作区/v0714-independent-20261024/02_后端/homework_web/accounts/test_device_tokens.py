@@ -243,3 +243,51 @@ class TokenStatsTests(TestCase):
         # 本地测试库没有接收端日计数表，提交量给 None 而不是报错。
         self.assertIsNone(data["legacy_submissions_7d"])
         self.assertFalse(data["receiver_counts_available"])
+
+    def test_stats_counts_devices_not_submissions(self):
+        # 多设备同学生 + 撤销设备 + 无令牌学生。
+        DeviceToken.issue(
+            user=self.user_a, device_id="dev-002", auth_mode=DeviceToken.AuthMode.PASSWORD
+        )
+        token_dev1 = DeviceToken.objects.get(user=self.user_a, device_id="dev-001")
+        token_dev1.revoke()
+        _make_student("student_b", "李四")  # 没有任何令牌
+        admin = get_user_model().objects.create_superuser(
+            "admin", password="ExamplePass2026!"
+        )
+        self.client.force_login(admin)
+        response = self.client.get(reverse("device-token-stats"))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        # 设备数按 device_id 去重：dev-001 已撤销、dev-002 活跃。
+        self.assertEqual(data["devices_active"], 1)
+        self.assertEqual(data["devices_revoked"], 1)
+        # 令牌行数仍保留（与设备数对照，证明两者口径不同）。
+        self.assertEqual(data["device_tokens_active"], 1)
+        self.assertEqual(data["device_tokens_revoked"], 1)
+        # 学生口径：张三有活跃设备、李四无令牌；管理员不计入学生。
+        self.assertEqual(data["students_total"], 2)
+        self.assertEqual(data["students_with_active_device"], 1)
+        self.assertEqual(data["students_without_device_token"], 1)
+        # 旧令牌没有设备标识，给不出设备数：None + 原因，不编数字。
+        self.assertIsNone(data["legacy_transition_devices"])
+        self.assertIn("无法按设备去重", data["legacy_transition_note"])
+        self.assertIsNone(data["legacy_submissions_7d"])
+
+    def test_stats_shared_device_id_counts_once(self):
+        # 两名学生在同一台设备（同一 device_id）上各领一个令牌：
+        # 令牌行 2 个，设备只算 1 台。
+        user_b = _make_student("student_b", "李四")
+        DeviceToken.issue(
+            user=user_b, device_id="dev-001", auth_mode=DeviceToken.AuthMode.PASSWORD
+        )
+        admin = get_user_model().objects.create_superuser(
+            "admin", password="ExamplePass2026!"
+        )
+        self.client.force_login(admin)
+        data = self.client.get(reverse("device-token-stats")).json()
+        self.assertEqual(data["device_tokens_active"], 2)
+        self.assertEqual(data["devices_active"], 1)
+        self.assertEqual(data["students_total"], 2)
+        self.assertEqual(data["students_with_active_device"], 2)
+        self.assertEqual(data["students_without_device_token"], 0)

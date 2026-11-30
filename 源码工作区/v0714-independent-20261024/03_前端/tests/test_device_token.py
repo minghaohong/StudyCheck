@@ -9,7 +9,9 @@
 """
 from __future__ import annotations
 
+import io
 import json
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -145,3 +147,69 @@ def test_cloud_error_message_legacy_read_only():
         403, '{"error_code": "LEGACY_TOKEN_READ_ONLY"}'
     )
     assert "设备令牌" in message
+
+
+def test_cloud_error_message_device_token_invalid_401():
+    message = cloud_submit.cloud_error_message(
+        401,
+        '{"error_code": "UNAUTHORIZED", "message": "device token invalid or revoked"}',
+    )
+    assert "设备令牌已失效，请重新激活设备" in message
+    assert "不会删除" in message  # 不自动删除本地数据
+
+
+def test_cloud_error_message_generic_unauthorized_unchanged():
+    message = cloud_submit.cloud_error_message(
+        401, '{"error_code": "UNAUTHORIZED", "message": "invalid shared token"}'
+    )
+    assert "重新激活" not in message
+    assert "请联系老师更新软件" in message
+
+
+def _http_error_401(body: str):
+    return urllib.error.HTTPError(
+        "http://127.0.0.1:9/api/review-results",
+        401,
+        "Unauthorized",
+        {},
+        io.BytesIO(body.encode("utf-8")),
+    )
+
+
+def test_post_device_token_401_sets_needs_reactivation(monkeypatch):
+    def fake_urlopen(request, timeout=None):
+        raise _http_error_401(
+            '{"success": false, "error_code": "UNAUTHORIZED", '
+            '"message": "device token invalid or revoked"}'
+        )
+
+    monkeypatch.setattr(cloud_submit, "compat_urlopen", fake_urlopen)
+    result = cloud_submit.post_review_results_json(
+        "http://127.0.0.1:9/api/review-results",
+        {"upload_id": "x"},
+        "shared-token",
+        device_token="dev-token-A",
+    )
+    assert result["ok"] is False
+    assert result["status_code"] == 401
+    assert result["needs_reactivation"] is True
+    assert "设备令牌已失效，请重新激活设备" in result["error"]
+
+
+def test_post_generic_401_has_no_reactivation_flag(monkeypatch):
+    def fake_urlopen(request, timeout=None):
+        raise _http_error_401(
+            '{"success": false, "error_code": "UNAUTHORIZED", '
+            '"message": "invalid shared token"}'
+        )
+
+    monkeypatch.setattr(cloud_submit, "compat_urlopen", fake_urlopen)
+    result = cloud_submit.post_review_results_json(
+        "http://127.0.0.1:9/api/review-results",
+        {"upload_id": "x"},
+        "shared-token",
+        device_token="dev-token-A",
+    )
+    assert result["ok"] is False
+    assert result.get("needs_reactivation") is not True
+    assert "重新激活" not in result["error"]

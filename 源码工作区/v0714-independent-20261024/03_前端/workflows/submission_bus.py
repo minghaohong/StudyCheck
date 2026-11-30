@@ -248,6 +248,13 @@ def _send_one(submission: dict[str, Any], outbox_row: dict[str, Any] | None) -> 
     if remote.get("ok") is True and not receipt_no:
         error_code = "RECEIPT_MISSING"
         retryable = True
+    needs_reactivation = remote.get("needs_reactivation") is True
+    if needs_reactivation:
+        # M6(SC-05): 设备令牌失效不是网络抖动，重试无意义；给红级 UI 一个
+        # 可识别的错误码（DEVICE_TOKEN_INVALID），由它在可靠性中心挂激活入口。
+        # 人话提示已在 remote["error"] 里（cloud_error_message 给的）。
+        error_code = "DEVICE_TOKEN_INVALID"
+        retryable = False
     if outbox_id:
         submission_outbox.mark_failed(
             runtime_context.DB_PATH,
@@ -265,6 +272,7 @@ def _send_one(submission: dict[str, Any], outbox_row: dict[str, Any] | None) -> 
         "error": str(remote.get("error") or "服务器未返回提交回执"),
         "error_code": error_code,
         "retryable": retryable,
+        "needs_reactivation": needs_reactivation,
         "submission_id": submission_id,
     }
 
