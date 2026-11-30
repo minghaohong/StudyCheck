@@ -1,0 +1,27 @@
+test_second_call_does_not_write_again (receiver.test_timer_decision_sc33.CourseViewIdempotencyTests.test_second_call_does_not_write_again) ... ok
+test_d1_priority_and_no_guess (receiver.test_timer_decision_sc33.D1D2D3Tests.test_d1_priority_and_no_guess) ... ok
+test_d2_unknown_never_persists_zero (receiver.test_timer_decision_sc33.D1D2D3Tests.test_d2_unknown_never_persists_zero)
+拍板口径：未知只写 duration_unknown=true；库里 duration 留 NULL，绝不写 0。 ... ok
+test_d3_low_supervision_position_zero (receiver.test_timer_decision_sc33.D1D2D3Tests.test_d3_low_supervision_position_zero) ... ok
+test_three_lines_raw_output (receiver.test_timer_decision_sc33.FL02ThreeCaseTests.test_three_lines_raw_output) ... ok
+test_config_update_and_audit (receiver.test_timer_decision_sc33.SC33MissingFieldAndConfigTests.test_config_update_and_audit) ... ok
+test_invalid_param_rejected (receiver.test_timer_decision_sc33.SC33MissingFieldAndConfigTests.test_invalid_param_rejected) ... ok
+test_lenient_policy_counts_with_low_confidence (receiver.test_timer_decision_sc33.SC33MissingFieldAndConfigTests.test_lenient_policy_counts_with_low_confidence) ... ok
+test_missing_field_low_confidence_no_crash (receiver.test_timer_decision_sc33.SC33MissingFieldAndConfigTests.test_missing_field_low_confidence_no_crash) ... ok
+test_server_time_vs_client_timestamp (receiver.test_timer_decision_sc33.SC33MissingFieldAndConfigTests.test_server_time_vs_client_timestamp) ... ok
+test_01_normal_watching (receiver.test_timer_decision_sc33.SC33SequenceTests.test_01_normal_watching) ... ok
+test_02_idle_foreground_no_interaction (receiver.test_timer_decision_sc33.SC33SequenceTests.test_02_idle_foreground_no_interaction) ... ok
+test_03_background_playback (receiver.test_timer_decision_sc33.SC33SequenceTests.test_03_background_playback) ... ok
+test_04_fast_playback (receiver.test_timer_decision_sc33.SC33SequenceTests.test_04_fast_playback) ... ok
+test_05_seek_forward (receiver.test_timer_decision_sc33.SC33SequenceTests.test_05_seek_forward) ... ok
+test_06_offline_replay_by_timestamp (receiver.test_timer_decision_sc33.SC33SequenceTests.test_06_offline_replay_by_timestamp) ... ok
+test_07_repeat_watch_limit (receiver.test_timer_decision_sc33.SC33SequenceTests.test_07_repeat_watch_limit) ... ok
+test_08_dual_window_no_double_count (receiver.test_timer_decision_sc33.SC33SequenceTests.test_08_dual_window_no_double_count) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.576s
+
+OK
+case=41s卡         backend.denominator=      41s front.declared=      41s source=config    duration_unknown=False required_is_separate=90s
+case=4609s卡       backend.denominator=    4609s front.declared=    4609s source=config    duration_unknown=False required_is_separate=90s
+case=duration=0   backend.denominator=       0s front.declared=       0s source=unknown   duration_unknown=True  required_is_separate=90s

@@ -952,6 +952,27 @@ def _sync_course_structure(markdown_path: Path, course: dict[str, Any], course_k
     return changed
 
 
+def _d1_duration_resolution(
+    item: dict[str, Any], declared_by_url: dict[str, int]
+) -> tuple[int, bool, str]:
+    """D1/D2：门槛分母按 配置 duration → video.duration → 平台接口 解析。
+
+    取不到就返回 ``duration_unknown=True``，绝不猜、绝不拿
+    ``watch_required_seconds``（门槛）当分母，也没有任何固定秒数兜底。
+    判定只信视频声明片长；这个函数不读、不写任何观看事实。
+    """
+    declared = repair_durations.declared_seconds_for_url(declared_by_url, item.get("url"))
+    if declared > 0:
+        return int(declared), False, "config"
+    video_duration = int(float(item.get("video_duration_seconds") or 0))
+    if video_duration > 0:
+        return video_duration, False, "video.duration"
+    platform_duration = int(float(item.get("platform_duration_seconds") or 0))
+    if platform_duration > 0:
+        return platform_duration, False, "platform"
+    return 0, True, "unknown"
+
+
 def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: str, task_config: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     items: list[dict[str, Any]] = []
     changed = False
@@ -1004,7 +1025,9 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
         # 时序（错一步就等于白修）：必须在 recover_watch_state_from_log 之后 —— watch_log.json
         # 里还留着 duration_seconds=1200 的旧事件，恢复逻辑按 max() 合并会把 41 抬回 1200；
         # 也必须在下面重算 watch_summary 之前 —— 否则学生要退出重进才看到修好的比例。
-        declared = repair_durations.declared_seconds_for_url(declared_by_url, item.get("url"))
+        # D1/D2/D5：条件触发——只有解析出真实声明片长才动手；分母未知就如实标
+        # duration_unknown，不猜、不回落 watch_required_seconds（门槛）。
+        declared, duration_unknown, duration_source = _d1_duration_resolution(item, declared_by_url)
         if declared:
             try:
                 repair_changes.extend(
@@ -1051,6 +1074,9 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
                 # 声明片长单列一份：学生端要能一眼看出「这张卡到底知不知道多长」。
                 # 0 就是缺失（既没有 md 声明、也没探到本地文件），不是「0 秒」。
                 "declared_seconds": int(declared or 0),
+                # D2：分母未知与「0 秒片长」是两回事；未知绝不写 0、绝不回落 required。
+                "duration_unknown": bool(duration_unknown),
+                "duration_source": str(duration_source),
                 # 与体检 _check_durations 同口径：没有链接的卡没有「片长」这个概念，
                 # 不计入缺失（否则视图会比体检多 1）；卡上声明字段也算已知片长。
                 "duration_missing": bool(
