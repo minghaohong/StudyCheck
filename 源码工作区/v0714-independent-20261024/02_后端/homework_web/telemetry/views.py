@@ -28,7 +28,15 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.models import Profile, role_for_user
 
 from .fingerprint import compute_fingerprint
-from .models import ClientEvent, EventFingerprint, LogPackage
+from .models import (
+    FEEDBACK_CATEGORIES,
+    ClientEvent,
+    EventFingerprint,
+    FeedbackStatus,
+    FeedbackStatusLog,
+    FeedbackTicket,
+    LogPackage,
+)
 
 EVENT_TYPES = {choice.value for choice in ClientEvent.EventType}
 
@@ -106,6 +114,8 @@ def _parse_event(raw, index: int):
         "app_version": str(raw.get("app_version") or "")[:32],
         "payload": payload,
         "dedup_key": raw.get("dedup_key"),
+        # R2 T-A1A2（廖版并集）：correlation_id 顶层可选字段，串联事件与工单。
+        "correlation_id": str(raw.get("correlation_id") or "")[:64],
         "client_event_at": raw.get("client_event_at"),
     }
     if cleaned["dedup_key"] is not None:
@@ -176,6 +186,7 @@ def post_events(request):
                     "assignment_id": event["assignment_id"],
                     "app_version": event["app_version"],
                     "payload": event["payload"],
+                    "correlation_id": event["correlation_id"],
                     "fingerprint": fingerprint,
                     "client_event_at": client_event_at,
                 },
@@ -195,6 +206,77 @@ def post_events(request):
                 count=F("count") + 1, last_seen=timezone.now()
             )
     return JsonResponse({"accepted": accepted, "deduped": deduped, "received": len(cleaned_events)})
+
+
+def _json_body(request):
+    """解析 JSON 对象请求体，返回 (body, error_code)。"""
+    try:
+        body = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None, "invalid_json"
+    if not isinstance(body, dict):
+        return None, "body must be an object"
+    return body, None
+
+
+@csrf_exempt
+@require_POST
+def post_feedback(request):
+    """POST /api/feedback/ —— M1a 反馈提交。
+
+    未登录可提交；student_id 可空（定位信息由客户端写进 context）。
+    category 必须是 8 类封闭枚举之一，非法直接 400，不 fallback 到 other。
+    """
+    data, error = _json_body(request)
+    if error:
+        return JsonResponse({"error": error}, status=400)
+    category = data.get("category")
+    if category not in FEEDBACK_CATEGORIES:
+        return JsonResponse(
+            {"error": "invalid_category", "allowed": list(FEEDBACK_CATEGORIES)}, status=400
+        )
+    context = data.get("context", {})
+    if context is None:
+        context = {}
+    if not isinstance(context, dict):
+        return JsonResponse({"error": "invalid_context"}, status=400)
+    ticket = FeedbackTicket.objects.create(
+        student_id=str(data.get("student_id") or "")[:64],
+        category=category,
+        content=str(data.get("content") or "")[:5000],
+        context=context,
+        correlation_id=str(data.get("correlation_id") or "")[:64],
+        status=FeedbackStatus.PENDING,
+    )
+    FeedbackStatusLog.objects.create(
+        ticket=ticket, from_status="", to_status=FeedbackStatus.PENDING, operator="student"
+    )
+    return JsonResponse(
+        {
+            "ticket_id": ticket.id,
+            "status": ticket.status,
+            "created_at": ticket.created_at.isoformat(),
+        },
+        status=201,
+    )
+
+
+@require_GET
+def my_feedback(request):
+    """GET /api/feedback/mine/?student_id=xxx —— 学生查自己的工单（只读）。"""
+    sid = request.GET.get("student_id", "").strip()
+    if not sid:
+        return JsonResponse({"error": "missing_student_id"}, status=400)
+    rows = FeedbackTicket.objects.filter(student_id=sid).values(
+        "id", "category", "content", "status", "correlation_id", "created_at", "updated_at"
+    )[:100]
+    items = []
+    for row in rows:
+        row = dict(row)
+        row["created_at"] = row["created_at"].isoformat()
+        row["updated_at"] = row["updated_at"].isoformat()
+        items.append(row)
+    return JsonResponse({"items": items})
 
 
 def _next_package_id() -> str:

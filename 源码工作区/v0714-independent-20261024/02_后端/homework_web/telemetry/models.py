@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""M5 SC-04b：客户端错误回传的存储模型。"""
+"""M5 SC-04b：客户端错误回传的存储模型。
+
+R2 T-A1A2 telemetry 合一：以洪版为底座，并入廖版的 ``correlation_id``、
+FeedbackTicket / FeedbackStatusLog、8 类 category 与状态流转。
+不并廖版 ``migrations/0001``（迁移由主控合并后执行 makemigrations telemetry）。
+"""
 
 from django.db import models
 
@@ -23,6 +28,8 @@ class ClientEvent(models.Model):
     # 客户端提供的幂等键；同一键重发只留 1 条。客户端不提供时服务端
     # 每条生成随机键（不拿指纹当幂等键，否则同一异常报 10 次会被压成 1 条）。
     dedup_key = models.CharField("幂等键", max_length=128, unique=True, null=True, blank=True)
+    # R2 T-A1A2（廖版并集）：串联事件与反馈工单的关联 ID，客户端上报 uuid4().hex。
+    correlation_id = models.CharField("关联 ID", max_length=64, blank=True, default="", db_index=True)
     fingerprint = models.CharField("指纹", max_length=40, db_index=True)
     client_event_at = models.DateTimeField("客户端事件时间", null=True, blank=True)
     created_at = models.DateTimeField("服务端接收时间", auto_now_add=True, db_index=True)
@@ -75,3 +82,73 @@ class LogPackage(models.Model):
 
     def __str__(self):
         return self.package_id
+
+
+# ---------------------------------------------------------------------------
+# R2 T-A1A2：廖版 M1a 反馈工单并集（状态流转 + 8 类封闭枚举）。
+# ---------------------------------------------------------------------------
+
+
+class FeedbackStatus(models.TextChoices):
+    """工单状态：pending → accepted → fixed → replied → closed（closed 为终态）。"""
+
+    PENDING = "pending", "待处理"
+    ACCEPTED = "accepted", "已受理"
+    FIXED = "fixed", "已修复"
+    REPLIED = "replied", "已回复"
+    CLOSED = "closed", "关闭"
+
+
+# 8 类封闭枚举（已拍板，v1 不新增；非法 category 由视图返回 400，不 fallback）。
+FEEDBACK_CATEGORIES = (
+    "video_playback",  # 视频播放
+    "download",  # 下载
+    "ai_check",  # AI 自查
+    "submission",  # 作业提交
+    "login_sync",  # 登录/云端同步
+    "ui_display",  # 界面显示
+    "performance",  # 卡顿/性能
+    "other",  # 其他
+)
+CATEGORY_CHOICES = tuple((c, c) for c in FEEDBACK_CATEGORIES)
+
+
+class FeedbackTicket(models.Model):
+    """M1a 反馈工单。student_id 可空；定位信息由客户端写入 context，不新增姓名/学校字段。"""
+
+    student_id = models.CharField("匿名学生标识", max_length=64, blank=True, default="", db_index=True)
+    category = models.CharField("分类", max_length=32, choices=CATEGORY_CHOICES)
+    content = models.TextField("反馈内容", blank=True, default="")
+    context = models.JSONField("上下文", default=dict)
+    correlation_id = models.CharField("关联 ID", max_length=64, blank=True, default="", db_index=True)
+    status = models.CharField(
+        "状态", max_length=16, choices=FeedbackStatus.choices, default=FeedbackStatus.PENDING, db_index=True
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        verbose_name = "反馈工单"
+        verbose_name_plural = "反馈工单"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"FB/{self.id}/{self.category}/{self.status}"
+
+
+class FeedbackStatusLog(models.Model):
+    """状态流转留痕：操作人与时间。"""
+
+    ticket = models.ForeignKey(FeedbackTicket, on_delete=models.CASCADE, related_name="status_logs")
+    from_status = models.CharField("原状态", max_length=16, blank=True, default="")
+    to_status = models.CharField("新状态", max_length=16)
+    operator = models.CharField("操作人", max_length=80, blank=True, default="")
+    changed_at = models.DateTimeField("变更时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "工单状态流转"
+        verbose_name_plural = "工单状态流转"
+        ordering = ["-changed_at"]
+
+    def __str__(self):
+        return f"FB/{self.ticket_id}: {self.from_status or '-'} -> {self.to_status}"
