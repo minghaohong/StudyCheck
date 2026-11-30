@@ -79,7 +79,7 @@
 
 - **OI-01 `old_url` 逐字节一致**：已裁决（方案 1 + 子规则：规范化后等值，`non_video_direct_link` 允许空串并豁免等值校验），已直接落进契约正文（`docs/h2_repair_queue_contract.md`，2026-12-01）。跟踪来源：`docs/contracts/OPEN-ISSUES.md` §1.5.1。
 - **OI-02 `status` 三值装不下 `staged`**：已结案（裁决 1：删 `status`，状态只在服务端表维护）。跟踪来源：`docs/contracts/OPEN-ISSUES.md` §2。
-- **门禁 6 gitleaks 0 泄露**：已转绿。证据：`docs/evidence/SC-01/gitleaks-after.txt`（2026-12-01 00:24，gitleaks 8.30.1，71 commits，0 leaks，EXIT=0）、R1/R2 矩阵复跑（2026-12-01 01:52，基线 210 行，EXIT=0）与 `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（2026-12-01 02:00，R3 样例假值指纹入库，基线 215 行，94 commits，EXIT=0）。注意基线 58→210→215 行的扩容来自测试固件/验收样例假值，与「旧令牌不轮换、不停用」的 OVERRIDE 零冲突。
+- **门禁 6 gitleaks 0 泄露**：已转绿。证据：`docs/evidence/SC-01/gitleaks-after.txt`（2026-12-01 00:24，gitleaks 8.30.1，71 commits，0 leaks，EXIT=0）、R1/R2 矩阵复跑（2026-12-01 01:52，基线 210 行，EXIT=0）与 `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（2026-12-01 03:24 更新，测试样例 / 负例 fixture 假值指纹入库，基线 217 行，108 commits，EXIT=0）。注意基线 58→210→215→217 行的扩容来自测试固件/验收样例假值，与「旧令牌不轮换、不停用」的 OVERRIDE 零冲突。
 - **H2 三个关键数字（修正前历史口径）**：独立复算成立（15 字段 / 27 组 / 7 个整组消失），与系统值 diff 为空。该口径描述的是修正前 fixture 的风险；修正后正式 fixture 为 15 字段 / 34 组 / 0 个整组消失。跟踪来源：`docs/evidence/SC-WITNESS/H2_recompute.md` §5、`docs/evidence/SC-34/h2-fixture-corrected-20261201.md`。
 
 ## 状态总览
