@@ -23,6 +23,9 @@ case=duration=0   backend.denominator=       0s front.declared=       0s source=
 
 说明：
 
+- D2 收紧（按拍板口径）：分母未知时库里 `duration_seconds` 留 **NULL**，只写
+  `duration_unknown=true`；对外返回 0（D1），用标志区分“未知”与“真 0 秒”。
+  测试 `test_d2_unknown_never_persists_zero` 已断言落库为 NULL。
 - 41 秒卡：分母解析为 **41s**，不再被撑成 20 分钟级门槛。
 - 4609 秒卡：分母解析为 **4609s**，长片不截断。
 - `duration=0`：`duration_unknown=True`，分母留 **0（未知）**，绝不猜、绝不回落
@@ -33,6 +36,8 @@ case=duration=0   backend.denominator=       0s front.declared=       0s source=
 ```
 test_second_call_does_not_write_again (receiver.test_timer_decision_sc33.CourseViewIdempotencyTests.test_second_call_does_not_write_again) ... ok
 test_d1_priority_and_no_guess (receiver.test_timer_decision_sc33.D1D2D3Tests.test_d1_priority_and_no_guess) ... ok
+test_d2_unknown_never_persists_zero (receiver.test_timer_decision_sc33.D1D2D3Tests.test_d2_unknown_never_persists_zero)
+拍板口径：未知只写 duration_unknown=true；库里 duration 留 NULL，绝不写 0。 ... ok
 test_d3_low_supervision_position_zero (receiver.test_timer_decision_sc33.D1D2D3Tests.test_d3_low_supervision_position_zero) ... ok
 test_three_lines_raw_output (receiver.test_timer_decision_sc33.FL02ThreeCaseTests.test_three_lines_raw_output) ... ok
 test_config_update_and_audit (receiver.test_timer_decision_sc33.SC33MissingFieldAndConfigTests.test_config_update_and_audit) ... ok
@@ -50,7 +55,7 @@ test_07_repeat_watch_limit (receiver.test_timer_decision_sc33.SC33SequenceTests.
 test_08_dual_window_no_double_count (receiver.test_timer_decision_sc33.SC33SequenceTests.test_08_dual_window_no_double_count) ... ok
 
 ----------------------------------------------------------------------
-Ran 17 tests in 0.365s
+Ran 18 tests in 0.576s
 
 OK
 ```
