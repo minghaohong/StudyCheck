@@ -1,7 +1,7 @@
 {
   "schema_version": "h2-clientevent-fixture/v1",
   "generated_at": "2026-12-01T00:00:00+08:00",
-  "note": "全部为造数据，姓名位置用 student_id 占位，不含任何真实学生信息。",
+  "note": "全部为造数据，姓名位置用 student_id 占位，不含任何真实学生信息。234 条 = 64 条视频事件 + 170 条 crash 事件；修正后 64 条视频事件全部契约合法（payload.failure_reason ∈ 三值白名单，bvid 均符合 ^BV[0-9A-Za-z]{10}$）。2026-12-01 由主控授权修正（任务 20261201-0157），契约不放宽。",
   "active_students_by_version": {
     "0.11.9": 80,
     "0.12.0": 120,
@@ -15,9 +15,9 @@
       "app_version": "0.11.9",
       "payload": {
         "course": "算法入门（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 10,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-18T16:31:42+08:00",
       "dedup_key": "dedup-sc34-0001"
@@ -57,7 +57,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 13,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-23T06:02:08+08:00",
       "dedup_key": "dedup-sc34-0004"
@@ -97,7 +97,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 18,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-17T19:43:44+08:00",
       "dedup_key": "dedup-sc34-0007"
@@ -137,7 +137,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 23,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-18T06:03:16+08:00",
       "dedup_key": "dedup-sc34-0010"
@@ -175,9 +175,9 @@
       "app_version": "0.11.9",
       "payload": {
         "course": "视觉学习第一期（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-19T10:27:08+08:00",
       "dedup_key": "dedup-sc34-0013"
@@ -217,7 +217,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 13,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-22T12:38:58+08:00",
       "dedup_key": "dedup-sc34-0016"
@@ -255,9 +255,9 @@
       "app_version": "0.11.9",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 3,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-23T22:55:03+08:00",
       "dedup_key": "dedup-sc34-0019"
@@ -297,7 +297,7 @@
         "course": "英语精读（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 7,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-18T14:32:33+08:00",
       "dedup_key": "dedup-sc34-0022"
@@ -337,7 +337,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 16,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-17T11:52:21+08:00",
       "dedup_key": "dedup-sc34-0025"
@@ -377,7 +377,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 14,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-21T01:16:54+08:00",
       "dedup_key": "dedup-sc34-0028"
@@ -417,7 +417,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 28,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-20T15:20:03+08:00",
       "dedup_key": "dedup-sc34-0031"
@@ -457,7 +457,7 @@
         "course": "英语精读（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 9,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-19T22:26:44+08:00",
       "dedup_key": "dedup-sc34-0034"
@@ -497,7 +497,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 5,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-19T08:53:45+08:00",
       "dedup_key": "dedup-sc34-0037"
@@ -537,7 +537,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 8,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-20T02:59:37+08:00",
       "dedup_key": "dedup-sc34-0040"
@@ -577,7 +577,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 10,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-19T15:49:40+08:00",
       "dedup_key": "dedup-sc34-0043"
@@ -617,7 +617,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 16,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-23T04:25:48+08:00",
       "dedup_key": "dedup-sc34-0046"
@@ -657,7 +657,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 24,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-21T14:20:56+08:00",
       "dedup_key": "dedup-sc34-0049"
@@ -697,7 +697,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 26,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-20T23:01:45+08:00",
       "dedup_key": "dedup-sc34-0052"
@@ -735,9 +735,9 @@
       "app_version": "0.12.0",
       "payload": {
         "course": "视觉学习第一期（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 26,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-18T05:40:14+08:00",
       "dedup_key": "dedup-sc34-0055"
@@ -777,7 +777,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 9,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-22T20:11:53+08:00",
       "dedup_key": "dedup-sc34-0058"
@@ -817,7 +817,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-19T19:29:30+08:00",
       "dedup_key": "dedup-sc34-0061"
@@ -857,7 +857,7 @@
         "course": "英语精读（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 9,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-17T04:24:27+08:00",
       "dedup_key": "dedup-sc34-0064"
@@ -895,9 +895,9 @@
       "app_version": "0.12.0",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 1,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-20T02:38:45+08:00",
       "dedup_key": "dedup-sc34-0067"
@@ -937,7 +937,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 5,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-20T00:25:27+08:00",
       "dedup_key": "dedup-sc34-0070"
@@ -975,9 +975,9 @@
       "app_version": "0.12.0",
       "payload": {
         "course": "视觉学习第一期（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 12,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-20T11:43:40+08:00",
       "dedup_key": "dedup-sc34-0073"
@@ -1017,7 +1017,7 @@
         "course": "英语精读（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 18,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-17T13:47:59+08:00",
       "dedup_key": "dedup-sc34-0076"
@@ -1057,7 +1057,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 8,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-21T07:23:31+08:00",
       "dedup_key": "dedup-sc34-0079"
@@ -1097,7 +1097,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 6,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-17T03:21:14+08:00",
       "dedup_key": "dedup-sc34-0082"
@@ -1137,7 +1137,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 4,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-18T08:42:06+08:00",
       "dedup_key": "dedup-sc34-0085"
@@ -1177,7 +1177,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 23,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-23T20:55:57+08:00",
       "dedup_key": "dedup-sc34-0088"
@@ -1217,7 +1217,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-26T14:45:23+08:00",
       "dedup_key": "dedup-sc34-0091"
@@ -1270,7 +1270,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-25T19:10:43+08:00",
       "dedup_key": "dedup-sc34-0095"
@@ -1323,7 +1323,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-30T07:27:19+08:00",
       "dedup_key": "dedup-sc34-0099"
@@ -1376,7 +1376,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-24T18:57:37+08:00",
       "dedup_key": "dedup-sc34-0103"
@@ -1429,7 +1429,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-24T04:07:31+08:00",
       "dedup_key": "dedup-sc34-0107"
@@ -1482,7 +1482,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-27T18:32:34+08:00",
       "dedup_key": "dedup-sc34-0111"
@@ -1535,7 +1535,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-29T09:01:48+08:00",
       "dedup_key": "dedup-sc34-0115"
@@ -1586,9 +1586,9 @@
       "app_version": "0.12.1",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-24T10:06:24+08:00",
       "dedup_key": "dedup-sc34-0119"
@@ -1641,7 +1641,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-26T14:40:50+08:00",
       "dedup_key": "dedup-sc34-0123"
@@ -1694,7 +1694,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-29T23:11:51+08:00",
       "dedup_key": "dedup-sc34-0127"
@@ -1745,9 +1745,9 @@
       "app_version": "0.12.1",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-30T10:41:21+08:00",
       "dedup_key": "dedup-sc34-0131"
@@ -1800,7 +1800,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-24T16:12:29+08:00",
       "dedup_key": "dedup-sc34-0135"
@@ -1853,7 +1853,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-27T16:13:08+08:00",
       "dedup_key": "dedup-sc34-0139"
@@ -1906,7 +1906,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-24T03:54:23+08:00",
       "dedup_key": "dedup-sc34-0143"
@@ -1959,7 +1959,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-24T04:17:32+08:00",
       "dedup_key": "dedup-sc34-0147"
@@ -2012,7 +2012,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-30T07:54:42+08:00",
       "dedup_key": "dedup-sc34-0151"
@@ -2065,7 +2065,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-29T06:07:38+08:00",
       "dedup_key": "dedup-sc34-0155"
@@ -2118,7 +2118,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-26T19:52:30+08:00",
       "dedup_key": "dedup-sc34-0159"
@@ -2171,7 +2171,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-25T21:22:01+08:00",
       "dedup_key": "dedup-sc34-0163"
@@ -2224,7 +2224,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-29T10:04:56+08:00",
       "dedup_key": "dedup-sc34-0167"
@@ -2277,7 +2277,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-26T10:44:51+08:00",
       "dedup_key": "dedup-sc34-0171"
@@ -2330,7 +2330,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-25T06:30:41+08:00",
       "dedup_key": "dedup-sc34-0175"
@@ -2383,7 +2383,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-28T02:40:12+08:00",
       "dedup_key": "dedup-sc34-0179"
@@ -2434,9 +2434,9 @@
       "app_version": "0.12.1",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-24T02:16:20+08:00",
       "dedup_key": "dedup-sc34-0183"
@@ -2489,7 +2489,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-28T03:37:57+08:00",
       "dedup_key": "dedup-sc34-0187"
@@ -2542,7 +2542,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1WWWWWWWWW",
         "p": 5,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-24T04:43:51+08:00",
       "dedup_key": "dedup-sc34-0191"
@@ -2595,7 +2595,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-24T10:22:12+08:00",
       "dedup_key": "dedup-sc34-0195"
@@ -2646,9 +2646,9 @@
       "app_version": "0.11.9",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-28T14:37:04+08:00",
       "dedup_key": "dedup-sc34-0199"
@@ -2701,7 +2701,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-28T10:02:44+08:00",
       "dedup_key": "dedup-sc34-0203"
@@ -2754,7 +2754,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 17,
-        "reason_code": "invalid_video_link"
+        "failure_reason": "invalid_video_link"
       },
       "created_at": "2026-11-29T01:49:42+08:00",
       "dedup_key": "dedup-sc34-0207"
@@ -2807,7 +2807,7 @@
         "course": "算法入门（造数据）",
         "bvid": "BV1YYYYYYYYY",
         "p": 23,
-        "reason_code": "video_unavailable"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-30T18:16:12+08:00",
       "dedup_key": "dedup-sc34-0211"
@@ -2858,9 +2858,9 @@
       "app_version": "0.12.1",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-28T00:28:30+08:00",
       "dedup_key": "dedup-sc34-0215"
@@ -2911,9 +2911,9 @@
       "app_version": "0.12.1",
       "payload": {
         "course": "英语精读（造数据）",
-        "bvid": "BV1XXXXXXXX",
+        "bvid": "BV1XXXXXXXXX",
         "p": 8,
-        "reason_code": "non_video_direct_link"
+        "failure_reason": "non_video_direct_link"
       },
       "created_at": "2026-11-26T16:53:25+08:00",
       "dedup_key": "dedup-sc34-0219"
@@ -3096,7 +3096,7 @@
         "course": "视觉学习第一期（造数据）",
         "bvid": "BV1ZZZZZZZZZ",
         "p": 9,
-        "reason_code": "unexpected_new_code"
+        "failure_reason": "video_unavailable"
       },
       "created_at": "2026-11-30T22:00:00+08:00",
       "dedup_key": "dedup-sc34-0233"

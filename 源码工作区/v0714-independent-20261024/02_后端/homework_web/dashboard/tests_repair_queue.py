@@ -29,8 +29,10 @@ from dashboard.repair_queue import (
 
 COURSE = "计算机网络"
 
-# 黄恩琪 H2 真聚合器出的 fixture（234 事件 / 27 个视频问题组）。
+# 黄恩琪 H2 真聚合器出的 fixture（234 事件 / 34 个视频问题组；2026-12-01 契约化修正后）。
 REAL_FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "h2_error_fixture.json"
+# 非法原因码负例 fixture：3 条视频事件的原因码全不在三值白名单，仅用于演示整批拒收/告警。
+NEGATIVE_FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "h2_error_fixture_negative.json"
 
 
 def real_events() -> list[dict]:
@@ -330,15 +332,15 @@ def test_explicit_space_url_is_kept_not_rewritten():
 
 
 # 14 ------------------------------------------------------------------------ #
-def test_real_fixture_default_mode_keeps_all_27_groups():
-    """真数据回归：默认不截断，27 组一条不许丢（曾因默认 max_groups=10 丢 17 组）。"""
+def test_real_fixture_default_mode_keeps_all_34_groups():
+    """真数据回归：默认不截断，34 组一条不许丢（修正前 27 组：12 条 9 位 bvid + 1 条非法原因码被挡）。"""
     events = real_events()
     assert len(events) == 234
-    assert count_groups(events) == 27
+    assert count_groups(events) == 34
     items = build_repair_queue(events)
-    assert len(items) == 27
+    assert len(items) == 34
     triples = [(i["assignment_id"], i["bvid"], i["p"]) for i in items]
-    assert len(triples) == len(set(triples)) == 27
+    assert len(triples) == len(set(triples)) == 34
     for item in items:
         assert set(item) == set(ITEM_FIELDS)
         assert item["group_id"] == f"VID-{item['assignment_id']}-{item['bvid']}-p{item['p']}"
@@ -352,27 +354,62 @@ def test_real_fixture_explicit_cap_must_warn_not_silent(caplog):
         items = build_repair_queue(events, max_groups=10)
     assert len(items) == 10
     assert "TRUNCATED" in caplog.text
-    assert "kept 10 of 27 groups" in caplog.text
-    assert "dropped 17" in caplog.text
+    assert "kept 10 of 34 groups" in caplog.text
+    assert "dropped 24" in caplog.text
 
 
 # 16 ------------------------------------------------------------------------ #
-def test_real_fixture_reports_key_fallback_64_of_64(caplog):
-    """上游 64 条视频事件全写 payload.reason_code，兜底必须留痕，不许静默。"""
+def test_real_fixture_triggers_no_key_fallback(caplog):
+    """修正后 64 条视频事件全写契约键 failure_reason，正式 fixture 不得触发兜底。
+
+    兜底逻辑本身保留（见 test_key_fallback_counts_single_degraded_event），
+    只是正式 fixture 不再命中它；KEY_FALLBACK 一出现即表示上游又写错了键。
+    """
     with caplog.at_level(logging.WARNING):
         items = build_repair_queue(real_events())
-    assert len(items) == 27
-    assert "KEY_FALLBACK: 64/64" in caplog.text
-    assert "payload.reason_code" in caplog.text
+    assert len(items) == 34
+    assert "KEY_FALLBACK" not in caplog.text
 
 
 # 16b ----------------------------------------------------------------------- #
-def test_real_fixture_lost_groups_use_group_id_rule(caplog):
-    """整组消失必须与 group_id 同口径：(assignment_id, bvid, p)，结果是 7 组。"""
+def test_real_fixture_has_no_lost_groups(caplog):
+    """修正后正式 fixture 不应有整组消失：64 条视频事件全部进清单。
+
+    整组消失的告警逻辑本身保留（见 test_bad_bvid_loses_whole_group），
+    只是正式 fixture 不再命中它。
+    """
     with caplog.at_level(logging.WARNING):
         items = build_repair_queue(real_events())
-    assert len(items) == 27
-    assert "invalid_key 涉及 7 个组整组消失" in caplog.text
+    assert len(items) == 34
+    assert "整组消失" not in caplog.text
+
+
+# 16c ----------------------------------------------------------------------- #
+def test_bad_bvid_loses_whole_group(caplog):
+    """小 fixture：bad bvid 导致整组消失时必须告警（修正前正式 fixture 的 7 组就是这么丢的）。"""
+    events = [
+        make_event(bvid="BV1XXXXXXXX", dedup_key="bad1"),  # 9 位 bvid，非合法
+        make_event(bvid="BV1XXXXXXXX", student_id="stu-002", dedup_key="bad2"),
+        make_event(dedup_key="good1"),  # 对照：合法组正常进清单
+    ]
+    with caplog.at_level(logging.WARNING):
+        items = build_repair_queue(events)
+    assert len(items) == 1
+    assert items[0]["sample_event_ids"] == ["good1"]
+    assert "invalid_key 涉及 1 个组整组消失" in caplog.text
+
+
+# 16d ----------------------------------------------------------------------- #
+def test_negative_fixture_illegal_reason_rejected_as_batch(caplog):
+    """负例 fixture：非法原因码整批拒收、告警，不产出任何条目。"""
+    data = json.loads(NEGATIVE_FIXTURE.read_text(encoding="utf-8-sig"))
+    events = data["events"]
+    assert len(events) == 3
+    with caplog.at_level(logging.WARNING):
+        items = build_repair_queue(events)
+    assert items == []
+    assert "SKIPPED_EVENTS" in caplog.text
+    assert "'invalid_reason': 3" in caplog.text
 
 
 # 17 ------------------------------------------------------------------------ #
@@ -410,7 +447,7 @@ def test_course_flag_filters_instead_of_relabelling(capsys):
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert doc["course"] == "英语精读（造数据）"
     assert {item["course"] for item in doc["items"]} == {"英语精读（造数据）"}
-    assert len(doc["items"]) == 4
+    assert len(doc["items"]) == 7  # 修正前 4：该课 12 条视频事件里 8 条因 9 位 bvid 被挡
 
 
 # 20 ------------------------------------------------------------------------ #

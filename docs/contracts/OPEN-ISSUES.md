@@ -8,7 +8,7 @@
 |---|---|---|---|
 | **OI-01** | `old_url` 的「逐字节一致」在结构上不可满足，且 H2 没有取值来源 | **P0（阻塞 T-B1 投产）** | **已裁决（方案 1 + 子规则），已落契约 2026-12-01** |
 | **OI-02** | `status` 中文三值装不下 `staged`，信息量不对称 | —（已裁决删除，此条留档） | 已结案（裁决 1） |
-| **OI-03** | H2 fixture 与正式投递口径的五处偏差（`reason_code` 键名 / 9 位 bvid / 非法原因码 / 混装 / assignment-course 不绑定） | 中（阻断首批真实投递） | **已裁决：改 fixture、契约不放宽（2026-12-01）**；待黄恩琪修正 |
+| **OI-03** | H2 fixture 与正式投递口径的五处偏差（`reason_code` 键名 / 9 位 bvid / 非法原因码 / 混装 / assignment-course 不绑定） | 中（阻断首批真实投递） | **已修正：fixture 已由主控授权修正（2026-12-01，任务 20261201-0157），契约不放宽；历史分析保留（见 §3.7）** |
 
 ---
 
@@ -168,6 +168,8 @@ H2 官方 11 字段把 `status` 列为条目必填，取值中文三值：`待�
 
 ## OI-03 · H2 fixture 与正式投递口径的五处偏差
 
+> **修正记录（2026-12-01）：见 §3.7。以下 §3.1–§3.6 为修正前的历史分析，数字以修正前 fixture 为准，保留备查。**
+>
 > 对象：**黄恩琪的 H2 产出**（`fixtures/h2_error_fixture.json`，234 条），不是 K3 也不是 T-B1 的问题。
 > 发现方式：T-B1 用真 fixture 实跑，51 条成清单、其余被挡。挡掉是**对的**，但挡掉的方式暴露出上游口径问题。
 > 结论：**契约不用改**，要改的是 fixture 与 H2 的导出自检。
@@ -261,6 +263,26 @@ T-B1 只看到"12 条被挡"，看不出后果。按 `(assignment_id, bvid, p)`�
 否决 B 的理由：`failure_reason` 现被**四处**引用——契约 §4 的三值白名单、K3 的 `md_repair.py:154`、K6 的下发校验、H2 自己的导出自检。放宽成"二者之一"意味着**四个消费方各写一份双键取值逻辑**，而这四份逻辑迟早分叉；分叉的表现是"某一方认得出、另一方认不出"，**且不报错**。这与本轮在清的两套 telemetry、两个 insights、两个 on-deny 口径是同一类问题——不是新问题，是同一个病。
 
 **代价对比**：改一个 fixture 键名 = 1 分钟；放宽契约 = 给未来埋第四个分叉点，且这个分叉点永远不会自己暴露。
+
+### 3.7 修正记录（2026-12-01，主控授权，任务 20261201-0157）
+
+按 §3.6 裁决 A 执行，契约正文未动。黄恩琪未动手，由主控授权直接修正 fixture（任务原文"不要等黄恩琪"）：
+
+| 修正项 | 内容 |
+|---|---|
+| 键名 | 64 条视频事件的 `payload.reason_code` 全部改为契约键 `failure_reason` |
+| bvid | 12 条 `BV1XXXXXXXX`（9 位）统一改为 `BV1XXXXXXXXX`（10 位）；`assignment_id` / `p` / `dedup_key` / `created_at` 未动 |
+| 非法原因码 | `unexpected_new_code` 那条（`dedup-sc34-0233`）改为合法三值 `video_unavailable`；非法负例另建 `fixtures/h2_error_fixture_negative.json`（3 条，全为非法原因码），不混进正式 fixture |
+| 构成说明 | 顶层 `note` 明确：234 条 = 64 条视频事件 + 170 条 crash；修正后 64 条视频事件全部契约合法 |
+| 测试 | `dashboard/tests_repair_queue.py` 同步更新：真 fixture 回归 27 组 → **34 组**（按 `(assignment_id, bvid, p)` 复算）；正式 fixture 不触发 `KEY_FALLBACK`、无整组消失；fallback 与整组消失逻辑改由小 fixture 覆盖；负例 fixture 增加整批拒收测试；原有小 fixture / 合成测试全部保留 |
+
+验证（2026-12-01，`py -3.14 -m pytest dashboard/tests_repair_queue.py -q` 全过，26 passed；证据见 `docs/evidence/SC-34/h2-fixture-corrected-20261201.md` / `.json`）：
+
+- 全量聚合：234 条事件 → 64 条视频事件 → **34 组全部进清单**，无 `KEY_FALLBACK`；`SKIPPED_EVENTS` 只剩 170 条 crash（`non_video`，契约 §1.3 规定不进视频队列，属预期行为），`invalid_key` / `invalid_reason` / `no_timestamp` 均为 0，无整组消失。
+- 按课程 CLI 实跑：算法入门 19 条 → 13 组、英语精读 12 条 → 7 组、视觉学习 33 条 → 15 组（按课程分文件合计 35 组次，全局去重后 34 组，差 1 组即 §3.4 那例跨课程三元组 `ASSIGN-DEMO-002 / BV1ZZZZZZZZZ / p=9`，属造数据产物，契约与数据均未因此改动）。
+- 负例 CLI 实跑：3 条事件 → 0 组，`SKIPPED_EVENTS` 显示 `invalid_reason: 3`，演示非法原因码整批拒收/告警。
+
+遗留：偏差 5（`assignment_id` 与 `course` 不是 1:1）未改——属造数据的产物，按 §3.4 不需要改；`KEY_FALLBACK` 读侧兜底代码保留（第 4 项的自清除判据仍有效：警告再出现即表示上游又写错了键）。
 
 ---
 
