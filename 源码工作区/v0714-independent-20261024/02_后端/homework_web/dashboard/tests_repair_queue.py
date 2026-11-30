@@ -1,0 +1,338 @@
+# -*- coding: utf-8 -*-
+"""`dashboard.repair_queue` 的契约测试（无需数据库）。
+
+跑法：
+    cd 02_后端/homework_web
+    python -m pytest dashboard/tests_repair_queue.py -q
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from dashboard.repair_queue import (
+    ITEM_FIELDS,
+    ITEM_REQUIRED_FIELDS,
+    MAX_SAMPLE_EVENTS,
+    build_queue_document,
+    build_repair_queue,
+    count_groups,
+    group_id_of,
+    main,
+)
+
+COURSE = "计算机网络"
+
+# 黄恩琪 H2 真聚合器出的 fixture（234 事件 / 27 个视频问题组）。
+REAL_FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "h2_error_fixture.json"
+
+
+def real_events() -> list[dict]:
+    data = json.loads(REAL_FIXTURE.read_text(encoding="utf-8-sig"))
+    return data["events"] if isinstance(data, dict) else data
+
+
+def make_event(
+    *,
+    assignment_id="CS-NET-2026-A",
+    bvid="BV1xx411c7mD",
+    part=5,
+    reason="invalid_video_link",
+    student_id="stu-001",
+    dedup_key="evt-0001",
+    at="2026-11-24T09:12:00+08:00",
+    event_type="video_error",
+    uploader="王道计算机考研",
+    duration=1874,
+    url=None,
+    extra=None,
+):
+    payload = {
+        "bvid": bvid,
+        "p": part,
+        "failure_reason": reason,
+        "course": COURSE,
+        "uploader": uploader,
+        "duration_seconds": duration,
+    }
+    if url is not None:
+        payload["url"] = url
+    if extra:
+        payload.update(extra)
+    return {
+        "event_type": event_type,
+        "assignment_id": assignment_id,
+        "student_id": student_id,
+        "payload": payload,
+        "dedup_key": dedup_key,
+        "client_event_at": at,
+    }
+
+
+# 1 ------------------------------------------------------------------------- #
+def test_empty_input_yields_empty_list():
+    assert build_repair_queue([]) == []
+
+
+# 2 ------------------------------------------------------------------------- #
+def test_single_event_has_exactly_contract_fields():
+    items = build_repair_queue([make_event()])
+    assert len(items) == 1
+    item = items[0]
+    assert set(item) == set(ITEM_FIELDS)
+    assert len(item) == 15
+    assert set(ITEM_REQUIRED_FIELDS).issubset(item)
+    assert item["assignment_id"] == "CS-NET-2026-A"
+    assert item["bvid"] == "BV1xx411c7mD"
+    assert item["p"] == 5
+    assert isinstance(item["p"], int) and not isinstance(item["p"], bool)
+    assert item["reason_code"] == "invalid_video_link"
+    assert item["reason_codes_extra"] == []
+    assert item["uploader"] == "王道计算机考研"
+    assert item["affected_students"] == 1
+    assert item["first_seen"] == "2026-11-24T09:12:00+08:00"
+    assert item["last_seen"] == "2026-11-24T09:12:00+08:00"
+    assert item["sample_event_ids"] == ["evt-0001"]
+    assert item["old_url"] == "https://www.bilibili.com/video/BV1xx411c7mD/?p=5"
+    assert item["duration_seconds"] == 1874
+    assert item["other_bvids"] == []
+
+
+# 3 ------------------------------------------------------------------------- #
+def test_same_key_is_deduped_into_one_item():
+    events = [
+        make_event(student_id="stu-001", dedup_key="evt-1", at="2026-11-24T09:00:00+08:00"),
+        make_event(student_id="stu-002", dedup_key="evt-2", at="2026-11-25T10:00:00+08:00"),
+        make_event(student_id="stu-001", dedup_key="evt-3", at="2026-11-26T11:00:00+08:00"),
+    ]
+    items = build_repair_queue(events)
+    assert len(items) == 1
+    item = items[0]
+    # 去重学生数，不是事件数
+    assert item["affected_students"] == 2
+    assert item["sample_event_ids"] == ["evt-1", "evt-2", "evt-3"]
+    assert item["first_seen"] == "2026-11-24T09:00:00+08:00"
+    assert item["last_seen"] == "2026-11-26T11:00:00+08:00"
+
+
+# 4 ------------------------------------------------------------------------- #
+def test_multi_reason_keeps_one_main_and_puts_rest_in_extra():
+    events = [
+        make_event(reason="invalid_video_link", dedup_key="e1"),
+        make_event(reason="non_video_direct_link", dedup_key="e2"),
+        make_event(reason="video_unavailable", dedup_key="e3"),
+    ]
+    item = build_repair_queue(events)[0]
+    # 主因按契约 §5.2 优先级：video_unavailable > non_video_direct_link > invalid_video_link
+    assert item["reason_code"] == "video_unavailable"
+    assert item["reason_codes_extra"] == ["non_video_direct_link", "invalid_video_link"]
+    assert len(build_repair_queue(events)) == 1
+
+
+# 5 ------------------------------------------------------------------------- #
+def test_default_does_not_truncate_and_cap_is_opt_in(caplog):
+    events = [
+        make_event(bvid=f"BV{i:010d}", part=i + 1, dedup_key=f"e{i}", student_id=f"s{i}")
+        for i in range(13)
+    ]
+    # 契约无组数上限，默认必须全出
+    assert len(build_repair_queue(events, max_groups=None)) == 13
+    assert len(build_repair_queue(events)) == 13
+    with caplog.at_level(logging.WARNING):
+        capped = build_repair_queue(events, max_groups=10)
+    assert len(capped) == 10
+    assert "TRUNCATED" in caplog.text
+    assert "dropped 3" in caplog.text
+    assert len(build_repair_queue(events, max_groups=0)) == 0
+
+
+# 6 ------------------------------------------------------------------------- #
+def test_group_id_rule_has_no_reason_code():
+    bvid = "BV1xx411c7mD"
+    assert group_id_of("CS-NET-2026-A", bvid, 5) == f"VID-CS-NET-2026-A-{bvid}-p5"
+    events = [
+        make_event(reason="invalid_video_link", dedup_key="a"),
+        make_event(reason="video_unavailable", dedup_key="b"),
+    ]
+    item = build_repair_queue(events)[0]
+    assert item["group_id"] == f"VID-CS-NET-2026-A-{bvid}-p5"
+    for code in ("invalid_video_link", "video_unavailable", "non_video_direct_link"):
+        assert code not in item["group_id"]
+
+
+# 7 ------------------------------------------------------------------------- #
+def test_skips_non_video_and_malformed_rows():
+    events = [
+        make_event(),                                        # 唯一合法
+        make_event(event_type="log", dedup_key="x1"),        # 非视频事件
+        make_event(bvid="not-a-bvid", dedup_key="x2"),       # bvid 非法
+        make_event(part=0, dedup_key="x3"),                  # p < 1
+        make_event(part=True, dedup_key="x4"),               # p 是布尔
+        make_event(reason="synthetic_wrong_part", dedup_key="x5"),  # 非白名单原因码
+        make_event(at=None, dedup_key="x6"),                 # 无时间戳
+    ]
+    items = build_repair_queue(events, max_groups=None)
+    assert len(items) == 1
+    assert items[0]["sample_event_ids"] == ["evt-0001"]
+
+
+# 8 ------------------------------------------------------------------------- #
+def test_sample_event_ids_capped_at_twenty():
+    events = [
+        make_event(student_id=f"s{i}", dedup_key=f"e{i}")
+        for i in range(MAX_SAMPLE_EVENTS + 5)
+    ]
+    item = build_repair_queue(events)[0]
+    assert len(item["sample_event_ids"]) == MAX_SAMPLE_EVENTS
+    assert item["affected_students"] == MAX_SAMPLE_EVENTS + 5
+
+
+# 9 ------------------------------------------------------------------------- #
+def test_document_top_level_shape():
+    doc = build_queue_document([make_event()], generated_at="2026-11-30T22:30:00+08:00")
+    assert set(doc) == {
+        "schema",
+        "contract_version",
+        "queue_kind",
+        "course",
+        "generated_at",
+        "source",
+        "items",
+    }
+    assert doc["schema"] == "studycheck.video_repair_queue.v1"
+    assert doc["contract_version"] == doc["schema"]
+    assert doc["queue_kind"] == "video"
+    assert doc["course"] == COURSE
+    assert doc["generated_at"].endswith("+08:00")
+    assert "Z" not in doc["generated_at"]
+    assert set(doc["source"]) == {"producer", "pipeline_version", "h2_table", "batch_id"}
+    assert len(doc["items"]) == 1
+
+
+# 10 ------------------------------------------------------------------------ #
+def test_accepts_model_like_objects_and_orders_by_affected_students():
+    def obj(**kwargs):
+        return SimpleNamespace(**kwargs)
+
+    many = [
+        obj(
+            event_type="video_error",
+            assignment_id="A",
+            student_id=f"s{i}",
+            dedup_key=f"e{i}",
+            client_event_at="2026-11-30T20:00:00+08:00",
+            created_at=None,
+            payload={"bvid": "BV1yy411c7mE", "p": 9, "failure_reason": "video_unavailable"},
+        )
+        for i in range(3)
+    ]
+    one = [
+        obj(
+            event_type="video_error",
+            assignment_id="A",
+            student_id="solo",
+            dedup_key="z1",
+            client_event_at="2026-11-30T21:00:00+08:00",
+            created_at=None,
+            payload={"bvid": "BV1zz411c7mF", "p": 2, "failure_reason": "non_video_direct_link"},
+        )
+    ]
+    items = build_repair_queue(many + one)
+    assert [item["bvid"] for item in items] == ["BV1yy411c7mE", "BV1zz411c7mF"]
+    assert items[0]["affected_students"] == 3
+    assert items[0]["uploader"] == ""  # 缺失时为空串，键不得省略
+    assert items[0]["duration_seconds"] == 0
+
+
+# 11 ------------------------------------------------------------------------ #
+def test_affected_students_may_be_zero_for_automatic_probe():
+    """契约 §3.1 #7：下界是 >= 0，0 表示仅自动巡检触发，允许入队。"""
+    item = build_repair_queue([make_event(student_id="")])[0]
+    assert item["affected_students"] == 0
+    item = build_repair_queue([make_event(student_id=None)])[0]
+    assert item["affected_students"] == 0
+
+
+# 12 ------------------------------------------------------------------------ #
+def test_assignment_bvid_p_is_unique_across_whole_queue():
+    """任务卡 V4：同一 (assignment_id, bvid, p) 不得重复（K3 重复即整份拒收）。"""
+    events = [
+        make_event(student_id=f"s{i}", dedup_key=f"e{i}", at=f"2026-11-24T09:{i:02d}:00+08:00")
+        for i in range(5)
+    ] + [
+        make_event(bvid="BV1yy411c7mE", part=9, student_id="x", dedup_key="y"),
+        make_event(bvid="BV1yy411c7mE", part=10, student_id="x", dedup_key="z"),
+    ]
+    items = build_repair_queue(events, max_groups=None)
+    triples = [(i["assignment_id"], i["bvid"], i["p"]) for i in items]
+    quads = [(i["assignment_id"], i["bvid"], i["p"], i["reason_code"]) for i in items]
+    assert len(triples) == len(set(triples)) == 3
+    assert len(quads) == len(set(quads))
+    assert not any("status" in item for item in items)
+
+
+# 13 ------------------------------------------------------------------------ #
+def test_old_url_is_normalized_not_byte_compared():
+    """契约 §3.6.2：scheme→https、host→www、路径→/{BV}/、p 不补零、丢 t/vd_source。"""
+    raw = "http://m.bilibili.com/video/BV1xx411c7mD?p=05&t=10&vd_source=abc"
+    item = build_repair_queue([make_event(url=raw)])[0]
+    assert item["old_url"] == "https://www.bilibili.com/video/BV1xx411c7mD/?p=5"
+
+
+def test_non_video_direct_link_outputs_empty_old_url_and_zero_duration():
+    """契约 §3.1 #12 豁免：合集页/专栏页合成不出分 P，old_url 必须是空串且不报错。"""
+    item = build_repair_queue([make_event(reason="non_video_direct_link")])[0]
+    assert item["old_url"] == ""
+    assert item["duration_seconds"] == 0
+    assert len(item) == 15
+
+
+def test_non_video_as_secondary_reason_still_synthesizes():
+    """多原因时按**主因**判断：主因 video_unavailable + 附加 non_video 不豁免。"""
+    events = [
+        make_event(reason="non_video_direct_link", dedup_key="a"),
+        make_event(reason="video_unavailable", dedup_key="b"),
+    ]
+    item = build_repair_queue(events)[0]
+    assert item["reason_code"] == "video_unavailable"
+    assert item["reason_codes_extra"] == ["non_video_direct_link"]
+    assert item["old_url"] == "https://www.bilibili.com/video/BV1xx411c7mD/?p=5"
+
+
+def test_explicit_space_url_is_kept_not_rewritten():
+    """显式给出的非视频 URL 原样保留：规范化只抹写法差异，不改 host 与路径结构。"""
+    raw = "https://space.bilibili.com/123456789/channel/collectiondetail?sid=998877"
+    item = build_repair_queue([make_event(reason="non_video_direct_link", url=raw)])[0]
+    assert item["old_url"] == raw
+
+
+# 14 ------------------------------------------------------------------------ #
+def test_real_fixture_default_mode_keeps_all_27_groups():
+    """真数据回归：默认不截断，27 组一条不许丢（曾因默认 max_groups=10 丢 17 组）。"""
+    events = real_events()
+    assert len(events) == 234
+    assert count_groups(events) == 27
+    items = build_repair_queue(events)
+    assert len(items) == 27
+    triples = [(i["assignment_id"], i["bvid"], i["p"]) for i in items]
+    assert len(triples) == len(set(triples)) == 27
+    for item in items:
+        assert set(item) == set(ITEM_FIELDS)
+        assert item["group_id"] == f"VID-{item['assignment_id']}-{item['bvid']}-p{item['p']}"
+
+
+# 15 ------------------------------------------------------------------------ #
+def test_real_fixture_explicit_cap_must_warn_not_silent(caplog):
+    """显式截断必须留告警原文，不许静默丢组（任务卡 V4 的反面要求）。"""
+    events = real_events()
+    with caplog.at_level(logging.WARNING):
+        items = build_repair_queue(events, max_groups=10)
+    assert len(items) == 10
+    assert "TRUNCATED" in caplog.text
+    assert "kept 10 of 27 groups" in caplog.text
+    assert "dropped 17" in caplog.text
