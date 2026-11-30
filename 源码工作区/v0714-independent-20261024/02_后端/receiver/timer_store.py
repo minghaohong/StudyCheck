@@ -7,7 +7,8 @@
     * SC-33 判定核心是 :func:`evaluate_effective_seconds`（纯函数）；每条心跳
       落库后就取该会话全量心跳重算一次，用绝对值覆盖 effective_seconds，
       而不是逐跳增量累加。这样运行时自愈，不需要一次性回填脚本。
-    * 空档阈值固定 30.0 秒（SC-33 口径），超过该间隔的区间不计入；
+    * 空档阈值默认 30.0 秒（SC-33 口径），超过该间隔的区间不计入；可经
+      `timer_decision_config.json` 后台配置，dashboard/sc33_config.py 提供入口；
     * 时间基准只认服务端接收时间 server_epoch；客户端时间戳只作审计，
       不参与有效时长计算。虚拟机墙钟缺失、时区错误或时间倒流不会阻断学习，
       改本机时间也无法刷时长；
@@ -23,6 +24,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import time
 import uuid
@@ -477,6 +479,9 @@ def apply_heartbeat(
             else False
         )
         cur_active = bool(foreground) and bool(playing)
+        # SC-33 #2：读取后台配置；调用方显式覆盖仍优先。
+        sc33_params = effective_params(db_path, heartbeat_gap_threshold=heartbeat_gap_threshold)
+        gap_threshold = sc33_params.gap_seconds
 
         delta = 0.0
         reason = "accepted"
@@ -486,7 +491,7 @@ def apply_heartbeat(
             gap = server_now - float(prev_epoch)
             if gap < 0:
                 reason = "server_time_reversal"
-            elif gap > SC33_GAP_SECONDS:
+            elif gap > gap_threshold:
                 reason = "heartbeat_gap"
             elif not (prev_active and cur_active):
                 reason = "paused"
@@ -567,11 +572,11 @@ def apply_heartbeat(
             })
         sc33 = evaluate_effective_seconds(
             facts,
-            params=DecisionParams(gap_seconds=SC33_GAP_SECONDS, missing_field_policy=SC33_MINIMAL_POLICY),
+            params=sc33_params,
         )
         new_effective = sc33.effective_seconds
         sc33_audit = (
-            f"{SC33_RULE_VERSION}|gap={SC33_GAP_SECONDS:g}|policy={SC33_MINIMAL_POLICY}|"
+            f"{SC33_RULE_VERSION}|gap={sc33_params.gap_seconds:g}|policy={sc33_params.missing_field_policy}|"
             f"low={int(sc33.low_confidence)}|segments={len(sc33.segments)}|effective={new_effective:g}"
         )
         conn.execute(
@@ -1072,6 +1077,24 @@ def load_decision_params(config_path: str | Path) -> DecisionParams:
     except ValueError:
         return DEFAULT_DECISION_PARAMS
     return _replace(DEFAULT_DECISION_PARAMS, **clean)
+
+
+def effective_params(db_path: str | Path, *, heartbeat_gap_threshold: float | None = None) -> DecisionParams:
+    """SC-33 #2：落库链路读取后台配置；无配置文件时回默认值。
+
+    默认配置与数据库同目录，dashboard 的 `sc33_params` 端点也使用这一路径。
+    `heartbeat_gap_threshold` 是调用方显式覆盖值；只有显式传入时优先，
+    否则后台配置生效。配置损坏/越界由 `load_decision_params` 收敛为默认，
+    绝不让学生心跳失败。
+    """
+    explicit = None if heartbeat_gap_threshold is None else float(heartbeat_gap_threshold)
+    params = load_decision_params(
+        os.environ.get("SC33_DECISION_PARAMS_PATH", "")
+        or Path(db_path).parent / "timer_decision_config.json"
+    )
+    if explicit is not None and explicit != DEFAULT_HEARTBEAT_GAP_THRESHOLD:
+        params = _replace(params, gap_seconds=float(explicit))
+    return params
 
 
 def update_decision_params(

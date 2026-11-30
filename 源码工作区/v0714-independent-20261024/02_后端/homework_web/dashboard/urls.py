@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, group_admin, md_library, personal_lineage, progress, roster_progress, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, group_admin, md_library, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
 
 urlpatterns = [
     # Loopback-only source contract consumed by analytics v2.4.1.  Caddy does
@@ -38,6 +38,10 @@ urlpatterns = [
     # ==== Gate 5 / SC-34 begin ====
     # 教师/管理员只读事件可见性：不公开；登录 + 角色，不回传崩溃栈全文。
     path("teacher/api/telemetry-visibility", telemetry_visibility.telemetry_visibility, name="teacher-api-telemetry-visibility"),
+    # ==== SC-33 #2 begin ====
+    # GET 读当前参数/配置路径/最后审计；POST 改参数并写审计（校验在 receiver）。
+    path("teacher/api/sc33-params", sc33_config.sc33_params, name="teacher-api-sc33-params"),
+    # ==== SC-33 #2 end ====
     # ==== Gate 5 / SC-34 end ====
     path("api/assignments/", views.api_assignment_list, name="api-assignment-list"),
     path("api/assignments/<str:assignment_id>/versions/<int:task_version>/", views.api_assignment_version, name="api-assignment-version"),
