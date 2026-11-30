@@ -1,7 +1,7 @@
 # StudyCheck
 
-[![CI](https://github.com/<ORG>/<REPO>/actions/workflows/ci.yml/badge.svg)](https://github.com/<ORG>/<REPO>/actions/workflows/ci.yml)
-<!-- TODO(M3): <ORG>/<REPO> is a placeholder — replace with the private org repo address once created; online verification pending remote. -->
+[![CI](https://github.com/{{CI_BADGE_ORG}}/{{CI_BADGE_REPO}}/actions/workflows/ci.yml/badge.svg)](https://github.com/{{CI_BADGE_ORG}}/{{CI_BADGE_REPO}}/actions/workflows/ci.yml)
+<!-- 占位：{{CI_BADGE_ORG}}/{{CI_BADGE_REPO}} 尚未确定——配置 remote 后替换为真实 org/repo；仓库当前无 remote、GitHub Actions 未真实跑过，徽章目前不代表通过状态。 -->
 
 > ## 🤖 如果你是 AI，请先读 [`HANDOVER.md`](HANDOVER.md)
 > 那份文件写了"上一个 AI 干到哪、你从哪接、有哪些坑"，读完直接能开工。
@@ -87,6 +87,86 @@ $env:DJANGO_DEBUG = "false"
 |---|---|---|
 | `STUDYCHECK_MD_LIB` | 指向「续学 MD 母本」目录（`...\20261105_01_可发放续学MD`） | 相关用例 `skipped` |
 | `STUDYCHECK_CLIENT_DIR` | 覆盖学生端根目录（默认按脚本位置推断） | 按脚本自身位置推断，一般不用设 |
+
+---
+
+## 本地复现 CI
+
+CI 定义在 `.github/workflows/ci.yml`（4 个作业，`windows-latest` + Python 3.14，单作业超时 20 分钟）。
+仓库当前无 remote，GitHub Actions 还没真实跑过，所以下面这些命令是在本机把 CI 的每一步原样跑一遍的等价做法。
+
+> **Gate 1 最终判定以 remote Actions 为准，本地全绿 ≠ remote Actions。**
+> 本地跑通只证明“这套命令在本机能过”，不能代替 Actions 在远端跑出的结果；PR 合并门禁、单次 ≤ 20 分钟等判定，都要等 remote Actions 真实运行后才算数。
+
+### 前置
+
+- Python **3.14**（与 CI 一致；本机用仓库根的 `.venv-studycheck`，Python 3.14.10）。
+- 依赖：首次跑先执行 `powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1`（约 5 分钟），
+  它按 `requirements-lock.txt` 装依赖；锁文件未到之前（待 SC-45），CI 安装步骤先用
+  `源码工作区/v0714-independent-20261024/02_后端/homework_web/requirements.txt` + `pytest` 兜底。
+- 以下命令都在仓库根 `D:\Dev\StudyCheck` 下的相对工作目录里跑；`python` 一律指
+  `D:\Dev\StudyCheck\.venv-studycheck\Scripts\python.exe`。
+
+### 逐作业对照表
+
+| CI 作业（ci.yml） | 本地命令 | 工作目录 | 环境变量来源 | 预计耗时* |
+|---|---|---|---|---|
+| `backend-tests`：后端测试 | `python manage.py test dashboard` | `源码工作区\v0714-independent-20261024\02_后端\homework_web` | 见下表（测试专用假密钥 + 临时库路径） | 约 159 秒 |
+| `frontend-tests`：学生端测试 | `python -m pytest 03_前端\tests -q` | `源码工作区\v0714-independent-20261024` | 同上 | 约 10 秒 |
+| `frontend-tests`：联调测试 | `python -m pytest 04_测试与联调\tests -q` | `源码工作区\v0714-independent-20261024` | 同上 | 约 257 秒 |
+| `version-consistency`：版本一致性 | `python tools\release\make_manifest.py --check-only` | `源码工作区\v0714-independent-20261024` | 无 | 约 0.3 秒 |
+| `md-check`：MD 体检（SC-41/SC-42） | `python tools\verify\check_episode_md.py <样例路径> --strict`（正向）+ `--verify-remote --remote-fixture <fixture>`（远端核对）+ 负向样例（必须报红） | `源码工作区\v0714-independent-20261024` | 无 | 合计约 0.5 秒 |
+
+\* 预计耗时为 2026-12-01 本机实测（`docs/evidence/SC-03/local-ci-rerun-20261201.md`）：
+后端 158.9 秒（518 passed）、学生端 10.1 秒（328 passed）、联调 257.0 秒（987 passed、11 skipped）、
+版本一致性 0.3 秒、MD 体检三段 0.1 + 0.1 + 0.2 秒；四作业测试合计约 7 分钟（不含首次装依赖）。
+注意：本地复跑的后端命令是 `manage.py test dashboard telemetry -v 1`（比 CI 多含 `telemetry`），结果 518 passed。
+
+### 后端 / 前端作业的环境变量
+
+| 变量 | CI 里的值 | 本地等价来源 |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | `ci-test-only-dummy-secret-key-not-for-production-…`（测试专用假密钥） | 同值即可，**绝非生产密钥**；本地也可设任意本地假密钥 |
+| `DJANGO_DEBUG` | `false` | 同值 |
+| `DJANGO_DATABASE_PATH` | `${{ runner.temp }}/m3_ci_accounts.sqlite3` | 系统临时目录下的同名文件（测试不碰仓库真实库文件） |
+| `REVIEW_DATABASE_PATH` | `${{ runner.temp }}/m3_ci_review_results.sqlite3` | 同上 |
+
+本地在 PowerShell 里设：
+
+```powershell
+$env:DJANGO_SECRET_KEY = "ci-test-only-dummy-secret-key-not-for-production-0123456789abcdef0123456789"
+$env:DJANGO_DEBUG = "false"
+$env:DJANGO_DATABASE_PATH = "$env:TEMP\m3_ci_accounts.sqlite3"
+$env:REVIEW_DATABASE_PATH = "$env:TEMP\m3_ci_review_results.sqlite3"
+```
+
+### MD 体检（md-check）本地命令明细
+
+ci.yml 里这一步是 PowerShell 脚本，先探测 skill 与 CLI 是否齐全，再跑三段体检；
+本地等价命令（工作目录均为 `源码工作区\v0714-independent-20261024`）：
+
+```powershell
+# 1. 正向样例：skill 生成的 10 集 MD，严格体检（须 0 ERROR，退出码 0）
+python tools\verify\check_episode_md.py D:\Dev\StudyCheck\docs\evidence\SC-42\generated_10ep --strict
+
+# 2. 正向样例：远端分 P 核对（固定 fixture，CI 不依赖外网；须通过，退出码 0）
+python tools\verify\check_episode_md.py D:\Dev\StudyCheck\docs\evidence\SC-42\generated_10ep --verify-remote --remote-fixture D:\Dev\StudyCheck\docs\evidence\SC-41\remote-fixture.json --strict
+
+# 3. 负向样例：P008/P035 错链必须报红（退出码 1 是预期结果，报红即通过）
+python tools\verify\check_episode_md.py D:\Dev\StudyCheck\docs\evidence\SC-41\negative_wrong_link.md --verify-remote --remote-fixture D:\Dev\StudyCheck\docs\evidence\SC-41\remote-fixture.json
+```
+
+前置检查（缺任一即红，不跳过）：主干 `skills/video-study-md-builder/SKILL.md`、
+`tools/verify/check_episode_md.py`、正向样例 `docs/evidence/SC-42/generated_10ep`、
+负向样例 `docs/evidence/SC-41/negative_wrong_link.md`、fixture `docs/evidence/SC-41/remote-fixture.json`
+必须都存在。
+
+### 与 CI 不等价的部分
+
+- `actions/checkout` / `actions/setup-python`：CI 在全新 runner 上检出代码、装 Python 3.14；
+  本地复现时用的是已有工作区 + `.venv-studycheck`，**不等价**——工作区脏文件、本地已装包都可能掩盖 CI 里会暴露的问题。
+- 本地多跑的 `gitleaks`（104 commits 扫描，4.7 秒）是本地补充检查，**不在 ci.yml 里**，不计入 CI 等价范围。
+- 徽章状态、PR 红绿、分支保护（PR + 1 人审批 + CI 通过）都只能在 remote 建好、Actions 真跑后验证，本地无法复现。
 
 ---
 

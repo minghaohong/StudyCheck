@@ -54,6 +54,33 @@ def active_students():
     )
 
 
+def _count(value):
+    """把「完成集合 / 应完成集合 / 总数」统一成整数。
+
+    集合、列表、元组按长度计；数字直接取整。调用点按自己手头的东西传，
+    不必先 len() 一遍。
+    """
+    if isinstance(value, (set, frozenset, list, tuple, dict)):
+        return len(value)
+    return int(value)
+
+
+def completion_rate(done, total):
+    """SC-23 完成率唯一实现：完成数 / 应完成数，保留 1 位小数。
+
+    看板、报表、学习组、日矩阵里的完成率全部走这里，不再各自内联
+    ``round(100.0 * ... / ..., 1)``。分母为 0 时返回 ``None``（不是 0.0）：
+    名单为空时「0%」会误导老师以为没人交，实际上是没有分母。
+    分数百分制换算（``analytics.percent_of`` / ``grading._score_of``）、
+    学生端课程进度（``progress.progress_percent``）、通知送达率等不是
+    SC-23 完成率口径，不走这里。
+    """
+    denominator = _count(total)
+    if not denominator:
+        return None
+    return round(100 * _count(done) / denominator, 1)
+
+
 def scope_students_for_assignment(students, assignment_key):
     """按作业发布对象裁剪学生名单（D-02）。
 
@@ -271,7 +298,9 @@ def build_day_matrix(roster, day_columns, submitted_by_student):
         "multi_day": len(day_columns) > 1,
         "cells_total": matrix_cells_total,
         "cells_done": matrix_cells_done,
-        "completion_rate": (100.0 * matrix_cells_done / matrix_cells_total) if matrix_cells_total else None,
+        # SC-23：完成率唯一实现见 selectors.completion_rate()，此处只传
+        # 已算好的格子数，不再内联 100.0 * cells / total。
+        "completion_rate": completion_rate(matrix_cells_done, matrix_cells_total),
         # 只看「有欠交」的学生，避免几十人全列一遍。
         "incomplete_rows": [row for row in day_matrix_rows if row["done_count"] < row["total_days"]],
         "incomplete_count": sum(1 for row in day_matrix_rows if row["done_count"] < row["total_days"]),

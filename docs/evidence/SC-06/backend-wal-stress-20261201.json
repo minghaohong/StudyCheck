@@ -1,0 +1,19 @@
+{
+  "workers": 10,
+  "requested_seconds": 20.0,
+  "elapsed_seconds": 20.543,
+  "db_path": "C:\\Users\\hong2\\AppData\\Local\\Temp\\wal_stress_12whjgq0\\wal_stress_test.db",
+  "total_requests": 9947,
+  "success": 9947,
+  "failed": 0,
+  "locked": 0,
+  "locked_rate": 0.0,
+  "throughput_rps": 484.21,
+  "latency_ms": {
+    "mean": 20.278,
+    "p50": 2.35,
+    "p95": 3.085,
+    "p99": 6.007,
+    "max": 11593.485
+  }
+}

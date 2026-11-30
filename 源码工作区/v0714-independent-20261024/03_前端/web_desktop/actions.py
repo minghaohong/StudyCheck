@@ -1487,6 +1487,20 @@ def _update_urlopen(request: urllib.request.Request, timeout: float):
         ) from exc
 
 
+def _snapshot_user_data_before_hot_update() -> dict[str, Any]:
+    """SC-08：热更新下载前给 user_data 打快照。
+
+    任何失败都收敛成状态返回；快照失败/磁盘不足绝不阻塞升级。
+    返回值进 prepare_hot_update 结果，供真机演练取证。
+    """
+    try:
+        from services.user_data_snapshot import create_snapshot
+
+        return create_snapshot(Path(path_context.DATA_DIR))
+    except Exception as exc:  # noqa: BLE001 - 快照绝不阻塞更新
+        return {"status": "failed", "path": "", "reason": f"{type(exc).__name__}: {exc}"}
+
+
 def prepare_hot_update(
     manifest: dict[str, Any],
     progress_callback: Any | None = None,
@@ -1550,6 +1564,9 @@ def _prepare_hot_update_impl(
     archive = layout.staging_dir / f"{version_manager.safe_version(version)}.zip"
     archive.parent.mkdir(parents=True, exist_ok=True)
     temporary = _unique_download_path(archive)
+
+    # SC-08：升级前先给 user_data 打快照；失败/磁盘不足只记录，不阻塞更新。
+    snapshot = _snapshot_user_data_before_hot_update()
 
     source_errors: list[str] = []
     source_exceptions: list[Exception] = []
@@ -1686,6 +1703,7 @@ def _prepare_hot_update_impl(
             "unpacked_bytes": unpacked_bytes,
             "source_url": url,
             "pending": pending,
+            "user_data_snapshot": snapshot,
             "message": "新版本已就绪，下次启动自动生效（当前使用不受影响）。",
         }
     except Exception as exc:

@@ -302,7 +302,8 @@ def build_reports(
         "target_count": len(students),
         "submitted_count": len(submitted),
         "missing_count": len(students) - len(submitted),
-        "completion_rate": round(100.0 * len(submitted) / len(students), 1) if students else 0.0,
+        # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
+        "completion_rate": selectors.completion_rate(len(submitted), students),
         "average_ai_score": _average(ai_scores),
         "average_teacher_score": _average(teacher_scores),
         "average_final_score": _average(final_scores),
@@ -446,7 +447,9 @@ def build_reports(
             "school": group.school_name,
             "member_count": len(members),
             "submitted_count": len(done),
-            "completion_rate": round(100.0 * len(done) / len(members), 1),
+            # SC-23：完成率唯一实现见 selectors.completion_rate()。此处 members
+            # 已由上方的 `if not members: continue` 保证非空，分母不可能为 0。
+            "completion_rate": selectors.completion_rate(len(done), members),
             "average_score": _average(percents),
             "selected": selected_group is not None and group.pk == selected_group.pk,
         })
@@ -469,7 +472,7 @@ def build_reports(
             "deadline": item.deadline_at,
             "target_count": total,
             "submitted_count": len(done & scope) if scope else len(done),
-            "completion_rate": round(100.0 * (len(done & scope) if scope else len(done)) / total, 1) if total else 0.0,
+            "completion_rate": selectors.completion_rate(len(done & scope) if scope else len(done), total),
             "average_score": _average(percents),
             "selected": item.assignment_id == assignment_key,
         })

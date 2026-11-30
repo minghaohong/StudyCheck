@@ -8,21 +8,30 @@
 - 429/5xx/网络异常保留待发送；400/401 等永久失败丢弃，避免毒化队列。
 - 访问令牌只从配置读取，绝不写进代码、日志或上报包；反馈包只带白名单定位字段。
 - ``STUDYCHECK_TELEMETRY_ENABLED=0`` 或 ``set_enabled(False)`` 可彻底关闭：零采集、零请求。
+  持久化开关 ``set_enabled_persisted()`` / ``is_enabled_persisted()`` 落在 user_data；
+  优先级：环境变量 > 持久化开关 > 运行时开关。
+- ``start_periodic_flush()`` / ``stop_periodic_flush()``：daemon 线程 5 分钟定时补报，
+  单进程只允许一个定时器，失败静默，状态见 ``periodic_flush_status()``。
+- 反馈包打包见 ``services.feedback_bundle``（最近 3 份日志 + update_state.json + 环境摘要）。
 
 契约：`docs/contracts/client_event.md` §3/§5/§6/§9。
 """
 from __future__ import annotations
 
 import json
+import logging
 import os
 import platform
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 try:
     from storage import path_context
@@ -81,14 +90,50 @@ _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
 
 _ENABLED = True
 
+# 持久化开关落点：user_data/data/telemetry_config.json（经 path_context 解析，
+# 测试用 STUDYCHECK_USER_DATA_DIR 覆盖，不硬编码绝对路径）。
+_PERSISTED_CONFIG_FILENAME = "telemetry_config.json"
+
+
+def _persisted_config_path() -> Path:
+    return _data_dir() / _PERSISTED_CONFIG_FILENAME
+
+
+def is_enabled_persisted() -> bool | None:
+    """读持久化开关：True/False；无文件、损坏或未设置返回 None。"""
+    try:
+        raw = json.loads(_persisted_config_path().read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and isinstance(raw.get("telemetry_enabled"), bool):
+            return bool(raw["telemetry_enabled"])
+    except Exception:
+        pass
+    return None
+
+
+def set_enabled_persisted(value: bool) -> bool:
+    """写持久化开关；落盘失败返回 False（不抛错、不影响学生）。"""
+    path = _persisted_config_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"telemetry_enabled": bool(value)}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return True
+    except Exception:
+        return False
+
 
 def is_enabled() -> bool:
-    """遥测开关：环境变量优先，缺省为开启。"""
+    """遥测开关：环境变量 > 持久化开关 > 运行时开关（默认开启）。"""
     value = os.environ.get("STUDYCHECK_TELEMETRY_ENABLED", "").strip().lower()
     if value in {"0", "false", "no", "off", "disabled"}:
         return False
     if value in {"1", "true", "yes", "on", "enabled"}:
         return True
+    persisted = is_enabled_persisted()
+    if persisted is not None:
+        return persisted
     return bool(_ENABLED)
 
 
@@ -425,6 +470,83 @@ def flush_pending() -> dict[str, int]:
     return flush()
 
 
+# ---- 5 分钟定时补报（SC-13 三件套之一定时 flush）---------------------------
+_FLUSH_LOCK = threading.Lock()
+_FLUSH_THREAD: threading.Thread | None = None
+_FLUSH_STOP = threading.Event()
+_FLUSH_INTERVAL_SECONDS: float | None = None
+_FLUSH_STARTED_AT: float | None = None
+_FLUSH_LAST_AT: float | None = None
+_FLUSH_LAST_RESULT: dict[str, int] | None = None
+_FLUSH_FAILURES = 0
+
+
+def _periodic_flush_loop(interval_seconds: float) -> None:
+    """daemon 线程主循环：到点调一次 flush()；任何异常只记数、不影响学生。"""
+    global _FLUSH_LAST_AT, _FLUSH_LAST_RESULT, _FLUSH_FAILURES
+    while not _FLUSH_STOP.wait(timeout=interval_seconds):
+        try:
+            result = flush()
+            _FLUSH_LAST_AT = time.time()
+            _FLUSH_LAST_RESULT = dict(result)
+            logger.info("telemetry periodic flush: %s", result)
+        except Exception:
+            _FLUSH_FAILURES += 1
+            logger.warning("telemetry periodic flush failed", exc_info=True)
+
+
+def start_periodic_flush(interval_seconds: float = 300) -> dict[str, Any]:
+    """启动定时补报（默认 300 秒）。
+
+    daemon 线程，进程退出不阻塞；同一进程只允许一个 flush 定时器，
+    重复调用返回已运行状态，不另起线程。
+    """
+    global _FLUSH_THREAD, _FLUSH_INTERVAL_SECONDS, _FLUSH_STARTED_AT
+    if interval_seconds is None or float(interval_seconds) <= 0:
+        raise ValueError("interval_seconds must be positive")
+    with _FLUSH_LOCK:
+        if _FLUSH_THREAD is not None and _FLUSH_THREAD.is_alive():
+            return periodic_flush_status()
+        _FLUSH_STOP.clear()
+        thread = threading.Thread(
+            target=_periodic_flush_loop,
+            args=(float(interval_seconds),),
+            name="telemetry-periodic-flush",
+            daemon=True,
+        )
+        _FLUSH_THREAD = thread
+        _FLUSH_INTERVAL_SECONDS = float(interval_seconds)
+        _FLUSH_STARTED_AT = time.time()
+        thread.start()
+        return periodic_flush_status()
+
+
+def stop_periodic_flush(timeout: float = 2.0) -> dict[str, Any]:
+    """停掉定时补报；最多等 ``timeout`` 秒，不阻塞进程退出。"""
+    global _FLUSH_THREAD
+    _FLUSH_STOP.set()
+    thread = _FLUSH_THREAD
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=timeout)
+    with _FLUSH_LOCK:
+        if thread is not None and not thread.is_alive():
+            _FLUSH_THREAD = None
+    return periodic_flush_status()
+
+
+def periodic_flush_status() -> dict[str, Any]:
+    """定时补报状态：运行中/间隔/启动时间/上次补报时间与结果/失败次数，可审计。"""
+    thread = _FLUSH_THREAD
+    return {
+        "running": bool(thread is not None and thread.is_alive()),
+        "interval_seconds": _FLUSH_INTERVAL_SECONDS,
+        "started_at": _FLUSH_STARTED_AT,
+        "last_flush_at": _FLUSH_LAST_AT,
+        "last_flush_result": dict(_FLUSH_LAST_RESULT) if _FLUSH_LAST_RESULT is not None else None,
+        "failures": _FLUSH_FAILURES,
+    }
+
+
 def startup_attach() -> dict[str, Any]:
     """启动时调用一次：装日志/崩溃钩子 + 补传上次未发出的事件。绝不影响启动。"""
     result: dict[str, Any] = {"hooks": {}, "flush": {"sent": 0, "left": 0, "batches": 0}}
@@ -451,12 +573,17 @@ __all__ = [
     "flush",
     "flush_pending",
     "is_enabled",
+    "is_enabled_persisted",
     "machine_id",
+    "periodic_flush_status",
     "redact",
     "report_event",
     "report_feedback",
     "report_video_error",
     "set_enabled",
+    "set_enabled_persisted",
+    "start_periodic_flush",
     "startup_attach",
+    "stop_periodic_flush",
     "write_crash_report",
 ]

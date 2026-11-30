@@ -203,7 +203,8 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
         "target_count": len(student_rows),
         "submitted_count": submitted_count,
         "missing_count": len(student_rows) - submitted_count,
-        "completion_rate": round(100.0 * submitted_count / len(student_rows), 1) if student_rows else 0.0,
+        # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
+        "completion_rate": selectors.completion_rate(submitted_count, student_rows),
         "average_ai_score": round(sum(ai_scores) / len(ai_scores), 1) if ai_scores else None,
         "average_teacher_score": round(sum(teacher_scores) / len(teacher_scores), 1) if teacher_scores else None,
         "average_final_score": round(sum(final_scores) / len(final_scores), 1) if final_scores else None,
@@ -247,7 +248,7 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
             "deadline": item.deadline_at,
             "target_count": total,
             "submitted_count": len(done & target_set) if target_set else len(done),
-            "completion_rate": round(100.0 * (len(done & target_set) if target_set else len(done)) / total, 1) if total else 0.0,
+            "completion_rate": selectors.completion_rate(len(done & target_set) if target_set else len(done), total),
             "average_score": round(sum(scores_of) / len(scores_of), 1) if scores_of else None,
             "selected": item.assignment_id == assignment_key,
         })
@@ -267,7 +268,7 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
             "assignment_key": key, "title": option["title"], "school": option["school"],
             "status": "本地导入·估算名单", "deadline": None,
             "target_count": total, "submitted_count": len(done),
-            "completion_rate": round(100.0 * len(done) / total, 1) if total else 0.0,
+            "completion_rate": selectors.completion_rate(len(done), total),
             "average_score": round(sum(scores_of) / len(scores_of), 1) if scores_of else None,
             "selected": key == assignment_key,
         })
@@ -290,7 +291,7 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
             "school": group.school_name,
             "member_count": len(eligible_members),
             "submitted_count": len(done),
-            "completion_rate": round(100.0 * len(done) / len(eligible_members), 1) if eligible_members else 0.0,
+            "completion_rate": selectors.completion_rate(len(done), eligible_members),
             "average_score": round(sum(scores_of) / len(scores_of), 1) if scores_of else None,
             "selected": selected_group is not None and selected_group.pk == group.pk,
         })

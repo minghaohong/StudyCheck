@@ -398,6 +398,31 @@ def rollback(base: Path | str) -> dict[str, Any]:
     return payload
 
 
+def _notify_rollback(
+    base: Path | str,
+    *,
+    from_version: str,
+    to_version: str,
+    reason: str,
+) -> None:
+    """SC-08-2：自动回退触发处上报一条错误事件（遥测禁用/异常时静默）。
+
+    懒加载 ``services.user_data_snapshot.report_rollback_error``：本模块保持
+    「不碰网络、不碰 GUI」的独立脚本可用性——services 导不进来就什么都不做。
+    """
+    try:
+        from services import user_data_snapshot
+
+        user_data_snapshot.report_rollback_error(
+            source=str(reason)[:100],
+            detail=f"auto rollback at {base}",
+            from_version=str(from_version),
+            to_version=str(to_version),
+        )
+    except Exception:
+        pass
+
+
 def record_start_result(base: Path | str, *, ok: bool, message: str = "") -> dict[str, Any]:
     """记录一次启动自检结果。
 
@@ -424,6 +449,12 @@ def record_start_result(base: Path | str, *, ok: bool, message: str = "") -> dic
     if fail_count >= MAX_START_FAILURES:
         try:
             rolled = rollback(base)
+            _notify_rollback(
+                base,
+                from_version=str(current.get("version") or ""),
+                to_version=str(rolled.get("version") or ""),
+                reason="start_failed_twice",
+            )
             return {
                 "action": "rollback",
                 "from": current.get("version"),
@@ -558,6 +589,12 @@ def startup_plan(
     if int(current.get("fail_count") or 0) >= MAX_START_FAILURES:
         try:
             rolled = rollback(root)
+            _notify_rollback(
+                root,
+                from_version=str(current.get("version") or ""),
+                to_version=str(rolled.get("version") or ""),
+                reason="start_failed_twice",
+            )
             return {
                 "action": "rollback",
                 "target": rolled.get("exe") or "",

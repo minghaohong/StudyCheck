@@ -1,0 +1,22 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\hong2\AppData\Local\Programs\Python\Python314\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\03_前端
+plugins: anyio-4.15.1
+collecting ... collected 13 items
+
+tests/test_user_data_snapshot.py::test_create_snapshot_writes_backups_with_manifest PASSED [  7%]
+tests/test_user_data_snapshot.py::test_snapshot_excludes_videos_logs_runtime_and_backups PASSED [ 15%]
+tests/test_user_data_snapshot.py::test_snapshot_keep_limit_prunes_oldest PASSED [ 23%]
+tests/test_user_data_snapshot.py::test_restore_hashes_match_baseline_and_keep_untracked_files PASSED [ 30%]
+tests/test_user_data_snapshot.py::test_restore_rejects_corrupt_snapshot_files PASSED [ 38%]
+tests/test_user_data_snapshot.py::test_restore_blocks_path_escape PASSED [ 46%]
+tests/test_user_data_snapshot.py::test_low_disk_skips_snapshot_without_blocking PASSED [ 53%]
+tests/test_user_data_snapshot.py::test_disk_usage_error_skips_snapshot PASSED [ 61%]
+tests/test_user_data_snapshot.py::test_rollback_report_silent_when_telemetry_disabled PASSED [ 69%]
+tests/test_user_data_snapshot.py::test_rollback_report_enqueues_when_enabled PASSED [ 76%]
+tests/test_user_data_snapshot.py::test_rollback_report_survives_sink_crash PASSED [ 84%]
+tests/test_user_data_snapshot.py::test_two_start_failures_trigger_rollback_and_report PASSED [ 92%]
+tests/test_user_data_snapshot.py::test_rollback_report_failure_never_breaks_rollback PASSED [100%]
+
+============================= 13 passed in 4.61s ==============================

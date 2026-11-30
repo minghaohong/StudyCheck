@@ -5,6 +5,7 @@ import importlib
 import json
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,10 @@ def sink(monkeypatch):
     ts.path_context = pc
     ts.set_enabled(True)
     yield ts
+    try:
+        ts.stop_periodic_flush()
+    except Exception:
+        pass
     ts.set_enabled(True)
 
 
@@ -211,3 +216,81 @@ def test_crash_and_video_error_helpers(sink):
     assert video["payload"]["p"] == 5
     assert "episode" not in video["payload"]
     assert len(sink._load_pending()) == 2
+
+
+def test_periodic_flush_starts_runs_once_and_stops(sink, monkeypatch):
+    """定时 flush：启动→周期跑→重复启动只留一个线程→停止后不再跑。"""
+    calls = []
+
+    def fake_flush():
+        calls.append(1)
+        return {"sent": 0, "left": 0, "batches": 0}
+
+    monkeypatch.setattr(sink, "flush", fake_flush)
+    status = sink.start_periodic_flush(interval_seconds=0.1)
+    assert status["running"] is True
+    assert status["interval_seconds"] == 0.1
+    assert status["started_at"] is not None
+    first_thread = sink._FLUSH_THREAD
+    assert first_thread is not None and first_thread.daemon is True
+
+    again = sink.start_periodic_flush(interval_seconds=0.1)
+    assert again["running"] is True
+    assert sink._FLUSH_THREAD is first_thread  # 只启动一次，不另起线程
+
+    time.sleep(0.35)
+    assert len(calls) >= 2
+
+    stopped = sink.stop_periodic_flush()
+    assert stopped["running"] is False
+    assert stopped["last_flush_at"] is not None
+    assert stopped["last_flush_result"] == {"sent": 0, "left": 0, "batches": 0}
+    count = len(calls)
+    time.sleep(0.25)
+    assert len(calls) == count  # 停了就不再跑
+
+
+def test_periodic_flush_invalid_interval(sink):
+    """定时 flush：非法间隔直接拒绝，不起线程。"""
+    with pytest.raises(ValueError):
+        sink.start_periodic_flush(interval_seconds=0)
+    with pytest.raises(ValueError):
+        sink.start_periodic_flush(interval_seconds=-5)
+    assert sink.periodic_flush_status()["running"] is False
+
+
+def test_periodic_flush_failure_is_silent(sink, monkeypatch):
+    """定时 flush：flush 抛错也静默，线程不死、失败计数可见、可审计。"""
+    monkeypatch.setattr(sink, "flush", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    sink.start_periodic_flush(interval_seconds=0.05)
+    time.sleep(0.3)
+    status = sink.stop_periodic_flush()
+    assert status["running"] is False
+    assert status["failures"] >= 1
+
+
+def test_persisted_switch(sink, monkeypatch):
+    """持久化开关：未设置返回 None；关→零采集零落盘；开→恢复。"""
+    assert sink.is_enabled_persisted() is None
+    assert sink.set_enabled_persisted(False) is True
+    assert sink.is_enabled_persisted() is False
+    assert sink.is_enabled() is False
+    assert sink.report_event("log", {"level": "INFO", "message": "x"}) is None
+    assert sink.report_feedback(category="other", content="x") is None
+    assert sink._load_pending() == []
+
+    assert sink.set_enabled_persisted(True) is True
+    assert sink.is_enabled_persisted() is True
+    assert sink.is_enabled() is True
+    assert sink.report_event("log", {"level": "INFO", "message": "x"}) is not None
+
+
+def test_env_overrides_persisted_switch(sink, monkeypatch):
+    """优先级：环境变量高于持久化开关，两边各压一次。"""
+    sink.set_enabled_persisted(False)
+    monkeypatch.setenv("STUDYCHECK_TELEMETRY_ENABLED", "1")
+    assert sink.is_enabled() is True
+
+    sink.set_enabled_persisted(True)
+    monkeypatch.setenv("STUDYCHECK_TELEMETRY_ENABLED", "0")
+    assert sink.is_enabled() is False

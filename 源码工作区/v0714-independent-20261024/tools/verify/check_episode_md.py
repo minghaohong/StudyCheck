@@ -27,6 +27,11 @@ py -3.14 tools\verify\check_episode_md.py 某学生包.md --verify-remote --remo
 退出码：0 = 没有 ERROR；1 = 有 ERROR（``--strict`` 时 WARN 也算失败）。
 ``--verify-remote`` 命中时长/链接偏差时记 ERROR 并打印「出稿拦截」，禁止出稿。
 远端缓存固定落 ``tools/verify/.cache/``，不写仓库根目录。
+
+2026-12-01 另拦四类形态问题（SC-41 六类反例；其余两类原有逻辑已拦）：
+分集行格式不合规（疑似逐集行但缺时长/分隔符不符）、多集共用同一题面
+（章节题面）、规格块表头集数/总时长与逐集 sec 未同步、逐集卡与课程册卡
+或章节标题混排。
 """
 from __future__ import annotations
 
@@ -238,6 +243,97 @@ def _course_key(url: str) -> str:
     return "其他"
 
 
+# 疑似逐集分集行：以 P + 集号开头、带视频链接，但没过 EPISODE_PLAIN_LINE_RE 的严格形态。
+# 覆盖：时长段为空（- P001 标题｜｜url）、整段时长缺失（- P001 标题｜url）、
+# 半角分隔（P5:标题|19:59|url）、集号位数不对（P48 / P0048）。
+# 2026-12-01 实测：这类行会被解析器静默丢弃，体检只报 WARN、EXIT=0（SC-41 反例 1/3）。
+SUSPECT_EPISODE_ROW_RE = re.compile(r"^\s*(?:[-*+]\s+)?P\d{1,4}\b")
+MAX_MALFORMED_ROWS_REPORTED = 10
+
+# 章节标题：## 第一章 / ### 第 2 节 ……出现在逐集文件里即与逐集形态混排。
+CHAPTER_HEADING_RE = re.compile(
+    r"^\s{0,3}#{1,4}\s*第\s*[一二三四五六七八九十百千0-9]+\s*[章节]"
+)
+MAX_CHAPTER_HEADINGS_REPORTED = 5
+
+
+def _malformed_episode_rows(markdown_path: Path) -> list[tuple[int, str]]:
+    """找出疑似分集行但格式不合规的行（行号，截断后的行文本）。"""
+    try:
+        text = markdown_path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    malformed: list[tuple[int, str]] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        if "http" not in line:
+            continue
+        if not SUSPECT_EPISODE_ROW_RE.match(line):
+            continue
+        if md_parser.EPISODE_PLAIN_LINE_RE.match(line):
+            continue
+        malformed.append((line_no, line.strip()[:120]))
+    return malformed
+
+
+def _report_malformed_rows(errors: list[str], malformed: list[tuple[int, str]]) -> None:
+    """把不合规分集行记成 ERROR（每行可定位：行号 + 原行文本）。"""
+    for line_no, text in malformed[:MAX_MALFORMED_ROWS_REPORTED]:
+        errors.append(
+            f"分集行格式不合规（疑似逐集行但缺时长或分隔符不符）：第{line_no}行「{text}」"
+        )
+    if len(malformed) > MAX_MALFORMED_ROWS_REPORTED:
+        errors.append(
+            f"分集行格式不合规：另有 {len(malformed) - MAX_MALFORMED_ROWS_REPORTED} 行同类问题未列出"
+        )
+
+
+def _spec_extra_problems(spec: dict[str, Any], cards: list[dict[str, Any]]) -> list[str]:
+    """reconcile() 之外的规格对账：表头集数/总时长、逐集 sec。
+
+    2026-12-01 实测：reconcile() 只比 episodes 列表长度、URL 与题面摘要，
+    不看表头 episode_count / total_seconds，也不拿规格 sec 对分集行时长——
+    只改表头数字或只改某一集的 sec 都能蒙混过关（SC-41 反例 5）。
+    这里补上，报错口径与 reconcile 一致（“规格块对账失败：…”）。
+    不动 md_spec.reconcile()：导入路径（analyze_markdown_structure）的行为保持原样，
+    只收紧体检工具。
+    """
+    problems: list[str] = []
+    if not spec:
+        return problems
+    try:
+        declared_count = int(spec.get("episode_count"))
+    except (TypeError, ValueError):
+        declared_count = None
+    if declared_count is not None and declared_count != len(cards):
+        problems.append(f"集数不一致：规格表头 {declared_count} 集，解析出 {len(cards)} 集")
+    try:
+        declared_total = int(spec.get("total_seconds"))
+    except (TypeError, ValueError):
+        declared_total = None
+    actual_total = sum(_card_duration(card) for card in cards)
+    if declared_total is not None and declared_total != actual_total:
+        problems.append(f"总时长不一致：规格表头 {declared_total}s，解析结果 {actual_total}s")
+    spec_by_url = {
+        str(item.get("url") or ""): item
+        for item in (spec.get("episodes") or [])
+        if isinstance(item, dict)
+    }
+    for index, card in enumerate(cards, start=1):
+        url = str((card.get("urls") or [""])[0])
+        item = spec_by_url.get(url)
+        if item is None:
+            continue  # URL 不在规格里已由 reconcile() 报
+        label = str(card.get("episode_label") or card.get("card_id") or f"第{index}集")
+        try:
+            spec_seconds = int(item.get("sec"))
+        except (TypeError, ValueError):
+            continue
+        duration = _card_duration(card)
+        if spec_seconds != duration:
+            problems.append(f"{label} 规格时长 {spec_seconds}s 与分集行时长 {duration}s 不一致")
+    return problems
+
+
 def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dict[str, Any]:
     """体检一份 md，返回结构化结果。``remote`` 非空时同时做远端分 P 校验。"""
     errors: list[str] = []
@@ -260,7 +356,13 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
     result["form"] = form
     result["episode_count"] = len(cards)
     if not cards:
-        warnings.append("没有识别到逐集卡，也没有识别到课程册卡（既不是逐集形态也不是课程册形态）")
+        # 一张卡都没认出来，但文件里有疑似分集行：不是“空文件”，是分集行写坏了——
+        # 必须 ERROR，不能只 WARN（否则整份半角分隔/缺时长的 md 也能 EXIT=0 蒙混过关）。
+        malformed = _malformed_episode_rows(markdown_path)
+        if malformed:
+            _report_malformed_rows(errors, malformed)
+        else:
+            warnings.append("没有识别到逐集卡，也没有识别到课程册卡（既不是逐集形态也不是课程册形态）")
         return result
 
     spec = md_parser.extract_md_spec(markdown_path)
@@ -275,6 +377,13 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
         spec_problems = md_spec.reconcile(spec, cards)
         for problem in spec_problems:
             errors.append(f"规格块对账失败：{problem}")
+        for problem in _spec_extra_problems(spec, cards):
+            errors.append(f"规格块对账失败：{problem}")
+
+    # 逐集形态下，写坏的分集行会被解析器静默丢弃——这里补报 ERROR，不让漏集悄悄过关。
+    # 课程册形态（form == "archive"）不跑：课程册卡行另有自己的形态，不拿逐集行规则套。
+    if form == "episode":
+        _report_malformed_rows(errors, _malformed_episode_rows(markdown_path))
 
     seen_labels: dict[tuple[str, str], int] = {}
     groups: dict[str, list[int]] = {}
@@ -364,6 +473,45 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
             warnings.append(
                 f"{course} 集号不连续，缺 " + "、".join(str(item) for item in missing[:10])
                 + "（续学包按已完成集跳号属正常；整本课程包出现则说明漏集）"
+            )
+
+    # 章节题面：同一题面挂在两集以上——不是逐集题面，是章节题面复用。
+    # （单集缺题面仍只是 WARN，见 test_check_tool_flags_missing_question_and_eval；
+    # 这里只拦“有题面但多集共用同一份”的形态。）
+    by_question: dict[str, list[str]] = {}
+    for row in result["episodes"]:
+        question = str(row.get("question") or "").strip()
+        if question:
+            by_question.setdefault(question, []).append(str(row.get("label") or ""))
+    for question, labels in by_question.items():
+        if len(labels) >= 2:
+            errors.append(
+                "题面疑似章节题面：" + "、".join(labels) + f" 共用同一题面「{question[:40]}」"
+            )
+
+    if form == "episode":
+        # 混合形态 6a：同一文件同时存在逐集卡与课程册卡。
+        archive_cards = md_parser.extract_archive_cards(markdown_path)
+        if archive_cards:
+            errors.append(
+                f"混合形态：同一文件同时存在逐集卡（{len(cards)} 张）与课程册卡"
+                f"（{len(archive_cards)} 张），请拆分成两份 md"
+            )
+        # 混合形态 6b：逐集行与章节标题混排。
+        try:
+            lines = markdown_path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+        except OSError:
+            lines = []
+        chapters = [
+            (line_no, line.strip())
+            for line_no, line in enumerate(lines, start=1)
+            if CHAPTER_HEADING_RE.match(line)
+        ]
+        for line_no, heading in chapters[:MAX_CHAPTER_HEADINGS_REPORTED]:
+            errors.append(f"混合形态：逐集行与章节标题混排（第{line_no}行：{heading[:60]}）")
+        if len(chapters) > MAX_CHAPTER_HEADINGS_REPORTED:
+            errors.append(
+                f"混合形态：另有 {len(chapters) - MAX_CHAPTER_HEADINGS_REPORTED} 处章节标题未列出"
             )
     return result
 

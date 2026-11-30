@@ -6,6 +6,7 @@ from collections import defaultdict
 
 from .models import StudentGroup
 from .personal_lineage import _build as build_personal_lineage
+from .selectors import completion_rate
 
 
 def _identity(row):
@@ -56,7 +57,8 @@ def build_group_learning_analytics(request, *, selected_group_id=""):
     for row in visible:
         target = int(row.get("target_video_count") or 0)
         done = int(row.get("recognized_unique_count") or 0)
-        row["learning_completion_rate"] = round(100 * done / target, 1) if target else 0.0
+        # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
+        row["learning_completion_rate"] = completion_rate(done, target)
         behind = int((row.get("pacing") or {}).get("behind_count") or 0)
         row["learning_risk"] = "高" if behind > 0 or (target and done / target < .6) else "中" if target and done / target < .8 else "稳"
 
@@ -81,5 +83,5 @@ def _summarize_group(group_id, name, school, rows, member_count):
         "tracked_count": len(rows), "target": target, "completed": completed,
         "remaining": remaining, "watched": watched, "filled": filled,
         "submitted": submitted, "at_risk": at_risk,
-        "completion_rate": round(100 * completed / target, 1) if target else 0.0,
+        "completion_rate": completion_rate(completed, target),
     }
