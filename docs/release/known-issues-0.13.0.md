@@ -46,12 +46,13 @@
 - **规避**：抬版到 0.13.0 后重跑 `docs/evidence/SC-02/version-consistency.txt` 的核实口径（`APP_VERSION` / `VERSION` / `manifest.version` 三处 + 包内标记 + 两产物 sha256），并把新版证据落盘。
 - **跟踪来源**：`docs/evidence/SC-02/version-consistency.txt`（2026-12-01，只读核实，结论是 0.12.1 一致）；`CHANGELOG.md`「0.13.0（进行中）」节首段；H1 S10。
 
-## KI-07 · H2 fixture 口径偏差，待黄恩琪修正（OI-03）
+## KI-07 · H2 fixture 口径偏差（OI-03，已修正）
 
-- **现象**：`fixtures/h2_error_fixture.json`（234 条）与正式投递口径有五处偏差：① `payload` 用 `reason_code` 键，契约规定是 `failure_reason`，64/64 条全命中；② 12 条 `bvid` 为 9 位 `BV1XXXXXXXX` 占位符，被 `invalid_key` 挡掉；③ 1 条 `reason_code = "unexpected_new_code"` 不在三值白名单；④ 234 条里 170 条是 crash 事件（不进视频队列），实际视频事件 64 条、有效 51 条；⑤ `assignment_id` 与 `course` 不是 1:1，同一三元组可落进不同课程文件。
-- **影响**：最严重的是②：7 个问题组因无其他有效上报而整组消失，下游零痕迹（英语精读 12 条事件里 8 条作废，占 67%）；①被 T-B1 读侧 fallback 掩盖（`KEY_FALLBACK: 64/64`），上游 100% 不合规未暴露；③若为笔误，正式投递会整份拒收（契约 §3.7）。
-- **规避**：按 OI-03 处置表修 fixture（改键名、补足 10 位、确认 `unexpected_new_code` 性质、顶部 note 写清 64 视频 + 170 崩溃），契约不放宽；修好前不要用该 fixture 充当「H2 已验证」的证据。读侧 fallback 保留，但每用一次计数 + 警告。
-- **跟踪来源**：`docs/contracts/OPEN-ISSUES.md` OI-03（已裁决：改 fixture，不放宽契约，2026-12-01）；`docs/evidence/SC-WITNESS/H2_recompute.md` §3–§4（独立复算：15 字段 / 27 组 / 7 个整组消失，与系统值 diff 为空）。
+- **修正前现象**：`fixtures/h2_error_fixture.json`（234 条）与正式投递口径有五处偏差：① `payload` 用 `reason_code` 键，契约规定是 `failure_reason`，64/64 条全命中；② 12 条 `bvid` 为 9 位 `BV1XXXXXXXX` 占位符，被 `invalid_key` 挡掉；③ 1 条 `reason_code = "unexpected_new_code"` 不在三值白名单；④ 234 条里 170 条是 crash 事件（不进视频队列），实际视频事件 64 条、修正前有效 51 条；⑤ `assignment_id` 与 `course` 不是 1:1，同一三元组可落进不同课程文件。
+- **修正前影响**：7 个问题组因无其他有效上报而整组消失，下游零痕迹（英语精读 12 条事件里 8 条作废，占 67%）；①被 T-B1 读侧 fallback 掩盖（`KEY_FALLBACK: 64/64`）。
+- **2026-12-01 已修正**：主控授权 Muse 修正正式 fixture；64 条视频事件全部改用 `failure_reason`，9 位占位符补足 10 位，非法原因码改合法 `video_unavailable`；非法负例拆到 `fixtures/h2_error_fixture_negative.json`。修正后 64 条视频事件全部契约合法，34 个问题组全部导出，无 `KEY_FALLBACK`、无视频事件跳过、无整组消失；`dashboard/tests_repair_queue.py` 26 passed。
+- **残留**：偏差 5（跨课程三元组）属造数据产物，按 OI-03 §3.4 暂不改，未来真实跨课程作业才升 v2；`SKIPPED_EVENTS` 中 `non_video=170` 是 crash 不进视频队列的正常结果，不算风险。
+- **跟踪来源**：`docs/contracts/OPEN-ISSUES.md` OI-03 §3.7；`docs/evidence/SC-34/h2-fixture-corrected-20261201.md`；`docs/evidence/SC-WITNESS/H2_recompute.md`（修正前历史复算：15 字段 / 27 组 / 7 个整组消失）。
 
 ## KI-08 · SC-33 接线需另行复核（R2-B3）
 
@@ -79,7 +80,7 @@
 - **OI-01 `old_url` 逐字节一致**：已裁决（方案 1 + 子规则：规范化后等值，`non_video_direct_link` 允许空串并豁免等值校验），已直接落进契约正文（`docs/h2_repair_queue_contract.md`，2026-12-01）。跟踪来源：`docs/contracts/OPEN-ISSUES.md` §1.5.1。
 - **OI-02 `status` 三值装不下 `staged`**：已结案（裁决 1：删 `status`，状态只在服务端表维护）。跟踪来源：`docs/contracts/OPEN-ISSUES.md` §2。
 - **门禁 6 gitleaks 0 泄露**：已转绿。证据：`docs/evidence/SC-01/gitleaks-after.txt`（2026-12-01 00:24，gitleaks 8.30.1，71 commits，0 leaks，EXIT=0）、R1/R2 矩阵复跑（2026-12-01 01:52，基线 210 行，EXIT=0）与 `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（2026-12-01 02:00，R3 样例假值指纹入库，基线 215 行，94 commits，EXIT=0）。注意基线 58→210→215 行的扩容来自测试固件/验收样例假值，与「旧令牌不轮换、不停用」的 OVERRIDE 零冲突。
-- **H2 三个关键数字**：独立复算成立（15 字段 / 27 组 / 7 个整组消失），与系统值 diff 为空。跟踪来源：`docs/evidence/SC-WITNESS/H2_recompute.md` §5。
+- **H2 三个关键数字（修正前历史口径）**：独立复算成立（15 字段 / 27 组 / 7 个整组消失），与系统值 diff 为空。该口径描述的是修正前 fixture 的风险；修正后正式 fixture 为 15 字段 / 34 组 / 0 个整组消失。跟踪来源：`docs/evidence/SC-WITNESS/H2_recompute.md` §5、`docs/evidence/SC-34/h2-fixture-corrected-20261201.md`。
 
 ## 状态总览
 
@@ -91,9 +92,9 @@
 | KI-04 | 5 分钟看板真链路未做 | FAIL | 门禁 5 |
 | KI-05 | verify 结论未全转绿 | FAIL | 门禁 8 |
 | KI-06 | 0.13.0 版本未抬 | FAIL | 门禁 2（0.13.0 口径） |
-| KI-07 | H2 fixture 口径偏差待修正 | FAIL | 门禁 3 / 5（证据链） |
+| KI-07 | H2 fixture 口径偏差 | CLOSED（已修正） | 原 Gate 3 / 5 证据链风险解除 |
 | KI-08 | SC-33 接线需另行复核 | NOT RUN | 门禁 8 |
 | KI-09 | 遥测桥接未做外网真发 | NOT RUN | 门禁 5 |
 | KI-10 | 历史 zip 包现行 api_token | FAIL | 门禁之外，单列 |
 
-**结论：0.13.0 已知未闭环 10 项，0 项是编造的，全部有据可查；发版判断见 `docs/release/release-checklist-0.13.0.md`。**
+**结论：0.13.0 已知未闭环 9 项，KI-07 已闭合；全部有据可查；发版判断见 `docs/release/release-checklist-0.13.0.md`。**
