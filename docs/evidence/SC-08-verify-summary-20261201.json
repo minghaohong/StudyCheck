@@ -169,7 +169,7 @@
       "N_A": 0,
       "pass_rate": 0.2,
       "card_status": "FAIL",
-      "max_blocker": "证据链全空（无 PR/前后输出/截图），13 项功能无真机留证"
+      "max_blocker": "无 PR/前后输出/截图；ID 严格模式因 93 个预期新增 FAIL"
     },
     {
       "card_id": "SC-12",
@@ -344,14 +344,14 @@
       "card_id": "SC-45",
       "title": "依赖锁定+新机一条命令",
       "items_total": 6,
-      "PASS": 3,
+      "PASS": 4,
       "FAIL": 0,
       "BLOCKED": 2,
-      "NOT_RUN": 1,
+      "NOT_RUN": 0,
       "N_A": 0,
-      "pass_rate": 0.5,
-      "card_status": "FAIL",
-      "max_blocker": "README 乱码未复核（NOT RUN）；干净机 30 分钟实录与 remote CI 基准缺失"
+      "pass_rate": 0.6666666666666666,
+      "card_status": "BLOCKED",
+      "max_blocker": "干净机 30 分钟与 remote CI 基准缺失"
     }
   ],
   "not_in_scope_cards": {
@@ -369,14 +369,14 @@
     "total_cards": 24,
     "total_items": 106,
     "by_status": {
-      "PASS": 57,
+      "PASS": 58,
       "FAIL": 17,
       "BLOCKED": 23,
-      "NOT_RUN": 1,
+      "NOT_RUN": 0,
       "N_A": 9
     },
     "scored_items": 98,
-    "overall_pass_rate": 0.5816,
+    "overall_pass_rate": 0.5918,
     "card_status_counts": {
       "PASS": 4,
       "FAIL": 11,
