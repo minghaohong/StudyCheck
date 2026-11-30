@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "tool": "tools/release/upgrade_rollback_drill.py",
+  "command": "py -3.14 --version 0.13.0 --from-version 0.12.1 --selftest --from-portable release安装包/StudyCheck-v0.12.1-portable.zip --workdir C:\\Users\\hong2\\AppData\\Local\\Temp/studycheck-drill --json --report",
+  "mode": "selftest",
+  "started_at": "2026-12-01T04:30:01+08:00",
+  "versions": {
+    "candidate": "0.13.0",
+    "baseline": "0.12.1"
+  },
+  "source_version": "0.12.1",
+  "packages": {
+    "candidate_installer": {
+      "label": "候选安装包",
+      "expected_version": "0.13.0",
+      "path": "",
+      "sha256": "",
+      "size_bytes": null,
+      "package_version": "",
+      "status": "BLOCKED",
+      "detail": "找不到 候选安装包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）"
+    },
+    "candidate_portable": {
+      "label": "候选便携包",
+      "expected_version": "0.13.0",
+      "path": "",
+      "sha256": "",
+      "size_bytes": null,
+      "package_version": "",
+      "status": "BLOCKED",
+      "detail": "找不到 候选便携包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）"
+    },
+    "baseline_portable": {
+      "label": "基线便携包",
+      "expected_version": "0.12.1",
+      "path": "release安装包\\StudyCheck-v0.12.1-portable.zip",
+      "sha256": "1ff2fe11efa37c18a55be7ea1a38e78559c465bdd564f9a14b5dec069aa25845",
+      "size_bytes": 178806232,
+      "package_version": "0.12.1",
+      "status": "PASS",
+      "detail": "StudyCheck-v0.12.1-portable.zip（178806232 字节，sha256 1ff2fe11efa37c18…，包内版本 0.12.1）"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "P1",
+      "name": "候选包 0.13.0 校验（sha256/大小/包内版本标记）",
+      "status": "BLOCKED",
+      "steps": [
+        {
+          "id": "P1a",
+          "name": "安装包校验",
+          "status": "BLOCKED",
+          "detail": "找不到 候选安装包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）",
+          "evidence": ""
+        },
+        {
+          "id": "P1b",
+          "name": "便携包校验",
+          "status": "BLOCKED",
+          "detail": "找不到 候选便携包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）",
+          "evidence": ""
+        }
+      ],
+      "evidence": "",
+      "detail": "安装包 BLOCKED，便携包 BLOCKED——0.13.0 候选包不存在，Gate 4 升级演练无法开始",
+      "started_at": "2026-12-01T04:30:01+08:00",
+      "elapsed_seconds": null
+    },
+    {
+      "id": "P2",
+      "name": "基线包 0.12.1 校验（sha256/大小/包内版本标记）",
+      "status": "PASS",
+      "steps": [
+        {
+          "id": "P2a",
+          "name": "基线便携包校验",
+          "status": "PASS",
+          "detail": "StudyCheck-v0.12.1-portable.zip（178806232 字节，sha256 1ff2fe11efa37c18…，包内版本 0.12.1）",
+          "evidence": "release安装包\\StudyCheck-v0.12.1-portable.zip"
+        }
+      ],
+      "evidence": "",
+      "detail": "StudyCheck-v0.12.1-portable.zip（178806232 字节，sha256 1ff2fe11efa37c18…，包内版本 0.12.1）",
+      "started_at": "2026-12-01T04:30:01+08:00",
+      "elapsed_seconds": null
+    },
+    {
+      "id": "T1",
+      "name": "工具自测：0.12.1 → 0.12.1 同版本全流程（workdir 模拟）",
+      "status": "PASS",
+      "steps": [
+        {
+          "id": "E1",
+          "name": "解压基线版便携包到演练目录",
+          "status": "PASS",
+          "detail": "解压完成，system/version.json version=0.12.1（期望 0.12.1）",
+          "evidence": "system/version.json",
+          "elapsed_seconds": 5.39
+        },
+        {
+          "id": "E2",
+          "name": "建模拟 user_data 基线并记录哈希（升级前快照）",
+          "status": "PASS",
+          "detail": "5 个基线文件，哈希清单落盘 baseline_hashes.json",
+          "evidence": "baseline_hashes.json"
+        },
+        {
+          "id": "E3",
+          "name": "备份 user_data（回退用快照）",
+          "status": "PASS",
+          "detail": "快照目录 backup_user_data/（5 个文件）",
+          "evidence": "backup_user_data/"
+        },
+        {
+          "id": "E4",
+          "name": "解压候选包到 staging 并核对包内版本标记",
+          "status": "PASS",
+          "detail": "staging system/version.json version=0.12.1（期望 0.12.1）",
+          "evidence": "system/version.json",
+          "elapsed_seconds": 5.22
+        },
+        {
+          "id": "E5",
+          "name": "覆盖升级（程序文件覆盖，user_data 不动）",
+          "status": "PASS",
+          "detail": "覆盖 2108 个程序文件，升级后 system/version.json version=0.12.1（期望 0.12.1）",
+          "evidence": "system/version.json"
+        },
+        {
+          "id": "E6",
+          "name": "升级后 user_data 哈希比对（数据完整性）",
+          "status": "PASS",
+          "detail": "升级前后全部一致",
+          "evidence": "after_upgrade_hashes.json vs baseline_hashes.json"
+        },
+        {
+          "id": "E7",
+          "name": "回退：从快照恢复 user_data 并比对哈希",
+          "status": "PASS",
+          "detail": "回退后与升级前基线全部一致",
+          "evidence": "after_rollback_hashes.json vs baseline_hashes.json"
+        }
+      ],
+      "evidence": "baseline_hashes.json / after_upgrade_hashes.json / after_rollback_hashes.json",
+      "detail": "演练目录里程序文件保持新版（本工具不模拟程序文件回退）；真实回退须按 rollback-0.13.0.md §2（清单回退+重装旧版/热更新回退）在真机执行，属 NOT RUN。同版本覆盖+回退哈希全流程各步骤 PASS，证明工具具备判别能力；这是工具自测，不是 Gate 4 通过，也不是 0.13.0 升级演练",
+      "started_at": "2026-12-01T04:30:02+08:00",
+      "elapsed_seconds": 22.15
+    }
+  ],
+  "real_machine_steps": [
+    {
+      "id": "R1",
+      "name": "安装包 exe 覆盖安装 0.13.0（GUI，管理员）",
+      "why": "exe 安装器涉及 GUI 交互与系统目录写入，无法在演练目录安全自动化",
+      "where": "SC-22 矩阵 M6 干净虚拟机快照上执行",
+      "status": "NOT RUN"
+    },
+    {
+      "id": "R2",
+      "name": "热更新到 stage=ready 后的启动验证",
+      "why": "热更新状态机由 launcher/客户端驱动，须真实进程参与",
+      "where": "rollback-0.13.0.md §5 第 1 条",
+      "status": "NOT RUN"
+    },
+    {
+      "id": "R3",
+      "name": "升级后启动失败 → 第 2 次启动自动回退旧版 + 上报错误事件",
+      "why": "SC-08 验收第 2 条，需构造坏版本连启 2 次，工具无法模拟客户端自愈逻辑",
+      "where": "plans/SC-08-verify.md #2",
+      "status": "NOT RUN"
+    },
+    {
+      "id": "R4",
+      "name": "回退后旧版客户端用真实升级前 user_data 正常启动、进度/作答可用",
+      "why": "须真实应用读真实数据，演练目录里的 user_data 是合成基线",
+      "where": "SC-22 矩阵 M6 失败回退项",
+      "status": "NOT RUN"
+    },
+    {
+      "id": "R5",
+      "name": "服务端清单回退（GitHub 主源 + 服务器备用源）与数据库快照",
+      "why": "涉及生产端，客户端演练工具不得触碰",
+      "where": "rollback-0.13.0.md §2.1、§1 第 8 项（NOT RUN）",
+      "status": "NOT RUN"
+    }
+  ],
+  "gate4_note": "Gate 4 结论：BLOCKED。未闭合场景：候选包 0.13.0 校验（sha256/大小/包内版本标记）。T1 工具自测（0.12.1 同版本）只证明工具判别能力，不构成 Gate 4 通过；Gate 4 需要 0.13.0 候选包 + SC-22 M6 真机演练（rollback-0.13.0.md §5 第 1 条）。",
+  "verdict": "BLOCKED",
+  "workdir": "C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill",
+  "drill_dir": "C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill\\selftest-0.12.1-to-0.13.0-20261201-043002",
+  "finished_at": "2026-12-01T04:30:24+08:00"
+}
