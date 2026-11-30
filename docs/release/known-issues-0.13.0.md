@@ -14,10 +14,10 @@
 
 ## KI-02 · GUI 冒烟 11 步未真跑（门禁 3）
 
-- **现象**：隔离见证 `docs/evidence/SC-WITNESS/H1_smoke.md`（2026-12-01，`22a0191`）11 步全部 BLOCKED，0 个 PASS；`docs/smoke_checklist.md` 在工作区与 `git log --all` 历史中均为 0 命中，11 步原文（操作／期望现象／出错时看什么日志）不可得；签字栏全待填。
-- **影响**：安装、首启引导、导入 MD、在线播放、下载播放、作答、自查、提交、回执、检查更新、一键反馈——没有任何一步在真机 GUI 上跑通过；静态探针不构成冒烟。
-- **规避**：先把 `smoke_checklist.md` 写进仓库并提交，再由另一名成员按清单独立执行一次（任务书 §7.6：截图、自述、「AI 说已完成」都不作为依据）；在那之前，任何「冒烟通过」的说法都不成立。
-- **跟踪来源**：`docs/evidence/SC-WITNESS/H1_smoke.md` §0–§2；`20261130_按项目任务书_整体完成进度.md` §五 门禁 3、§六 6.2。
+- **现象**：隔离见证 `docs/evidence/SC-WITNESS/H1_smoke.md`（2026-12-01，`22a0191`）11 步全部 BLOCKED，0 个 PASS。2026-12-01 03:15 主控已补入 `docs/smoke_checklist.md` 与 `docs/release_gate.md`，但尚无独立执行人按当前清单完成 11 步；矩阵 66 格全 NOT RUN，`feedback_id` 全空。
+- **影响**：安装、首启引导、导入 MD、在线播放、下载播放、作答、自查、提交、回执、检查更新、一键反馈——没有任何一步在真机 GUI 上完成并签字；静态探针不构成冒烟。
+- **规避**：由另一名成员按当前 `docs/smoke_checklist.md` 独立执行一次，每步留截图/日志/回执/JSON；M1/M2 全 PASS 且矩阵无 P0 后才能判门禁 3。
+- **跟踪来源**：`docs/smoke_checklist.md`；`docs/release_gate.md`；`docs/evidence/SC-WITNESS/H1_smoke.md`；`docs/evidence/SC-22/clean-machine-matrix-plan-20261201.md`。
 
 ## KI-03 · 升级与回滚演练未做（门禁 4）
 
