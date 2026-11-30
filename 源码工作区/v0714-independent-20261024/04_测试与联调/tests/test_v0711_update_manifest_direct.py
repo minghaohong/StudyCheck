@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import sys
 import threading
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -81,7 +82,10 @@ def test_fetch_update_manifest_works_with_dead_system_proxy(
 ) -> None:
     _poison_with_dead_proxy(monkeypatch)
     # 当前契约：系统代理优先失败后，必须自动换 http_compat 的显式直连 opener。
-    # 只禁止"默认 opener 单独使用"，不禁止双路中的第一路尝试。
+    # 用 URLError 显式毒化默认路径，避免全量套件里前序 monkeypatch 影响系统代理判断。
+    def dead_system_open(*_args: object, **_kwargs: object) -> object:
+        raise urllib.error.URLError("dead system proxy")
+
     direct_calls: list[object] = []
     real_direct_open = http_compat._DIRECT_OPENER.open
 
@@ -89,6 +93,7 @@ def test_fetch_update_manifest_works_with_dead_system_proxy(
         direct_calls.append(args)
         return real_direct_open(*args, **kwargs)
 
+    monkeypatch.setattr(urllib.request, "urlopen", dead_system_open)
     monkeypatch.setattr(http_compat._DIRECT_OPENER, "open", spy_direct_open)
 
     manifest = update_check.fetch_update_manifest(manifest_url)
