@@ -8,6 +8,7 @@
 | 2026-11-25 16:40 | WorkBuddy | 文档 | **归档廖一涵论文板块交接包并补记 manifest 后端测试为空的说明**：微信交接包（2026-11-23 23:59，基线 baseline-0.12.1 / head b95eb2f7）原件归档至 `文件库/交接记录/20261123_廖一涵_论文与AI教学_交接包.zip`（SHA-256 `60bcf2df…8794a9`）。该批源码已于 11-23 收编（commit 6718a71），但交接文档未记录 manifest `tests.backend` 为空一事——补记：为空是**合规**的（8 个改动文件全在 `03_前端/`、无 Django 依赖、无迁移/依赖/环境变更），原因是基线包不含 `.venv`、该机未装 Django 致后端探测跳过，提交方未伪造数字、已在交接材料如实写明；给负责人的验收口径是「不应因 tests.backend 为空退回」，确需时按基线文档建 `.venv` 后跑指定后端测试命令（勿加 --parallel）。不改任何源码/配置 | `文件库/交接记录/20261123_廖一涵_论文与AI教学_交接包.zip`（新增）`05_文档/20261123_论文学习板块合并与优化.md`（补记） | 不适用（文档归档；包 SHA-256 原件/副本一致，源码收编状态已核对） |
 | 2026-11-24 21:55 | WorkBuddy | 修复 | **更新器网络容错双路化**：`_update_urlopen` 旧实现用空 ProxyHandler 强制单路直连，校园网里服务器域名 :443 常在 TCP 层被拦、GitHub 直连时好时坏（系统代理反而通），学生端连更新清单都取不到、报「更新未完成：网络或代理不可用」；反过来代理没启动时又该走直连。改为直接委托 `services.http_compat.urlopen`（云端提交链路 11-21 已在用的成熟双路实现：官方域名直连优先、其余域名代理优先、换路重建 Request、业务 4xx 不重放），两路都失败时包装成带「按需开关系统代理 / 联系管理员取离线包」提示的 ValueError 并保留底层双路线索。更新链路与提交链路共用同一套出口逻辑，不再两处各写一份。`workflows/update_check.fetch_update_manifest` 注释同步更正。**函数签名与全部调用点不变**。注意：本次只改活源码，**未构建、未发版**，需走既有打包+双通道发布流程学生端才生效 | `03_前端/web_desktop/actions.py` `03_前端/workflows/update_check.py` `03_前端/tests/test_update_network_routes.py` | 单测通过（新增 4 条双路用例；更新相关回归 28 passed；全套 281 passed，2 失败为 11-23 thesis 版本戳遗留、与本次无关） |
 | 2026-11-23 12:15 | WorkBuddy | 功能 | 收编微信交付的「新增论文板块版 v0.12.8」：逐文件比对确认该包源自 11 月初老分支（index.html 比本地少 69 行、web_desktop_app.py 缺 11-20 云端异常分类），因此**不整包覆盖**，只移植论文板块的 6 个新文件 + `web_desktop_app.py` 路由/任务 168 行 + `index.html` 页面 94 行，其余 67 个差异文件不动。合并后优化：主题变量化（8→39 处）、900px 响应式、论文库搜索（Esc 清空）、按 createdAt 倒序、章节进度条、空状态、focus 可见性、资源戳统一。后端协议未变 | `03_前端/services/thesis_service.py` `services/guide_service.py` `web_ui_probe/thesis*.{js,css}` `tests/test_thesis_import_body_once.py` `web_desktop_app.py` `web_ui_probe/index.html` `05_文档/20261123_论文学习板块合并与优化.md` | 单测通过（回归 10 项 + 真实 HTTP 端到端 22 项；Python/JS 语法与 46 个 DOM 引用全过） |
+| 2026-11-21 17:55 | WorkBuddy | 发布 | **StudyCheck v0.12.1 正式发布**（修复版，不加新功能；tag `v0.12.1` = `fe16ef1`）：**六路修复**——①更新器手动/自动并发下载抢同一临时名 → 唯一临时名 + 两路共用 SingleFlight 锁、替换失败退避重试、WinError 32 给中文提示；②计时饿死 → 5 秒独立 `heartbeat_only` 心跳（不写盘）、修 `except-break` 自杀逻辑、门槛对齐 85%；③自查索引截断 → 单文件 5000→20000 字、总预算 40000→100000 字；④死链与卡顿 → 403/410 重解析、解析转后台、读超时与 stall 3 次重试；⑤片长回填 → 导入期补片长、下载后回写、多轮至 `MAX_BACKFILL_ROUNDS=10`；⑥同步弹窗 → 按失败项给下一步、flush 显示剩余条数。**当晚补修三项**：体检防清零（新增 `_merge_duration_state` 保护合并 + `duration_mismatch` 告警 + 一键 repair 循环回填）、自查守卫补洞（并数「第 N 题」/T 编号/`STUDYCHECK_EVAL_V1`，两口径都识别不到即保守报不完整）、`requirements.txt` 取消 `yt-dlp` 注释。版本三处一致（`VERSION`、`_build_version.APP_VERSION`、`update_manifest.version` 均为 0.12.1）；产物安装包 166,387,523 B / SHA256 `6d0ca0ac…52a5c006`、便携包 178,806,232 B / SHA256 `1ff2fe11…9aa25845`，构建于 11-21 18:09、清单 `updated_at` 18:18（注：11-21 团队分工文档记线上仍 0.12.0，清单切换记录未入档）。tag 之后同属 0.12.1 分发线：11-22 固化 0.12.2 基线并建 `.gitattributes` 全库行尾归一 LF（`8f8b9ca`/`2504453`），11-23 收编论文学习板块（`6718a71`）、修损坏 docx 崩溃并改报告为页面预览（`b12cb5f`），详见 11-23 条目 | `03_前端/VERSION` `03_前端/storage/_build_version.py` `03_前端/update_manifest.json` `06_运维/CHANGELOG_ENTRY_v0.12.1_20261121.md` `06_运维/RELEASE_NOTES_v0.12.1.md` | 已发版（全量 278 passed；播放链路 26；自查索引实测 3/3；心跳复核 4/4） |
 | 2026-11-20 23:11 | WorkBuddy | 发布 | **StudyCheck v0.12.0 正式上线**（双通道）。产物：安装包 166,386,002 B / SHA256 `689d074d…049ed8a7`，便携包 178,802,559 B / SHA256 `efbadb1c…42525b9`；前端戳 `20261120-v016`，包内核验引导/就绪卡/番茄完成卡/三处 task_dir 修复函数/CloudProfileReadTimeout 全在。发布顺序：备份线上清单 → 建 GitHub Release v0.12.0（主源）→ 产物上传 GitHub + 服务器 → 校验两端 sha 一致 → 原子切 `update_manifest.json` → 服务器 sync 脚本确认备用源与 GitHub 逐字节一致 → 公网验证（清单版本/sha 正确、GitHub 与腾讯云两端 Range 206）。旧清单备份 `.bak-before-v0120-20261120-230538`。本地活源 `03_前端/update_manifest.json` 同步到 0.12.0，`verify_version` 版本一致性真正通过（清单=源码=0.12.0）。本版含布局重排+旧版借鉴 4 功能+批改量表打分+跨路径数据接入+双开空白/云端超时误报/文案串台/task_dir 丢失找回修复；客户端 255 passed、播放 13 passed、门禁 6 项全绿。详见 `06_运维/CHANGELOG_ENTRY_v0.12.0_20261120.md` 与 `RELEASE_NOTES_v0.12.0.md` | `06_运维/*v0.12.0*` `03_前端/update_manifest.json` + 线上 GitHub Release / 服务器清单 | 已发版（双通道公网 Range 206 验证通过） |
 | 2026-11-20 00:40 | WorkBuddy | 重构 | 教师端统计口径收口：把 178 行的 `_teacher_operations_context`（取学生名单→按作业分组→裁发布范围→算日矩阵→算排名→拼花名册→查通知统计）拆成 `dashboard/selectors.py` 里 9 个纯函数，主函数只做编排（178 行降到约 30 行）。口径逐段原样搬移、未改任何计算；`identity_key`/`day_sort_key`/`scope_students_for_assignment` 一并迁入，views 侧用别名保持旧名可用。附带 `active_students()` 成为「什么算在册学生」的唯一出处——原先 16 处各写一遍筛选条件，其中 3 处漏了 `is_active=True`，是否算漏掉停用账号需产品确认 | `02_后端/homework_web/dashboard/selectors.py` `dashboard/views/common.py` | 单测通过（后端 505 OK；等价验证：教师首页 HTML 与提醒导出 CSV 在新旧实现下逐字相同，仅 CSRF token 不同） |
 | 2026-11-20 00:40 | WorkBuddy | 重构 | `dashboard/views.py` 2656 行 / 84 函数拆成 `dashboard/views/` 包：`health` / `collaboration` / `pages`(render 18) / `actions`(POST 后跳转 9) / `api`(JSON 32) / `exports`(CSV) / `files`(附件) / `common`(跨模块工具)。`__init__.py` 重导出全部符号，`from . import views`、`views.xxx`、`from dashboard.views import _ensure_assignment_snapshot` 等外部用法零改动。拆分脚本按 AST 调用关系自动归属内部函数、按 AST 收集实际引用生成 import 清单，装包前做 AST 逐字比对（84 函数体 + 5 常量全同，0 差异）。配套改 3 处 `mock.patch("dashboard.views.migration_status")` / `dependency_status` → `dashboard.views.health.*`（mock 必须打在真正使用处，否则静默不生效） | `02_后端/homework_web/dashboard/views/`（8 个文件）`dashboard/tests.py` | 单测通过（dashboard 457 + 后端全量 505 OK） |
@@ -66,6 +67,37 @@
 | 2026-11-05 17:45 | WorkBuddy | 基建 | 正式建立 Git 仓库，首次提交 a710502，纳入 2257 个源码与文档文件 | `.gitignore` `.git/` | 不适用 |
 | 2026-11-05 03:45 | WorkBuddy | 文档 | 建立统一开发库，写入 AGENTS/PROJECT_STATE/CHANGELOG/CLAUDE | 根目录 4 个 md | 不适用 |
 | 2026-11-05 03:40 | WorkBuddy | 迁移 | 项目从 C:\Users\hong2\Documents\ChatGPT 迁至 D:\Dev\StudyCheck，原路径改为 junction | — | 不适用 |
+
+---
+
+## 0.13.0（进行中）
+
+> **状态：未发布。** 版本号未抬：`03_前端/VERSION`、`storage/_build_version.py` 的 `APP_VERSION`、包内 `system/version.json` 仍为 0.12.1；无 0.13.0 安装包与便携包，`update_manifest.json` 未为 0.13.0 生成。下表各项均在 `release/0.13.0` / `dev/muse-taskbook` 上「已做好、待上线」，未向生产部署、未动生产库。
+> 发版前须先闭合本节末尾「已知未闭环」与 8 条发版门禁（口径见 `文件库/板块交付/20261130_汇总/20261130_按项目任务书_整体完成进度.md` §五，2026-11-30：通过 0 条 / 部分通过 1 条）。
+
+| 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
+|---|---|---|---|---|---|
+| 2026-11-26 | Muse | 功能 | **错误回传服务端（SC-04b / M5）**：新增 `telemetry` app 接收客户端事件回传，`ClientEvent` 字段按契约落库；客户端侧回传随激活态开关 | `02_后端/homework_web/telemetry/` `03_前端/` | 单测通过（未上线） |
+| 2026-11-26 | Muse | 功能 | **身份与设备令牌（SC-05 / M6）**：Django `DeviceToken` / `ActivationCode` + 接收端核验 + 客户端激活；旧令牌按 OVERRIDE 冻结、不轮换不停用 | `02_后端/homework_web/` `02_后端/receiver/` `03_前端/` | 单测通过（未上线） |
+| 2026-11-26 | Muse | 基建 | **CI 入库（M3）**：`.github/workflows/ci.yml` 跑后端 pytest + 前端 pytest + 版本一致性 + MD 校验（先为 stub）；作业内注入 dummy `SECRET_KEY` 与临时 DB 路径 | `.github/workflows/ci.yml` `README.md` | 未构建（无 remote，Actions 零运行记录） |
+| 2026-11-26 | Muse | 功能 | **更新清单自动生成（SC-02 / M2）**：`tools/release/make_manifest.py` 从 `VERSION` 读版本、由产物算 sha256 与大小、三处版本一致才写清单，支持 `--check-only`；补便携包 4 字段 | `tools/release/make_manifest.py` `tools/release/tests/test_make_manifest.py` `03_前端/update_manifest.json` | 单测通过（9 例） |
+| 2026-11-26 | Muse | 功能 | **只读按时率洞察（SC-04a / M4）**：服务端 `GET /api/assignments/insights/` 与客户端本地 `GET /api/learning/insights`，只读、不改既有接口与输出口径 | `02_后端/homework_web/dashboard/` `03_前端/` | 单测通过（后端 485） |
+| 2026-11-26 | Muse | 基建 | **生产安全与备份（SC-06 / SC-09 / M7·M8）**：`DEBUG` 默认 False、SQLite WAL + `busy_timeout`、`deploy.sh` env 指生产路径；新增每日备份与健康告警脚本及 unit；云环境第二段测试服安装/校验套件 | `02_后端/` `06_运维/` `docs/cloud.md` | 单测通过（未上线） |
+| 2026-11-26 | Muse | 功能 | **开发者版与发布通道（SC-15）**：清单 `channel` 门禁 + dev 清单 + dev 构建通道，正式通道不再接受 dev 产物 | `tools/release/` `03_前端/build_*.ps1` `03_前端/update_manifest.json` | 单测通过（未上线） |
+| 2026-11-29 | WorkBuddy | 修复 | **抖音下载失败修复**：Cookie 锁库提示、`dy_q` 过期重解析、分批低并发、残留清理、`task_config` `.bak` 恢复 | `03_前端/workflows/download_video.py` 等 | 单测通过 |
+| 2026-12-01 | 团队 | 收尾 | **R1 轮收尾范围（进行中）**：gitleaks 建基线（54 条测试固件的 Fingerprint 入 `.gitleaksignore`）、CHANGELOG 补 0.12.1 条目与本段、契约三份落 `docs/contracts/`、`plans/SC-xx-verify.md` 骨架、依赖锁定 + `scripts/bootstrap.ps1`、H2 待修复清单 11 字段导出；各卡结论以自身 verify 为准 | `.gitleaksignore` `docs/contracts/*.md` `plans/` `scripts/bootstrap.ps1` `02_后端/homework_web/dashboard/repair_queue.py` | 未构建（进行中） |
+
+**已知未闭环（发版前一票否决项）**
+
+1. CI 全绿：仓库无 remote，Actions 零运行；`ci.yml` 首跑必红（`04_测试与联调/tests` 2 项先天失败）。
+2. gitleaks 0 泄露：全历史 54 条已定性为测试固件，基线处置与重跑结果待归档。
+3. 干净机升级：0.12.0 / 0.12.1 → 0.13.0 热更新到 `stage=ready`、`user_data` 完好，无干净机、未验证。
+4. 冒烟 11 步与 M3–M6 矩阵 66 格：无签字、`feedback_id` 全空。
+5. 上两版升级数据完整 + 快照 + 回滚演练：无记录。
+6. 故意触发异常 5 分钟内看板可见：H2 无生产聚合，需手工带参。
+7. 本版所有卡 `verify.md` 结论通过：骨架在补，结论待填。
+
+**回滚方法**：分支未合 main 时 `git revert <合入提交>` 或丢弃 `dev/muse-taskbook`；线上清单回退到 0.12.1 的 `.bak` 快照；0.13.0 版级回滚步骤随安装包与清单一起补。
 
 ---
 
