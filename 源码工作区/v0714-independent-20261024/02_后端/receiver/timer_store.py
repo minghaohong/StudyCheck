@@ -538,7 +538,7 @@ def apply_heartbeat(
         heartbeat_rows = conn.execute(
             """
             SELECT server_epoch, foreground, playing, position_seconds, client_timestamp,
-                   sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
+                   heartbeat_seq, sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
                    sc33_segment_id, sc33_watch_id
             FROM learning_heartbeats WHERE session_id = ?
             ORDER BY server_epoch, heartbeat_seq
@@ -553,6 +553,7 @@ def apply_heartbeat(
                 "playing": bool(hb["playing"]),
                 "position_seconds": float(hb["position_seconds"] or 0),
                 "client_timestamp": float(hb["client_timestamp"] or 0),
+                "heartbeat_seq": int(hb["heartbeat_seq"]),
                 "interaction_ok": (
                     None if hb["sc33_interaction_ok"] is None else bool(hb["sc33_interaction_ok"])
                 ),
@@ -758,8 +759,9 @@ def _normalize_hb(hb: Any, seq: int) -> dict[str, Any]:
         missing.append("foreground")
     if playing_raw is _MISSING and answer_raw is _MISSING:
         missing.append("playing/answer_input")
-    if interaction_ok_raw is _MISSING and last_interaction_raw is None:
-        missing.append("interaction")
+    if interaction_ok_raw is _MISSING or interaction_ok_raw is None:
+        if last_interaction_raw is None:
+            missing.append("interaction")
     if speed_raw is None:
         missing.append("speed")
 
@@ -778,7 +780,11 @@ def _normalize_hb(hb: Any, seq: int) -> dict[str, Any]:
         "foreground": bool(foreground_raw) if foreground_raw is not _MISSING else None,
         "playing": bool(playing_raw) if playing_raw is not _MISSING else None,
         "answer_input": bool(answer_raw) if answer_raw is not _MISSING else None,
-        "interaction_ok": bool(interaction_ok_raw) if interaction_ok_raw is not _MISSING else None,
+        "interaction_ok": (
+            bool(interaction_ok_raw)
+            if interaction_ok_raw is not _MISSING and interaction_ok_raw is not None
+            else None
+        ),
         "last_interaction_at": last_interaction_raw,
         "speed": speed_raw,
         "video_key": str(_hb_get(hb, "video_key", "") or ""),
