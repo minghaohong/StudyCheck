@@ -11,6 +11,7 @@ import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import app_logging
 from storage import path_context, single_instance, startup_storage_check, submission_store, write_guard
 from workflows import runtime_context
 from workflows import cloud_flow
@@ -940,6 +941,37 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:
         route = urlparse(self.path).path
+        # R3 / T-C1C2C3：本地遥测桥接端点。单个学生的浏览器只连 127.0.0.1，
+        # 这两个端点只入本地 pending 队列、不回传业务数据，因此与需要会话令牌的
+        # 业务 POST 分开：任何异常都静默成功，绝不打扰学生。
+        if route in {"/api/telemetry/report", "/api/feedback/submit"}:
+            try:
+                payload = self._payload(2 * 1024 * 1024)
+                from services import telemetry_sink
+
+                if route == "/api/telemetry/report":
+                    event = telemetry_sink.report_event(
+                        str(payload.get("event_type") or "log"),
+                        payload.get("payload") if isinstance(payload.get("payload"), dict) else {},
+                        student_id=str(payload.get("student_id") or ""),
+                        assignment_id=str(payload.get("assignment_id") or ""),
+                        correlation_id=payload.get("correlation_id"),
+                    )
+                    self._json({"ok": True, "event": event})
+                else:
+                    feedback = telemetry_sink.report_feedback(
+                        category=str(payload.get("category") or ""),
+                        content=str(payload.get("content") or ""),
+                        context=payload.get("context") if isinstance(payload.get("context"), dict) else {},
+                        student_id=str(payload.get("student_id") or ""),
+                    )
+                    self._json({"ok": True, "ticket": feedback, "skipped": feedback is None})
+            except ValueError as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            except Exception:
+                # 上报绝不影响学生界面；失败也回 ok，队列本身已由 sink 保守处理。
+                self._json({"ok": True, "skipped": True})
+            return
         if not self._authorized():
             self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
             return
@@ -2011,6 +2043,9 @@ def main() -> None:
         instance_guard.release()
         _notify_already_running()
         return
+    # R3 / T-C1C2C3：进程级日志与全局异常钩子必须在任何可能失败的业务初始化前挂上。
+    app_logging.setup_logging()
+    app_logging.install_all_hooks()
     startup_storage_check.ensure_startup_storage_ready()
     # 新版本第一次启动：把老结构的学习记录对齐好（幂等、先备份、默认不合并
     # 同名课程），并把摘要留给页面解释一次。失败不阻断启动。

@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any
 
+import app_logging
 from desktop.dialogs import (
     LearningEvidenceDialog,
     LearningHomeworkDialog,
@@ -2190,6 +2191,9 @@ class HomeworkDesktopApp(tk.Tk):
 
 
 def main() -> None:
+    # R3 / T-C1C2C3：legacy UI 启动也挂同一套进程日志与异常钩子。
+    app_logging.setup_logging()
+    app_logging.install_all_hooks()
     try:
         startup_storage_check.ensure_startup_storage_ready()
     except startup_storage_check.StartupStorageCheckError as exc:
