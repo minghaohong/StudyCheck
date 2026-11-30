@@ -3177,3 +3177,84 @@ async function autoScanAfterUpdate() {
   await runRepairScan({silent: true});
 }
 setTimeout(() => { autoScanAfterUpdate(); }, 2500);
+
+/* R3 / T-C1C2C3：全局错误转发到 telemetry sink（纯新增监听，不改既有逻辑）。
+ * 只上报错误摘要与来源，不带访问凭据、作答正文或评分类内容；上报失败静默。 */
+(function () {
+  'use strict';
+  function newCorrelationId() {
+    try {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID().replace(/-/g, '');
+    } catch (e) { /* 隐私模式忽略 */ }
+    return String(Date.now()) + Math.random().toString(16).slice(2);
+  }
+  function forward(kind, message) {
+    try {
+      var event = {
+        event_type: 'log',
+        payload: {
+          level: 'ERROR',
+          message: String(kind) + ': ' + String(message || 'unknown').slice(0, 200),
+          context: { source: 'web_ui', kind: String(kind) }
+        },
+        correlation_id: newCorrelationId()
+      };
+      // 本地服务注入的桥优先；无桥时走本地上报端点（路由见 client-integration.md 的 REQ）。
+      if (window.__studycheckTelemetry && typeof window.__studycheckTelemetry.reportEvent === 'function') {
+        window.__studycheckTelemetry.reportEvent(event);
+        return;
+      }
+      fetch('/api/telemetry/report', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(event),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) { /* 上报绝不影响学生 */ }
+  }
+
+  var previousOnError = window.onerror;
+  window.onerror = function (message, source, lineno, colno, error) {
+    forward('window.onerror', message || (error && error.message) || 'unknown');
+    if (typeof previousOnError === 'function') return previousOnError.apply(this, arguments);
+    return false;
+  };
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event && event.reason;
+    forward('unhandledrejection', (reason && (reason.message || String(reason))) || 'unknown');
+  });
+})();
+
+/* R3 / T-D2D3：难度三档徽标（纯新增，不改既有 UI 结构）。
+ * 由 DOM 的 data-difficulty 属性驱动：容器写 data-difficulty="A|B|C"，
+ * 本函数往容器内追加 .difficulty-badge（档位）与 .difficulty-desc（档位说明）。 */
+const DIFFICULTY_LEVELS = {
+  A: {label: 'A 档', desc: '基础巩固：按任务顺序完成即可，适合打好基础。'},
+  B: {label: 'B 档', desc: '进阶提升：需要理解知识点并能迁移应用。'},
+  C: {label: 'C 档', desc: '挑战冲刺：综合多个知识点，鼓励拓展与探究。'}
+};
+
+function renderDifficultyBadge() {
+  document.querySelectorAll('[data-difficulty]').forEach(host => {
+    const level = String(host.dataset.difficulty || '').toUpperCase();
+    const meta = DIFFICULTY_LEVELS[level];
+    if (!meta) return;
+    let badge = host.querySelector(':scope > .difficulty-badge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'difficulty-badge';
+      host.appendChild(badge);
+    }
+    badge.dataset.level = level;
+    badge.textContent = meta.label;
+    badge.title = meta.desc;
+    let desc = host.querySelector(':scope > .difficulty-desc');
+    if (!desc) {
+      desc = document.createElement('span');
+      desc.className = 'difficulty-desc';
+      host.appendChild(desc);
+    }
+    desc.textContent = meta.desc;
+  });
+}
+renderDifficultyBadge();
