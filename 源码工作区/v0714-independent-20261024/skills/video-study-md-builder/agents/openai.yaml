@@ -1,0 +1,6 @@
+interface:
+  display_name: "视频学习 MD 生成器"
+  short_description: "从课程 PDF 与视频合集生成按进度裁剪的逐集学习 MD"
+  default_prompt: "Use $video-study-md-builder to extract the course episodes, reconcile progress, and generate validated study Markdown."
+policy:
+  allow_implicit_invocation: true

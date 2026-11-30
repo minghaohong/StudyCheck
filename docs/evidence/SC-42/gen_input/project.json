@@ -1,0 +1,19 @@
+{
+  "title": "SC-42 十集正向样例",
+  "episodes_file": "episodes.json",
+  "questions_file": "questions.json",
+  "output_dir": "../generated_10ep",
+  "students": [
+    {
+      "student_id": "26-E2E-001",
+      "name": "SC42正向样例",
+      "school": "StudyCheck",
+      "direction": "工具链验证",
+      "course_ids": [
+        "course-a"
+      ],
+      "start_after": {},
+      "completed_keys": []
+    }
+  ]
+}

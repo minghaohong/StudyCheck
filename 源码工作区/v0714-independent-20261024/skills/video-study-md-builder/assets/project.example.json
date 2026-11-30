@@ -1,0 +1,17 @@
+{
+  "title": "视频学习任务",
+  "episodes_file": "episodes.json",
+  "questions_file": "questions.json",
+  "output_dir": "output",
+  "students": [
+    {
+      "student_id": "26-XX-001",
+      "name": "示例学生",
+      "school": "示例学校",
+      "direction": "嵌入式学习",
+      "course_ids": ["course-a"],
+      "start_after": {"course-a": 2},
+      "completed_keys": []
+    }
+  ]
+}

@@ -6,8 +6,10 @@
 # 待办（本文件不含以下两项，见各步骤内标注）：
 #   - SC-45 依赖锁定：requirements-lock.txt 未交付，安装步骤先用现行
 #     02_后端/homework_web/requirements.txt + pytest 兜底；锁文件一到自动改走锁文件。
-#   - SC-42 MD 体检：skills/video-study-md-builder 未并入主干，md-check 作业
-#     目前只做存在性检查并跳过告警；Skill 入口待 SC-42 定稿后接线。
+#   - SC-41 / SC-42 MD 体检：skill 已并入主干 skills/video-study-md-builder，
+#     md-check 真跑正向样例 + 固定 fixture 远端核对 + P008/P035 错链负向样例；
+#     缺 skill / 缺 CLI / 负向样例未报红一律红，不再跳过。远端真实网络由
+#     check_episode_md.py --verify-remote 保留，CI 用固定 fixture 避免依赖外网。
 #   - 线上验证待远端：统一库暂无 GitHub org 远端可推，GitHub Actions 未真实跑过；
 #     main 分支保护（必须 PR + 1 人审批 + CI 通过）待组织仓库建好后配置。
 # 本地验证（MING）：CI 里的三个测试任务已在本地实际跑过，见 Muse改动/RUNLOG_M3_20261126.md。
@@ -103,21 +105,60 @@ jobs:
         run: python tools/release/make_manifest.py --check-only
 
   md-check:
-    name: MD 体检（待 SC-42）
+    name: MD 体检（SC-41 / SC-42 真门禁）
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: MD 体检（skills/video-study-md-builder 未并入时跳过并告警）
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: MD 体检（skill + CLI 必备，正反向样例真跑）
         shell: pwsh
+        working-directory: 源码工作区/v0714-independent-20261024
         run: |
-          $skill = $null
-          foreach ($p in @("skills/video-study-md-builder", "源码工作区/v0714-independent-20261024/skills/video-study-md-builder")) {
-            if (Test-Path $p) { $skill = $p; break }
+          $ErrorActionPreference = "Stop"
+          $skill = "skills/video-study-md-builder"
+          $cli = "tools/verify/check_episode_md.py"
+          Write-Host "== Skill 位置探测（仓根 + v0714；仅 v0714 那份真跑） =="
+          foreach ($candidate in @("../../skills/video-study-md-builder", $skill)) {
+            if (Test-Path (Join-Path $candidate "SKILL.md")) {
+              Write-Host "发现 skill：$candidate"
+            } else {
+              Write-Host "未发现 skill：$candidate"
+            }
           }
-          if (-not $skill) {
-            Write-Host "::warning::skills/video-study-md-builder 未并入主干（待 SC-42），MD 体检跳过"
-            exit 0
+          if (-not (Test-Path (Join-Path $skill "SKILL.md"))) {
+            Write-Host "::error::主干 $skill/SKILL.md 缺失（仓根副本不算数），md-check 失败"
+            exit 1
           }
-          Write-Host "::warning::Skill 已并入但体检入口待 SC-42 定稿，暂不执行（TODO M3/SC-42）"
-          exit 0
+          if (-not (Test-Path $cli)) {
+            Write-Host "::error::缺少 $cli，md-check 失败"
+            exit 1
+          }
+          $positive = "../../docs/evidence/SC-42/generated_10ep"
+          $negative = "../../docs/evidence/SC-41/negative_wrong_link.md"
+          $fixture = "../../docs/evidence/SC-41/remote-fixture.json"
+          if ((-not (Test-Path $positive)) -or (-not (Test-Path $negative)) -or (-not (Test-Path $fixture))) {
+            Write-Host "::error::SC-41/SC-42 正反向样例或 fixture 缺失，md-check 失败"
+            exit 1
+          }
+          Write-Host "== 正向样例：skill 生成的 10 集 MD，严格体检 =="
+          python $cli $positive --strict
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::正向样例未通过严格体检，md-check 失败"
+            exit 1
+          }
+          Write-Host "== 正向样例：远端分P核对（固定 fixture，CI 不依赖外网） =="
+          python $cli $positive --verify-remote --remote-fixture $fixture --strict
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::正向样例远端核对未通过，md-check 失败"
+            exit 1
+          }
+          Write-Host "== 负向样例：P008/P035 错链必须报红 =="
+          python $cli $negative --verify-remote --remote-fixture $fixture
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "::error::负向样例未报红（错链漏检），md-check 失败"
+            exit 1
+          }
+          Write-Host "md-check 通过：skill/CLI 齐全，正向样例 0 ERROR，负向样例已报红"

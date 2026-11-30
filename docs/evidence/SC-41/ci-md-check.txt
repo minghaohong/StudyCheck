@@ -1,0 +1,41 @@
+# CI md-check 文本判据与门禁模拟（T-E2E3E4 / V5）
+日期：2026-12-01　文件：.github/workflows/ci.yml
+
+$ grep -c "exit 0" .github/workflows/ci.yml
+0
+0
+$ sed -n md-check 段 | grep -c "exit 0"
+0
+0
+$ grep -c "check_episode_md.py" .github/workflows/ci.yml
+2
+
+## 门禁三态本地模拟（CI run 块同逻辑，实测）
+1) 缺 skill（skill 指向不存在目录）→ 打印错误并 exit 1（已实测）
+2) 缺 CLI（cli 指向不存在文件）→ 打印错误并 exit 1（已实测）
+3) 负向样例未报红（把合规正向目录当负向目标传入）→ 打印错误并 exit 1（已实测）
+4) 正常三态（skill/CLI 齐全 + 正向 0 ERROR + 负向报红）→ 全程通过（已实测）
+
+## 真实网络 vs CI fixture 说明
+本机实测 api.bilibili.com/x/web-interface/view?bvid=BV1tDsgzxECr 可达（code=0, pages=172），
+正向样例在联网模式与 fixture 模式下都 EXIT=0；负向样例在两种模式都 EXIT=1。
+CI 仍固定走 remote-fixture.json（由该 BV 的真实分P时长导出），理由：
+  - GitHub Actions runner 出网受网络环境/速率限制影响，远端校验结果必须可复现；
+  - fixture 锁定 P008/P035 的真值（732s / 262s），避免 B 站改稿导致 CI 偶发红；
+  - --verify-remote 的真实网络路径（urllib + 24h 缓存）完整保留在本地脚本中，未裁剪。
+
+## 双位置探测补充（主控 2026-12-01 追加要求）
+CI md-check 现在同时探测仓根 `../../skills/video-study-md-builder` 与 v0714
+`skills/video-study-md-builder`，但只有 v0714 那份参与真跑；仓根副本存在与否都不改变执行目标，
+v0714 缺失即 exit 1（仓根副本不算数）。本地实测输出：
+
+```
+== Skill 位置探测（仓根 + v0714；仅 v0714 那份真跑） ==
+未发现 skill：../../skills/video-study-md-builder
+发现 skill：skills/video-study-md-builder
+[通过] 26-E2E-001_SC42正向样例_逐集个人作业.md：10 集，ERROR 0，WARN 0
+...
+[失败] negative_wrong_link.md：11 集，ERROR 2，WARN 1
+[出稿拦截] 远端校验未通过 2 项，禁止出稿（EXIT=1）
+md-check 通过：双位置已探测，仅 v0714 真跑；正向 0 ERROR，负向报红
+```

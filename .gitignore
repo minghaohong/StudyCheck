@@ -238,3 +238,8 @@ auth.json
 源码工作区/*/06_运维/*审计*.csv
 # 分发产物：打包生成的 zip 归档到「文件库/板块交付/」，仓库只留脚本
 分发交付*/
+# 远端校验缓存：24h TTL，可由 --verify-remote 再生成，不入库
+源码工作区/*/tools/verify/.cache/
+
+# R1 测试沙箱误提交：pytest 临时目录，非交付物
+源码工作区/*/02_后端/homework_web/.pytest_tmp_*/
