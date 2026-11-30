@@ -11,7 +11,7 @@
 | 同上 | `03_前端/desktop_app.py` | 顶部 `import app_logging`；`main()` 首两行 `setup_logging()` + `install_all_hooks()` |
 | 同上 | `03_前端/web_desktop_app.py` | 顶部 `import app_logging`；主启动入口在 `startup_storage_check` 前挂日志/异常钩子 |
 | REQ-local-telemetry-route | `03_frontend/web_desktop_app.py` | `do_POST()` 在会话鉴权前新增 `/api/telemetry/report` 与 `/api/feedback/submit`；复用 `services.telemetry_sink`，异常静默成功，非法 category 400 |
-| `docs/evidence/SC-24/ui-req.md` §5 | `03_前端/web_ui_probe/index.html` | 顶栏新增 `#submitFeedbackButton`；toast 前新增 `#feedbackDialog` 与 8 类 select；`app.js` 后新增 `core/support.js?v=20261201-r3`；hero 新增 `#difficultyBadgeHost` |
+| `docs/evidence/SC-24/ui-req.md` §5 | `03_前端/web_ui_probe/index.html` | 顶栏新增 `#submitFeedbackButton`；toast 前新增 `#feedbackDialog` 与 8 类 select；`app.js` 后新增 `core/support.js?v=20261120-v016`；hero 新增 `#difficultyBadgeHost` |
 | 同上 | `03_前端/web_ui_probe/core/support.js` | 补绑 `#feedbackCancelButtonBottom` 关闭反馈弹窗 |
 | 同上 | `03_前端/web_ui_probe/styles.css` | 新增难度徽标、档位说明、反馈状态三态样式 |
 
@@ -49,3 +49,4 @@ $ py -3.14 -m pytest tests/test_app_logging.py -q -p no:cacheprovider --basetemp
 - `window.__studycheckTelemetry` 注入桥未实现；当前前端走 `fallback` 本地端点，功能等价，桥对象可作为后续优化。
 - GUI 真机冒烟仍属门禁 3，未被本证据替代。
 - 2026-12-01 01:59 补口：`#feedbackCancelButtonBottom` 已绑定关闭；`.difficulty-badge`、`.difficulty-desc`、`.feedback-status[data-state]` 已补样式。`node --check web_ui_probe/core/support.js` 通过。
+- 2026-12-01 02:20 修订：为通过 PIT-033 版本戳门禁，`index.html` 全部资产戳统一为 `20261120-v016`；本文与 `ui-req.md` 中 `core/support.js` 的引用戳同步改写，不再使用 `20261201-r3`。

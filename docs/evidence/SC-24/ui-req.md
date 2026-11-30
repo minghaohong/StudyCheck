@@ -87,7 +87,7 @@
 ```html
   <script src="core/review.js?v=20261120-v016"></script>
   <script src="app.js?v=20261120-v016"></script>  <link rel="stylesheet" href="thesis.css?v=20261123-thesis">
-  <script src="core/support.js?v=20261201-r3"></script>
+  <script src="core/support.js?v=20261120-v016"></script>
   <script src="thesis_core.js?v=20261123-thesis"></script>
 ```
 
@@ -121,7 +121,7 @@ REQ-SC24-R3（红级，主控执行；r3-ui 未改这些文件）：
 1) index.html 按 ui-req.md 第 1–4 段 old/new 精确替换：
    - 顶栏「更多」抽屉加 <button id="submitFeedbackButton">提交反馈</button>；
    - toast 前加 <dialog id="feedbackDialog"> 反馈弹窗（8 类 category 的 <select id="feedbackCategory">、textarea#feedbackContent、p#feedbackStatus、submit#feedbackSubmitButton）；
-   - app.js 之后加 <script src="core/support.js?v=20261201-r3"></script>；
+   - app.js 之后加 <script src="core/support.js?v=20261120-v016"></script>；
    - hero 内 #courseTitle 之后加 <div id="difficultyBadgeHost" data-difficulty="A"></div>。
 
 2) web_desktop_app.py（红级）新增本地桥接端点 POST /api/feedback/submit：
