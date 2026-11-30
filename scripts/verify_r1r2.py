@@ -128,10 +128,18 @@ record(
 models = read(BE / "telemetry" / "models.py")
 views = read(BE / "telemetry" / "views.py")
 urls = read(BE / "telemetry" / "urls.py")
+migrations = sorted((BE / "telemetry" / "migrations").glob("0002_*.py"))
+static_ok = (
+    "correlation_id" in models
+    and "class FeedbackTicket" in models
+    and "class FeedbackStatusLog" in models
+    and "api/feedback/" in urls
+    and "post_feedback" in views
+)
 record(
     "R2-A1A2 telemetry 合并",
-    "correlation_id" in models and "class FeedbackTicket" in models and "class FeedbackStatusLog" in models and "api/feedback/" in urls and "post_feedback" in views,
-    "静态判据通过；Django迁移/测试未纳入本脚本",
+    static_ok and bool(migrations),
+    f"静态={'PASS' if static_ok else 'FAIL'}, 迁移={'PASS' if migrations else 'BLOCKED'}",
 )
 
 # R2 · B3 / E2E3E4 先只登记存在性
