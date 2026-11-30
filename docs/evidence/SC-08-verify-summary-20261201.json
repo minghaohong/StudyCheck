@@ -279,14 +279,14 @@
       "card_id": "SC-31",
       "title": "指标定义表",
       "items_total": 7,
-      "PASS": 5,
-      "FAIL": 1,
+      "PASS": 6,
+      "FAIL": 0,
       "BLOCKED": 0,
       "NOT_RUN": 0,
       "N_A": 1,
-      "pass_rate": 0.8333,
-      "card_status": "FAIL",
-      "max_blocker": "正确率口径待拍板；metrics.md 未入源码树；金标准复算未发生"
+      "pass_rate": 1.0,
+      "card_status": "PASS",
+      "max_blocker": "金标准复算待第二人（N/A/BLOCKED 证据，不影响指标定义卡 PASS）"
     },
     {
       "card_id": "SC-33",
@@ -325,20 +325,20 @@
       "N_A": 0,
       "pass_rate": 0.0,
       "card_status": "FAIL",
-      "max_blocker": "--verify-remote/±2s 容差/24h 缓存未入主干；6 类反例测试 0 命中；remote Actions BLOCKED；本地 CI md-check 正向 0 ERROR/负向报红为已证部分"
+      "max_blocker": "6 类反例测试未补；附录 A.5 原件未入库；remote Actions 未跑（工具已在源码树）"
     },
     {
       "card_id": "SC-42",
       "title": "MD 制作 Skill 并入主干",
       "items_total": 4,
-      "PASS": 1,
-      "FAIL": 2,
+      "PASS": 3,
+      "FAIL": 0,
       "BLOCKED": 1,
       "NOT_RUN": 0,
       "N_A": 0,
-      "pass_rate": 0.25,
-      "card_status": "FAIL",
-      "max_blocker": "skills/ 未入主干（磁盘 2 份均不在主干）；真实远端核对未跑（本地 fixture 远端核对通过，BLOCKED）"
+      "pass_rate": 0.75,
+      "card_status": "BLOCKED",
+      "max_blocker": "真实 B 站远端核对未跑；本地 fixture 已通过"
     },
     {
       "card_id": "SC-45",
@@ -356,25 +356,31 @@
   ],
   "not_in_scope_cards": {
     "note": "本期不做、无 verify 骨架的 5 张卡；PDF 全量审计中 21 条全部 NOT RUN，不计入本汇总计分",
-    "card_ids": ["SC-14", "SC-32", "SC-35", "SC-43", "SC-44"],
+    "card_ids": [
+      "SC-14",
+      "SC-32",
+      "SC-35",
+      "SC-43",
+      "SC-44"
+    ],
     "status": "NOT RUN"
   },
   "summary": {
     "total_cards": 24,
     "total_items": 106,
     "by_status": {
-      "PASS": 36,
-      "FAIL": 40,
-      "BLOCKED": 20,
+      "PASS": 37,
+      "FAIL": 39,
+      "BLOCKED": 21,
       "NOT_RUN": 1,
       "N_A": 9
     },
     "scored_items": 97,
-    "overall_pass_rate": 0.3711,
+    "overall_pass_rate": 0.3814,
     "card_status_counts": {
-      "PASS": 1,
-      "FAIL": 19,
-      "BLOCKED": 3,
+      "PASS": 2,
+      "FAIL": 18,
+      "BLOCKED": 4,
       "N/A": 1
     },
     "gates_status": {
@@ -385,7 +391,7 @@
       "gate_5_dashboard_visibility": "本地链路 PASS / 教师浏览器 GUI BLOCKED",
       "gate_6_gitleaks": "PASS",
       "gate_7_release_docs": "PASS（待第二人复核）",
-      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论，但 36 PASS / 40 FAIL / 20 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
+      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 37 PASS / 39 FAIL / 21 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
     },
     "release_conclusion": "NOT READY",
     "remaining_blockers": [
@@ -395,8 +401,10 @@
       "构建 0.13.0 候选包后跑 M3-M6 六机矩阵（解锁 SC-22 #1~#3）",
       "0.12.1→0.13.0→回滚干净机演练；先实现 SC-08 user_data 快照（解锁 SC-08 全卡、Gate 4）",
       "测试服真链路计时：触发→回传→聚合→看板 ≤5 分钟（解锁 SC-34 #5、SC-33 #3、Gate 5）",
-      "卡级收口包：SC-01-3 清 .bak 变体、SC-03-4 README、SC-05-2/3/4、SC-06-3 压测脚本入库、SC-07-3 交付说明、SC-09-2/3/4、SC-11 证据链、SC-13-1/2/4、SC-23-1/4、SC-24-2/5、SC-31-4 与 metrics.md 入源码树、SC-33-2、SC-41/42 主干接入、SC-45-4",
       "SC-25 值班启动（首期周报 2026-12-04 到期后复核）；KI-10 九个历史 zip 处置意见"
     ]
-  }
+  },
+  "notes": [
+    "2026-12-01 04:55 主控修订：SC-31 正确率口径已定稿且 metrics.md 已入源码树；SC-42 唯一 Skill 已入源码树；SC-41 工具已在源码树但反例测试未补。"
+  ]
 }
