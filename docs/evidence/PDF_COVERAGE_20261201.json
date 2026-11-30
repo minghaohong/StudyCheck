@@ -1,0 +1,407 @@
+{
+  "generated_at": "2026-12-01T04:22:21+08:00",
+  "source": {
+    "acceptance_standard": "StudyCheck项目组_项目说明与改进任务书（2026-11-21 PDF）第六部分逐卡验收条",
+    "branch": "release/0.13.0",
+    "inputs": [
+      "文件库/板块交付/20261130_汇总/20261130_按项目任务书_整体完成进度.md",
+      "文件库/板块交付/20261130_汇总/_分人验收/01_洪铭浩.md",
+      "文件库/板块交付/20261130_汇总/_分人验收/02_廖一涵.md",
+      "文件库/板块交付/20261130_汇总/_分人验收/03_冯思语.md",
+      "文件库/板块交付/20261130_汇总/_分人验收/04_黄恩琪.md",
+      "文件库/板块交付/20261130_汇总/_分人验收/05_黄君御.md",
+      "plans/SC-01-verify.md ~ plans/SC-45-verify.md（24 份，结论栏全部待核；SC-14/32/35/43/44 无 verify）",
+      "docs/evidence/R1_R2_verify_matrix.md",
+      "docs/evidence/PROGRESS_R1_R2_R3_20261201.md",
+      "docs/evidence/SC-03/local-ci-rerun-20261201.md",
+      "docs/evidence/SC-WITNESS/H1_smoke.md",
+      "docs/evidence/SC-WITNESS/H2_recompute.md",
+      "docs/evidence/SC-34/h2-fixture-corrected-20261201.md",
+      "docs/evidence/SC-21/smoke-precheck-20261201.md",
+      "docs/release/release-checklist-0.13.0.md",
+      "docs/release/known-issues-0.13.0.md",
+      "docs/release/rollback-0.13.0.md"
+    ],
+    "rules": [
+      "PDF 是验收标准；MD 个人任务书只用于归属，不改变验收条",
+      "状态只用 PASS / FAIL / BLOCKED / NOT RUN / N/A",
+      "没有原始证据不能 PASS；代码存在只能算实现，不算验收 PASS",
+      "基线 PARTIAL 一律映射 FAIL 并列明缺口；无 remote/真机/干净机/候选包等外部条件阻塞记 BLOCKED；OVERRIDE 取消或非本人范围记 N/A；本期不做卡记 NOT RUN"
+    ]
+  },
+  "summary": {
+    "cards_total": 29,
+    "items_total": 128,
+    "by_status": { "PASS": 37, "FAIL": 44, "BLOCKED": 8, "NOT_RUN": 22, "N_A": 17 },
+    "scored_items": 111,
+    "pass_rate_scored": 0.333,
+    "cards_by_status": { "PASS": 2, "FAIL": 20, "NOT_RUN": 5, "N_A": 2 },
+    "gates_summary": { "PASS": 2, "FAIL": 5, "BLOCKED": 1, "NOT_RUN": 0 },
+    "verdict": "NOT READY",
+    "reference_scores": {
+      "baseline_1130": "45.0/109 = 41.3%（A 全量口径）",
+      "controller_impl_score_1201": "61.5/109 = 56.4%（主控保守实现分，与本审计验收级口径不互替）"
+    },
+    "notes": [
+      "基线口径 109 计分条 + 19 条 N/A；本审计因 SC-25 拆分口径与 SC-44/45 的 N/A 重分类，N/A 记 17 条、计分条 111 条",
+      "2026-12-01 新证据升级条目：SC-01-2（gitleaks 归零）、SC-07-2（CHANGELOG）、SC-12-1（R3 双入口钩子）、SC-23-3（R2-B2 名单统一）、SC-42-3（10 集样例+体检 0 ERROR）、SC-45-1/2/3（R1-E1）",
+      "H2 fixture 已契约化修正：修正前 27 组/7 个整组消失（独立复算成立）；修正后 34 组/0 个整组消失，26 passed"
+    ]
+  },
+  "cards": [
+    {
+      "card_id": "SC-01", "title": "泄露令牌轮换与交付包清理", "owner": "洪铭浩", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-01-1", "summary": "旧三令牌调用接口全部返回 401", "status": "N_A", "evidence": "OVERRIDE 决策卡 知识卡片/决策/20261126-183039（轮换永久冻结）", "remaining_action": "无（除非决策改口）" },
+        { "item_id": "SC-01-2", "summary": "gitleaks 全历史 0 泄露并留报告", "status": "PASS", "evidence": "docs/evidence/SC-01/gitleaks-after.txt EXIT=0/0 leaks；基线 217 行 gitleaks-baseline-215-20261201.md；R1_R2_verify_matrix.md R1-F1；Gate 6 PASS", "remaining_action": "维持基线" },
+        { "item_id": "SC-01-3", "summary": "仓库无 *.db/logs/*.bak/build_log", "status": "FAIL", "evidence": "字面 4 项 0 命中，但 8 个 .bak-<日期> 备份变体仍被跟踪（_分人验收/01_洪铭浩.md SC-01#3）", "remaining_action": "清理 8 个备份变体" },
+        { "item_id": "SC-01-4", "summary": "新令牌不出现在任何 Git 跟踪文件", "status": "FAIL", "evidence": "未生成新令牌（hmh_1130/04.md:5、05.md:5）；9 个历史 zip 现行 api_token 属门禁外（known-issues KI-10）", "remaining_action": "zip 包单列处置意见（谁持有、何时收回）" },
+        { "item_id": "SC-01-5", "summary": "《交付包生成规范》一页入 docs/", "status": "PASS", "evidence": "docs/交付包生成规范.md 47 行（提交 851176d）", "remaining_action": "无" }
+      ],
+      "evidence": "docs/evidence/SC-01/；R1_R2_verify_matrix.md R1-F1",
+      "remaining_blockers": ["8 个 .bak-日期 变体清理", "9 个历史 zip 现行 api_token 单列处置（KI-10）"]
+    },
+    {
+      "card_id": "SC-02", "title": "更新清单自动生成+版本一致性检查", "owner": "洪铭浩", "priority": "P0", "status": "PASS",
+      "items": [
+        { "item_id": "SC-02-1", "summary": "三处一致时生成的清单字段全部正确", "status": "PASS", "evidence": "update_manifest.json portable_url/sha 与实算一致；docs/evidence/SC-02/version-consistency.txt（0.12.1 口径三处一致+两产物 sha256）", "remaining_action": "抬版 0.13.0 后重跑" },
+        { "item_id": "SC-02-2", "summary": "版本不一致时退出码非 0 并输出可读错误", "status": "PASS", "evidence": "hmh_1130/06.md:98（VERSION=0.12.0 → exit 1 且不写文件）", "remaining_action": "0.13.0 抬版后复跑" },
+        { "item_id": "SC-02-3", "summary": "tests/test_make_manifest.py 至少 4 例", "status": "PASS", "evidence": "tools/release/tests/test_make_manifest.py 9 例（4 例正对题目）；本地 CI 全绿 docs/evidence/SC-03/local-ci-rerun-20261201.md", "remaining_action": "无" },
+        { "item_id": "SC-02-4", "summary": "干净机 0.12.0 热更新 stage=ready", "status": "N_A", "evidence": "无干净机 0.12.0 环境（hmh_1130/06.md:112）；核查人为冯思语（他人+实机）", "remaining_action": "0.13.0 候选包构建后由独立核查人执行" }
+      ],
+      "evidence": "docs/evidence/SC-02/version-consistency.txt",
+      "remaining_blockers": ["0.13.0 候选包构建后的干净机热更新（#4 N/A）"]
+    },
+    {
+      "card_id": "SC-03", "title": "建立 CI（持续集成）", "owner": "洪铭浩", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-03-1", "summary": "故意失败测试 PR 显示红色无法合并", "status": "BLOCKED", "evidence": "git remote -v 为空、Actions 零运行；本地六类作业全绿 docs/evidence/SC-03/local-ci-rerun-20261201.md", "remaining_action": "配 remote 推送后跑首轮 Actions" },
+        { "item_id": "SC-03-2", "summary": "恢复后 CI 绿，日志含学生端和后端测试数", "status": "BLOCKED", "evidence": "本地后端 518 passed/学生端 328 passed/联调 987 passed/11 skipped（local-ci-rerun-20261201.md）；remote 未跑", "remaining_action": "同上" },
+        { "item_id": "SC-03-3", "summary": "CI 单次运行不超过 20 分钟", "status": "BLOCKED", "evidence": "ci.yml 四作业 timeout 20min；本地合计约 9 分钟，未在 Actions 计时", "remaining_action": "Actions 首跑后计时" },
+        { "item_id": "SC-03-4", "summary": "README 增加 CI 徽章和本地复现说明", "status": "FAIL", "evidence": "徽章为占位 <ORG>/<REPO>；无本地复现章节（_分人验收/01_洪铭浩.md SC-03#4）", "remaining_action": "补 README 徽章与本地复现章节" }
+      ],
+      "evidence": "docs/evidence/SC-03/local-ci-rerun-20261201.md",
+      "remaining_blockers": ["无 remote/Actions（KI-01）", "README 占位徽章与复现章节"]
+    },
+    {
+      "card_id": "SC-04", "title": "错误回传服务端（洪半边：存储/限流/保留/权限）", "owner": "洪铭浩", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-04-1", "summary": "同一异常上报 10 次只显示 1 指纹计数 10", "status": "N_A", "evidence": "显示属聚合视图（黄恩琪 H2/H3）；存储侧 telemetry/tests.py:120 专测在", "remaining_action": "聚合侧随 H2/看板验收" },
+        { "item_id": "SC-04-2", "summary": "超限 429 / 未带令牌 401 / 超 5MB 413", "status": "FAIL", "evidence": "429/413 已实现有测（telemetry/views.py:145-154、:216-220）；401 属 L3 接口边界未取得验收证据（基线 PARTIAL→FAIL）", "remaining_action": "L3 合入后补 401 负例原始输出" },
+        { "item_id": "SC-04-3", "summary": "日志包下载教师 403", "status": "PASS", "evidence": "telemetry/views.py:259-261 + test_download_teacher_403_admin_200_anonymous_401", "remaining_action": "无" },
+        { "item_id": "SC-04-4", "summary": "测试覆盖至少 8 个", "status": "PASS", "evidence": "telemetry/tests.py 18 例；本地 CI 后端 518 passed", "remaining_action": "无" },
+        { "item_id": "SC-04-5", "summary": "保留 90 天+purge_client_errors 命令", "status": "PASS", "evidence": "purge_client_errors.py 默认 90 天 + 专测（tests.py:229）", "remaining_action": "排定时任务（待定项）" }
+      ],
+      "evidence": "telemetry/tests.py 18 例；本地 CI 全绿",
+      "remaining_blockers": ["401 负例证据（L3 边界）"]
+    },
+    {
+      "card_id": "SC-05", "title": "学生身份与设备令牌改造", "owner": "洪铭浩", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-05-1", "summary": "A 令牌提交写 B 姓名仍归 A 或被拒", "status": "PASS", "evidence": "receiver/test_device_auth.py 12 项 E2E（hmh_1130/08.md:74-78）", "remaining_action": "无" },
+        { "item_id": "SC-05-2", "summary": "撤销设备后 401+客户端提示重新激活", "status": "FAIL", "evidence": "401 已实现；客户端无重新激活提示（cloud_submit.py:134-135 仅 403 文案）", "remaining_action": "补客户端激活入口" },
+        { "item_id": "SC-05-3", "summary": "老版本只读过渡+旧令牌设备数统计页", "status": "FAIL", "evidence": "只读开关在；统计页给的是提交量非设备数（device_token_views.py:225-228）", "remaining_action": "改统计口径或补设备数" },
+        { "item_id": "SC-05-4", "summary": "先交设计文档并评审再写码", "status": "FAIL", "evidence": "无任何 SC-05 设计文档（git ls-tree 0 命中）", "remaining_action": "补设计文档与评审记录" }
+      ],
+      "evidence": "receiver/test_device_auth.py",
+      "remaining_blockers": ["客户端重新激活提示", "旧令牌设备数统计", "设计评审流程欠账"]
+    },
+    {
+      "card_id": "SC-06", "title": "后端生产安全配置", "owner": "洪铭浩", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-06-1", "summary": "缺 env 拒启、DEBUG False", "status": "PASS", "evidence": "settings.py:18/:23；实测 ImproperlyConfigured exit=1（09.md:35）", "remaining_action": "无" },
+        { "item_id": "SC-06-2", "summary": "check --deploy 无高危告警", "status": "PASS", "evidence": "4 WARNING/0 ERROR/exit=0 且逐条列明（09.md:42）", "remaining_action": "无" },
+        { "item_id": "SC-06-3", "summary": "50 并发写入无 database is locked", "status": "FAIL", "evidence": "WAL 组 0 locked 实测过；压测脚本未入库无法复跑（基线 PARTIAL→FAIL）", "remaining_action": "压测脚本入库留档" }
+      ],
+      "evidence": "settings.py；deploy/deploy.sh",
+      "remaining_blockers": ["压测脚本未留档"]
+    },
+    {
+      "card_id": "SC-07", "title": "0.12.1 收尾与代码真源", "owner": "洪铭浩", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-07-1", "summary": "main 分支上 0.12.1 打了 tag", "status": "PASS", "evidence": "v0.12.1=fe16ef1 且含 main", "remaining_action": "无" },
+        { "item_id": "SC-07-2", "summary": "CHANGELOG 有 0.12.1 条目", "status": "PASS", "evidence": "2026-12-01 已补 0.12.1 条目与 0.13.0 进行中节；R1-F2；Gate 7 PASS", "remaining_action": "第二人复核" },
+        { "item_id": "SC-07-3", "summary": "交付说明数字可一条命令复现", "status": "FAIL", "evidence": "无交付说明文件（grep 测试数/passed/复现 0 命中）", "remaining_action": "写交付说明并附复现命令" }
+      ],
+      "evidence": "CHANGELOG.md；docs/release/known-issues-0.13.0.md",
+      "remaining_blockers": ["可复现数字的交付说明缺失"]
+    },
+    {
+      "card_id": "SC-08", "title": "升级前数据快照与失败自动回退", "owner": "冯思语", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-08-1", "summary": "升级后 backups 出现快照（不含视频）", "status": "FAIL", "evidence": "version_manager.py 704 行无任何 user_data 压缩（zip/make_archive/backups 0 实现命中）", "remaining_action": "实现快照生成" },
+        { "item_id": "SC-08-2", "summary": "崩溃版第 2 次启动自动回退+上报错误事件", "status": "FAIL", "evidence": "回退机制+36 项测试实跑通过；上报错误事件未接、无实机崩溃版验证（基线 PARTIAL→FAIL）", "remaining_action": "接错误上报+实机演练（Gate 4）" },
+        { "item_id": "SC-08-3", "summary": "快照恢复后学习进度/作答哈希一致", "status": "FAIL", "evidence": "无快照即无恢复；设置页无恢复入口", "remaining_action": "随快照实现补恢复与对比记录" },
+        { "item_id": "SC-08-4", "summary": "磁盘不足跳过快照不阻塞升级", "status": "FAIL", "evidence": "无 disk_usage 检查逻辑", "remaining_action": "随快照实现补空间检查" }
+      ],
+      "evidence": "update/version_manager.py；04_测试与联调/tests/test_hotupdate_version_manager.py（36 passed）",
+      "remaining_blockers": ["user_data 快照机制整体未实现（挡 Gate 4）", "实机回退演练未做"]
+    },
+    {
+      "card_id": "SC-09", "title": "云端环境：测试服/部署/备份/监控", "owner": "洪铭浩", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-09-1", "summary": "干净服务器 ≤2h 搭测试服（廖实操）", "status": "N_A", "evidence": "需廖一涵实操+真实安装，被上线冻结挡住（11.md:77-78）", "remaining_action": "解冻后实操并记录用时" },
+        { "item_id": "SC-09-2", "summary": "/health/ 失败自动回滚", "status": "FAIL", "evidence": "deploy/deploy.sh 无备份无回滚（grep 0 命中）", "remaining_action": "改造 deploy.sh（备份→自检→回滚）" },
+        { "item_id": "SC-09-3", "summary": "昨日备份恢复到新机数据完整", "status": "FAIL", "evidence": "无恢复执行记录（10.md:112 需人工排期）", "remaining_action": "排期恢复演练" },
+        { "item_id": "SC-09-4", "summary": "receiver 停止 2 分钟企微告警", "status": "FAIL", "evidence": "wecom_webhook_url 值为空（10.md:96-98）", "remaining_action": "接 webhook 并实测" },
+        { "item_id": "SC-09-5", "summary": "测试服/正式服令牌/库/域名完全不同", "status": "FAIL", "evidence": "隔离设计在但域名占位、测试服从未安装（基线 PARTIAL→FAIL）", "remaining_action": "安装测试服后核配置" }
+      ],
+      "evidence": "deploy/deploy.sh；docs/cloud.md",
+      "remaining_blockers": ["测试服未安装", "deploy.sh 无回滚", "webhook 未接"]
+    },
+    {
+      "card_id": "SC-11", "title": "论文板块合入主干", "owner": "廖一涵", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-11-1", "summary": "PR diff 无清单外改动", "status": "FAIL", "evidence": "无 PR（6718a71 直接提交）；含清单外文件（CHANGELOG+1、05_文档+62）", "remaining_action": "审计人补 diff 核对记录" },
+        { "item_id": "SC-11-2", "summary": "合入前后全量测试原始输出对比", "status": "FAIL", "evidence": "合入前输出不存在；主干回归 10/10 实跑过；本地 CI 全绿可作合入后侧", "remaining_action": "补齐前后对比证据" },
+        { "item_id": "SC-11-3", "summary": "真实链路跑通+13 项功能逐项留证", "status": "FAIL", "evidence": "13 项文档在；截图 0 张（占位说明.txt）；板块无提交→回执环节", "remaining_action": "真机链路留证（Gate 3 联动）" },
+        { "item_id": "SC-11-4", "summary": "Codex CLI 不可用时明确提示且其它页面不受影响", "status": "PASS", "evidence": "thesis_service.py:27-78 _codex_failure_hint + analyze/explain 状态回传", "remaining_action": "无" },
+        { "item_id": "SC-11-5", "summary": "ID 检查通过+回滚说明写在 PR 描述", "status": "FAIL", "evidence": "ui_id_check --allow-new PASS（0 问题）但默认模式 82 新增；回滚说明不在 PR 且已过期", "remaining_action": "更新回滚说明并入 PR 描述" }
+      ],
+      "evidence": "services/thesis_service.py；主干 6718a71",
+      "remaining_blockers": ["证据链全空：无 PR/前后输出/截图", "回滚说明过期"]
+    },
+    {
+      "card_id": "SC-12", "title": "客户端统一日志与崩溃捕获", "owner": "廖一涵", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-12-1", "summary": "主线程/后台线程/前端 JS 异常都进 app.log 带堆栈", "status": "PASS", "evidence": "2026-12-01 R3 主控红级 REQ PASS（app_logging+双入口钩子+本地桥接端点）；app_logging 12 例通过（R1_R2_verify_matrix.md R3 行）", "remaining_action": "真机日志片段随 Gate 3 冒烟复核" },
+        { "item_id": "SC-12-2", "summary": "6×5MB 写入只保留 5 个轮转", "status": "PASS", "evidence": "34MB 实测 6 文件（studycheck.log + .1~.5）", "remaining_action": "无" },
+        { "item_id": "SC-12-3", "summary": "Bearer/cookie/用户名路径日志脱敏", "status": "PASS", "evidence": "test_app_logging.py:86-122 + 5 类脱敏实测全过", "remaining_action": "无" },
+        { "item_id": "SC-12-4", "summary": "启动耗时增加 ≤100ms", "status": "FAIL", "evidence": "setup_logging 0.00285s 实测，但未接入启动序列、无前后对比（基线 PARTIAL→FAIL）", "remaining_action": "接入后补启动前后对比" },
+        { "item_id": "SC-12-5", "summary": "不改变已有日志文件位置", "status": "PASS", "evidence": "0002 补丁纯新增、不动 root logger", "remaining_action": "无" }
+      ],
+      "evidence": "app_logging.py；R1_R2_verify_matrix.md R3 行",
+      "remaining_blockers": ["启动耗时前后对比数据缺失"]
+    },
+    {
+      "card_id": "SC-13", "title": "一键反馈与日志包自动回传", "owner": "廖一涵", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-13-1", "summary": "断网不卡界面+联网 5 分钟内补报", "status": "FAIL", "evidence": "telemetry_sink.py 有 pending+flush（dbcb1c7 三层兜底）；未见 5 分钟定时器（整体完成进度 §10.1 PARTIAL→FAIL）", "remaining_action": "补定时补报并计时验证" },
+        { "item_id": "SC-13-2", "summary": "反馈包清单合规且不含 token/作答正文", "status": "FAIL", "evidence": "崩溃包字段齐；最近 3 日志+update_state+环境打包清单未见（§10.1 PARTIAL→FAIL）", "remaining_action": "补打包清单与解压目录列表证据" },
+        { "item_id": "SC-13-3", "summary": "研发后台按反馈编号找到包", "status": "PASS", "evidence": "LogPackage.package_id（FB-）+ admin 按 package_id 搜索 + 测试（§10.1 PASS）", "remaining_action": "无" },
+        { "item_id": "SC-13-4", "summary": "关闭自动上报后不再发送", "status": "FAIL", "evidence": "未见开关证据（§10.1 FAIL）", "remaining_action": "实现开关+服务端计数验证" }
+      ],
+      "evidence": "services/telemetry_sink.py（dbcb1c7）；telemetry/models.py",
+      "remaining_blockers": ["5 分钟定时补报", "打包清单证据", "自动上报开关"]
+    },
+    {
+      "card_id": "SC-14", "title": "学习记录器（事件流+过程 MD 上云）", "owner": "廖一涵", "priority": "P2", "status": "NOT_RUN",
+      "items": [
+        { "item_id": "SC-14-1", "summary": "手改 jsonl 后校验工具报告链断裂", "status": "NOT_RUN", "evidence": "本期不做（分工总表 2026-11-25）；全库 prev_hash 0 命中", "remaining_action": "本期范围外" },
+        { "item_id": "SC-14-2", "summary": "MD 统计值与原始事件一致", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-14-3", "summary": "教师端下载一周过程 MD 压缩包", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-14-4", "summary": "每天事件文件 ≤2MB", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-14-5", "summary": "隐私约束写进用户说明", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" }
+      ],
+      "evidence": "_分人验收/02_廖一涵.md SC-14",
+      "remaining_blockers": ["本期不做（基线口径 A 记 0 分）"]
+    },
+    {
+      "card_id": "SC-15", "title": "开发者版与发布通道（stable/beta/dev）", "owner": "归属调整（原廖一涵，洪 f471b5b 代交）", "priority": "P1", "status": "N_A",
+      "items": [
+        { "item_id": "SC-15-1", "summary": "学生版无开发者面板入口", "status": "N_A", "evidence": "11-25 分工标本期不做、非廖的活；基线总表整卡 N/A；洪 f471b5b 交付未逐条核验", "remaining_action": "归属方定性是否补逐条验收" },
+        { "item_id": "SC-15-2", "summary": "dev 版连正式服写接口被阻止", "status": "N_A", "evidence": "同上", "remaining_action": "同上" },
+        { "item_id": "SC-15-3", "summary": "rollout_percent=10 时 1000 机命中率 8-12%", "status": "N_A", "evidence": "同上", "remaining_action": "同上" },
+        { "item_id": "SC-15-4", "summary": "beta/stable 通道分流", "status": "N_A", "evidence": "同上", "remaining_action": "同上" }
+      ],
+      "evidence": "00_分工总表_20261125.md:26-27",
+      "remaining_blockers": ["归属调整未逐条核验"]
+    },
+    {
+      "card_id": "SC-21", "title": "发版门禁清单与冒烟清单", "owner": "冯思语", "priority": "P1", "status": "PASS",
+      "items": [
+        { "item_id": "SC-21-1", "summary": "清单写全 11 步每步三要素", "status": "PASS", "evidence": "docs/smoke_checklist.md:13-25 S01-S11（23ddfdd 入库）；docs/release_gate.md G01-G12；无 GUI 预检 PASS（SC-21/smoke-precheck-20261201.md）", "remaining_action": "无" },
+        { "item_id": "SC-21-2", "summary": "另一成员独立执行一次零提问", "status": "N_A", "evidence": "需他人执行；H1 隔离见证 11/11 BLOCKED（当时清单未入库+无 GUI，SC-WITNESS/H1_smoke.md）", "remaining_action": "独立成员按当前清单真机执行并签字" },
+        { "item_id": "SC-21-3", "summary": "单次执行 ≤15 分钟", "status": "N_A", "evidence": "仅预算 570 秒，无实测", "remaining_action": "执行后记实测耗时" }
+      ],
+      "evidence": "docs/smoke_checklist.md；docs/release_gate.md",
+      "remaining_blockers": ["独立真机执行未发生（卡状态 PASS 仅指文档条；Gate 3 仍 FAIL）"]
+    },
+    {
+      "card_id": "SC-22", "title": "干净机矩阵测试", "owner": "冯思语", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-22-1", "summary": "每候选版本出 6×11 矩阵报告三态判定", "status": "FAIL", "evidence": "quality_gate.py 双向实测可拦可放行；66 格全 NOT RUN、候选版本不存在（基线 PARTIAL→FAIL）", "remaining_action": "构建候选包后跑矩阵" },
+        { "item_id": "SC-22-2", "summary": "每格附反馈编号", "status": "FAIL", "evidence": "66 格 feedback_id 全空（无正式反馈通道）", "remaining_action": "反馈通道建立后回填" },
+        { "item_id": "SC-22-3", "summary": "任何 P0 不通过即否决发版", "status": "PASS", "evidence": "release_gate.md:11/:35 + quality_gate.py:115-116 三重落地", "remaining_action": "无" },
+        { "item_id": "SC-22-4", "summary": "六个虚拟机快照实跑", "status": "N_A", "evidence": "本机无六个 Windows 快照（matrix_testing.md:46）", "remaining_action": "准备快照资源" }
+      ],
+      "evidence": "04_测试与联调/quality/quality_gate.py",
+      "remaining_blockers": ["候选包缺失", "六快照资源缺失", "反馈编号全空"]
+    },
+    {
+      "card_id": "SC-23", "title": "三处完成率口径统一（金标准）", "owner": "黄恩琪（实施）/冯思语（复核）", "priority": "P0", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-23-1", "summary": "三处数值一致", "status": "FAIL", "evidence": "32 项金标准实跑 OK、看板=报表=导出同值断言在；但 progress.py/roster_progress.py 无 completion_rate，字面三处不成立（基线 PARTIAL→FAIL）", "remaining_action": "拍板三处口径或补齐第三处" },
+        { "item_id": "SC-23-2", "summary": "测试进入 CI", "status": "BLOCKED", "evidence": "ci.yml:59 收集 dashboard 测试；测试文件已随分支合入、本地 CI 全绿 518 passed；remote Actions 未跑", "remaining_action": "Actions 首跑确认" },
+        { "item_id": "SC-23-3", "summary": "名单查询统一使用 selectors 函数", "status": "PASS", "evidence": "R1_R2_verify_matrix.md R2-B2：两处私有过滤清零（analytics.py:95 / reports.py:152-157）", "remaining_action": "无" },
+        { "item_id": "SC-23-4", "summary": "审计人核对 16 处调用点", "status": "FAIL", "evidence": "实测外部调用 7 处（凑不到 16），无审计记录无签字", "remaining_action": "出审计清单并修正验收目标口径" }
+      ],
+      "evidence": "dashboard/tests_h1_completion_rate.py（32 passed）；R1_R2_verify_matrix.md R2-B2",
+      "remaining_blockers": ["三处字面不成立", "16 处审计缺失"]
+    },
+    {
+      "card_id": "SC-24", "title": "界面：错误提示/反馈入口/难度选择", "owner": "冯思语", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-24-1", "summary": "ID 检查通过", "status": "PASS", "evidence": "ui_id_check PASS 问题数 0（缺失 0）；R3-D2D3 ui_markers=4", "remaining_action": "无" },
+        { "item_id": "SC-24-2", "summary": "三种窗口宽度截图无错位", "status": "FAIL", "evidence": "错误/反馈 10 张齐；难度档位仅 600 一张缺 1440/900（基线 PARTIAL→FAIL）", "remaining_action": "补难度档位三宽截图" },
+        { "item_id": "SC-24-3", "summary": "2 名学生试用并记录", "status": "N_A", "evidence": "student_usability.md:9-10 全未验证；需真实学生", "remaining_action": "招募 2 名学生试用" },
+        { "item_id": "SC-24-4", "summary": "错误提示/反馈表单/编号展示 UI", "status": "PASS", "evidence": "support_ui_contract + support.js/css + 47 测试实跑；R3-D2D3 categories=8 PASS", "remaining_action": "无" },
+        { "item_id": "SC-24-5", "summary": "难度档位选择与说明 UI", "status": "FAIL", "evidence": "仅禁用占位（support_ui_contract.md:14 本期不写难度配置）；按 PDF 口径 FAIL，MD 缩范围口径 N/A 备选待主控裁定", "remaining_action": "主控裁定口径；如按 PDF 则补实现" }
+      ],
+      "evidence": "docs/support_ui_contract.md；R1_R2_verify_matrix.md R3-D2D3",
+      "remaining_blockers": ["难度档位 UI 仅占位", "2 名学生试用未发生"]
+    },
+    {
+      "card_id": "SC-25", "title": "错误值班制度与缺陷分派", "owner": "冯思语", "priority": "P1", "status": "N_A",
+      "items": [
+        { "item_id": "SC-25-1", "summary": "连续 2 周每个新指纹有状态", "status": "N_A", "evidence": "需连续两周运行（oncall.md:49 自判阻塞）", "remaining_action": "值班启动后观察 2 周" },
+        { "item_id": "SC-25-2", "summary": "连续 2 周每个新指纹有负责人", "status": "N_A", "evidence": "同上", "remaining_action": "同上" },
+        { "item_id": "SC-25-3", "summary": "周报按时产出", "status": "N_A", "evidence": "首两期截止 2026-12-04/12-11 未到期", "remaining_action": "12-04 后核首期周报" },
+        { "item_id": "SC-25-4", "summary": "抽查 3 个已修复指纹有回归测试+版本号", "status": "N_A", "evidence": "样本不足（无已修复样本）", "remaining_action": "产生修复样本后抽查" }
+      ],
+      "evidence": "docs/oncall.md；oncall_roster.csv（10 周排班）",
+      "remaining_blockers": ["连续两周运行未开始", "周报未到期", "制度文本基线判 PASS（正文要求）"]
+    },
+    {
+      "card_id": "SC-31", "title": "指标定义表", "owner": "黄恩琪", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-31-1", "summary": "覆盖完成率八项齐", "status": "PASS", "evidence": "metrics.md:23-36 与代码核对一致（selectors.py:36）", "remaining_action": "metrics.md 入源码树" },
+        { "item_id": "SC-31-2", "summary": "覆盖按时率八项齐", "status": "PASS", "evidence": "metrics.md:40-65；行号抽核全对（on_time_rate:235）", "remaining_action": "同上" },
+        { "item_id": "SC-31-3", "summary": "覆盖有效时长八项齐", "status": "PASS", "evidence": "metrics.md:69-81", "remaining_action": "同上" },
+        { "item_id": "SC-31-4", "summary": "覆盖正确率八项齐", "status": "FAIL", "evidence": "公式/分母/窗口均待拍板（全库无 is_correct 字段，基线 PARTIAL→FAIL）", "remaining_action": "拍板正确率口径或书面豁免" },
+        { "item_id": "SC-31-5", "summary": "覆盖剩余八项齐", "status": "PASS", "evidence": "metrics.md:105-123", "remaining_action": "入源码树" },
+        { "item_id": "SC-31-6", "summary": "覆盖风险八项齐", "status": "PASS", "evidence": "metrics.md:127-157（含 7 参数阈值表）", "remaining_action": "入源码树" },
+        { "item_id": "SC-31-7", "summary": "冯思语金标准复算全部一致", "status": "N_A", "evidence": "复算未发生（依赖他人复核）", "remaining_action": "安排复算并留对比表" }
+      ],
+      "evidence": "交付文档/docs/metrics.md；R1_R2_verify_matrix.md R2-B4（6 指标/30 字段 PASS）",
+      "remaining_blockers": ["正确率无口径", "metrics.md 未入源码树", "金标准复算未发生"]
+    },
+    {
+      "card_id": "SC-32", "title": "信任分 v1 与教师综合评价", "owner": "黄恩琪", "priority": "P2", "status": "NOT_RUN",
+      "items": [
+        { "item_id": "SC-32-1", "summary": "5 构造学生信任分排序符合预期", "status": "NOT_RUN", "evidence": "本期不做（分工总表）；全库 trust_score 0 命中", "remaining_action": "本期范围外" },
+        { "item_id": "SC-32-2", "summary": "分项依据可点开查看", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-32-3", "summary": "冻结后修改需填原因留痕", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" }
+      ],
+      "evidence": "_分人验收/04_黄恩琪.md SC-32",
+      "remaining_blockers": ["本期不做（基线口径 A 记 0 分）"]
+    },
+    {
+      "card_id": "SC-33", "title": "有效学习时长判定规则（服务端）", "owner": "黄恩琪", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-33-1", "summary": "8 种模拟心跳序列与手算一致", "status": "PASS", "evidence": "receiver/test_timer_decision_sc33.py 13 项 OK（8 序列断言+手算值）；2026-12-01 R2-B3 接线 PASS、18 例专项通过、心跳复算缺陷已修复并精确复跑通过", "remaining_action": "无" },
+        { "item_id": "SC-33-2", "summary": "规则参数后台可配且修改有审计", "status": "FAIL", "evidence": "DecisionParams+*.audit.jsonl 审计在；无 admin/管理命令/页面（基线 PARTIAL→FAIL）", "remaining_action": "补后台配置入口" },
+        { "item_id": "SC-33-3", "summary": "学生端显示与服务端一致误差 ≤5 秒", "status": "BLOCKED", "evidence": "代码与单测层闭合（KI-08）；真实客户端心跳—落库—教师端展示端到端需真机", "remaining_action": "Gate 3/Gate 5 真机链路复核" }
+      ],
+      "evidence": "receiver/test_timer_decision_sc33.py；R1_R2_verify_matrix.md R2-B3；known-issues KI-08",
+      "remaining_blockers": ["后台配置入口缺失", "端到端真人链路待真机"]
+    },
+    {
+      "card_id": "SC-34", "title": "研发错误看板页面", "owner": "黄恩琪", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-34-1", "summary": "在 SC-04 数据之上做看板", "status": "FAIL", "evidence": "看板+17 测试实跑过；但读造数据 fixture（ERROR_FIXTURE_PATH）非 SC-04 真实入库数据（基线 PARTIAL→FAIL）", "remaining_action": "接测试服/生产真实数据" },
+        { "item_id": "SC-34-2", "summary": "按版本展示错误率", "status": "PASS", "evidence": "error_analytics.py:378 _version_rates + 测试断言", "remaining_action": "无" },
+        { "item_id": "SC-34-3", "summary": "Top10 指纹与趋势", "status": "PASS", "evidence": ":441 截 10 条 + 双轴趋势 + 测试", "remaining_action": "无" },
+        { "item_id": "SC-34-4", "summary": "受影响学生数", "status": "PASS", "evidence": "_distinct(student_id) + 页面区块断言（实测 affected_students=42）", "remaining_action": "无" },
+        { "item_id": "SC-34-5", "summary": "灰度期回答新版本错误率是否高于旧版本", "status": "FAIL", "evidence": "compare_versions() 能力在；无灰度真实数据、需手工 ?a=&b=（基线 PARTIAL→FAIL）", "remaining_action": "真链路计时证据（Gate 5）+默认配对" }
+      ],
+      "evidence": "dashboard/error_analytics.py；docs/evidence/SC-34/h2-fixture-corrected-20261201.md",
+      "remaining_blockers": ["仍读造数据 fixture", "灰度真链路未做"],
+      "note": "H2 fixture 已修正：修正前 27 组/7 整组消失（H2_recompute.md 独立复算成立）；修正后 34 组/0 整组消失，26 passed"
+    },
+    {
+      "card_id": "SC-35", "title": "学生/教师学习仪表盘", "owner": "黄恩琪", "priority": "P2", "status": "NOT_RUN",
+      "items": [
+        { "item_id": "SC-35-1", "summary": "金标准数据验证每个指标", "status": "NOT_RUN", "evidence": "本期不做（分工总表）；无仪表盘视图", "remaining_action": "本期范围外" },
+        { "item_id": "SC-35-2", "summary": "200 学生×20 作业加载 ≤2 秒", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-35-3", "summary": "A 令牌请求 B 数据返回 403", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-35-4", "summary": "风险学生列表显示列入原因", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" }
+      ],
+      "evidence": "_分人验收/04_黄恩琪.md SC-35",
+      "remaining_blockers": ["本期不做（基线口径 A 记 0 分）"]
+    },
+    {
+      "card_id": "SC-41", "title": "MD 校验进入 CI+B站分P核对", "owner": "黄君御", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-41-1", "summary": "check_episode_md.py 增加 --verify-remote", "status": "FAIL", "evidence": "主干全仓 0 命中；仅独立包有（md_studio/tools/verify/check_episode_md.py:307）", "remaining_action": "并入主干" },
+        { "item_id": "SC-41-2", "summary": "逐卡比对标题时长容差 ±2 秒", "status": "FAIL", "evidence": "独立包 remote_video_verify.py:16；主干无（基线 PARTIAL→FAIL）", "remaining_action": "并入主干" },
+        { "item_id": "SC-41-3", "summary": "结果缓存 24 小时", "status": "FAIL", "evidence": "独立包 bilibili_pagelist.py:19；主干无（基线 PARTIAL→FAIL）", "remaining_action": "并入主干" },
+        { "item_id": "SC-41-4", "summary": "CI 中只对改动过的 MD 运行", "status": "BLOCKED", "evidence": "本地 CI MD 体检正向 0 ERROR/负向预期报红（local-ci-rerun-20261201.md）；remote 未跑；paths 过滤未证", "remaining_action": "remote 真跑+补 paths 过滤" },
+        { "item_id": "SC-41-5", "summary": "教师后台可下发要求远端核对通过", "status": "FAIL", "evidence": "md_library.py:235-249 approve 只看本地 validation，无远端核验字段", "remaining_action": "补远端核验门" },
+        { "item_id": "SC-41-6", "summary": "附录 A.5 MD 报告 11 张卡不匹配", "status": "FAIL", "evidence": "检出能力证（synthetic_bad 11 张 exit 1）；原件实测仅 2 张错配（P008/P035），验收目标需更正（基线 PARTIAL→FAIL）", "remaining_action": "主控裁定更正后的验收目标并留档" },
+        { "item_id": "SC-41-7", "summary": "6 条反例各有一个测试", "status": "FAIL", "evidence": "tests 内 grep 6 类反例 0 命中", "remaining_action": "补 6 类反例测试" }
+      ],
+      "evidence": "tools/verify/check_episode_md.py；.github/workflows/ci.yml",
+      "remaining_blockers": ["主干接入为零（--verify-remote/缓存/远端门）", "6 反例测试缺失", "remote CI 未跑"]
+    },
+    {
+      "card_id": "SC-42", "title": "MD 制作 Skill 并入主干", "owner": "黄君御", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-42-1", "summary": "Skill 并入主干 skills/", "status": "FAIL", "evidence": "主干无 skills/ 目录（find 0 命中）", "remaining_action": "并入" },
+        { "item_id": "SC-42-2", "summary": "只保留一份", "status": "FAIL", "evidence": "磁盘 2 份（打包区，md5 全同），均不在主干", "remaining_action": "并入后删多余" },
+        { "item_id": "SC-42-3", "summary": "Skill 生成 10 集 MD 体检 0 ERROR", "status": "PASS", "evidence": "docs/evidence/SC-42/generated_10ep/ 正向样例 10 集/10 评分块（SC-WITNESS/H1_smoke.md S03 实测）；本地 CI MD 正向 0 ERROR；R2 组文本判据 PASS", "remaining_action": "主控复核 Skill 生成链归属" },
+        { "item_id": "SC-42-4", "summary": "远端核对全部通过", "status": "FAIL", "evidence": "无 10 集远端核对证据（--verify-remote 主干不可用）", "remaining_action": "跑远端核对全绿并留证" }
+      ],
+      "evidence": "docs/evidence/SC-42/generated_10ep/；SC-WITNESS/H1_smoke.md S03",
+      "remaining_blockers": ["skills/ 未入主干", "远端核对缺失"]
+    },
+    {
+      "card_id": "SC-43", "title": "难度分档 A/B/C", "owner": "黄君御", "priority": "P2", "status": "NOT_RUN",
+      "items": [
+        { "item_id": "SC-43-1", "summary": "老 MD 导入结果与改动前一致", "status": "NOT_RUN", "evidence": "本期不做（分工总表）；解析器无档位概念", "remaining_action": "本期范围外" },
+        { "item_id": "SC-43-2", "summary": "三档 MD 正确解析且哈希含档位", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-43-3", "summary": "教师后台按档位分组显示", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-43-4", "summary": "格式规范更新到 v2 附示例", "status": "NOT_RUN", "evidence": "本期不做（界面仅留禁用占位，与 SC-24-5 呼应）", "remaining_action": "本期范围外" }
+      ],
+      "evidence": "_分人验收/05_黄君御.md SC-43",
+      "remaining_blockers": ["本期不做（基线口径 A 记 0 分）"]
+    },
+    {
+      "card_id": "SC-44", "title": "视频可播放率", "owner": "黄君御", "priority": "P2", "status": "NOT_RUN",
+      "items": [
+        { "item_id": "SC-44-1", "summary": "6 类失败分类统计", "status": "NOT_RUN", "evidence": "本期不做（仅留 SC-12 埋点）；全库可播放率 0 命中", "remaining_action": "本期范围外" },
+        { "item_id": "SC-44-2", "summary": "每周修复 Top3", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" },
+        { "item_id": "SC-44-3", "summary": "灰度用户首次可播放率有统计值", "status": "NOT_RUN", "evidence": "本期不做（需灰度期数据）", "remaining_action": "本期范围外" },
+        { "item_id": "SC-44-4", "summary": "第 4 周比第 2 周提升", "status": "NOT_RUN", "evidence": "本期不做（需 4 周观测）", "remaining_action": "本期范围外" },
+        { "item_id": "SC-44-5", "summary": "每个修复有回归测试", "status": "NOT_RUN", "evidence": "本期不做", "remaining_action": "本期范围外" }
+      ],
+      "evidence": "_分人验收/05_黄君御.md SC-44",
+      "remaining_blockers": ["本期不做（基线口径 A 记 0 分）"]
+    },
+    {
+      "card_id": "SC-45", "title": "依赖锁定与新机一条命令启动", "owner": "黄君御", "priority": "P1", "status": "FAIL",
+      "items": [
+        { "item_id": "SC-45-1", "summary": "requirements-lock.txt 固定版本", "status": "PASS", "evidence": "仓根 requirements-lock.txt 3005B 实测存在（SC-WITNESS/H1_smoke.md S01）；R1_R2_verify_matrix.md R1-E1 PASS", "remaining_action": "无" },
+        { "item_id": "SC-45-2", "summary": "scripts/bootstrap.ps1 完成 venv/依赖/自检", "status": "PASS", "evidence": "scripts/bootstrap.ps1 6950B 实测存在（同上）；R1-E1 PASS", "remaining_action": "干净机实跑一次留证" },
+        { "item_id": "SC-45-3", "summary": "写死 D:\\Dev 路径改参数/相对路径", "status": "PASS", "evidence": "R1-E1：hardcoded=0（2026-12-01 机器判）", "remaining_action": "无" },
+        { "item_id": "SC-45-4", "summary": "README 乱码修复（UTF-8）", "status": "NOT_RUN", "evidence": "2026-12-01 无复核证据（11-30 实测 19 处乱码）", "remaining_action": "核 U+FFFD 并修复" },
+        { "item_id": "SC-45-5", "summary": "冯在干净机 30 分钟内按 README 启动", "status": "BLOCKED", "evidence": "前置件（lock/bootstrap）已存在；需干净机+他人执行", "remaining_action": "安排执行并计时" },
+        { "item_id": "SC-45-6", "summary": "全量测试数与 CI 一致", "status": "BLOCKED", "evidence": "本地 518/328/987 全绿；remote CI 基准缺失", "remaining_action": "Actions 首跑后比对" }
+      ],
+      "evidence": "requirements-lock.txt；scripts/bootstrap.ps1；R1_R2_verify_matrix.md R1-E1",
+      "remaining_blockers": ["README 乱码未复核", "干净机 30 分钟启动未执行", "remote CI 基准缺失"]
+    }
+  ],
+  "gates": [
+    { "id": 1, "name": "CI 全绿；两端测试通过数 ≥ 上版", "status": "BLOCKED", "status_detail": "本地 PASS / remote BLOCKED", "evidence": "docs/evidence/SC-03/local-ci-rerun-20261201.md（后端 518 passed、学生端 328 passed、联调 987 passed/11 skipped、版本一致、MD 正负向、gitleaks 0）；git remote -v 为空、Actions 零运行", "remaining_action": "配置 remote 并跑首轮 Actions；远端通过后改 PASS" },
+    { "id": 2, "name": "清单三处版本+包内标记+sha256 一致", "status": "FAIL", "status_detail": "0.13.0 发布口径 FAIL；0.12.1 口径 PASS", "evidence": "docs/evidence/SC-02/version-consistency.txt（0.12.1 三处一致+两产物 sha256）；VERSION/APP_VERSION/manifest 仍 0.12.1、无 0.13.0 产物（KI-06）", "remaining_action": "抬版 0.13.0 后用 make_manifest.py 重跑并落盘证据" },
+    { "id": 3, "name": "冒烟 11 步 M1/M2 通过；矩阵 M3-M6 无 P0", "status": "FAIL", "status_detail": "无 GUI 预检 PASS；真机 11 步 BLOCKED", "evidence": "SC-WITNESS/H1_smoke.md 11/11 BLOCKED、0 PASS；smoke_checklist.md 已入库（23ddfdd）；矩阵 66 格 NOT RUN、feedback_id 全空；预检 PASS 见 SC-21/smoke-precheck-20261201.md", "remaining_action": "独立成员按当前清单真机执行 M1/M2 并签字；候选包后跑 M3-M6" },
+    { "id": 4, "name": "上两版升级数据完整+快照+回滚演练", "status": "FAIL", "status_detail": "回滚文档已写，演练未做", "evidence": "docs/release/rollback-0.13.0.md；无演练记录；SC-08 快照机制未实现", "remaining_action": "0.12.1→0.13.0→回滚干净机演练留记录；先实现快照" },
+    { "id": 5, "name": "故意触发异常 5 分钟内看板可见", "status": "FAIL", "status_detail": "实现已落，真链路未做", "evidence": "telemetry/看板实现已落；?a=&b= 手工带参；本地桥接入队即成功未做外网真发（KI-04/KI-09）", "remaining_action": "测试服真链路计时证据（触发→回传→聚合→看板）" },
+    { "id": 6, "name": "gitleaks 0 泄露", "status": "PASS", "status_detail": "基线 217 行，全历史重扫 0 泄露", "evidence": "docs/evidence/SC-01/gitleaks-after.txt（EXIT=0）；gitleaks-baseline-215-20261201.md；R1-F1", "remaining_action": "维持；KI-10 历史 zip api_token 单列处置不混入门禁" },
+    { "id": 7, "name": "CHANGELOG/已知问题/回滚方法已写", "status": "PASS", "status_detail": "三件齐；待第二人复核（复核缺口已标注）", "evidence": "CHANGELOG.md 0.12.1 条目+0.13.0 节；docs/release/known-issues-0.13.0.md；docs/release/rollback-0.13.0.md", "remaining_action": "第二人复核后修订" },
+    { "id": 8, "name": "本版所有卡有 verify.md 且结论通过", "status": "FAIL", "status_detail": "24 份骨架在，结论全部待核", "evidence": "plans/SC-*-verify.md 24 份（R1-F4 count=24）；git grep -l PASS -- plans/ 0 命中", "remaining_action": "逐卡填结论（可引用 PDF_COVERAGE_20261201.md 表 B）；SC-33 另需三行对照与幂等复核" }
+  ],
+  "remaining_actions": [
+    { "order": 1, "action": "配置 remote、推送 release/0.13.0、跑首轮 Actions（含故意失败→红→修复→绿验证）", "unlocks": "Gate 1", "related_items": ["SC-03-1", "SC-03-2", "SC-03-3", "SC-23-2", "SC-41-4", "SC-45-6"] },
+    { "order": 2, "action": "抬版 0.13.0（VERSION/APP_VERSION/manifest）+ make_manifest.py 重跑版本一致性并落盘", "unlocks": "Gate 2", "related_items": ["SC-02-1", "SC-02-2"] },
+    { "order": 3, "action": "独立成员按 docs/smoke_checklist.md 真机执行 M1/M2 十一步并签字（每步截图/日志/回执）", "unlocks": "Gate 3 前半", "related_items": ["SC-21-2", "SC-21-3", "SC-11-3"] },
+    { "order": 4, "action": "构建 0.13.0 候选包后跑 M3-M6 六机矩阵（quality_gate.py 已备）", "unlocks": "Gate 3 后半", "related_items": ["SC-22-1", "SC-22-2", "SC-22-4"] },
+    { "order": 5, "action": "0.12.1→0.13.0→回滚 0.12.1 干净机演练留记录；先实现 SC-08 user_data 快照", "unlocks": "Gate 4", "related_items": ["SC-08-1", "SC-08-2", "SC-08-3", "SC-08-4", "SC-02-4", "SC-45-5"] },
+    { "order": 6, "action": "测试服真链路：触发异常→回传→聚合→看板可见计时 ≤5 分钟留时间戳；配好后端 URL/令牌后做外网真发", "unlocks": "Gate 5", "related_items": ["SC-34-1", "SC-34-5"] },
+    { "order": 7, "action": "逐卡填 24 张 plans/SC-*-verify.md 结论（PASS/FAIL/BLOCKED/NOT RUN+证据命令与原始输出），可引用本审计表 B", "unlocks": "Gate 8", "related_items": ["全部 24 卡"] },
+    { "order": 8, "action": "Gate 7 三件文档第二人复核并修订", "unlocks": "Gate 7 收口", "related_items": ["SC-07-2"] },
+    { "order": 9, "action": "卡级收口包：SC-01-3 清 .bak 变体、SC-03-4 README、SC-05-2/3/4、SC-06-3 压测脚本、SC-07-3 交付说明、SC-09-2/3/4、SC-13-1/2/4、SC-23-1/4、SC-24-2/5、SC-31-4、SC-33-2、SC-41/42/45 主干接入、SC-45-4", "unlocks": "Gate 8（verify 全绿）", "related_items": ["对应条目"] },
+    { "order": 10, "action": "KI-10：9 个历史 zip 现行 api_token 单列处置意见（谁持有、何时收回）；SC-25 值班运行启动（12-04 首期周报到期）", "unlocks": "门禁外", "related_items": ["SC-25-1", "SC-25-2", "SC-25-3", "SC-25-4"] }
+  ]
+}
