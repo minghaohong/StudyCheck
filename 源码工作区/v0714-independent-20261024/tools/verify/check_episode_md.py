@@ -49,6 +49,16 @@ if str(CLIENT_ROOT) not in sys.path:
 
 from learning import md_parser  # noqa: E402
 from learning import md_spec  # noqa: E402
+# ---- 输出编码 ---------------------------------------------------------------
+# Windows GBK 控制台下打印 ✗/✓ 会抛 UnicodeEncodeError，污染 CI 输出。
+# 启动时把 stdout/stderr 强制为 UTF-8；不可用时回退 errors="replace"，绝不抛错。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 
 # ---- 远端校验口径 -----------------------------------------------------------
 TOLERANCE_SECONDS = 2                 # 时长偏差 ±2 秒

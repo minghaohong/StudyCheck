@@ -8,7 +8,7 @@
 
 | # | 门禁原文 | 状态 | 当前证据位置 | 下一步动作 |
 |---|---|---|---|---|
-| 1 | CI 全绿；两端测试通过数 ≥ 上版 | FAIL | `20261130_按项目任务书_整体完成进度.md` §五 门禁 1；`CHANGELOG.md`「已知未闭环」第 1 条；`docs/evidence/R1_R2_verify_matrix.md` R2-E2E3E4 行（只判 CI 文本，未真跑）。实测：`git remote -v` 为空，Actions 零运行；`ci.yml` 为 stub；首跑预期必红（`04_测试与联调/tests` 2 项先天失败） | 给仓库配 remote，跑通首轮 Actions 并修掉 2 项先天失败；本地全量 CI 证据由并行任务采集中，待其结果更新本表 |
+| 1 | CI 全绿；两端测试通过数 ≥ 上版 | **本地 PASS / remote BLOCKED** | 本地全量复现六类作业全绿：`docs/evidence/SC-03/local-ci-rerun-20261201.md`（2026-12-01 02:32–02:40：后端 518 passed、学生端 328 passed、联调 987 passed/11 skipped、版本一致、MD 正向 0 ERROR/负向预期报红、gitleaks 0 泄露）；原始日志 `tmp/local-ci-rerun-20261201/`。上一轮 5 个失败（版本戳、SC-33 心跳复算、代理回退）已修复并精确复跑 6/6。但 `git remote -v` 为空，Actions 零运行，整门禁仍不能判 PASS | 配置远端并跑首轮 Actions；远端通过后把本行改 PASS |
 | 2 | 清单三处版本＋包内标记＋sha256 一致 | FAIL（0.13.0 口径） | 0.12.1 口径 PASS 的证据：`docs/evidence/SC-02/version-consistency.txt`（2026-12-01：`APP_VERSION`/`VERSION`/`manifest.version` 均 0.12.1，包内 `system/version.json` 0.12.1，两产物 sha256 实测一致）。0.13.0 口径：`03_前端/VERSION` 与 `APP_VERSION` 仍为 0.12.1，仓库内 `update_manifest.json` 仍为 0.12.1，无 0.13.0 产物与清单 | 抬版到 0.13.0 后，用 `tools/release/make_manifest.py` 生成清单并重跑 version-consistency 口径核实，证据落盘 |
 | 3 | 冒烟 11 步在 M1/M2 通过；矩阵 M3–M6 无 P0 | FAIL | `docs/evidence/SC-WITNESS/H1_smoke.md`（2026-12-01）：11 步全部 BLOCKED，0 个 PASS；`docs/smoke_checklist.md` 在工作区与 `git log --all` 中均为 0 命中；签字栏全待填；矩阵 M3–M6 66 格全 `blocked`、`feedback_id` 全空 | 先把 `smoke_checklist.md` 写进仓库并提交，再由另一名成员独立执行 11 步并签字；矩阵逐格跑通 |
 | 4 | 上两版升级数据完整＋快照＋回滚演练 | FAIL | `CHANGELOG.md`「已知未闭环」第 3、5 条；回滚纸面方法见 `docs/release/rollback-0.13.0.md`（本文档轮次新建，演练未做）；SC-08 快照生成未验证 | 做一次 0.12.1 → 0.13.0 → 回滚 0.12.1 的干净机演练并留记录；补发版前数据库快照与恢复验证 |
@@ -22,11 +22,11 @@
 | 状态 | 条数 | 门禁 |
 |---|---|---|
 | PASS | 2 | 6、7 |
-| FAIL | 6 | 1、2、3、4、5、8 |
-| BLOCKED | 0 | — |
+| FAIL | 5 | 2、3、4、5、8 |
+| BLOCKED | 1 | 1（本地 PASS，remote 未真跑） |
 | NOT RUN | 0 | — |
 
-**发版结论：NOT READY。** 6 条未通过中，第 1、6、7 条曾被评估为「半天到一天量级能补的收尾」——其中第 6、7 条已在本轮转绿（第 7 条靠本轮新建的两份文档）；剩余第 1 条需 remote + 首轮 Actions，第 2 条需抬版，第 3、4、5、8 条需真跑、真演练、真链路与逐卡结论。一条不通就发不了版。
+**发版结论：NOT READY。** Gate 1 本地六类作业已全绿，但缺少 remote Actions 真跑；第 2 条需抬版 0.13.0 后重跑；第 3、4、5、8 条需真跑、真演练、真链路与逐卡结论。一条不通就发不了版。
 
 ## 本轮新建文档
 
