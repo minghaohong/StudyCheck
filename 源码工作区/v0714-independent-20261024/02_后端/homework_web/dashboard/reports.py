@@ -31,8 +31,7 @@ from django.conf import settings
 
 from . import grading
 
-from accounts.models import Profile
-from . import audience
+from . import audience, selectors
 from .models import Assignment, StudentGroup, TeacherFeedback
 from .review_repository import ReviewDataError, list_latest_records
 
@@ -148,14 +147,12 @@ def _latest_feedback() -> dict[tuple[str, str, str], TeacherFeedback]:
 
 
 def _active_profiles() -> list[dict[str, str]]:
-    rows = (
-        Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
-        .values("school_name", "student_name")
-    )
+    # SC-23：学生分母口径唯一实现见 selectors.active_students()，此处只把
+    # Profile 适配成下游使用的 dict，不再自带一份私有过滤。
     return [
-        {"school": _clean(row["school_name"]), "name": _clean(row["student_name"])}
-        for row in rows
-        if _clean(row["student_name"])
+        {"school": _clean(item.school_name), "name": _clean(item.student_name)}
+        for item in selectors.active_students()
+        if _clean(item.student_name)
     ]
 
 

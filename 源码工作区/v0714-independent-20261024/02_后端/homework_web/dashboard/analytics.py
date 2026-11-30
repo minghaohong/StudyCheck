@@ -19,8 +19,7 @@ from collections import defaultdict
 
 from django.conf import settings
 
-from accounts.models import Profile
-from . import audience, logical_assignment
+from . import audience, logical_assignment, selectors
 from .models import Assignment, StudentGroup, TeacherFeedback
 from .review_repository import ReviewDataError, list_latest_records
 
@@ -89,10 +88,16 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
     groups = list(StudentGroup.objects.filter(is_active=True).order_by("school_name", "name"))
     group_members = _group_members()
     feedback = _latest_feedback()
-    students = list(
-        Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
-        .values("user_id", "school_name", "student_name")
-    )
+    # SC-23：学生分母口径唯一实现见 selectors.active_students()，此处只做
+    # 返回类型适配（Profile -> 下游使用的 dict），不再自带一份私有过滤。
+    students = [
+        {
+            "user_id": item.user_id,
+            "school_name": item.school_name,
+            "student_name": item.student_name,
+        }
+        for item in selectors.active_students()
+    ]
 
     selected_group = None
     if group_id:
