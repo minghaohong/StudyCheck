@@ -154,6 +154,7 @@
 
   byId('submitFeedbackButton')?.addEventListener('click', openFeedbackDialog);
   byId('feedbackCancelButton')?.addEventListener('click', closeFeedbackDialog);
+  byId('feedbackCancelButtonBottom')?.addEventListener('click', closeFeedbackDialog);
   byId('feedbackForm')?.addEventListener('submit', submitFeedback);
 
   window.StudyCheckFeedback = {

@@ -1382,3 +1382,11 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
    没有 <time>，文字落进 55px 的时间列里，被挤成一条窄柱。
    空态改成单列，文字正常铺开。 */
 .focus-history li.muted{grid-template-columns:1fr;padding:7px 5px}
+
+/* ---- 7. R3 反馈弹窗与难度档位 -------------------------------------- */
+.difficulty-badge{display:inline-flex;align-items:center;margin-top:10px;padding:7px 11px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.28);font-size:12px;font-weight:800}
+.difficulty-desc{display:block;margin-top:6px;font-size:12px;line-height:1.6;color:rgba(255,255,255,.82)}
+.feedback-status{min-height:18px;margin:12px 0 0;font-size:12px;color:var(--muted)}
+.feedback-status[data-state="success"]{color:#159568}
+.feedback-status[data-state="error"]{color:#d14343}
+.feedback-status[data-state="info"]{color:var(--muted)}
