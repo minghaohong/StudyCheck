@@ -6,10 +6,11 @@
 
 ## KI-01 · 无 remote CI 真跑（门禁 1）
 
-- **现象**：仓库无 remote（`git remote -v` 为空，2026-12-01 实测）；GitHub Actions 零运行记录；`.github/workflows/ci.yml` 为 stub（只跑后端 pytest + 前端 pytest + 版本一致性 + MD 校验，尚未真跑过）。
-- **影响**：门禁 1「CI 全绿；两端测试通过数 ≥ 上版」无法成立；`ci.yml` 首跑预期必红——`04_测试与联调/tests` 有 2 项先天失败（`RUNLOG_M3:73`）。
-- **规避**：发版前不得以「本地跑过」替代 CI；先给仓库配 remote、跑通首轮 Actions，再谈门禁 1。
-- **跟踪来源**：`文件库/板块交付/20261130_汇总/20261130_按项目任务书_整体完成进度.md` §五 门禁 1；`CHANGELOG.md`「已知未闭环」第 1 条；`docs/evidence/R1_R2_verify_matrix.md` R2-E2E3E4 行（「CI 文本判据」，即只判了 CI 文本，未真跑）。
+- **现象**：仓库无 remote（`git remote -v` 为空，2026-12-01 实测）；GitHub Actions 零运行记录。`.github/workflows/ci.yml` 已不再空转，但尚无 remote 可触发。
+- **本地进展**：2026-12-01 `docs/evidence/SC-03/local-ci-rerun-20261201.md` 已完整复现六类作业：后端 518 passed、学生端 328 passed、联调 987 passed / 11 skipped、版本一致、MD 正向 0 ERROR / 负向预期报红、gitleaks 0 泄露；上一轮 5 个失败已修复并精确复跑 6/6。
+- **影响**：门禁 1 的本地部分已绿，但“CI 全绿”在任务书口径下仍需远端 CI 真跑；不能把本地证据当成 remote Actions 记录。
+- **规避**：给仓库配 remote、推送 `release/0.13.0`、跑通首轮 Actions；远端绿后才能把门禁 1 判 PASS。
+- **跟踪来源**：`docs/evidence/SC-03/local-ci-rerun-20261201.md`；`docs/release/release-checklist-0.13.0.md` Gate 1；`docs/evidence/R1_R2_verify_matrix.md`。
 
 ## KI-02 · GUI 冒烟 11 步未真跑（门禁 3）
 
@@ -54,12 +55,12 @@
 - **残留**：偏差 5（跨课程三元组）属造数据产物，按 OI-03 §3.4 暂不改，未来真实跨课程作业才升 v2；`SKIPPED_EVENTS` 中 `non_video=170` 是 crash 不进视频队列的正常结果，不算风险。
 - **跟踪来源**：`docs/contracts/OPEN-ISSUES.md` OI-03 §3.7；`docs/evidence/SC-34/h2-fixture-corrected-20261201.md`；`docs/evidence/SC-WITNESS/H2_recompute.md`（修正前历史复算：15 字段 / 27 组 / 7 个整组消失）。
 
-## KI-08 · SC-33 接线需另行复核（R2-B3）
+## KI-08 · SC-33 接线需另行复核（已部分复核）
 
-- **现象**：R1/R2 机器判矩阵中 R2-B3（SC-33 接线）判 PASS，但备注「需三行对照与幂等测试另行复核」——即矩阵本身留了复核尾巴。
-- **影响**：SC-33 的接线结论目前是「机器判 PASS + 人工复核待做」，不能直接当作已闭合。
-- **规避**：补做三行对照与幂等测试，把结果写进 `plans/SC-33-verify.md` 再判结论。
-- **跟踪来源**：`docs/evidence/R1_R2_verify_matrix.md` R2-B3 行。
+- **现象**：R1/R2 机器判矩阵中 R2-B3（SC-33 接线）曾备注“需三行对照与幂等测试另行复核”。2026-12-01 已补齐 18 例专项测试、三行对照与幂等断言；后续本地 CI 复跑又暴露 `interaction_ok=None` 被误判为 `False` 的缺陷，主控已修复，`test_timer_session_reuse_keeps_effective_seconds` 在精确复跑与全量联调中均通过。
+- **影响**：代码与单测层已闭合；但“真实客户端心跳—服务端落库—教师端展示”的端到端真人链路仍需在 Gate 3 / Gate 5 / SC-22 矩阵中复核。
+- **规避**：不把 SC-33 单测全过当成产品端到端 PASS；等真机矩阵与看板可见链路闭合后再给最终结论。
+- **跟踪来源**：`docs/evidence/R1_R2_verify_matrix.md` R2-B3 行；`docs/evidence/SC-03/local-ci-rerun-20261201.md`；`02_后端/receiver/test_timer_decision_sc33.py`。
 
 ## KI-09 · 本地遥测桥接「入队即成功」，未做外网真发；注入桥未实现
 
