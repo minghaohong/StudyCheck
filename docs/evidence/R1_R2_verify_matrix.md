@@ -2,12 +2,12 @@
 
 | 卡 | 结论 | 说明 |
 |---|---|---|
-| R1-F1 gitleaks 归零 | PASS | EXIT=0, baseline=215 |
+| R1-F1 gitleaks 归零 | PASS | EXIT=0, baseline=217 |
 | R1-F2 CHANGELOG | PASS | 0.12.1/0.13.0 均存在 |
 | R1-F3 契约三份 | PASS | repair_queue fields=15 |
 | R1-F4 verify 骨架 | PASS | count=24 |
 | R1-E1 依赖锁定/bootstrap | PASS | hardcoded=0 |
-| R1-B1 H2 清单导出 | PASS | 24 passed in 0.62s |
+| R1-B1 H2 清单导出 | PASS | 26 passed in 0.65s |
 | R2-B2 SC-23 分母统一 | PASS | 两处私有过滤清零 |
 | R2-B4 SC-31 指标 | PASS | 6 指标 / 30 字段 |
 | R2-A1A2 telemetry 合并 | PASS | 静态=PASS, 迁移=PASS |

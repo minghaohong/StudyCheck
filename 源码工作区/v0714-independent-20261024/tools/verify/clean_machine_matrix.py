@@ -54,7 +54,7 @@ FRONTEND = PROJECT_ROOT / "03_前端"
 VERSION_FILE = FRONTEND / "VERSION"
 BUILD_VERSION_FILE = FRONTEND / "storage" / "_build_version.py"
 MANIFEST_FILE = FRONTEND / "update_manifest.json"
-# 启动前置文件不在 v0714 工程里，在仓库根（D:\Dev\StudyCheck）：
+# 启动前置文件不在 v0714 工程里，在仓库根（本仓库顶层目录）：
 # scripts/bootstrap.ps1、requirements-lock.txt、docs/smoke_checklist.md、
 # docs/release_gate.md。往上找带 scripts/bootstrap.ps1 的祖先目录。
 REPO_ROOT = PROJECT_ROOT
