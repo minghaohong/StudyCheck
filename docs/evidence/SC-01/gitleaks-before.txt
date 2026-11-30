@@ -92,7 +92,7 @@ a710502706fb0f16da55b96a2f8c90b48b8394ac:work/v0714-independent-20261024/07_其�
 
 | 项 | 条数 | 说明 |
 |---|---|---|
-| `generic-api-key` | 56 | 测试里的 `content_key`（假值 `c.md_abcdef123456`）与冒烟脚本 `key` |
+| `generic-api-key` | 56 | 测试里的 `content_key`（假值 `c.md****`）与冒烟脚本 `key` |
 | `curl-auth-header` | 1 | `deploy_review_quarantine_20261024.sh` 里一条 curl 示例头 |
 | 合计 | 57 | 5 个提交 / 5 个文件，全部为测试固件 |
 
@@ -122,7 +122,7 @@ M1 之后仓库新增提交，其中 `788b3eaa`（2026-12-01 00:12，`wip: 保�
 788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:308
 ```
 
-这 3 条的 `Match` 均为 `content_key": "c.md_abcdef123456"`（与已有 54 条同一假值），
+这 3 条的 `Match` 均为 `content_key": "c.md_abc****（已脱敏，原文为同名测试假值）"`（与已有 54 条同一假值），
 文件为 `03_前端/tests/test_duration_repair_flow.py`，属测试固件，不是令牌。
 
 ## 附二 · 基线为何是 57 行而不是 54 行
@@ -131,3 +131,7 @@ M1 之后仓库新增提交，其中 `788b3eaa`（2026-12-01 00:12，`wip: 保�
 - 只写 54 行时门禁为 3 条（非 0），无法「转绿」；
 - 故 `.gitleaksignore` 落地 **57 行 = 54（M1 台账）+ 3（上列新增固件）**，门禁归 0。
 - 若某天 `788b3eaa` 被 rebase 掉，多出的 3 行只是无效条目，不影响结果。
+
+> 第 55–57 行来自 `788b3ea`（2026-12-01 00:12，`dev/muse-fix-duration-20261129` 分支，
+> 本文件编写前 13 分钟新增）。若该分支日后被 rebase / 删除，这 3 行会成为无效条目，
+> 可同步删掉，不影响其余 54 条。
