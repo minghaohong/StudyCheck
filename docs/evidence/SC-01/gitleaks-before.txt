@@ -1,0 +1,133 @@
+# SC-01 · gitleaks 基线 · 改前证据
+
+- 采集时间：2026-12-01 00:24（本机）
+- 仓库：`D:/Dev/StudyCheck`
+- 分支 / HEAD：`release/0.13.0` / `6e052c2`（全库 72 提交）
+- 扫描器：gitleaks 8.30.1（`tmp/m1-gitleaks/gitleaks.exe`）
+- 基线状态：**无**（临时移走仓库根 `.gitleaksignore` 后扫描，扫完立即还原）
+
+## 命令
+
+```bash
+mv .gitleaksignore tmp/m1-gitleaks/gi.bak
+tmp/m1-gitleaks/gitleaks.exe detect --source . --log-opts=--all \
+  --report-format json -r tmp/m1-gitleaks/before.json --redact
+mv tmp/m1-gitleaks/gi.bak .gitleaksignore
+```
+
+## 原始输出
+
+```text
+12:24AM INF 71 commits scanned.
+12:24AM INF scanned ~123679987 bytes (123.68 MB) in 6.67s
+12:24AM WRN leaks found: 57
+```
+
+- 退出码：1（有命中）
+- 报告条数：**57**
+
+## 逐条指纹（57 条）
+
+```text
+788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:108
+788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:276
+788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:308
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:151
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:168
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:169
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:185
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:187
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:222
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:258
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:304
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:327
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:425
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:456
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:476
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:513
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:559
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:608
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:796
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:863
+2504453ede5bf12e227995926df4a001f386baf2:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:1041
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:88
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:105
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:119
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:151
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:189
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:230
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_duration_mismatch.py:generic-api-key:328
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:151
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:168
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:169
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:185
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:187
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:222
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:258
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:304
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:327
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:425
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:456
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:476
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:513
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:559
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:608
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:796
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:863
+fe16ef1143fbbc5b47d0a9ad1677dad52a6d26c6:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:1041
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:147
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:164
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:165
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:181
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:183
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:218
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:254
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:300
+c35028ea00bb6840c4154f39e125618fd6d523a4:源码工作区/v0714-independent-20261024/03_前端/tests/test_self_repair_and_version_takeover.py:generic-api-key:323
+a710502706fb0f16da55b96a2f8c90b48b8394ac:work/v0714-independent-20261024/06_运维/deploy_review_quarantine_20261024.sh:curl-auth-header:28
+a710502706fb0f16da55b96a2f8c90b48b8394ac:work/v0714-independent-20261024/07_其它/source/smoke_tests/cloud_services/receiver.py:generic-api-key:14
+```
+
+## 构成
+
+| 项 | 条数 | 说明 |
+|---|---|---|
+| `generic-api-key` | 56 | 测试里的 `content_key`（假值 `c.md_abcdef123456`）与冒烟脚本 `key` |
+| `curl-auth-header` | 1 | `deploy_review_quarantine_20261024.sh` 里一条 curl 示例头 |
+| 合计 | 57 | 5 个提交 / 5 个文件，全部为测试固件 |
+
+按提交分布：
+
+```text
+2504453e: 18
+788b3eaa: 3
+a7105027: 2
+c35028ea: 9
+fe16ef11: 25
+```
+
+## 附一 · M1 台账（2026-11-26）的 54 条
+
+来源：`tmp/m1-gitleaks/report.json`、`tmp/m1-gitleaks/verify.txt`（6 组摘要比对）、
+`知识卡片/踩坑/PIT-011_gitleaks 54条全是测试固件.md`。
+M1 输出（`raw_out.txt` 末三行）：`51 commits scanned` / `122.60 MB` / `leaks found: 54`。
+
+**54 条已全部核对在本次 57 条之内**（逐一比对 `Fingerprint`，缺失 0 条）。
+M1 之后仓库新增提交，其中 `788b3eaa`（2026-12-01 00:12，`wip: 保存 11-29 duration 修复未提交改动…`，
+分支 `dev/muse-fix-duration-20261129`）新增 **3** 条同类固件：
+
+```text
+788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:108
+788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:276
+788b3eaa7e469f90e95917715f75ebdfc2b72ea9:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:308
+```
+
+这 3 条的 `Match` 均为 `content_key": "c.md_abcdef123456"`（与已有 54 条同一假值），
+文件为 `03_前端/tests/test_duration_repair_flow.py`，属测试固件，不是令牌。
+
+## 附二 · 基线为何是 57 行而不是 54 行
+
+- `--log-opts=--all` 覆盖全部分支，因此 `788b3eaa` 的 3 条也会进门禁统计；
+- 只写 54 行时门禁为 3 条（非 0），无法「转绿」；
+- 故 `.gitleaksignore` 落地 **57 行 = 54（M1 台账）+ 3（上列新增固件）**，门禁归 0。
+- 若某天 `788b3eaa` 被 rebase 掉，多出的 3 行只是无效条目，不影响结果。
