@@ -15,7 +15,7 @@
 | 5 | 故意触发异常，看板 5 分钟内可见 | **本地链路 PASS / GUI BLOCKED** | `docs/evidence/SC-34/dashboard-visibility-20261201.md`：真实 HTTP telemetry 投递 200、0.470s 内 ClientEvent/H2 聚合可见；教师只读路由 `/teacher/api/telemetry-visibility` 用 test client force_login 验证 200/JSON；但非真实浏览器 GUI | 教师浏览器真实登录/页面渲染链路计时；纳入 SC-22 矩阵 |
 | 6 | gitleaks 0 泄露 | PASS | `docs/evidence/SC-01/gitleaks-after.txt`（2026-12-01 00:24，gitleaks 8.30.1，71 commits，0 leaks，EXIT=0，基线 58 行）；`docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（2026-12-01 03:24 更新，测试样例 / 负例 fixture 假值指纹入库，基线 217 行，108 commits，0 leaks，EXIT=0）；`docs/evidence/R1_R2_verify_matrix.md` R1-F1 行。基线扩容与「旧令牌不轮换、不停用」OVERRIDE 零冲突 | 无。注意：9 个历史 zip 包里的现行 api_token 不在扫描范围内，单列处置，见 `known-issues-0.13.0.md` KI-10 |
 | 7 | CHANGELOG／已知问题／回滚方法已写 | PASS | `CHANGELOG.md` 已有 0.12.1 条目（2026-11-21 17:55）、`0.13.0（进行中）` 节和 2026-12-01 R1–R3 推进条目；`docs/release/known-issues-0.13.0.md`（本轮新建）；`docs/release/rollback-0.13.0.md`（本轮新建）。三件齐全 | 文档内容待第二人复核；复核意见回来后修订 |
-| 8 | 本版所有卡有 `verify.md` 且结论通过 | FAIL | `plans/SC-*-verify.md` 24 份骨架已存在（2026-12-01 实测）；但结论栏全部待核/空，`git grep -l PASS -- plans/` 0 命中；`docs/evidence/R1_R2_verify_matrix.md` 是机器判据，不能替代各卡结论 | 逐卡填结论（PASS / FAIL / BLOCKED / NOT RUN + 证据命令与原始输出），结论未全绿不发版；SC-33 另需三行对照与幂等测试复核（矩阵 R2-B3 备注） |
+| 8 | 本版所有卡有 `verify.md` 且结论通过 | FAIL | 24 张 verify 已全部填结论，汇总 `docs/evidence/SC-08-verify-summary-20261201.md`（2026-12-01 04:44）：计分条 97，PASS 36 / FAIL 40 / BLOCKED 20 / NOT RUN 1，通过率 37.1%；24 卡中 1 PASS / 19 FAIL / 3 BLOCKED / 1 N/A。PDF 全量口径另见 `docs/evidence/PDF_COVERAGE_20261201.md`：128 条中 PASS 37 / FAIL 44 / BLOCKED 8 / NOT RUN 22 / N/A 17。证据未闭合，不发版 | 按 PDF 覆盖审计与 verify 汇总逐条清 blocker；每张卡先清 FAIL，再处理真机/remote/真人 BLOCKED |
 
 ## 汇总
 
