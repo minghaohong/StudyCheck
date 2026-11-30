@@ -1,12 +1,12 @@
 {
   "schema": "studycheck.verify-summary/v1",
-  "generated_at": "2026-12-01T04:39:17+08:00",
+  "generated_at": "2026-12-01T04:54:00+08:00",
   "source": {
     "repo": "D:\\Dev\\StudyCheck",
     "branch": "release/0.13.0",
-    "commit": "e1633e2",
+    "commit": "08d1d19",
     "inputs": [
-      "plans/SC-*-verify.md (24 files, conclusions by verify-conclusions agent)",
+      "plans/SC-*-verify.md (24 files, conclusions by verify-conclusions agent; SC-31/SC-42/SC-41 revisions by WorkBuddy 主控, verified this run)",
       "docs/evidence/PDF_COVERAGE_20261201.md",
       "docs/evidence/PDF_COVERAGE_20261201.json",
       "docs/evidence/R1_R2_verify_matrix.md",
@@ -30,7 +30,7 @@
       "conservative_score": "61.5/109 = 56.4%"
     },
     "acceptance_line": {
-      "verify_scored_pass_rate": "36/97 = 37.1%",
+      "verify_scored_pass_rate": "39/97 = 40.2%",
       "pdf_full_audit_pass_rate": "37/111 = 33.3% (29 cards, 128 items, see PDF_COVERAGE_20261201.md)"
     },
     "status_rules": [
@@ -45,14 +45,14 @@
       "card_id": "SC-01",
       "title": "泄露令牌轮换与交付包清理",
       "items_total": 5,
-      "PASS": 2,
-      "FAIL": 2,
+      "PASS": 3,
+      "FAIL": 1,
       "BLOCKED": 0,
       "NOT_RUN": 0,
       "N_A": 1,
-      "pass_rate": 0.5,
+      "pass_rate": 0.75,
       "card_status": "FAIL",
-      "max_blocker": "8 个 .bak-日期 备份变体仍被跟踪；新令牌未生成、9 个历史 zip 未处置（KI-10）"
+      "max_blocker": "新令牌未生成；9 个历史 zip 未处置（KI-10）；备份变体已出库"
     },
     {
       "card_id": "SC-02",
@@ -137,13 +137,13 @@
       "title": "升级前数据快照与失败自动回退",
       "items_total": 4,
       "PASS": 0,
-      "FAIL": 4,
-      "BLOCKED": 0,
+      "FAIL": 2,
+      "BLOCKED": 2,
       "NOT_RUN": 0,
       "N_A": 0,
       "pass_rate": 0.0,
       "card_status": "FAIL",
-      "max_blocker": "user_data 快照机制未实现；真机崩溃回退+错误上报 NOT RUN（演练工具自测 E1-E7 PASS 仅为工具判别能力）"
+      "max_blocker": "user_data 快照机制未实现（#1/#4 FAIL）；崩溃回退 R3 与真机恢复 R4 均 NOT RUN，无真实演练（#2/#3 BLOCKED）"
     },
     {
       "card_id": "SC-09",
@@ -286,7 +286,7 @@
       "N_A": 1,
       "pass_rate": 1.0,
       "card_status": "PASS",
-      "max_blocker": "金标准复算待第二人（N/A/BLOCKED 证据，不影响指标定义卡 PASS）"
+      "max_blocker": "金标准复算未发生（#7 N/A，依赖冯思语复核）；正确率口径已闭合（主控 D9 按题计数）"
     },
     {
       "card_id": "SC-33",
@@ -325,7 +325,7 @@
       "N_A": 0,
       "pass_rate": 0.0,
       "card_status": "FAIL",
-      "max_blocker": "6 类反例测试未补；附录 A.5 原件未入库；remote Actions 未跑（工具已在源码树）"
+      "max_blocker": "6 类反例测试 0 命中；附录 A.5 原件未入库；remote Actions 未跑；--verify-remote 已入源码树（主控复核确认）"
     },
     {
       "card_id": "SC-42",
@@ -338,7 +338,7 @@
       "N_A": 0,
       "pass_rate": 0.75,
       "card_status": "BLOCKED",
-      "max_blocker": "真实 B 站远端核对未跑；本地 fixture 已通过"
+      "max_blocker": "真实 B 站远端核对未跑（仅本地 fixture 通过）；主干合入已闭合（008a1b2）"
     },
     {
       "card_id": "SC-45",
@@ -369,17 +369,17 @@
     "total_cards": 24,
     "total_items": 106,
     "by_status": {
-      "PASS": 37,
-      "FAIL": 39,
+      "PASS": 38,
+      "FAIL": 38,
       "BLOCKED": 21,
       "NOT_RUN": 1,
       "N_A": 9
     },
     "scored_items": 97,
-    "overall_pass_rate": 0.3814,
+    "overall_pass_rate": 0.3918,
     "card_status_counts": {
       "PASS": 2,
-      "FAIL": 18,
+      "FAIL": 17,
       "BLOCKED": 4,
       "N/A": 1
     },
@@ -391,7 +391,7 @@
       "gate_5_dashboard_visibility": "本地链路 PASS / 教师浏览器 GUI BLOCKED",
       "gate_6_gitleaks": "PASS",
       "gate_7_release_docs": "PASS（待第二人复核）",
-      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 37 PASS / 39 FAIL / 21 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
+      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 38 PASS / 38 FAIL / 21 BLOCKED / 1 NOT RUN，远未全绿；Gate 8 不判 PASS"
     },
     "release_conclusion": "NOT READY",
     "remaining_blockers": [
@@ -401,10 +401,13 @@
       "构建 0.13.0 候选包后跑 M3-M6 六机矩阵（解锁 SC-22 #1~#3）",
       "0.12.1→0.13.0→回滚干净机演练；先实现 SC-08 user_data 快照（解锁 SC-08 全卡、Gate 4）",
       "测试服真链路计时：触发→回传→聚合→看板 ≤5 分钟（解锁 SC-34 #5、SC-33 #3、Gate 5）",
+      "卡级收口包：SC-01-3 清 .bak 变体、SC-03-4 README、SC-05-2/3/4、SC-06-3 压测脚本入库、SC-07-3 交付说明、SC-09-2/3/4、SC-11 证据链、SC-13-1/2/4、SC-23-1/4、SC-24-2、SC-33-2、SC-41 6 类反例测试与 A.5 原件归档、SC-45-4；已闭合：SC-31-5 正确率口径（主控 D9）、SC-42-1/2 主干合入（008a1b2）",
       "SC-25 值班启动（首期周报 2026-12-04 到期后复核）；KI-10 九个历史 zip 处置意见"
     ]
   },
-  "notes": [
-    "2026-12-01 04:55 主控修订：SC-31 正确率口径已定稿且 metrics.md 已入源码树；SC-42 唯一 Skill 已入源码树；SC-41 工具已在源码树但反例测试未补。"
-  ]
+  "revisions": {
+    "note": "修订版：相对 04:39 初版。主控复核改动已逐项验真采纳：SC-31 #5 FAIL->PASS（02_后端/docs/metrics.md §4 正确率按题计数，D9 定稿）、SC-42 #1/#2 FAIL->PASS（skills/video-study-md-builder/ 已入源码树，008a1b2，8 个跟踪文件）、SC-41 #1 证据更新仍 FAIL；本轮按任务特别口径：SC-08 #2/#3 FAIL->BLOCKED（无真实演练）。",
+    "head_before": "e1633e2",
+    "head_after": "08d1d19"
+  }
 }
