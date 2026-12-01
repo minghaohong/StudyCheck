@@ -17,6 +17,22 @@
 
 输出：并发数、持续时间、成功请求、失败请求、locked 次数、p95/p99 延迟。
 退出码：0 = 完成且 locked == 0；2 = 完成但出现过 locked；1 = 参数/运行错误。
+
+写路径口径（SC-06-3 修复，2026-12-01，与后端既有写法对齐）：
+- 每 worker 用 isolation_level=None（autocommit），每次写操作显式
+  ``BEGIN IMMEDIATE`` → 语句 → ``COMMIT``：入口即拿写锁，busy_timeout
+  覆盖整个等锁过程。对齐 receiver/student_profile_store.py 的
+  ``_write_transaction`` 与 homework_web/dashboard/plan_store.py
+  （写路径一律 BEGIN IMMEDIATE）；Django 侧 M7（settings.py）亦为
+  journal_mode=WAL + busy_timeout=30000，本脚本 pragmas 与之保持一致。
+- 有限重试：BEGIN/写/COMMIT 任一步报 locked 都回滚后指数退避重试，
+  最多 4 次、退避 min(0.05*2**attempt, 0.5) 秒，与 student_profile_store
+  的 WRITE_RETRY_ATTEMPTS=4 / 同款退避一致。瞬时 locked（重试后成功）
+  单独计 locked_retries，如实披露，不混入 locked；locked 只计重试耗尽
+  后仍失败的操作。退出码约定不变：0 = locked == 0。
+- 并发模型不变：50 workers 直连同一 SQLite 文件，每 5 次操作 1 读
+  1 更新 3 插入、每次写即 commit；口径未放宽（见
+  docs/evidence/SC-06/sc06-3-fix-20261201.md）。
 """
 
 from __future__ import annotations
@@ -35,6 +51,12 @@ from pathlib import Path
 
 LOCKED_MARK = "database is locked"
 FORBIDDEN_SUBSTRINGS = ("prod", "production", "live", "real")
+
+# 写重试口径：与 receiver/student_profile_store.py 的 _write_transaction
+# 一致（WRITE_RETRY_ATTEMPTS=4，退避 min(0.05*2**attempt, 0.5) 秒）。
+WRITE_RETRY_ATTEMPTS = 4
+WRITE_RETRY_BASE_DELAY = 0.05
+WRITE_RETRY_MAX_DELAY = 0.5
 
 
 def _is_within(path: Path, parent: Path) -> bool:
@@ -84,9 +106,47 @@ def init_db(db_path: Path) -> None:
         conn.close()
 
 
+def _execute_write(conn: sqlite3.Connection, sql: str, params: tuple,
+                   counters: dict, lock: threading.Lock) -> bool:
+    """一次写操作：BEGIN IMMEDIATE → 语句 → COMMIT，locked 有限重试。
+
+    返回 True=最终成功；False=重试耗尽仍 locked。
+    瞬时 locked（重试后成功）计入 counters["locked_retries"]，如实披露；
+    重试耗尽的 locked 计入 counters["locked"]。非 locked 的
+    OperationalError 原样抛出，由调用方计 failed。
+    """
+    for attempt in range(WRITE_RETRY_ATTEMPTS):
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(sql, params)
+            conn.execute("COMMIT")
+            return True
+        except sqlite3.OperationalError as exc:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            if LOCKED_MARK not in str(exc):
+                raise
+            last = attempt + 1 >= WRITE_RETRY_ATTEMPTS
+            with lock:
+                if last:
+                    counters["locked"] += 1
+                else:
+                    counters["locked_retries"] += 1
+            if last:
+                return False
+            time.sleep(min(WRITE_RETRY_BASE_DELAY * (2 ** attempt), WRITE_RETRY_MAX_DELAY))
+    return False
+
+
 def worker_loop(worker_id: int, db_path: Path, stop_at: float,
                 latencies: "queue.Queue[float]", counters: dict, lock: threading.Lock) -> None:
-    conn = sqlite3.connect(str(db_path), timeout=30.0)
+    # isolation_level=None（autocommit）：事务边界由显式 BEGIN IMMEDIATE /
+    # COMMIT / ROLLBACK 控制，与后端写路径（student_profile_store /
+    # plan_store）一致；默认 deferred 模式下 50 线程抢写锁会饿死到
+    # busy_timeout 耗尽（见模块 docstring 根因）。
+    conn = sqlite3.connect(str(db_path), timeout=30.0, isolation_level=None)
     try:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA busy_timeout=30000;")
@@ -95,44 +155,40 @@ def worker_loop(worker_id: int, db_path: Path, stop_at: float,
             t0 = time.perf_counter()
             try:
                 if n % 5 == 4:
-                    # 读操作：聚合查询
+                    # 读操作：聚合查询（autocommit 下不持有跨操作事务）
                     conn.execute("SELECT COUNT(*), MAX(updated_at) FROM stress_rows").fetchone()
+                    ok = True
                 elif n % 5 == 3:
                     # 写操作：更新
-                    conn.execute(
+                    ok = _execute_write(
+                        conn,
                         "UPDATE stress_rows SET payload=?, updated_at=? "
                         "WHERE worker_id=? AND id=(SELECT MAX(id) FROM stress_rows WHERE worker_id=?)",
                         (f"w{worker_id}-u{n}", time.time(), worker_id, worker_id),
+                        counters, lock,
                     )
-                    conn.commit()
                 else:
                     # 写操作：插入
-                    conn.execute(
+                    ok = _execute_write(
+                        conn,
                         "INSERT INTO stress_rows (worker_id, payload, updated_at) VALUES (?, ?, ?)",
                         (worker_id, f"w{worker_id}-{n}", time.time()),
+                        counters, lock,
                     )
-                    conn.commit()
                 latencies.put(time.perf_counter() - t0)
                 with lock:
-                    counters["success"] += 1
-            except sqlite3.OperationalError as exc:
-                latencies.put(time.perf_counter() - t0)
-                with lock:
-                    counters["failed"] += 1
-                    if LOCKED_MARK in str(exc):
-                        counters["locked"] += 1
-                    try:
-                        conn.rollback()
-                    except sqlite3.Error:
-                        pass
+                    if ok:
+                        counters["success"] += 1
+                    else:
+                        counters["failed"] += 1
             except sqlite3.Error:
                 latencies.put(time.perf_counter() - t0)
                 with lock:
                     counters["failed"] += 1
-                    try:
-                        conn.rollback()
-                    except sqlite3.Error:
-                        pass
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
             n += 1
     finally:
         conn.close()
@@ -153,7 +209,7 @@ def percentile(sorted_values: list, pct: float) -> float:
 def run_stress(workers: int, seconds: float, db_path: Path) -> dict:
     init_db(db_path)
     latencies: queue.Queue[float] = queue.Queue()
-    counters = {"success": 0, "failed": 0, "locked": 0}
+    counters = {"success": 0, "failed": 0, "locked": 0, "locked_retries": 0}
     lock = threading.Lock()
     start = time.monotonic()
     stop_at = start + seconds
@@ -184,6 +240,7 @@ def run_stress(workers: int, seconds: float, db_path: Path) -> dict:
         "success": counters["success"],
         "failed": counters["failed"],
         "locked": counters["locked"],
+        "locked_retries": counters["locked_retries"],
         "locked_rate": round(counters["locked"] / total, 6) if total else 0.0,
         "throughput_rps": round(total / elapsed, 2) if elapsed > 0 else 0.0,
         "latency_ms": {
@@ -211,6 +268,7 @@ def render_report(result: dict) -> str:
         f"- 成功请求：{result['success']}",
         f"- 失败请求：{result['failed']}",
         f"- database is locked 次数：{result['locked']}（占比 {result['locked_rate']:.4%}）",
+        f"- 瞬时 locked（重试后成功，未计入 locked）：{result.get('locked_retries', 0)} 次",
         f"- 吞吐：{result['throughput_rps']} req/s",
         f"- 延迟（毫秒）：mean {lat['mean']} / p50 {lat['p50']} / p95 {lat['p95']} / p99 {lat['p99']} / max {lat['max']}",
         "",
@@ -262,7 +320,8 @@ def main(argv: list | None = None) -> int:
 
     lat = result["latency_ms"]
     print(f"总请求：{result['total_requests']}，成功：{result['success']}，"
-          f"失败：{result['failed']}，locked：{result['locked']}")
+          f"失败：{result['failed']}，locked：{result['locked']}，"
+          f"瞬时 locked（重试后成功）：{result.get('locked_retries', 0)}")
     print(f"延迟（毫秒）：mean {lat['mean']} / p50 {lat['p50']} / "
           f"p95 {lat['p95']} / p99 {lat['p99']} / max {lat['max']}")
     print(f"吞吐：{result['throughput_rps']} req/s，实测耗时：{result['elapsed_seconds']} 秒")

@@ -1,4 +1,4 @@
-﻿# StudyCheck Debug 版本
+# StudyCheck Debug 版本
 
 当前主流程是桌面端学生软件，不再使用旧网页端入口。
 

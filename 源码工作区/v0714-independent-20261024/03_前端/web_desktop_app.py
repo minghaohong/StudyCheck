@@ -435,6 +435,23 @@ def build_submission_center(query: dict[str, list[str]] | None = None) -> dict[s
         limit = 50
     payload = submission_bus.center(limit=limit)
     payload["auto_flush_seconds"] = OUTBOX_AUTO_FLUSH_SECONDS
+    # SC-05 REQ-1：有条目因设备令牌失效（DEVICE_TOKEN_INVALID）死掉时，
+    # 可靠性中心挂“重新激活设备”入口，前端据此显示激活按钮。
+    invalid_items = [
+        item for item in (payload.get("items") or [])
+        if isinstance(item, dict) and str(item.get("last_error_code") or "") == "DEVICE_TOKEN_INVALID"
+    ]
+    payload["needs_reactivation"] = bool(invalid_items)
+    if invalid_items:
+        payload["reactivation"] = {
+            "count": len(invalid_items),
+            "message": "设备令牌已失效，请重新激活设备。本地作业数据不会删除，也不会自动登录。",
+            "submission_ids": [
+                str(item.get("submission_id") or "")
+                for item in invalid_items
+                if str(item.get("submission_id") or "")
+            ],
+        }
     return payload
 
 
@@ -526,6 +543,97 @@ def build_device_state() -> dict[str, object]:
     }
 
 
+
+# ==== SC-05 REQ-1 设备重新激活 begin ====
+def build_device_reactivation(payload: dict[str, object]) -> dict[str, object]:
+    """设备令牌失效后重新激活（SC-05 #2 的红级 UI 入口）。
+
+    前端在可靠性中心读到 needs_reactivation 后弹激活框，收账号密码/激活码
+    与 Django 地址调本接口；成功后把新令牌写回 client_settings.json 的
+    device_token。只提示、不删本地数据、不自动登录。
+    """
+    from services import device_activation
+
+    base_url = str(payload.get("base_url") or "").strip()
+    username = str(payload.get("username") or "").strip()
+    password = str(payload.get("password") or "")
+    activation_code = str(payload.get("activation_code") or "").strip()
+    device_label = str(payload.get("device_label") or "").strip()
+    if not base_url:
+        return {"ok": False, "error": "未配置 Django 地址（base_url），请先在设置里填写后再激活。"}
+    if not username:
+        return {"ok": False, "error": "请填写账号。"}
+    if not password and not activation_code:
+        return {"ok": False, "error": "请填写账号密码或一次性激活码。"}
+    device_id = device_activation.ensure_device_id()
+    result = device_activation.request_device_token(
+        base_url=base_url, username=username, password=password,
+        activation_code=activation_code, device_id=device_id, device_label=device_label,
+    )
+    if not result.get("ok") or not result.get("token"):
+        return {"ok": False, "error": str(result.get("error") or "领令牌失败")}
+    # 调用方存令牌：写回 client_settings.json 的 device_token。
+    try:
+        config_path = Path(path_context.CLIENT_CONFIG_PATH)
+        raw: dict[str, object] = {}
+        if config_path.is_file():
+            raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
+            if not isinstance(raw, dict):
+                raw = {}
+        raw["device_token"] = str(result["token"])
+        raw["device_id"] = device_id
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        config_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "error": f"令牌已领到，但写回本地配置失败：{exc}"}
+    return {"ok": True, "device_id": device_id}
+
+
+def build_snapshot_list() -> dict[str, object]:
+    """列出可恢复的 user_data 快照（SC-08 设置页“从快照恢复”入口用）。"""
+    from services import user_data_snapshot
+
+    backups_dir = user_data_snapshot.backups_dir_for(path_context.USER_DATA_DIR)
+    items = []
+    for path in user_data_snapshot.list_snapshots(backups_dir):
+        manifest: dict[str, object] = {}
+        try:
+            manifest = json.loads((path / user_data_snapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            manifest = {}
+        files = manifest.get("files")
+        items.append({
+            "name": path.name,
+            "created_at": str(manifest.get("created_at") or ""),
+            "file_count": len(files) if isinstance(files, list) else 0,
+        })
+    return {"ok": True, "backups_dir": str(backups_dir), "items": items}
+
+
+def build_snapshot_restore(payload: dict[str, object]) -> dict[str, object]:
+    """从指定快照恢复 user_data（SC-08 设置页“从快照恢复”入口用）。
+
+    只接受 backups 目录下名字严格匹配快照命名规则的目录，拒绝路径穿越；
+    恢复本身只写 manifest 登记的文件，不删未跟踪文件；返回恢复前后哈希
+    对比供前端展示。调用前请前端先请用户确认（恢复会覆盖同名本地文件）。
+    """
+    from services import user_data_snapshot
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        return {"ok": False, "error": "请指定要恢复的快照。"}
+    backups_dir = user_data_snapshot.backups_dir_for(path_context.USER_DATA_DIR).resolve()
+    target = (backups_dir / name).resolve()
+    # 名字必须严格匹配快照命名，且解析后必须仍在 backups 目录内（防穿越）。
+    if not user_data_snapshot._SNAPSHOT_NAME_RE.match(name) or target.parent != backups_dir:
+        return {"ok": False, "error": "快照名不合法。"}
+    if not target.is_dir():
+        return {"ok": False, "error": "快照不存在。"}
+    result = user_data_snapshot.restore_snapshot(target, path_context.USER_DATA_DIR)
+    return {"ok": bool(result.get("matched_snapshot")), "result": result}
+
+
+# ==== SC-05 REQ-1 设备重新激活 end ====
 # ==== v0.7.2 错题已掌握 begin ====
 def _local_mastered_path() -> Path:
     return Path(path_context.USER_DATA_DIR) / "mastered_issues.json"
@@ -816,6 +924,17 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 self._json({"ok": False, "error": {"code": "LOCAL_ERROR", "message": str(exc)},
                             "stats": {}, "items": []})
             return
+        # ==== SC-08 快照恢复入口 begin ====
+        if route == "/api/v06/snapshots":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json(build_snapshot_list())
+            except Exception as exc:
+                self._json({"ok": False, "error": {"code": "LOCAL_ERROR", "message": str(exc)}})
+            return
+        # ==== SC-08 快照恢复入口 end ====
         # ==== v0.7.0 换机恢复 begin ====
         if route == "/api/v06/profile/export":
             if not self._authorized():
@@ -1034,6 +1153,12 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                     self._json({"ok": True, "result": thesis_service.delete_analysis(str(payload.get("id") or ""))})
                 elif action == "export":
                     self._json({"ok": True, "result": thesis_service.export_report(str(payload.get("id") or ""))})
+                elif action == "submit":
+                    self._json({"ok": True, "result": thesis_service.submit_progress(str(payload.get("id") or ""))})
+                elif action == "receipt":
+                    self._json({"ok": True, "result": thesis_service.get_receipt(str(payload.get("submission_id") or ""))})
+                elif action == "receipts":
+                    self._json({"ok": True, "result": {"items": thesis_service.list_receipts(str(payload.get("id") or ""))}})
                 elif action == "explain-status":
                     self._json({"ok": True, "result": thesis_service.explain_status()})
                 elif action == "explain":
@@ -1260,6 +1385,28 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
             return
+        # ==== SC-05 REQ-1 设备重新激活 begin ====
+        if route == "/api/v06/device/reactivate":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json(build_device_reactivation(self._payload()))
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        # ==== SC-05 REQ-1 设备重新激活 end ====
+        # ==== SC-08 快照恢复入口 begin ====
+        if route == "/api/v06/snapshots/restore":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json(build_snapshot_restore(self._payload()))
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        # ==== SC-08 快照恢复入口 end ====
         # ==== v0.7.0 换机恢复 begin ====
         if route == "/api/v06/profile/restore":
             if not self._authorized():
@@ -2077,6 +2224,17 @@ def main() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     # 断网时提交会留在本地队列，网络恢复后由这个线程自动补传。
     start_outbox_worker()
+    # SC-13-1 / B1：遥测启动接线（2026-12-02）：启动时补传一次 + 5 分钟定时补报 +
+    # 联网恢复即补报。任一步失败都不阻断启动（sink 内部已吞异常，这里再兜底，
+    # 与下方 auto_updater 的 try/except pass 同款写法）。
+    try:
+        from services import telemetry_sink
+
+        telemetry_sink.startup_attach()
+        telemetry_sink.start_periodic_flush()
+        telemetry_sink.start_connectivity_watch()
+    except Exception:
+        pass
     # 后台自动更新（2026-11-19）：静默查清单 + 后台下载预热，写好 pending 后**下次启动生效**；
     # 失败只写状态文件不弹窗。STUDYCHECK_AUTO_UPDATE=0 可整体关掉（测试/排障用）。
     try:

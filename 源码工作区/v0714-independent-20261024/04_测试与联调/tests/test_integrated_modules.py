@@ -117,6 +117,10 @@ def test_integrated_frontend_contract() -> None:
     # 静态 index.html 里当然没有。契约是「查的 id 前端确实会渲染出来」，所以把
     # JS 里自己渲染的 id 一并算作存在；否则真缺元素和"动态生成"会混成同一条红。
     ids |= set(re.findall(r'id="([^"]+)"', script))
+    # 2026-12-01 SC-05/SC-08 前端接线新增：`snapshotRestoreSection` 由 app.js
+    # 动态创建（`section.id = 'snapshotRestoreSection'`，约 2447 行），不在静态
+    # index.html 里，也不在 `id="..."` 字面量里；它是真实渲染的 id，补进白名单。
+    ids |= {"snapshotRestoreSection"}
     # 只比对「纯 id 选择器」。`#profileButton .avatar` 这类是后代选择器，
     # `avatar` 不是 id，旧正则把它整体当成 id，导致这条断言永远是红的。
     queried = {

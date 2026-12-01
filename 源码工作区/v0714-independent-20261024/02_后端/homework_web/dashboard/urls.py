@@ -1,6 +1,7 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, error_dashboard, group_admin, md_library, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
+from . import difficulty_views
 
 urlpatterns = [
     # Loopback-only source contract consumed by analytics v2.4.1.  Caddy does
@@ -29,12 +30,18 @@ urlpatterns = [
     path("teacher/md-library/", md_library.library, name="teacher-md-library"),
     path("teacher/md-library/<int:item_id>/approve/", md_library.approve, name="teacher-md-library-approve"),
     path("teacher/md-library/<int:item_id>/publish/", md_library.publish, name="teacher-md-library-publish"),
+    path("teacher/md-library/difficulty/", difficulty_views.difficulty_board, name="teacher-md-difficulty"),
     path("teacher/assignments/<int:assignment_id>/update/", views.teacher_assignment_update, name="teacher-assignment-update"),
     # ==== doubao assignment_delivery begin ====
     # M4 SC-04a 只读按时率洞察（新增只读端点）：必须排在
     # ``api/assignments/<str:assignment_id>/`` 之前，否则 "insights" 会被
     # 当成 assignment_id 吃掉，落到作业详情接口。
     path("api/assignments/insights/", views.api_assignment_insights, name="api-assignments-insights"),
+    # ==== SC-35 begin ====
+    # 学生令牌学习仪表盘（只读）：DeviceToken 鉴权，只返回令牌本人数据。
+    # 视图与测试已先行通过（见 plans/SC-35-verify.md），主控只落路由。
+    path("api/student/learning-dashboard", learning_dashboard_views.student_learning_dashboard, name="student-learning-dashboard"),
+    # ==== SC-35 end ====
     # ==== Gate 5 / SC-34 begin ====
     # 教师/管理员只读事件可见性：不公开；登录 + 角色，不回传崩溃栈全文。
     path("teacher/api/telemetry-visibility", telemetry_visibility.telemetry_visibility, name="teacher-api-telemetry-visibility"),
@@ -49,6 +56,14 @@ urlpatterns = [
     path("teacher/api/error-dashboard", error_dashboard.error_dashboard, name="teacher-api-error-dashboard"),
     # ==== SC-34 end ====
     # ==== Gate 5 / SC-34 end ====
+    # ==== SC-14 begin ====
+    # 教师/管理员下载某学生一周的过程 MD 压缩包（基于 ClientEvent 学习事件）。
+    path(
+        "teacher/api/learning-records/<str:student_id>/week-pack",
+        learning_record_views.week_pack,
+        name="teacher-api-learning-records-week-pack",
+    ),
+    # ==== SC-14 end ====
     path("api/assignments/", views.api_assignment_list, name="api-assignment-list"),
     path("api/assignments/<str:assignment_id>/versions/<int:task_version>/", views.api_assignment_version, name="api-assignment-version"),
     path("api/assignments/<str:assignment_id>/", views.api_assignment_detail, name="api-assignment-detail"),

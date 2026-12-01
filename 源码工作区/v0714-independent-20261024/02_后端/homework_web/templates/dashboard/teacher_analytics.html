@@ -109,6 +109,29 @@
   </section>
 
   <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">风险学生</p><h2>为什么被列入</h2><p>与教学报表同一套五项规则，每个人都写明列入原因。</p></div></div>
+    {% if risks %}
+    {% for risk in risks %}
+    <div data-risk="{{ risk.code }}">
+      <h3>{{ risk.label }}（{{ risk.count }}）· {{ risk.level_label }}</h3>
+      {% if risk.count %}
+      <div class="result-table-wrap">
+        <table class="result-table analytics-table">
+          <thead><tr><th>学校</th><th>姓名</th><th>列入原因</th></tr></thead>
+          <tbody>
+            {% for item in risk.students %}
+            <tr><td>{{ item.school }}</td><td>{{ item.name }}</td><td>{{ item.detail }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p>本范围内没有符合这条规则的学生。</p>{% endif %}
+    </div>
+    {% endfor %}
+    {% else %}<div class="empty-state-panel"><strong>当前没有风险规则可展示</strong><p>刷新后重试。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
     <div class="section-heading"><div><p class="section-kicker">作业对比</p><h2>每份作业的完成情况</h2></div></div>
     {% if assignments %}
     <div class="result-table-wrap">

@@ -831,6 +831,47 @@
       finally { exportBtn.disabled = false; }
     });
 
+    // 提交→回执（SC-11 #3）：把实际观看程度/观看进度提交到后台，返回回执。
+    // 按钮是动态创建的（index.html 是红级文件，不动），插到导出按钮后面；
+    // 回执显示在同一行下方。路由 submit / receipt / receipts 需主控在
+    // web_desktop_app.py 的 /api/thesis/* 里落盘（见证据文件）。
+    var submitBtn = document.createElement('button');
+    submitBtn.className = 'primary small';
+    submitBtn.type = 'button';
+    submitBtn.id = 'thesisSubmitBtn';
+    submitBtn.textContent = '提交学习进度';
+    submitBtn.title = '把当前论文的观看进度提交到后台，返回回执';
+    var exportBtnEl = $('#thesisExportBtn');
+    if (exportBtnEl && exportBtnEl.parentNode) {
+      exportBtnEl.parentNode.insertBefore(submitBtn, exportBtnEl.nextSibling);
+    }
+    var receiptBox = document.createElement('div');
+    receiptBox.id = 'thesisReceiptBox';
+    receiptBox.className = 'thesis-receipt-box';
+    receiptBox.setAttribute('role', 'status');
+    if (exportBtnEl && exportBtnEl.parentNode && exportBtnEl.parentNode.parentNode) {
+      exportBtnEl.parentNode.parentNode.appendChild(receiptBox);
+    }
+    submitBtn.addEventListener('click', async function () {
+      var p = current();
+      if (!p) { window.alert('请先添加或选择一篇论文。'); return; }
+      submitBtn.disabled = true;
+      try {
+        var receipt = await post('submit', { id: p.id }, 20000);
+        var line = '已提交：' + (receipt.paper_title || p.title)
+          + '｜提交时间 ' + (receipt.submitted_at || '')
+          + '｜观看进度 ' + receipt.progress_percent + '%（'
+          + receipt.chapters_done + '/' + receipt.chapters_total + ' 章）'
+          + '｜' + (receipt.meets_standard ? '达标' : '未达标')
+          + '（达标线 ' + receipt.pass_score + '%）'
+          + '｜回执号 ' + receipt.submission_id;
+        receiptBox.textContent = line;
+        var statusNode = $('#thesisAnalyzeStatus');
+        if (statusNode) statusNode.textContent = line;
+      } catch (e) { window.alert('提交失败：' + e.message); }
+      finally { submitBtn.disabled = false; }
+    });
+
     var reportCopy = $('#thesisReportCopy');
     if (reportCopy) reportCopy.addEventListener('click', async function () {
       var pre = $('#thesisReportContent');

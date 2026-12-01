@@ -39,8 +39,6 @@ jobs:
     env:
       DJANGO_SECRET_KEY: "ci-test-only-dummy-secret-key-not-for-production-0123456789abcdef0123456789"
       DJANGO_DEBUG: "false"
-      DJANGO_DATABASE_PATH: ${{ runner.temp }}/m3_ci_accounts.sqlite3
-      REVIEW_DATABASE_PATH: ${{ runner.temp }}/m3_ci_review_results.sqlite3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,7 +56,10 @@ jobs:
           }
       - name: 后端测试
         working-directory: 源码工作区/v0714-independent-20261024/02_后端/homework_web
-        run: python manage.py test dashboard
+        run: |
+          $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+          $env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"
+          python manage.py test dashboard
 
   frontend-tests:
     name: 学生端 + 联调测试（pytest）
@@ -67,8 +68,6 @@ jobs:
     env:
       DJANGO_SECRET_KEY: "ci-test-only-dummy-secret-key-not-for-production-0123456789abcdef0123456789"
       DJANGO_DEBUG: "false"
-      DJANGO_DATABASE_PATH: ${{ runner.temp }}/m3_ci_accounts.sqlite3
-      REVIEW_DATABASE_PATH: ${{ runner.temp }}/m3_ci_review_results.sqlite3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -86,10 +85,16 @@ jobs:
           }
       - name: 学生端测试（03_前端/tests）
         working-directory: 源码工作区/v0714-independent-20261024
-        run: python -m pytest 03_前端/tests -q
+        run: |
+          $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+          $env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"
+          python -m pytest 03_前端/tests -q
       - name: 联调测试（04_测试与联调/tests）
         working-directory: 源码工作区/v0714-independent-20261024
-        run: python -m pytest 04_测试与联调/tests -q
+        run: |
+          $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+          $env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"
+          python -m pytest 04_测试与联调/tests -q
 
   version-consistency:
     name: 版本一致性（make_manifest.py --check-only）

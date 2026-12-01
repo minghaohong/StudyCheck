@@ -55,9 +55,10 @@ def _receiver_dir() -> Path:
     env = os.environ.get(RECEIVER_DIR_ENV, "").strip()
     if env:
         return Path(env)
-    from . import project_layout
-
-    return project_layout.backend_source_dir() / "receiver"
+    # 不用 import 定位：dashboard/project_layout.py 不存在（2026-12-01 实查），
+    # 而 sys.path 上的 `homework_web` 是内层 settings 包（…/homework_web/homework_web/），
+    # 同样没有 project_layout。接收端就在源码树固定位置，直接按本文件相对路径算。
+    return Path(__file__).resolve().parents[2] / "receiver"
 
 
 def _timer_store():

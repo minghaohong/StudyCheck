@@ -570,9 +570,14 @@ def apply_heartbeat(
                 "student_id": student_id,
                 "session_id": session_id,
             })
+        # P0-1: ingestion path uses lenient for missing SC-33 fields. The basic
+        # timer flow never sends interaction_ok/speed; under conservative those
+        # missing fields hard-fail C3/C4 and zero the whole segment. Lenient
+        # only satisfies MISSING fields (still low_confidence); explicit bad
+        # values still fail.
         sc33 = evaluate_effective_seconds(
             facts,
-            params=sc33_params,
+            params=_replace(sc33_params, missing_field_policy="lenient"),
         )
         new_effective = sc33.effective_seconds
         sc33_audit = (

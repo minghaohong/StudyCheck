@@ -35,6 +35,50 @@ ARCHIVE_QUESTION_RE = re.compile(r"^\s*([123])\s*[.、)]\s*(.+)$")
 ARCHIVE_MIN_CARDS = 5
 _VIDEO_URL_RE = re.compile(r"https?://[^\s）)>]+")
 
+# 难度分档（SC-43，2026-12-01）：与前端 learning/md_parser.py 的 DIFFICULTY_LINE_RE /
+# normalize_difficulty 同口径（行形态 ``- 难度：B``，全角/半角冒号、大小写、
+# 尾部「档/级」都接受，值非法时该行不计入）。后端自包含实现，不 import 前端解析器
+# （生产部署未挂载 03_前端 源码树），与 ARCHIVE_* 正则的复制口径一致；改动须两处同步。
+# 档位含义与前端难度选择器（web_ui_probe/app.js DIFFICULTY_LEVELS）同一套。
+DIFFICULTY_LEVELS = {
+    "A": {"label": "A 档", "desc": "基础巩固：按任务顺序完成即可，适合打好基础。"},
+    "B": {"label": "B 档", "desc": "进阶提升：需要理解知识点并能迁移应用。"},
+    "C": {"label": "C 档", "desc": "挑战冲刺：综合多个知识点，鼓励拓展与探究。"},
+}
+DIFFICULTY_ORDER = ("A", "B", "C")
+DIFFICULTY_LINE_RE = re.compile(r"^\s*[-*+]?\s*难度\s*[：:]\s*([A-Za-z])\s*(?:档|级)?\s*$")
+
+
+def normalize_difficulty(value) -> str | None:
+    """把任意写法归一成档位 ``A``/``B``/``C``；认不出返回 None（= 未分档）。"""
+    text = re.sub(r"\s+", "", str(value or "")).upper().rstrip("档级")
+    if len(text) == 1 and text in DIFFICULTY_LEVELS:
+        return text
+    return None
+
+
+def count_difficulty_lines(text: str) -> dict[str, int]:
+    """数正文里的有效档位行（逐行扫描；非法值如 ``- 难度：D`` 不计入）。"""
+    counts = {"A": 0, "B": 0, "C": 0}
+    for line in str(text or "").splitlines():
+        match = DIFFICULTY_LINE_RE.match(line)
+        if match:
+            level = normalize_difficulty(match.group(1))
+            if level:
+                counts[level] += 1
+    return counts
+
+
+def difficulty_summary_from_text(text: str, total_cards: int) -> dict[str, int]:
+    """档位汇总：A/B/C 为档位行数，ungraded = 卡数 − 已分档数（兜底为 0）。
+
+    后端按行计数（不重建卡解析，与 CARD_RE 的行级口径一致）；前端按卡计数，
+    合规 MD 里两者一致（每张卡最多一行档位行）。total_cards 取校验出的卡数。
+    """
+    counts = count_difficulty_lines(text)
+    tiered = sum(counts.values())
+    return {**counts, "ungraded": max(0, int(total_cards or 0) - tiered)}
+
 
 def _url_host_ok(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
@@ -100,6 +144,7 @@ def _validate_archive(text: str) -> dict:
         "videos": len(set(urls)),
         "questions": questions,
         "homework": homework,
+        "difficulties": difficulty_summary_from_text(text, cards),
     }
 
 
@@ -185,7 +230,53 @@ def _validate_single_card(text: str) -> dict:
             seconds = hh * 3600 + mm * 60 + ss
             if int(payload.get("video_duration_seconds") or 0) != seconds or int(payload.get("watch_required_seconds") or 0) != seconds:
                 problems.append(f"第 {i} 卡视频片长与观看门槛不一致。")
-    return {"ok": not problems, "problems": problems[:30], "cards": len(cards), "videos": len(set(re.findall(r"https?://(?:www\.)?(?:bilibili\.com|b23\.tv|douyin\.com|iesdouyin\.com)/[^\s）)>]+", text))), "format": "single_card"}
+    return {"ok": not problems, "problems": problems[:30], "cards": len(cards), "videos": len(set(re.findall(r"https?://(?:www\.)?(?:bilibili\.com|b23\.tv|douyin\.com|iesdouyin\.com)/[^\s）)>]+", text))), "format": "single_card", "difficulties": difficulty_summary_from_text(text, len(cards))}
+
+
+REMOTE_VERIFICATION_KEY = "remote_verification"
+
+
+def remote_verification_record(item) -> dict:
+    """取库条目上一次远端核对的记录（存在 validation JSON 里，不新增字段/迁移）。"""
+    record = (item.validation or {}).get(REMOTE_VERIFICATION_KEY)
+    return record if isinstance(record, dict) else {}
+
+
+def record_remote_verification(item, *, status: str, errors=None, checked_at=None,
+                                source: str = "", mismatches: int = 0) -> dict:
+    """把一次远端核对结果写进 validation（绑定当前内容摘要，内容变了就得重核）。
+
+    status 取值：passed（远端核对通过）/ failed（未通过）/ not_checked。
+    只改 validation 一个 JSON 字段，不动 status、不新增模型字段。
+    """
+    validation = dict(item.validation or {})
+    validation[REMOTE_VERIFICATION_KEY] = {
+        "status": status,
+        "source": source,
+        "checked_at": checked_at,
+        "errors": list(errors or [])[:30],
+        "mismatches": int(mismatches),
+        "source_sha256": item.source_sha256,
+    }
+    item.validation = validation
+    item.save(update_fields=["validation"])
+    return validation[REMOTE_VERIFICATION_KEY]
+
+
+def remote_verification_ok(item) -> tuple[bool, str]:
+    """远端核验门：记录须为 passed，且绑定的内容摘要与当前条目一致。
+
+    课程册与逐集两种形态都走这道门：远端校验工具两种卡都认（无逐集卡时退回
+    课程册卡），没有“某形态免核”的口子。返回 (是否放行, 拦截原因)。
+    """
+    record = remote_verification_record(item)
+    if not record:
+        return False, "尚未做远端核对"
+    if record.get("status") != "passed":
+        return False, f"远端核对未通过（{record.get('status') or '未知'}）"
+    if record.get("source_sha256") != item.source_sha256:
+        return False, "远端核对绑定的内容摘要与当前不一致，请重新核对"
+    return True, ""
 
 
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
@@ -238,6 +329,11 @@ def approve(request, item_id: int):
     elif len(note) < 5:
         # 内容复核必须留下可追溯依据，空备注无法证明"结构通过"之外的核实。
         messages.error(request, "内容复核备注必填（至少 5 个字），请写明抽查的视频卡与题目依据。")
+    elif not (remote_ok := remote_verification_ok(item))[0]:
+        # SC-41-5 远端核验门：本地结构通过 + 有备注还不够，必须远端核对通过
+        # （且核对绑定的内容摘要与当前一致），否则不许标记可下发。
+        # 核对本身由管理命令 md_library_remote_verify 跑，结果记在 validation 里。
+        messages.error(request, f"远端核对未通过，不能标记可下发：{remote_ok[1]}。请先跑远端核对（manage.py md_library_remote_verify）。")
     else:
         item.status = MarkdownLibraryItem.Status.APPROVED
         item.review_note = note

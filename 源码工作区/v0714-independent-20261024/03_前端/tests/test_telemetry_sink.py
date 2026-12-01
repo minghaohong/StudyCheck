@@ -5,6 +5,7 @@ import importlib
 import json
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -32,6 +33,10 @@ def sink(monkeypatch):
     yield ts
     try:
         ts.stop_periodic_flush()
+    except Exception:
+        pass
+    try:
+        ts.stop_connectivity_watch()
     except Exception:
         pass
     ts.set_enabled(True)
@@ -294,3 +299,122 @@ def test_env_overrides_persisted_switch(sink, monkeypatch):
     sink.set_enabled_persisted(True)
     monkeypatch.setenv("STUDYCHECK_TELEMETRY_ENABLED", "0")
     assert sink.is_enabled() is False
+
+
+def test_flush_concurrent_calls_send_once(sink, monkeypatch):
+    """并发 flush：同一时刻只跑一个，另一路直接跳过，不重复 POST。"""
+    calls = []
+    entered = threading.Event()
+
+    def fake_post(path, payload):
+        calls.append(path)
+        entered.set()
+        time.sleep(0.3)
+        return 200
+
+    monkeypatch.setattr(sink, "_post", fake_post)
+    for i in (1, 2, 3):
+        assert sink.report_event("log", {"msg": f"cc-{i}"}) is not None
+    results = {}
+
+    def run(name):
+        results[name] = sink.flush()
+
+    t1 = threading.Thread(target=run, args=("t1",))
+    t1.start()
+    assert entered.wait(timeout=5)
+    t2 = threading.Thread(target=run, args=("t2",))
+    t2.start()
+    t1.join(timeout=10)
+    t2.join(timeout=10)
+    assert results["t1"]["sent"] + results["t2"]["sent"] == 3
+    assert len(calls) == 1  # 只 POST 一批，另一路跳过
+    assert sink._load_pending() == []
+
+
+def test_enqueue_during_flush_is_preserved(sink, monkeypatch):
+    """flush 进行中入队的事件不被回写覆盖（旧代码会丢）。"""
+    entered = threading.Event()
+    release = threading.Event()
+
+    def fake_post(path, payload):
+        entered.set()
+        assert release.wait(timeout=5)
+        return 200
+
+    monkeypatch.setattr(sink, "_post", fake_post)
+    for i in (1, 2, 3):
+        assert sink.report_event("log", {"msg": f"keep-{i}"}) is not None
+    result = {}
+    t = threading.Thread(target=lambda: result.update(sink.flush()))
+    t.start()
+    assert entered.wait(timeout=5)
+    late = sink.report_event("log", {"msg": "late"})
+    assert late is not None
+    release.set()
+    t.join(timeout=10)
+    assert result["sent"] == 3
+    pending = sink._load_pending()
+    assert [x.get("dedup_key") for x in pending] == [late["dedup_key"]]
+
+
+def test_connectivity_watch_flushes_on_reconnect(sink, monkeypatch):
+    """联网探测：离线→在线跳变时立即 flush，不等 300 秒定时器。"""
+    states = [False, True]
+    posts = []
+
+    def fake_probe():
+        return states.pop(0) if states else True
+
+    def fake_post(path, payload):
+        posts.append(path)
+        return 200
+
+    monkeypatch.setattr(sink, "_probe_online", fake_probe)
+    monkeypatch.setattr(sink, "_post", fake_post)
+    assert sink.report_event("log", {"msg": "watch-1"}) is not None
+    status = sink.start_connectivity_watch(poll_seconds=0.05)
+    assert status["running"] is True
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not posts:
+        time.sleep(0.05)
+    stopped = sink.stop_connectivity_watch()
+    assert stopped["running"] is False
+    assert posts, "offline->online transition must trigger a flush"
+    assert sink._load_pending() == []
+    assert stopped["transitions"] == 1
+
+
+def test_connectivity_watch_no_flush_on_first_online(sink, monkeypatch):
+    """联网探测：首次观测到在线不触发（启动补传已由 startup_attach 负责）。"""
+    posts = []
+
+    def fake_post(path, payload):
+        posts.append(path)
+        return 200
+
+    monkeypatch.setattr(sink, "_probe_online", lambda: True)
+    monkeypatch.setattr(sink, "_post", fake_post)
+    assert sink.report_event("log", {"msg": "watch-first"}) is not None
+    sink.start_connectivity_watch(poll_seconds=0.05)
+    time.sleep(0.3)
+    sink.stop_connectivity_watch()
+    assert posts == []
+    assert len(sink._load_pending()) == 1
+
+
+def test_connectivity_watch_disabled_probes_nothing(sink, monkeypatch):
+    """联网探测：关遥测时不探、不发任何请求。"""
+    calls = []
+
+    def boom(*args, **kwargs):
+        calls.append(1)
+        raise AssertionError("must not touch network while disabled")
+
+    monkeypatch.setattr("urllib.request.urlopen", boom)
+    sink.set_enabled(False)
+    assert sink._probe_online() is False
+    sink.start_connectivity_watch(poll_seconds=0.05)
+    time.sleep(0.2)
+    sink.stop_connectivity_watch()
+    assert calls == []

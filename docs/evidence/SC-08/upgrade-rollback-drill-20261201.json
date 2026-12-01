@@ -1,39 +1,39 @@
 {
   "schema_version": 1,
   "tool": "tools/release/upgrade_rollback_drill.py",
-  "command": "py -3.14 --version 0.13.0 --from-version 0.12.1 --selftest --from-portable release安装包/StudyCheck-v0.12.1-portable.zip --workdir C:\\Users\\hong2\\AppData\\Local\\Temp/studycheck-drill --json --report",
-  "mode": "selftest",
-  "started_at": "2026-12-01T04:30:01+08:00",
+  "command": "py -3.14 --version 0.13.0 --from-version 0.12.1 --execute --workdir C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill-0130 --json --report",
+  "mode": "execute",
+  "started_at": "2026-12-01T12:33:51+08:00",
   "versions": {
     "candidate": "0.13.0",
     "baseline": "0.12.1"
   },
-  "source_version": "0.12.1",
+  "source_version": "0.13.0",
   "packages": {
     "candidate_installer": {
       "label": "候选安装包",
       "expected_version": "0.13.0",
-      "path": "",
-      "sha256": "",
-      "size_bytes": null,
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\release安装包\\StudyCheckSetup-v0.13.0.exe",
+      "sha256": "057022cc919eea9988b4ff8b5f00ab3eaa2d446c15e6a115fec077669e44f419",
+      "size_bytes": 172895559,
       "package_version": "",
-      "status": "BLOCKED",
-      "detail": "找不到 候选安装包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）"
+      "status": "PASS",
+      "detail": "StudyCheckSetup-v0.13.0.exe（172895559 字节，sha256 057022cc919eea99…，包内版本 （exe 无此标记，须真机安装后核对））"
     },
     "candidate_portable": {
       "label": "候选便携包",
       "expected_version": "0.13.0",
-      "path": "",
-      "sha256": "",
-      "size_bytes": null,
-      "package_version": "",
-      "status": "BLOCKED",
-      "detail": "找不到 候选便携包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）"
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\release安装包\\StudyCheck-v0.13.0-portable.zip",
+      "sha256": "410a8c00898b12026e1f2dfb88a3b8f57aaa25a5d17ca5011dc0d0368b685efd",
+      "size_bytes": 185324605,
+      "package_version": "0.13.0",
+      "status": "PASS",
+      "detail": "StudyCheck-v0.13.0-portable.zip（185324605 字节，sha256 410a8c00898b1202…，包内版本 0.13.0）"
     },
     "baseline_portable": {
       "label": "基线便携包",
       "expected_version": "0.12.1",
-      "path": "release安装包\\StudyCheck-v0.12.1-portable.zip",
+      "path": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\release安装包\\StudyCheck-v0.12.1-portable.zip",
       "sha256": "1ff2fe11efa37c18a55be7ea1a38e78559c465bdd564f9a14b5dec069aa25845",
       "size_bytes": 178806232,
       "package_version": "0.12.1",
@@ -45,26 +45,26 @@
     {
       "id": "P1",
       "name": "候选包 0.13.0 校验（sha256/大小/包内版本标记）",
-      "status": "BLOCKED",
+      "status": "PASS",
       "steps": [
         {
           "id": "P1a",
           "name": "安装包校验",
-          "status": "BLOCKED",
-          "detail": "找不到 候选安装包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）",
-          "evidence": ""
+          "status": "PASS",
+          "detail": "StudyCheckSetup-v0.13.0.exe（172895559 字节，sha256 057022cc919eea99…，包内版本 （exe 无此标记，须真机安装后核对））",
+          "evidence": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\release安装包\\StudyCheckSetup-v0.13.0.exe"
         },
         {
           "id": "P1b",
           "name": "便携包校验",
-          "status": "BLOCKED",
-          "detail": "找不到 候选便携包（期望 StudyCheck*-v0.13.0*，放在 release*/ 下或用参数指定）",
-          "evidence": ""
+          "status": "PASS",
+          "detail": "StudyCheck-v0.13.0-portable.zip（185324605 字节，sha256 410a8c00898b1202…，包内版本 0.13.0）",
+          "evidence": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\release安装包\\StudyCheck-v0.13.0-portable.zip"
         }
       ],
       "evidence": "",
-      "detail": "安装包 BLOCKED，便携包 BLOCKED——0.13.0 候选包不存在，Gate 4 升级演练无法开始",
-      "started_at": "2026-12-01T04:30:01+08:00",
+      "detail": "安装包 PASS，便携包 PASS——",
+      "started_at": "2026-12-01T12:33:51+08:00",
       "elapsed_seconds": null
     },
     {
@@ -77,17 +77,17 @@
           "name": "基线便携包校验",
           "status": "PASS",
           "detail": "StudyCheck-v0.12.1-portable.zip（178806232 字节，sha256 1ff2fe11efa37c18…，包内版本 0.12.1）",
-          "evidence": "release安装包\\StudyCheck-v0.12.1-portable.zip"
+          "evidence": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\release安装包\\StudyCheck-v0.12.1-portable.zip"
         }
       ],
       "evidence": "",
       "detail": "StudyCheck-v0.12.1-portable.zip（178806232 字节，sha256 1ff2fe11efa37c18…，包内版本 0.12.1）",
-      "started_at": "2026-12-01T04:30:01+08:00",
+      "started_at": "2026-12-01T12:33:52+08:00",
       "elapsed_seconds": null
     },
     {
-      "id": "T1",
-      "name": "工具自测：0.12.1 → 0.12.1 同版本全流程（workdir 模拟）",
+      "id": "D1",
+      "name": "升级演练 0.12.1 → 0.13.0（workdir 模拟）",
       "status": "PASS",
       "steps": [
         {
@@ -96,7 +96,7 @@
           "status": "PASS",
           "detail": "解压完成，system/version.json version=0.12.1（期望 0.12.1）",
           "evidence": "system/version.json",
-          "elapsed_seconds": 5.39
+          "elapsed_seconds": 1.46
         },
         {
           "id": "E2",
@@ -116,15 +116,15 @@
           "id": "E4",
           "name": "解压候选包到 staging 并核对包内版本标记",
           "status": "PASS",
-          "detail": "staging system/version.json version=0.12.1（期望 0.12.1）",
+          "detail": "staging system/version.json version=0.13.0（期望 0.13.0）",
           "evidence": "system/version.json",
-          "elapsed_seconds": 5.22
+          "elapsed_seconds": 2.33
         },
         {
           "id": "E5",
           "name": "覆盖升级（程序文件覆盖，user_data 不动）",
           "status": "PASS",
-          "detail": "覆盖 2108 个程序文件，升级后 system/version.json version=0.12.1（期望 0.12.1）",
+          "detail": "覆盖 2108 个程序文件，升级后 system/version.json version=0.13.0（期望 0.13.0）",
           "evidence": "system/version.json"
         },
         {
@@ -133,7 +133,18 @@
           "status": "PASS",
           "detail": "升级前后全部一致",
           "evidence": "after_upgrade_hashes.json vs baseline_hashes.json"
-        },
+        }
+      ],
+      "evidence": "baseline_hashes.json / after_upgrade_hashes.json / after_rollback_hashes.json",
+      "detail": "",
+      "started_at": "2026-12-01T12:33:52+08:00",
+      "elapsed_seconds": 6.71
+    },
+    {
+      "id": "D2",
+      "name": "回滚演练 0.13.0 → 0.12.1（user_data 快照恢复+哈希比对）",
+      "status": "PASS",
+      "steps": [
         {
           "id": "E7",
           "name": "回退：从快照恢复 user_data 并比对哈希",
@@ -143,9 +154,9 @@
         }
       ],
       "evidence": "baseline_hashes.json / after_upgrade_hashes.json / after_rollback_hashes.json",
-      "detail": "演练目录里程序文件保持新版（本工具不模拟程序文件回退）；真实回退须按 rollback-0.13.0.md §2（清单回退+重装旧版/热更新回退）在真机执行，属 NOT RUN。同版本覆盖+回退哈希全流程各步骤 PASS，证明工具具备判别能力；这是工具自测，不是 Gate 4 通过，也不是 0.13.0 升级演练",
-      "started_at": "2026-12-01T04:30:02+08:00",
-      "elapsed_seconds": 22.15
+      "detail": "演练目录里程序文件保持新版（本工具不模拟程序文件回退）；真实回退须按 rollback-0.13.0.md §2（清单回退+重装旧版/热更新回退）在真机执行，属 NOT RUN",
+      "started_at": "2026-12-01T12:33:52+08:00",
+      "elapsed_seconds": 6.71
     }
   ],
   "real_machine_steps": [
@@ -185,9 +196,9 @@
       "status": "NOT RUN"
     }
   ],
-  "gate4_note": "Gate 4 结论：BLOCKED。未闭合场景：候选包 0.13.0 校验（sha256/大小/包内版本标记）。T1 工具自测（0.12.1 同版本）只证明工具判别能力，不构成 Gate 4 通过；Gate 4 需要 0.13.0 候选包 + SC-22 M6 真机演练（rollback-0.13.0.md §5 第 1 条）。",
-  "verdict": "BLOCKED",
-  "workdir": "C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill",
-  "drill_dir": "C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill\\selftest-0.12.1-to-0.13.0-20261201-043002",
-  "finished_at": "2026-12-01T04:30:24+08:00"
+  "gate4_note": "全部场景 PASS（仍需真机步骤闭合后才算 Gate 4 完成）。",
+  "verdict": "PASS",
+  "workdir": "C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill-0130",
+  "drill_dir": "C:\\Users\\hong2\\AppData\\Local\\Temp\\studycheck-drill-0130\\drill-0.12.1-to-0.13.0-20261201-123352",
+  "finished_at": "2026-12-01T12:33:59+08:00"
 }

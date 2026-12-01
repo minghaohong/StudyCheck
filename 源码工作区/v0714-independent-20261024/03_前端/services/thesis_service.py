@@ -1016,3 +1016,109 @@ def explain_text(text: str, mode: str = "explain", progress: Any = None) -> dict
         "duration_seconds": round(time.time() - started, 2),
     })
     return result
+
+
+# ---------------------------------------------------------------------------
+# 提交→回执：把实际观看程度/观看进度提交到后台，返回可查回执
+# （SC-11 #3：论文板块原先没有“提交→回执”环节，此处补上。）
+# ---------------------------------------------------------------------------
+def _submissions_path() -> Path:
+    return path_context.DATA_DIR / "thesis_submissions.json"
+
+
+def _read_submissions() -> list[dict[str, Any]]:
+    raw = _read_json(_submissions_path(), [])
+    return raw if isinstance(raw, list) else []
+
+
+def _save_submissions(items: list[dict[str, Any]]) -> None:
+    _write_json(_submissions_path(), items)
+
+
+def compute_viewing_progress(paper: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
+    """算一遍一篇论文的实际观看程度/观看进度（纯函数，供 submit 与界面复用）。
+
+    观看进度 = 已完成章节 / 全部章节；另附 Rubric 评分、AI 分析、AI 声明、正文字数，
+    供回执展示与达标判定。
+    """
+    chapters = paper.get("chapters") or {}
+    total_ch = len(cfg["chapters"])
+    done_ch = sum(1 for name in cfg["chapters"] if chapters.get(name))
+    progress_percent = round(done_ch / total_ch * 100) if total_ch else 0
+    got, full = 0.0, 0.0
+    scored = 0
+    for dim in cfg["rubric"]:
+        full += dim["weight"]
+        val = paper.get("scores", {}).get(dim["key"])
+        if isinstance(val, (int, float)):
+            scored += 1
+            got += min(dim["weight"], max(0, float(val)))
+    score_percent = round(got / full * 100) if full else 0
+    decl = paper.get("aiDecl") or {}
+    return {
+        "chapters_done": done_ch,
+        "chapters_total": total_ch,
+        "progress_percent": progress_percent,
+        "scores_filled": scored,
+        "scores_total": len(cfg["rubric"]),
+        "score_got": got,
+        "score_full": full,
+        "score_percent": score_percent,
+        "has_analysis": bool(list_analyses(paper["id"])),
+        "ai_declared": bool(decl.get("used") or decl.get("tool") or decl.get("ownWork")),
+        "body_chars": len(str(paper.get("body") or "")),
+    }
+
+
+def submit_progress(paper_id: str) -> dict[str, Any]:
+    """提交一篇论文的学习进度到后台，记录并返回回执。
+
+    回执含提交时间、观看进度（章节完成比）、是否达标（观看进度 >= 配置达标线）。
+    找不到论文抛 ValueError。
+    """
+    cfg = get_config()
+    papers = list_papers()
+    paper = next((p for p in papers if p["id"] == paper_id), None)
+    if paper is None:
+        raise ValueError("找不到这篇论文，可能已被删除")
+    prog = compute_viewing_progress(paper, cfg)
+    pass_score = int(cfg.get("passScore", 60))
+    meets = prog["progress_percent"] >= pass_score
+    receipt = {
+        "submission_id": "s" + uuid.uuid4().hex[:10],
+        "paper_id": paper["id"],
+        "paper_title": paper["title"],
+        "submitted_at": _now_iso(),
+        "chapters_done": prog["chapters_done"],
+        "chapters_total": prog["chapters_total"],
+        "progress_percent": prog["progress_percent"],
+        "scores_filled": prog["scores_filled"],
+        "scores_total": prog["scores_total"],
+        "score_percent": prog["score_percent"],
+        "has_analysis": prog["has_analysis"],
+        "ai_declared": prog["ai_declared"],
+        "body_chars": prog["body_chars"],
+        "pass_score": pass_score,
+        "meets_standard": meets,
+        "status": "达标" if meets else "未达标",
+    }
+    items = _read_submissions()
+    items.append(receipt)
+    _save_submissions(items)
+    return receipt
+
+
+def get_receipt(submission_id: str) -> dict[str, Any]:
+    """按回执号查一张回执；找不到抛 ValueError。"""
+    for item in _read_submissions():
+        if item.get("submission_id") == submission_id:
+            return item
+    raise ValueError("找不到这张回执，可能已被删除")
+
+
+def list_receipts(paper_id: str | None = None) -> list[dict[str, Any]]:
+    """列回执（最新在前），可按 paper_id 过滤。"""
+    items = _read_submissions()
+    if paper_id:
+        items = [i for i in items if i.get("paper_id") == paper_id]
+    return sorted(items, key=lambda i: str(i.get("submitted_at", "")), reverse=True)

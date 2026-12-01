@@ -30,6 +30,7 @@ from accounts.models import Profile, role_for_user
 from .fingerprint import compute_fingerprint
 from .models import (
     FEEDBACK_CATEGORIES,
+    LEARNING_EVENT_TYPES,
     ClientEvent,
     EventFingerprint,
     FeedbackStatus,
@@ -39,6 +40,46 @@ from .models import (
 )
 
 EVENT_TYPES = {choice.value for choice in ClientEvent.EventType}
+
+# SC-14：学习事件限流单独桶 600 条/小时/机（总协调定稿）；旧三类仍走 30 条桶。
+LEARNING_MAX_EVENTS_PER_HOUR_DEFAULT = 600
+
+# SC-14 隐私（服务端二次过滤，与客户端 learning_recorder.sanitize_payload 同步）：
+# 作答正文、截屏、按键内容、凭据一律不入库；paste 只留发生标记。
+_LEARNING_FORBIDDEN_EXACT_KEYS = {
+    "answer_body",
+    "answer_text",
+    "response_text",
+    "answer",
+    "screenshot",
+    "screenshot_base64",
+    "image_base64",
+    "keystrokes",
+    "key_log",
+    "typed_text",
+    "password",
+    "token",
+    "api_key",
+    "secret",
+    "content",
+    "text",
+}
+_LEARNING_FORBIDDEN_SUBSTRINGS = ("answer", "screenshot", "keystroke", "password", "token", "secret")
+
+
+def _sanitize_learning_payload(event_type: str, payload: dict) -> dict:
+    """学习事件 payload 服务端过滤：paste 只留 {"occurred": True}，其余丢禁记键。"""
+    if event_type == "paste":
+        return {"occurred": True}
+    out = {}
+    for key, value in (payload or {}).items():
+        lowered = str(key).lower()
+        if lowered in _LEARNING_FORBIDDEN_EXACT_KEYS:
+            continue
+        if any(part in lowered for part in _LEARNING_FORBIDDEN_SUBSTRINGS):
+            continue
+        out[key] = value[:500] if isinstance(value, str) else value
+    return out
 
 
 def _client_token_ok(request) -> bool:
@@ -75,23 +116,39 @@ def _rate_limit_key(event: dict, request) -> str:
     return f"ip:{request.META.get('REMOTE_ADDR', '')}"
 
 
-def _over_limit(key: str, extra: int) -> bool:
-    """该键过去 1 小时内的已存事件数 + 本批新增数是否超过上限。"""
-    limit = int(getattr(settings, "TELEMETRY_MAX_EVENTS_PER_HOUR", 30))
+def _learning_limit() -> int:
+    return int(getattr(settings, "LEARNING_MAX_EVENTS_PER_HOUR", LEARNING_MAX_EVENTS_PER_HOUR_DEFAULT))
+
+
+def _events_limit() -> int:
+    return int(getattr(settings, "TELEMETRY_MAX_EVENTS_PER_HOUR", 30))
+
+
+def _over_limit(key: str, extra: int, *, limit: int | None = None, learning: bool | None = None) -> bool:
+    """该键过去 1 小时内的已存事件数 + 本批新增数是否超过上限。
+
+    learning=True 只数学习事件、False 只数旧三类、None 数全部（旧行为）。
+    """
+    if limit is None:
+        limit = _events_limit()
     since = timezone.now() - timedelta(hours=1)
     if key.startswith("machine:"):
-        count = ClientEvent.objects.filter(
+        query = ClientEvent.objects.filter(
             machine_id=key[len("machine:"):], created_at__gte=since
-        ).count()
+        )
     elif key.startswith("student:"):
-        count = ClientEvent.objects.filter(
+        query = ClientEvent.objects.filter(
             student_id=key[len("student:"):], created_at__gte=since
-        ).count()
+        )
     else:
         # 无机器、无学生标识的请求无法按身份限流：按 IP 不做库内计数，
         # 本批自身不超过上限即放行（这类请求本就不该成为上报主力）。
         return extra > limit
-    return count + extra > limit
+    if learning is True:
+        query = query.filter(event_type__in=LEARNING_EVENT_TYPES)
+    elif learning is False:
+        query = query.exclude(event_type__in=LEARNING_EVENT_TYPES)
+    return query.count() + extra > limit
 
 
 def _parse_event(raw, index: int):
@@ -106,6 +163,8 @@ def _parse_event(raw, index: int):
         payload = {}
     if not isinstance(payload, dict):
         return None, f"events[{index}].payload must be an object"
+    if event_type in LEARNING_EVENT_TYPES:
+        payload = _sanitize_learning_payload(event_type, payload)
     cleaned = {
         "event_type": event_type,
         "student_id": str(raw.get("student_id") or "")[:64],
@@ -153,14 +212,18 @@ def post_events(request):
             return JsonResponse({"error": error}, status=400)
         cleaned_events.append(cleaned)
     # 限流：整批原子拒绝，不存一半。超限返回 429，客户端不报错（L3 约定）。
-    per_key: dict[str, int] = {}
+    # SC-14：学习事件与旧三类分桶计数（学习桶 600/小时/机，旧桶 30/小时/机）。
+    per_bucket: dict[tuple[str, bool], int] = {}
     for event in cleaned_events:
         key = _rate_limit_key(event, request)
-        per_key[key] = per_key.get(key, 0) + 1
-    for key, extra in per_key.items():
-        if _over_limit(key, extra):
+        is_learning = event["event_type"] in LEARNING_EVENT_TYPES
+        bucket = (key, is_learning)
+        per_bucket[bucket] = per_bucket.get(bucket, 0) + 1
+    for (key, is_learning), extra in per_bucket.items():
+        limit = _learning_limit() if is_learning else _events_limit()
+        if _over_limit(key, extra, limit=limit, learning=is_learning):
             return JsonResponse(
-                {"error": "rate_limited", "limit": int(getattr(settings, "TELEMETRY_MAX_EVENTS_PER_HOUR", 30)), "window": "1h"},
+                {"error": "rate_limited", "limit": limit, "window": "1h"},
                 status=429,
             )
     accepted = 0

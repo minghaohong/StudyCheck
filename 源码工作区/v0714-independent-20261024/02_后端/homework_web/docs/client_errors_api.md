@@ -105,3 +105,40 @@ python manage.py purge_client_errors --days 30  # 改保留天数
 - L2 崩溃包字段与本契约 §3 对齐；L4 视频错误走同一接口。
 - `correlation_id` 生成与反馈工单关联（廖一涵 6 问第 5 问）。
 - 部署时设定 `TELEMETRY_API_TOKEN`（建议与客户端 `api_token` 同值或单设专用值，由负责人定）。
+
+## 8. SC-14 学习事件（新增）
+
+学习事件走同一上报端点 `POST /api/telemetry/events/`，服务端存 `ClientEvent`，
+客户端本地另留 jsonl 审计副本（带 `prev_hash` 链，见 `02_后端/docs/learning-record.md`）。
+
+事件类型：`learning_heartbeat` / `video_start` / `video_end` / `submit` /
+`page_stay` / `paste`。
+
+`payload` 键名（服务端只存白名单外的可记字段，禁记键见下）：
+
+| 事件 | payload 键 |
+| --- | --- |
+| `learning_heartbeat` | `video_key`（或 `bvid` + `p`）、`interval_seconds`（距上次心跳秒数） |
+| `video_start` / `video_end` | `video_key`（或 `bvid` + `p`）、`position_seconds`（可选） |
+| `submit` | `assignment_id`（作业 ID） |
+| `page_stay` | `page`（页面名）、`stay_seconds`（停留秒数） |
+| `paste` | 只留 `{"occurred": true}`，不带任何内容 |
+
+隐私（客户端与服务端两端过滤）：不记录作答正文、不截屏、不记录按键内容。
+禁记键（含子串 `answer` / `screenshot` / `keystroke` / `password` / `token` /
+`secret` 的键）会被丢弃；`paste` 上报任何内容都会被服务端替换成
+`{"occurred": true}`。
+
+限流：学习事件单独桶，每台机器每小时 600 条（`LEARNING_MAX_EVENTS_PER_HOUR`，
+默认 600）；旧三类（`log` / `crash` / `video_error`）仍为每小时 30 条，
+两桶分开计数。超限返回 `429 {"error": "rate_limited", "limit": 600, "window": "1h"}`。
+
+客户端合并：同一视频 5 秒内的多次心跳在本地 jsonl 里合并成一条
+（`merged_count`、`interval_seconds` 累加）；服务端收到的仍是完整事件流，
+MD 统计以服务端事件为准。本地单日事件文件不超过 2MB，写满停写并留
+`{日期}.capped` 标记。
+
+教师端周 MD 压缩包（路由待主控落盘，见 REQ-SC14-ROUTE）：
+`GET /teacher/api/learning-records/<student_id>/week-pack?week_start=YYYY-MM-DD`，
+教师/管理员可下载，学生 403，未登录 302，不存在学生 404，非法日期 400。
+包内恒为 7 个 MD，文件名 `学习过程记录{日期}.md`。

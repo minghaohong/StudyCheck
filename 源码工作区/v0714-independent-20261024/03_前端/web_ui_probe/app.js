@@ -2426,6 +2426,112 @@ document.querySelector('#exportCloudProgressButton')?.addEventListener('click', 
     btn.disabled = false; btn.textContent = '📤 导出本地进度';
   }
 });
+// ==== SC-08 snapshot restore begin ====
+// 本地数据快照「从快照恢复」：JS 动态挂进提交身份面板（云端导入/导出旁边），
+// 不动 index.html。Django 服务地址也放在这里填——后端激活接口要求 base_url，
+// 见 SC-05 REQ-1；地址只存在这台电脑的 localStorage，不上传；可靠性中心的
+// 激活表单读同一个 key（studycheck.djangoBaseUrl）。
+(function initSnapshotRestore() {
+  const panel = document.querySelector('#importCloudProgressButton')?.closest('.panel');
+  if (!panel || document.querySelector('#snapshotRestoreSection')) return;
+  function mk(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+  }
+  const section = mk('div', '');
+  section.id = 'snapshotRestoreSection';
+  section.appendChild(mk('strong', '', '本地数据快照'));
+  section.appendChild(mk('p', 'body-copy', '本机自动留的 user_data 快照。恢复会覆盖同名本地文件，未跟踪的文件不会删除；恢复前请确认选对了快照。'));
+  const djangoLabel = mk('label', 'field-label', 'Django 服务地址（设备令牌失效时重新激活要用，由老师提供）');
+  const djangoInput = document.createElement('input');
+  djangoInput.id = 'djangoBaseUrlInput';
+  djangoInput.type = 'text';
+  djangoInput.placeholder = '例如：https://studycheck.example.com';
+  djangoInput.autocomplete = 'off';
+  try { djangoInput.value = window.localStorage.getItem('studycheck.djangoBaseUrl') || ''; } catch (e) { /* 存取失败也不拦 */ }
+  djangoInput.addEventListener('change', () => {
+    try { window.localStorage.setItem('studycheck.djangoBaseUrl', djangoInput.value.trim()); } catch (e) { /* 存不下也不拦 */ }
+  });
+  djangoLabel.appendChild(djangoInput);
+  section.appendChild(djangoLabel);
+  const btn = mk('button', 'secondary full', '从快照恢复');
+  btn.id = 'snapshotRestoreButton';
+  btn.type = 'button';
+  section.appendChild(btn);
+  const list = mk('div', '');
+  list.id = 'snapshotRestoreList';
+  section.appendChild(list);
+  const status = mk('p', '', '');
+  status.id = 'snapshotRestoreStatus';
+  status.setAttribute('role', 'status');
+  status.style.margin = '8px 0 0';
+  status.style.fontSize = '12px';
+  status.style.color = 'var(--muted)';
+  section.appendChild(status);
+  panel.appendChild(section);
+
+  async function restoreSnapshot(item) {
+    const ok = await showConfirm('从快照恢复',
+      `<p>将用快照 <strong>${escapeHtml(item.name)}</strong>恢复本地数据，同名文件会被覆盖，未跟踪的文件不会删除。恢复后建议重新打开本页。</p>`,
+      '确认恢复');
+    if (!ok) return;
+    status.textContent = '正在恢复…';
+    try {
+      const payload = await api('/api/v06/snapshots/restore', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: item.name}),
+      });
+      const result = (payload && payload.result) || {};
+      status.textContent = `恢复完成：${result.matched_snapshot || item.name}，恢复 ${result.restored ?? '?'} 个文件，跳过 ${result.skipped ?? '?'} 个。`;
+      showToast('已从快照恢复');
+      await loadLocalState();
+    } catch (error) {
+      status.textContent = `恢复失败：${error.message || '未知错误'}`;
+    }
+  }
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = '正在读取…';
+    status.textContent = '正在读取本地快照…';
+    list.replaceChildren();
+    try {
+      const payload = await api('/api/v06/snapshots');
+      const items = (payload && payload.items) || [];
+      if (!items.length) {
+        status.textContent = '没有可恢复的本地快照。';
+        return;
+      }
+      status.textContent = `共 ${items.length} 个快照，选一个恢复。`;
+      items.forEach(item => {
+        const row = mk('div', 'v06-item');
+        const head = mk('div', 'v06-item-head');
+        head.appendChild(mk('strong', '', item.name || ''));
+        const restoreBtn = mk('button', 'secondary small v06-action', '恢复');
+        restoreBtn.type = 'button';
+        restoreBtn.addEventListener('click', () => restoreSnapshot(item));
+        head.appendChild(restoreBtn);
+        row.appendChild(head);
+        const meta = [];
+        if (item.created_at) meta.push(`创建时间 ${item.created_at}`);
+        meta.push(`文件 ${item.file_count ?? 0} 个`);
+        row.appendChild(mk('p', '', meta.join(' · ')));
+        list.appendChild(row);
+      });
+    } catch (error) {
+      status.textContent = `恢复列表读取失败：${error.message || '未知错误'}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '从快照恢复';
+    }
+  });
+})();
+// ==== SC-08 snapshot restore end ====
 document.querySelector('#profileButton').addEventListener('click', () => openIdentityDialog(currentData?.profile || {}));
 document.querySelector('#avatarUploadButton').addEventListener('click', () => document.querySelector('#avatarUploadInput').click());
 document.querySelector('#avatarUploadInput').addEventListener('change', async event => {
@@ -3258,3 +3364,64 @@ function renderDifficultyBadge() {
   });
 }
 renderDifficultyBadge();
+
+/* ---- SC-24 可交互难度选择器（PDF 严口径 SC-24-5，2026-12-01）---- */
+/* ui-req.md §5 第 4 条：前端/数据层把档位写入 #difficultyBadgeHost 的
+   data-difficulty（A/B/C），动态更新后调用 window.renderDifficultyBadge()。
+   选择器为 A/B/C 按钮组，渲染进 host；切换后写 data-difficulty、
+   localStorage 持久化（与 app.js 其他用户偏好同一模式）、重渲染徽标与说明。
+   后端目前无 difficulty 接口（web_desktop_app.py 为红级文件，未加路由），
+   档位只存本机 localStorage；如需后端存档，需主控另立 REQ 落盘路由。 */
+const DIFFICULTY_STORAGE_KEY = 'studycheck.difficultyLevel';
+function readSavedDifficulty() {
+  try {
+    const v = String(localStorage.getItem(DIFFICULTY_STORAGE_KEY) || '').toUpperCase();
+    return DIFFICULTY_LEVELS[v] ? v : null;
+  } catch (_) { return null; }
+}
+function setDifficultyLevel(level) {
+  const host = document.querySelector('#difficultyBadgeHost');
+  if (!host) return false;
+  const v = String(level || '').toUpperCase();
+  if (!DIFFICULTY_LEVELS[v]) return false;
+  host.dataset.difficulty = v;
+  try { localStorage.setItem(DIFFICULTY_STORAGE_KEY, v); } catch (_) { /* 隐私模式等，忽略 */ }
+  window.renderDifficultyBadge();
+  syncDifficultySelector(v);
+  return true;
+}
+function syncDifficultySelector(active) {
+  document.querySelectorAll('.difficulty-selector [data-level]').forEach(btn => {
+    const on = btn.dataset.level === active;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.classList.toggle('is-active', on);
+  });
+}
+function initDifficultySelector() {
+  const host = document.querySelector('#difficultyBadgeHost');
+  if (!host) return;
+  const saved = readSavedDifficulty();
+  if (saved) host.dataset.difficulty = saved;
+  if (!host.querySelector(':scope > .difficulty-selector')) {
+    const group = document.createElement('div');
+    group.className = 'difficulty-selector';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', '难度档位');
+    Object.keys(DIFFICULTY_LEVELS).forEach(level => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'difficulty-option';
+      btn.dataset.level = level;
+      btn.textContent = DIFFICULTY_LEVELS[level].label;
+      btn.title = DIFFICULTY_LEVELS[level].desc;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', () => setDifficultyLevel(level));
+      group.appendChild(btn);
+    });
+    host.appendChild(group);
+  }
+  window.renderDifficultyBadge();
+  syncDifficultySelector(String(host.dataset.difficulty || 'A').toUpperCase());
+}
+window.setDifficultyLevel = setDifficultyLevel;
+initDifficultySelector();

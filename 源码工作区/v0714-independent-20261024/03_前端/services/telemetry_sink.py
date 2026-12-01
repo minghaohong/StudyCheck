@@ -12,6 +12,9 @@
   优先级：环境变量 > 持久化开关 > 运行时开关。
 - ``start_periodic_flush()`` / ``stop_periodic_flush()``：daemon 线程 5 分钟定时补报，
   单进程只允许一个定时器，失败静默，状态见 ``periodic_flush_status()``。
+- ``start_connectivity_watch()`` / ``stop_connectivity_watch()``：daemon 线程每 10 秒探一次
+  后端是否可达，离线→在线跳变时立即 ``flush()`` 一次（SC-13-1 B1），状态见
+  ``connectivity_watch_status()``。
 - 反馈包打包见 ``services.feedback_bundle``（最近 3 份日志 + update_state.json + 环境摘要）。
 
 契约：`docs/contracts/client_event.md` §3/§5/§6/§9。
@@ -49,6 +52,15 @@ BATCH_SIZE = 50
 HTTP_TIMEOUT = 10.0
 
 EVENT_TYPES = ("log", "crash", "video_error")
+# SC-14 学习事件类型（与服务端 telemetry.models.LEARNING_EVENT_TYPES 同步）。
+LEARNING_EVENT_TYPES = (
+    "learning_heartbeat",
+    "video_start",
+    "video_end",
+    "submit",
+    "page_stay",
+    "paste",
+)
 FEEDBACK_CATEGORIES = (
     "video_playback",
     "download",
@@ -216,6 +228,11 @@ def _pending_path() -> Path:
     return _data_dir() / PENDING_FILENAME
 
 
+# pending 队列文件（telemetry_pending.json）的读写互斥锁：enqueue() 的读-改-写
+# 与 flush() 的快照/回写都走这把锁；网络 POST 在锁外，不阻塞入队。
+_PENDING_LOCK = threading.Lock()
+
+
 def _load_pending() -> list[dict[str, Any]]:
     path = _pending_path()
     try:
@@ -229,27 +246,35 @@ def _load_pending() -> list[dict[str, Any]]:
 
 def _save_pending(items: list[dict[str, Any]]) -> None:
     path = _pending_path()
+    tmp_path = path.with_name(path.name + ".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp_path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp_path, path)
     except Exception:
-        pass
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except Exception:
+            pass
 
 
 def enqueue(item: dict[str, Any], *, dedup: bool = True) -> bool:
     """把一条事件/反馈放进 pending 队列（本地先存，联网后补传）。
 
     同 ``dedup_key`` 的未发送事件只留一条，避免重发放大。返回是否真的入队。
+
+    读-改-写在 ``_PENDING_LOCK`` 内，与 flush() 的快照/回写互斥。
     """
-    items = _load_pending()
-    key = str(item.get("dedup_key") or "")
-    if dedup and key and any(str(x.get("dedup_key") or "") == key for x in items):
-        return False
-    if len(items) >= MAX_PENDING:
-        items = items[-(MAX_PENDING - 1):]
-    items.append(item)
-    _save_pending(items)
-    return True
+    with _PENDING_LOCK:
+        items = _load_pending()
+        key = str(item.get("dedup_key") or "")
+        if dedup and key and any(str(x.get("dedup_key") or "") == key for x in items):
+            return False
+        if len(items) >= MAX_PENDING:
+            items = items[-(MAX_PENDING - 1):]
+        items.append(item)
+        _save_pending(items)
+        return True
 
 
 def report_event(
@@ -277,6 +302,62 @@ def report_event(
         "payload": dict(payload),
         "dedup_key": dedup_key or uuid.uuid4().hex,
         "correlation_id": correlation_id or uuid.uuid4().hex,
+        "machine_id": machine_id(),
+    }
+    if client_event_at:
+        event["client_event_at"] = client_event_at
+    enqueue(event)
+    return event
+
+
+def report_learning_event(
+    event_type: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    student_id: str = "",
+    assignment_id: str = "",
+    client_event_at: str | None = None,
+) -> dict[str, Any] | None:
+    """SC-14：上报一条学习事件。
+
+    两路并行：先写客户端本地 jsonl 审计副本（带 prev_hash 链，见
+    ``services.learning_recorder``，5 秒合并窗口与单日 2MB 封顶都在那一侧），
+    再把同一事件（未合并的原始事件）进 pending 队列，由 ``flush()`` 走
+    ``/api/telemetry/events/`` 补传服务端。服务端限流单独桶 600 条/小时/机。
+    关闭时返回 None，不采集、不落盘。
+    """
+    if not is_enabled():
+        return None
+    if event_type not in LEARNING_EVENT_TYPES:
+        raise ValueError(f"invalid learning event_type: {event_type}")
+    try:
+        from services.learning_recorder import sanitize_payload, write_learning_event
+    except Exception:
+        try:
+            import learning_recorder as _lr  # type: ignore
+
+            sanitize_payload = _lr.sanitize_payload  # type: ignore
+            write_learning_event = _lr.write_learning_event  # type: ignore
+        except Exception:
+            sanitize_payload = None  # type: ignore
+            write_learning_event = None  # type: ignore
+    clean_payload = sanitize_payload(event_type, payload) if sanitize_payload else dict(payload or {})
+    if write_learning_event is not None:
+        try:
+            write_learning_event(
+                event_type, payload, student_id=student_id or "anonymous",
+                assignment_id=assignment_id,
+            )
+        except Exception:
+            pass
+    event: dict[str, Any] = {
+        "event_type": event_type,
+        "student_id": student_id or "anonymous",
+        "assignment_id": assignment_id,
+        "app_version": _app_version(),
+        "payload": clean_payload,
+        "dedup_key": uuid.uuid4().hex,
+        "correlation_id": uuid.uuid4().hex,
         "machine_id": machine_id(),
     }
     if client_event_at:
@@ -428,41 +509,64 @@ def _feedback_payload(event: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_FLUSH_RUNNING_LOCK = threading.Lock()
+
+
 def flush() -> dict[str, int]:
-    """批量补传。事件按 ≤50 切片；429/5xx/断网保留，返回计数。"""
-    items = _load_pending()
-    if not items or not is_enabled():
-        return {"sent": 0, "left": len(items), "batches": 0}
+    """批量补传。事件按 ≤50 切片；429/5xx/断网保留，返回计数。
 
-    events = [x for x in items if x.get("kind") != "feedback"]
-    feedbacks = [x for x in items if x.get("kind") == "feedback"]
-    done_ids: set[int] = set()
-    sent = 0
-    batches = 0
+    并发安全：同一时刻只允许一个 flush 在跑（其余调用直接返回当前 left 数，
+    不排队、不重试——触发方是定时器/联网探测这类后台线程，漏掉的一次由下一次
+    触发补上）；快照与回写都在 ``_PENDING_LOCK`` 内做，flush 进行中入队的事件
+    不会被回写覆盖；成功项按 ``dedup_key`` 回删，未识别项永不删除。
+    """
+    if not _FLUSH_RUNNING_LOCK.acquire(blocking=False):
+        logger.info("telemetry flush skipped: another flush in progress")
+        return {"sent": 0, "left": len(_load_pending()), "batches": 0}
+    try:
+        with _PENDING_LOCK:
+            items = _load_pending()
+        if not items or not is_enabled():
+            return {"sent": 0, "left": len(items), "batches": 0}
 
-    for start in range(0, len(events), BATCH_SIZE):
-        chunk = events[start:start + BATCH_SIZE]
-        status = _post("/api/telemetry/events/", {"events": chunk})
-        batches += 1
-        if status is not None and 200 <= status < 300:
-            sent += len(chunk)
-            done_ids.update(id(x) for x in chunk)
-        elif status in (400, 401, 403):
-            # 永久失败：整批丢弃，避免毒化队列反复重试。
-            done_ids.update(id(x) for x in chunk)
+        events = [x for x in items if x.get("kind") != "feedback"]
+        feedbacks = [x for x in items if x.get("kind") == "feedback"]
+        done_keys: set[str] = set()
+        sent = 0
+        batches = 0
 
-    for event in feedbacks:
-        status = _post("/api/feedback/", _feedback_payload(event))
-        batches += 1
-        if status is not None and 200 <= status < 300:
-            sent += 1
-            done_ids.add(id(event))
-        elif status in (400, 401, 403):
-            done_ids.add(id(event))
+        for start in range(0, len(events), BATCH_SIZE):
+            chunk = events[start:start + BATCH_SIZE]
+            status = _post("/api/telemetry/events/", {"events": chunk})
+            batches += 1
+            if status is not None and 200 <= status < 300:
+                sent += len(chunk)
+                done_keys.update(str(x.get("dedup_key") or "") for x in chunk)
+            elif status in (400, 401, 403):
+                # 永久失败：整批丢弃，避免毒化队列反复重试。
+                done_keys.update(str(x.get("dedup_key") or "") for x in chunk)
 
-    remaining = [x for x in items if id(x) not in done_ids]
-    _save_pending(remaining)
-    return {"sent": sent, "left": len(remaining), "batches": batches}
+        for event in feedbacks:
+            status = _post("/api/feedback/", _feedback_payload(event))
+            batches += 1
+            if status is not None and 200 <= status < 300:
+                sent += 1
+                done_keys.add(str(event.get("dedup_key") or ""))
+            elif status in (400, 401, 403):
+                done_keys.add(str(event.get("dedup_key") or ""))
+
+        done_keys.discard("")
+        with _PENDING_LOCK:
+            current = _load_pending()
+            remaining = [
+                x for x in current
+                if str(x.get("dedup_key") or "") not in done_keys
+            ]
+            _save_pending(remaining)
+            left = len(remaining)
+        return {"sent": sent, "left": left, "batches": batches}
+    finally:
+        _FLUSH_RUNNING_LOCK.release()
 
 
 def flush_pending() -> dict[str, int]:
@@ -547,6 +651,113 @@ def periodic_flush_status() -> dict[str, Any]:
     }
 
 
+# ---- 联网恢复即补报（SC-13-1 B1）-------------------------------------------
+_CONNECTIVITY_POLL_SECONDS = 10.0
+_CONNECTIVITY_PROBE_TIMEOUT = 2.0
+_WATCH_LOCK = threading.Lock()
+_WATCH_THREAD: threading.Thread | None = None
+_WATCH_STOP = threading.Event()
+_WATCH_STARTED_AT: float | None = None
+_WATCH_POLL_SECONDS: float | None = None
+_WATCH_LAST_PROBE_AT: float | None = None
+_WATCH_ONLINE: bool | None = None
+_WATCH_TRANSITIONS = 0
+
+
+def _probe_online() -> bool:
+    """探一次后端是否可达：任何 HTTP 响应（含 4xx/5xx）都算在线。
+
+    关遥测时直接返回 False，不发任何请求（SC-13-4 零请求契约）；
+    未配后端地址时同样返回 False，不触网。异常/超时一律视为离线。
+    """
+    if not is_enabled():
+        return False
+    base = _backend_base_url()
+    if not base:
+        return False
+    req = urllib.request.Request(base, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=_CONNECTIVITY_PROBE_TIMEOUT):
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
+
+
+def _connectivity_watch_loop(poll_seconds: float) -> None:
+    """daemon 线程主循环：每 poll_seconds 探一次，离线→在线跳变时 flush() 一次。
+
+    首次观测（状态未知）不触发——启动时的补传由 startup_attach() 负责，
+    避免一次恢复发两次。任何异常只记数、不影响学生。
+    """
+    global _WATCH_LAST_PROBE_AT, _WATCH_ONLINE, _WATCH_TRANSITIONS
+    while not _WATCH_STOP.wait(timeout=poll_seconds):
+        try:
+            online = _probe_online()
+            _WATCH_LAST_PROBE_AT = time.time()
+            previous = _WATCH_ONLINE
+            _WATCH_ONLINE = online
+            if online and previous is False:
+                _WATCH_TRANSITIONS += 1
+                logger.info("telemetry connectivity restored, flushing")
+                flush()
+        except Exception:
+            logger.warning("telemetry connectivity watch failed", exc_info=True)
+
+
+def start_connectivity_watch(poll_seconds: float = 10.0) -> dict[str, Any]:
+    """启动联网恢复探测（默认每 10 秒探一次）。
+
+    daemon 线程，进程退出不阻塞；同一进程只允许一个探测线程，
+    重复调用返回已运行状态，不另起线程。
+    """
+    global _WATCH_THREAD, _WATCH_STARTED_AT, _WATCH_POLL_SECONDS
+    if poll_seconds is None or float(poll_seconds) <= 0:
+        raise ValueError("poll_seconds must be positive")
+    with _WATCH_LOCK:
+        if _WATCH_THREAD is not None and _WATCH_THREAD.is_alive():
+            return connectivity_watch_status()
+        _WATCH_STOP.clear()
+        thread = threading.Thread(
+            target=_connectivity_watch_loop,
+            args=(float(poll_seconds),),
+            name="telemetry-connectivity-watch",
+            daemon=True,
+        )
+        _WATCH_THREAD = thread
+        _WATCH_STARTED_AT = time.time()
+        _WATCH_POLL_SECONDS = float(poll_seconds)
+        thread.start()
+        return connectivity_watch_status()
+
+
+def stop_connectivity_watch(timeout: float = 2.0) -> dict[str, Any]:
+    """停掉联网恢复探测；最多等 ``timeout`` 秒，不阻塞进程退出。"""
+    global _WATCH_THREAD
+    _WATCH_STOP.set()
+    thread = _WATCH_THREAD
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=timeout)
+    with _WATCH_LOCK:
+        if thread is not None and not thread.is_alive():
+            _WATCH_THREAD = None
+    return connectivity_watch_status()
+
+
+def connectivity_watch_status() -> dict[str, Any]:
+    """联网探测状态：运行中/轮询间隔/启动时间/上次探测时间/当前在线状态/跳变触发次数，可审计。"""
+    thread = _WATCH_THREAD
+    return {
+        "running": bool(thread is not None and thread.is_alive()),
+        "poll_seconds": _WATCH_POLL_SECONDS,
+        "started_at": _WATCH_STARTED_AT,
+        "last_probe_at": _WATCH_LAST_PROBE_AT,
+        "online": _WATCH_ONLINE,
+        "transitions": _WATCH_TRANSITIONS,
+    }
+
+
 def startup_attach() -> dict[str, Any]:
     """启动时调用一次：装日志/崩溃钩子 + 补传上次未发出的事件。绝不影响启动。"""
     result: dict[str, Any] = {"hooks": {}, "flush": {"sent": 0, "left": 0, "batches": 0}}
@@ -569,6 +780,7 @@ def startup_attach() -> dict[str, Any]:
 __all__ = [
     "BATCH_SIZE",
     "FEEDBACK_CATEGORIES",
+    "connectivity_watch_status",
     "enqueue",
     "flush",
     "flush_pending",
@@ -579,11 +791,14 @@ __all__ = [
     "redact",
     "report_event",
     "report_feedback",
+    "report_learning_event",
     "report_video_error",
     "set_enabled",
     "set_enabled_persisted",
+    "start_connectivity_watch",
     "start_periodic_flush",
     "startup_attach",
+    "stop_connectivity_watch",
     "stop_periodic_flush",
     "write_crash_report",
 ]

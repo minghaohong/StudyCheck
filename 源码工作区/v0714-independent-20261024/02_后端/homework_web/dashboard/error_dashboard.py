@@ -86,6 +86,12 @@ def error_dashboard(request):
     compare = None
     if from_version and to_version:
         compare = error_analytics.compare_versions(events, from_version, to_version)
+    elif not from_version and not to_version:
+        # SC-34 #5 默认版本配对：不带 from/to 时自动对比最新两个版本，
+        # 不用手动拼 ?from_version=&to_version=。
+        pair = error_analytics.default_version_pair(events)
+        if pair is not None:
+            compare = error_analytics.compare_versions(events, pair[0], pair[1])
 
     return JsonResponse(
         {

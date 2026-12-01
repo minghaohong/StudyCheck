@@ -319,6 +319,148 @@ def test_two_start_failures_trigger_rollback_and_report(tmp_path: Path, monkeypa
     assert version_manager.read_current(base)["version"] == "0.12.1"
 
 
+def test_inline_rollback_reports_through_real_sink(tmp_path: Path, monkeypatch) -> None:
+    """SC-08-2（0.12.1 内联回滚补上报）：内联回滚走真实上报链，不用 mock。
+
+    v0.12.1 tag 的 record_start_result 内联回滚根本不调上报；HEAD 已接线。
+    本测试直接断言 telemetry_pending.json 里出现 kind=auto_rollback 的事件，
+    锁住这条真实链路（mock 版见上一个测试）。
+    """
+    from update import version_manager
+
+    monkeypatch.setenv("STUDYCHECK_TELEMETRY_ENABLED", "1")
+    sink = snap._load_sink()
+    user_data_dir = tmp_path / "user_data"
+    (user_data_dir / "data").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(sink, "_data_dir", lambda: user_data_dir / "data")
+
+    base = tmp_path / "app"
+    _write_current(base, "0.13.0", "0.12.1")
+
+    first = version_manager.record_start_result(base, ok=False, message="crash on boot")
+    assert first["action"] == "retry"
+    second = version_manager.record_start_result(base, ok=False, message="crash on boot")
+    assert second["action"] == "rollback"
+    assert second["to"] == "0.12.1"
+
+    pending = json.loads(
+        (user_data_dir / "data" / sink.PENDING_FILENAME).read_text(encoding="utf-8")
+    )
+    assert len(pending) == 1
+    assert pending[0]["event_type"] == "log"
+    assert pending[0]["payload"]["kind"] == "auto_rollback"
+    assert pending[0]["payload"]["from_version"] == "0.13.0"
+    assert pending[0]["payload"]["to_version"] == "0.12.1"
+
+
+def test_startup_plan_rollback_reports_through_real_sink(tmp_path: Path, monkeypatch) -> None:
+    """SC-08-2（startup_plan 回滚上报）：fail_count 到上限时走真实上报链。
+
+    与 Gate 4 R3 同一条路径（第 3 次启动由 startup_plan 触发回退）：事件必须
+    落进真实队列文件，且 launcher.log 里留一行 reported 记录。
+    """
+    from update import version_manager
+
+    monkeypatch.setenv("STUDYCHECK_TELEMETRY_ENABLED", "1")
+    sink = snap._load_sink()
+    user_data_dir = tmp_path / "user_data"
+    (user_data_dir / "data").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(sink, "_data_dir", lambda: user_data_dir / "data")
+
+    base = tmp_path / "app"
+    _write_current(base, "0.13.0", "0.12.1")
+    current = json.loads((base / "current.json").read_text(encoding="utf-8"))
+    current["fail_count"] = 2
+    (base / "current.json").write_text(json.dumps(current), encoding="utf-8")
+
+    plan = version_manager.startup_plan(
+        base, base / "versions" / "0.13.0" / "StudyCheck.exe"
+    )
+    assert plan["action"] == "rollback"
+    assert plan["version"] == "0.12.1"
+
+    pending = json.loads(
+        (user_data_dir / "data" / sink.PENDING_FILENAME).read_text(encoding="utf-8")
+    )
+    assert len(pending) == 1
+    assert pending[0]["payload"]["kind"] == "auto_rollback"
+    launcher_log = (base / "logs" / "launcher.log").read_text(encoding="utf-8")
+    assert "rollback notify reported: 0.13.0 -> 0.12.1" in launcher_log
+
+
+def test_rollback_notifies_before_renaming_bad_version(tmp_path: Path, monkeypatch) -> None:
+    """SC-08-2（根因锁定）：上报必须发生在 rollback() 改名之前。
+
+    rollback() 会把运行中 exe 所在的版本目录改名成 .bad；PyInstaller onefile
+    的 bootloader 在 exe 被挪走后，下一次从 PYZ 懒加载新模块就会直接杀掉
+    进程（Gate 4 R3 / 2026-12-01 repro7 实证：parent.err "appears to have
+    been moved or deleted"）。所以 _notify_rollback 必须先于 rollback() 被
+    调用——本测试用调用顺序锁住这一点。
+    """
+    from update import version_manager
+
+    base = tmp_path / "app"
+    _write_current(base, "0.13.0", "0.12.1")
+    order: list[str] = []
+    real_rollback = version_manager.rollback
+    real_notify = version_manager._notify_rollback
+
+    def spy_rollback(b):
+        order.append("rollback")
+        return real_rollback(b)
+
+    def spy_notify(b, **kwargs):
+        order.append("notify")
+        return real_notify(b, **kwargs)
+
+    monkeypatch.setattr(version_manager, "rollback", spy_rollback)
+    monkeypatch.setattr(version_manager, "_notify_rollback", spy_notify)
+    monkeypatch.setattr(
+        "services.user_data_snapshot.report_rollback_error",
+        lambda **kwargs: {"dedup_key": "x"},
+    )
+
+    version_manager.record_start_result(base, ok=False, message="crash")
+    result = version_manager.record_start_result(base, ok=False, message="crash")
+    assert result["action"] == "rollback"
+    assert order == ["notify", "rollback"]
+
+
+def test_startup_plan_notifies_before_renaming_bad_version(tmp_path: Path, monkeypatch) -> None:
+    """同上，startup_plan 的回滚分支也必须先上报、再改名。"""
+    from update import version_manager
+
+    base = tmp_path / "app"
+    _write_current(base, "0.13.0", "0.12.1")
+    current = json.loads((base / "current.json").read_text(encoding="utf-8"))
+    current["fail_count"] = 2
+    (base / "current.json").write_text(json.dumps(current), encoding="utf-8")
+    order: list[str] = []
+    real_rollback = version_manager.rollback
+    real_notify = version_manager._notify_rollback
+
+    def spy_rollback(b):
+        order.append("rollback")
+        return real_rollback(b)
+
+    def spy_notify(b, **kwargs):
+        order.append("notify")
+        return real_notify(b, **kwargs)
+
+    monkeypatch.setattr(version_manager, "rollback", spy_rollback)
+    monkeypatch.setattr(version_manager, "_notify_rollback", spy_notify)
+    monkeypatch.setattr(
+        "services.user_data_snapshot.report_rollback_error",
+        lambda **kwargs: {"dedup_key": "x"},
+    )
+
+    plan = version_manager.startup_plan(
+        base, base / "versions" / "0.13.0" / "StudyCheck.exe"
+    )
+    assert plan["action"] == "rollback"
+    assert order == ["notify", "rollback"]
+
+
 def test_rollback_report_failure_never_breaks_rollback(tmp_path: Path, monkeypatch) -> None:
     from update import version_manager
 

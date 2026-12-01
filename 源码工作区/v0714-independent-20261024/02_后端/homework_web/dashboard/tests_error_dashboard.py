@@ -204,6 +204,19 @@ class ErrorAnalyticsPureTests(TestCase):
         self.assertIsNone(result["delta"])
         self.assertIsNone(result["direction"])
 
+    def test_default_version_pair_picks_latest_two(self):
+        """默认配对取版本号最高的两个：0.12.9 / 0.12.10 / 0.13.0 -> (0.12.10, 0.13.0)"""
+        for ver in ("0.12.9", "0.12.10", "0.13.0"):
+            self._event(event_type="log", app_version=ver, fingerprint=f"fp-{ver}")
+        pair = error_analytics.default_version_pair(self._all())
+        self.assertEqual(pair, ("0.12.10", "0.13.0"))
+
+    def test_default_version_pair_none_when_single_version(self):
+        """只有一个版本时默认配对为 None"""
+        self._event(event_type="log", app_version="0.12.0", fingerprint="fp-only")
+        self.assertIsNone(error_analytics.default_version_pair(self._all()))
+        self.assertIsNone(error_analytics.default_version_pair([]))
+
 
 @override_settings(ROOT_URLCONF=__name__)
 class ErrorDashboardApiTests(TestCase):
@@ -270,7 +283,15 @@ class ErrorDashboardApiTests(TestCase):
         # 错误率按版本内口径：0.12.0 有 2 条事件、1 条 crash → 50%。
         self.assertEqual(data["rates"]["0.12.0"], 50.0)
         self.assertEqual(data["affected_students"], 2)
-        self.assertIsNone(data["compare"])  # 未带 from/to 参数不给 compare
+        # SC-34 #5 默认版本配对：不带 from/to 时自动对比最新两个版本
+        # 0.12.0: 1 log + 1 crash -> 50.0；0.12.1: 1 log -> 0.0
+        compare = data["compare"]
+        self.assertEqual(compare["a"], "0.12.0")
+        self.assertEqual(compare["b"], "0.12.1")
+        self.assertEqual(compare["rate_a"], 50.0)
+        self.assertEqual(compare["rate_b"], 0.0)
+        self.assertEqual(compare["delta"], -50.0)
+        self.assertEqual(compare["direction"], "down")
         self.assertIn("error_rate_definition", data)
 
     def test_admin_gets_200_and_compare_paired(self):
@@ -285,6 +306,15 @@ class ErrorDashboardApiTests(TestCase):
         self.assertEqual(compare["direction"], "up")
 
     # 8 ------------------------------------------------------------------ #
+    def test_single_version_no_default_compare(self):
+        """只有一个版本时，不带 from/to 也不给 compare（无可比对的对子）"""
+        self._event(event_type="log", app_version="0.12.0", fingerprint="fp-1")
+        self._event(event_type="crash", app_version="0.12.0", fingerprint="fp-2")
+        self.client.force_login(self.teacher)
+        response = self.client.get(API)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["compare"])
+
     def test_invalid_params_return_400(self):
         self.client.force_login(self.teacher)
         for params in (

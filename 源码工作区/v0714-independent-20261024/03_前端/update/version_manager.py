@@ -32,6 +32,7 @@ import os
 import shutil
 import sys
 import time
+import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -398,6 +399,40 @@ def rollback(base: Path | str) -> dict[str, Any]:
     return payload
 
 
+def _rollback_target(base: Path | str) -> tuple[str, str] | None:
+    """回滚目标 ``(from_version, to_version)``；无目标时返回 None。
+
+    与 ``rollback()`` 的前置判定完全一致（有 previous 记录、目标目录存在），
+    供上报先行时复用：上报必须发生在 ``rollback()`` 改名之前（见
+    ``_notify_rollback`` 的说明），所以调用方要先拿到目标版本再上报。
+    """
+    current = read_current(base)
+    previous = current.get("previous") or {}
+    to_version = str(previous.get("version") or "").strip()
+    if not to_version:
+        return None
+    if not version_dir(base, to_version).exists():
+        return None
+    return (str(current.get("version") or "").strip(), to_version)
+
+
+def _append_launcher_log(base: Path | str, message: str) -> None:
+    """往 ``<base>/logs/launcher.log`` 追记一行；任何失败都静默（绝不影响启动）。
+
+    2026-12-01 SC-08-2：回退上报链原来全程静默吞异常，Gate 4 R3 回退成功但
+    队列里没有 auto_rollback 事件、查不到任何原因。关键节点（上报成败）必须
+    留痕，否则下次丢事件还是只能靠猜。
+    """
+    try:
+        logs_dir = Path(base) / LOGS_DIRNAME
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        with (logs_dir / "launcher.log").open("a", encoding="utf-8") as handle:
+            handle.write(f"{stamp} {message}\n")
+    except Exception:
+        pass
+
+
 def _notify_rollback(
     base: Path | str,
     *,
@@ -409,18 +444,40 @@ def _notify_rollback(
 
     懒加载 ``services.user_data_snapshot.report_rollback_error``：本模块保持
     「不碰网络、不碰 GUI」的独立脚本可用性——services 导不进来就什么都不做。
+
+    成败都写一行到 ``<base>/logs/launcher.log``（只追加、不阻塞、不抛错）：
+    reported=事件已入队（带 dedup_key）、skipped=遥测关闭未上报、
+    failed=上报过程抛错（带 traceback 末尾）。回退本身不受上报成败影响。
+
+    调用顺序铁律：必须在 ``rollback()`` 之前调用。``rollback()`` 会把运行中
+    exe 所在的版本目录改名成 ``.bad``；PyInstaller onefile 的 bootloader 在
+    exe 被挪走后，下一次从 PYZ 懒加载新模块就会直接杀掉进程（Gate 4 R3 与
+    2026-12-01 repro7 实证：parent.err ``appears to have been moved or
+    deleted since this application was launched``），上报代码根本跑不到。
+    先上报、再回滚，才能让事件真正入队。
     """
+    outcome = "skipped"
+    detail = ""
     try:
         from services import user_data_snapshot
 
-        user_data_snapshot.report_rollback_error(
+        event = user_data_snapshot.report_rollback_error(
             source=str(reason)[:100],
             detail=f"auto rollback at {base}",
             from_version=str(from_version),
             to_version=str(to_version),
         )
+        if event is not None:
+            outcome = "reported"
+            detail = str((event or {}).get("dedup_key") or "")
     except Exception:
-        pass
+        outcome = "failed"
+        detail = traceback.format_exc(limit=5).replace("\n", " | ")
+    _append_launcher_log(
+        base,
+        f"rollback notify {outcome}: {from_version} -> {to_version} "
+        f"reason={reason} {detail}".rstrip(),
+    )
 
 
 def record_start_result(base: Path | str, *, ok: bool, message: str = "") -> dict[str, Any]:
@@ -447,14 +504,21 @@ def record_start_result(base: Path | str, *, ok: bool, message: str = "") -> dic
     current["last_start_error_at"] = _now_iso()
     atomic_write_json(Path(base) / CURRENT_FILE, current)
     if fail_count >= MAX_START_FAILURES:
+        target = _rollback_target(base)
+        if target is None:
+            return {"action": "stay", "reason": "no_previous_version", "fail_count": fail_count}
+        from_version, to_version = target
+        # SC-08-2：先上报、再回滚（见 _notify_rollback 的调用顺序铁律）。
+        # rollback() 改名 .bad 后，bootloader 会在下一次 PYZ 懒加载时杀进程，
+        # 上报若放在回滚之后永远跑不到。
+        _notify_rollback(
+            base,
+            from_version=from_version,
+            to_version=to_version,
+            reason="start_failed_twice",
+        )
         try:
             rolled = rollback(base)
-            _notify_rollback(
-                base,
-                from_version=str(current.get("version") or ""),
-                to_version=str(rolled.get("version") or ""),
-                reason="start_failed_twice",
-            )
             return {
                 "action": "rollback",
                 "from": current.get("version"),
@@ -587,14 +651,19 @@ def startup_plan(
         return {"action": "continue", "target": str(exe), "reason": "no_pointer"}
 
     if int(current.get("fail_count") or 0) >= MAX_START_FAILURES:
+        target = _rollback_target(root)
+        if target is None:
+            return {"action": "continue", "target": str(exe), "reason": "rollback_unavailable"}
+        from_version, to_version = target
+        # SC-08-2：先上报、再回滚（见 _notify_rollback 的调用顺序铁律）。
+        _notify_rollback(
+            root,
+            from_version=from_version,
+            to_version=to_version,
+            reason="start_failed_twice",
+        )
         try:
             rolled = rollback(root)
-            _notify_rollback(
-                root,
-                from_version=str(current.get("version") or ""),
-                to_version=str(rolled.get("version") or ""),
-                reason="start_failed_twice",
-            )
             return {
                 "action": "rollback",
                 "target": rolled.get("exe") or "",

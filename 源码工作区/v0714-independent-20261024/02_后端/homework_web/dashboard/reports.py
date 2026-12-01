@@ -156,6 +156,102 @@ def _active_profiles() -> list[dict[str, str]]:
     ]
 
 
+def build_risks(
+    students,
+    *,
+    timelines=None,
+    last_dates=None,
+    decision_codes=None,
+    deviations=None,
+    today=None,
+) -> list[dict]:
+    """SC-35-4：报表侧五项风险规则的唯一实现。
+
+    教学报表（``build_reports``）与数据看板（``analytics.build_analytics``）
+    共用同一份判定、同一份 ``detail`` 文案（列入原因），避免两处各算一遍、
+    文案漂移。口径见 ``02_后端/docs/metrics.md`` §6，两套标记并存不改口径。
+
+    入参（调用方按自己的聚合结构适配后传入）：
+
+    - ``students``：每人 ``{school, name, submitted, submit_count}``。
+    - ``timelines``：``(学校, 姓名) -> [(日期, 自查百分分), ...]``，日期为
+      ``date`` 或可解析的日期串；内部统一归一后取最近两次判连续低分。
+    - ``last_dates``：``(学校, 姓名) -> 最后一次提交日期``（``date`` 或串，
+      缺失为 ``None``），判长期不活跃。
+    - ``decision_codes``：``(学校, 姓名) -> 教师结论代码``，判被退回。
+    - ``deviations``：``(学校, 姓名) -> {ai_score, teacher_score, abs_delta}``，
+      判自查与教师分背离。
+    - ``today``：默认 ``date.today()``，测试可固定。
+
+    返回与旧 ``build_reports`` 完全一致的 ``risk_rows``：五项按
+    ``not_submitted / low_streak / returned / score_gap / inactive`` 顺序，
+    每项含 ``code / label / count / level / level_label / students``，
+    每人含 ``school / name / detail``（列入原因，非空字符串）。
+    """
+    today = today or date.today()
+    timelines = timelines or {}
+    last_dates = last_dates or {}
+    decision_codes = decision_codes or {}
+    deviations = deviations or {}
+
+    def _timeline(key) -> list:
+        normalized = []
+        for moment, percent in timelines.get(key, []) or ():
+            day = moment if isinstance(moment, date) else _as_date(moment)
+            normalized.append((day or date.min, percent))
+        return sorted(normalized)
+
+    def _last_day(key):
+        value = last_dates.get(key)
+        if value is None:
+            return None
+        return value if isinstance(value, date) else _as_date(value)
+
+    risks: dict[str, dict] = {
+        code: {"code": code, "label": RISK_LABELS[code], "students": []} for code in RISK_LABELS
+    }
+    for item in students:
+        key = (item["school"], item["name"])
+        if not item.get("submitted"):
+            risks["not_submitted"]["students"].append({
+                "school": item["school"], "name": item["name"], "detail": "还没有任何提交记录",
+            })
+            continue
+        if item.get("submit_count", 0) >= 2:
+            # 最近两次都低于及格线才算"连续低分"，单次失手不报
+            recent = [percent for _, percent in _timeline(key)[-2:]]
+            if len(recent) >= 2 and all(value < LOW_SCORE_LINE for value in recent):
+                risks["low_streak"]["students"].append({
+                    "school": item["school"], "name": item["name"],
+                    "detail": f"最近两次自查分 {recent[0]} / {recent[1]}，均低于 {LOW_SCORE_LINE:.0f}",
+                })
+        last = _last_day(key)
+        if last is not None and (today - last).days > INACTIVE_DAYS:
+            risks["inactive"]["students"].append({
+                "school": item["school"], "name": item["name"],
+                "detail": f"最后一次提交是 {last.isoformat()}，已 {(today - last).days} 天没有新提交",
+            })
+        if decision_codes.get(key) == TeacherFeedback.Decision.RETURNED:
+            risks["returned"]["students"].append({
+                "school": item["school"], "name": item["name"], "detail": "教师已标记退回，等待补交",
+            })
+        deviation = deviations.get(key)
+        if deviation is not None and deviation.get("abs_delta", 0) >= DEVIATION_LINE:
+            risks["score_gap"]["students"].append({
+                "school": item["school"], "name": item["name"],
+                "detail": f"自查 {deviation['ai_score']} 分 / 教师 {deviation['teacher_score']} 分，相差 {deviation['abs_delta']} 分",
+            })
+    risk_rows = []
+    for code in ("not_submitted", "low_streak", "returned", "score_gap", "inactive"):
+        row = risks[code]
+        row["count"] = len(row["students"])
+        row["level"] = "high" if code in ("not_submitted", "returned") else "medium"
+        row["level_label"] = RISK_LEVELS[row["level"]]
+        row["students"] = row["students"][:50]
+        risk_rows.append(row)
+    return risk_rows
+
+
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
@@ -304,6 +400,9 @@ def build_reports(
         "missing_count": len(students) - len(submitted),
         # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
         "completion_rate": selectors.completion_rate(len(submitted), students),
+        # SC-35-1 / metrics.md §4：逐题对错无落库字段，正确率无数据可验；
+        # 仪表盘与报表一律返回 None（不展示），绝不拿分数或及格率冒充。
+        "accuracy_rate": None,
         "average_ai_score": _average(ai_scores),
         "average_teacher_score": _average(teacher_scores),
         "average_final_score": _average(final_scores),
@@ -365,49 +464,14 @@ def build_reports(
     common_errors = common_errors[: max(1, int(error_limit or ERROR_LIMIT))]
 
     # ---- 异常学生 ----
-    today = date.today()
-    risks: dict[str, dict] = {
-        code: {"code": code, "label": RISK_LABELS[code], "students": []} for code in RISK_LABELS
-    }
-    for item in students:
-        if not item["submitted"]:
-            risks["not_submitted"]["students"].append({
-                "school": item["school"], "name": item["name"], "detail": "还没有任何提交记录",
-            })
-            continue
-        if item["submit_count"] >= 2:
-            # 最近两次都低于及格线才算"连续低分"，单次失手不报
-            timeline = sorted(per_student.get((item["school"], item["name"]), {}).get("timeline", []))
-            recent = [percent for _, percent in timeline[-2:]]
-            if len(recent) >= 2 and all(value < LOW_SCORE_LINE for value in recent):
-                risks["low_streak"]["students"].append({
-                    "school": item["school"], "name": item["name"],
-                    "detail": f"最近两次自查分 {recent[0]} / {recent[1]}，均低于 {LOW_SCORE_LINE:.0f}",
-                })
-        last = _as_date(item["last_date"])
-        if last is not None and (today - last).days > INACTIVE_DAYS:
-            risks["inactive"]["students"].append({
-                "school": item["school"], "name": item["name"],
-                "detail": f"最后一次提交是 {last.isoformat()}，已 {(today - last).days} 天没有新提交",
-            })
-        if item["decision_code"] == TeacherFeedback.Decision.RETURNED:
-            risks["returned"]["students"].append({
-                "school": item["school"], "name": item["name"], "detail": "教师已标记退回，等待补交",
-            })
-        deviation = deviation_index.get((item["school"], item["name"]))
-        if deviation is not None and deviation["abs_delta"] >= DEVIATION_LINE:
-            risks["score_gap"]["students"].append({
-                "school": item["school"], "name": item["name"],
-                "detail": f"自查 {deviation['ai_score']} 分 / 教师 {deviation['teacher_score']} 分，相差 {deviation['abs_delta']} 分",
-            })
-    risk_rows = []
-    for code in ("not_submitted", "low_streak", "returned", "score_gap", "inactive"):
-        row = risks[code]
-        row["count"] = len(row["students"])
-        row["level"] = "high" if code in ("not_submitted", "returned") else "medium"
-        row["level_label"] = RISK_LEVELS[row["level"]]
-        row["students"] = row["students"][:50]
-        risk_rows.append(row)
+    # SC-35-4：五项规则的唯一实现见 build_risks()，数据看板复用同一份判定。
+    risk_rows = build_risks(
+        students,
+        timelines={key: value.get("timeline", []) for key, value in per_student.items()},
+        last_dates={(item["school"], item["name"]): _as_date(item["last_date"]) for item in students},
+        decision_codes={(item["school"], item["name"]): item["decision_code"] for item in students},
+        deviations=deviation_index,
+    )
 
     # ---- 按薄弱点补发候选 ----
     reassign = []

@@ -9,6 +9,82 @@ SERVICE_FILE="/etc/systemd/system/homework-web.service"
 NGINX_SITE="/etc/nginx/sites-available/studycheck"
 REPORTER_CONFIG="${REPORTER_CONFIG:-$(dirname "${APP_DIR}")/reporter/config.json}"
 
+# SC-09 #2: deploy backup / rollback (backup -> self-check -> auto-rollback).
+# BACKUP_ROOT holds timestamped pre-deploy snapshots; each snapshot has:
+#   code/        APP_DIR copy (excluding .venv, rebuilt every deploy)
+#   db/          DJANGO_DATABASE_PATH + REVIEW_DATABASE_PATH copies
+#   service/     installed homework-web.service + nginx site copies
+# Only the latest 3 snapshots are kept (prune_backups); older ones are deleted.
+BACKUP_ROOT="${BACKUP_ROOT:-/srv/studycheck/backups/deploy}"
+DEPLOY_BACKUP_DIR=""
+
+backup_deploy() {
+    local ts
+    ts="$(date +%Y%m%d-%H%M%S)"
+    DEPLOY_BACKUP_DIR="${BACKUP_ROOT}/deploy-${ts}"
+    install -d -m 700 "${DEPLOY_BACKUP_DIR}/code" "${DEPLOY_BACKUP_DIR}/db" "${DEPLOY_BACKUP_DIR}/service"
+    echo "Backing up current deployment to ${DEPLOY_BACKUP_DIR} ..."
+    # Code: copy APP_DIR except .venv (rebuilt every deploy, large and useless to back up).
+    if command -v rsync >/dev/null 2>&1; then
+        rsync -a --exclude='.venv' "${APP_DIR}/" "${DEPLOY_BACKUP_DIR}/code/"
+    else
+        cp -a "${APP_DIR}/." "${DEPLOY_BACKUP_DIR}/code/"
+        rm -rf "${DEPLOY_BACKUP_DIR}/code/.venv"
+    fi
+    # Databases: copy the two sqlite files if they exist (best effort; missing is only a warning).
+    local db_path review_path
+    db_path="${DJANGO_DATABASE_PATH:-${DATA_DIR}/homework_web.db}"
+    review_path="${REVIEW_DATABASE_PATH:-${DATA_DIR}/review_results.db}"
+    for f in "${db_path}" "${review_path}"; do
+        if [[ -f "${f}" ]]; then
+            cp -a "${f}" "${DEPLOY_BACKUP_DIR}/db/"
+        else
+            echo "Warning: database file not found, skipped in backup: ${f}" >&2
+        fi
+    done
+    # Installed service + nginx configs (so rollback can restore them too).
+    [[ -f "${SERVICE_FILE}" ]] && cp -a "${SERVICE_FILE}" "${DEPLOY_BACKUP_DIR}/service/"
+    [[ -f "${NGINX_SITE}" ]] && cp -a "${NGINX_SITE}" "${DEPLOY_BACKUP_DIR}/service/"
+    echo "Backup complete: ${DEPLOY_BACKUP_DIR}"
+}
+
+rollback_deploy() {
+    if [[ -z "${DEPLOY_BACKUP_DIR}" || ! -d "${DEPLOY_BACKUP_DIR}" ]]; then
+        echo "No pre-deploy backup available; cannot roll back." >&2
+        return 1
+    fi
+    echo "Restoring code, databases and configs from ${DEPLOY_BACKUP_DIR} ..."
+    cp -a "${DEPLOY_BACKUP_DIR}/code/." "${APP_DIR}/"
+    local db_path review_path
+    db_path="${DJANGO_DATABASE_PATH:-${DATA_DIR}/homework_web.db}"
+    review_path="${REVIEW_DATABASE_PATH:-${DATA_DIR}/review_results.db}"
+    [[ -f "${DEPLOY_BACKUP_DIR}/db/$(basename "${db_path}")" ]] && cp -a "${DEPLOY_BACKUP_DIR}/db/$(basename "${db_path}")" "${db_path}"
+    [[ -f "${DEPLOY_BACKUP_DIR}/db/$(basename "${review_path}")" ]] && cp -a "${DEPLOY_BACKUP_DIR}/db/$(basename "${review_path}")" "${review_path}"
+    [[ -f "${DEPLOY_BACKUP_DIR}/service/homework-web.service" ]] && install -m 644 "${DEPLOY_BACKUP_DIR}/service/homework-web.service" "${SERVICE_FILE}"
+    [[ -f "${DEPLOY_BACKUP_DIR}/service/nginx-studycheck.conf" ]] && install -m 644 "${DEPLOY_BACKUP_DIR}/service/nginx-studycheck.conf" "${NGINX_SITE}"
+    if [[ -f "${db_path}" ]]; then chown www-data:www-data "${db_path}"; fi
+    if [[ -f "${review_path}" ]]; then chown root:www-data "${review_path}"; chmod 640 "${review_path}"; fi
+    echo "Rollback restore complete."
+}
+
+prune_backups() {
+    # Keep the latest 3 deploy snapshots; delete older ones. Never touch other
+    # files under the backup parent (manual .bak files and history stay put).
+    # Sort by NAME, not mtime: the name deploy-YYYYMMDD-HHMMSS sorts
+    # chronologically as a plain string, so reverse-alphabetical == newest
+    # first, deterministically (mtime can be fooled by a touched directory).
+    if [[ ! -d "${BACKUP_ROOT}" ]]; then return 0; fi
+    local keep=3 count=0
+    while IFS= read -r dir; do
+        count=$((count + 1))
+        if [[ "${count}" -gt "${keep}" ]]; then
+            echo "Pruning old deploy backup: ${dir}"
+            rm -rf "${dir}"
+        fi
+    done < <(printf '%s\n' "${BACKUP_ROOT}"/deploy-* 2>/dev/null | sort -r || true)
+}
+
+
 if [[ "${EUID}" -ne 0 ]]; then
     echo "Run this script as root." >&2
     exit 1
@@ -50,6 +126,10 @@ set -a
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 set +a
+
+# SC-09 #2: snapshot the running deployment BEFORE venv/pip/migrate change anything,
+# so a failed health check can roll back to exactly this state.
+backup_deploy
 
 python3 -m venv "${APP_DIR}/.venv"
 "${APP_DIR}/.venv/bin/python" -m pip install --upgrade pip
@@ -107,7 +187,22 @@ systemctl restart homework-web.service
 systemctl enable --now nginx.service
 systemctl reload nginx.service
 
-curl --fail --silent --show-error http://127.0.0.1:8000/health/
-curl --fail --silent --show-error --header "Host: 8.138.190.193" http://127.0.0.1:8800/health/
-echo
-echo "Homework web deployment completed."
+# SC-09 #2: health check with auto-rollback. If /health/ fails after the
+# deploy, restore the pre-deploy backup, restart, and re-check.
+if curl --fail --silent --show-error http://127.0.0.1:8000/health/ && \
+   curl --fail --silent --show-error --header "Host: 8.138.190.193" http://127.0.0.1:8800/health/; then
+    echo
+    echo "Homework web deployment completed."
+    prune_backups
+else
+    echo "Health check FAILED after deploy; rolling back to pre-deploy backup." >&2
+    rollback_deploy
+    systemctl daemon-reload
+    systemctl restart homework-web.service
+    if curl --fail --silent --show-error http://127.0.0.1:8000/health/; then
+        echo "Rollback succeeded; service is healthy on the previous version." >&2
+        exit 2
+    fi
+    echo "Rollback health check ALSO failed; manual intervention required." >&2
+    exit 3
+fi

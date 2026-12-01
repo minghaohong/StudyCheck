@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -198,3 +199,93 @@ class Sc33ParamsApiTests(TestCase):
         latest = self.client.get(self.api).json()["last_audit"]
         self.assertEqual(latest["actor"], "sc33教师庚")
         self.assertEqual(latest["changes"]["max_speed"]["to"], 1.5)
+
+
+# ---- 管理命令入口（与 HTTP 入口同一委托、同一审计）----
+from io import StringIO
+
+from django.core.management import CommandError, call_command
+
+
+class Sc33ParamsCommandTests(TestCase):
+    """SC-33 #2：管理命令是第二种后台入口（路由在红级文件、待主控落时先用它改参数）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config_path = Path(self.tmp.name) / "timer_decision_config.json"
+        self.audit_path = self.config_path.with_suffix(".audit.jsonl")
+        patcher = mock.patch.dict(
+            os.environ,
+            {
+                sc33_config.CONFIG_PATH_ENV: str(self.config_path),
+                sc33_config.RECEIVER_DIR_ENV: str(_RECEIVER_DIR),
+            },
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _run(self, *argv, **kwargs):
+        out = StringIO()
+        call_command("sc33_params", *argv, stdout=out, **kwargs)
+        return out.getvalue()
+
+    def test_get_prints_defaults_and_paths(self):
+        data = json.loads(self._run("get"))
+        self.assertEqual(data["rule_version"], "sc33-r1")
+        self.assertEqual(data["params"]["gap_seconds"], 30.0)
+        self.assertEqual(data["params"]["max_speed"], 2.0)
+        self.assertEqual(data["config_path"], str(self.config_path))
+        self.assertIsNone(data["last_audit"])
+        self.assertFalse(self.config_path.exists())  # get 不写文件
+
+    def test_set_writes_config_and_audit(self):
+        data = json.loads(self._run(
+            "set", "--set", "gap_seconds=25", "--reason", "调空档阈值", "--actor", "sc33教师甲",
+        ))
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["before"]["gap_seconds"], 30.0)
+        self.assertEqual(data["after"]["gap_seconds"], 25.0)
+        stored = json.loads(self.config_path.read_text(encoding="utf-8"))
+        self.assertEqual(stored["params"]["gap_seconds"], 25.0)
+        lines = self.audit_path.read_text(encoding="utf-8").strip().splitlines()
+        self.assertEqual(len(lines), 1)
+        record = json.loads(lines[0])
+        self.assertEqual(record["actor"], "sc33教师甲")
+        self.assertEqual(record["reason"], "调空档阈值")
+        self.assertEqual(record["changes"]["gap_seconds"], {"from": 30.0, "to": 25.0})
+
+    def test_set_invalid_writes_nothing(self):
+        with self.assertRaises(CommandError):
+            self._run("set", "--set", "gap_seconds=0", "--actor", "sc33教师甲")
+        with self.assertRaises(CommandError):
+            self._run("set", "--set", "unknown_param=1", "--actor", "sc33教师甲")
+        self.assertFalse(self.config_path.exists())
+        self.assertFalse(self.audit_path.exists())
+
+    def test_set_requires_actor(self):
+        with self.assertRaises(CommandError):
+            self._run("set", "--set", "gap_seconds=25")
+
+    def test_audit_lists_records(self):
+        self._run("set", "--set", "gap_seconds=25", "--reason", "调空档阈值", "--actor", "sc33教师甲")
+        self._run("set", "--set", "max_speed=1.5", "--reason", "收紧倍速", "--actor", "sc33教师甲")
+        out = self._run("audit", "--last", "5")
+        records = [json.loads(line) for line in out.strip().splitlines()]
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[1]["changes"]["max_speed"], {"from": 2.0, "to": 1.5})
+
+    def test_get_without_receiver_dir_env_uses_project_layout(self):
+        # SC33_RECEIVER_DIR 未设置时走 homework_web/project_layout 定位接收端；
+        # 旧写法 `from . import project_layout` 在此必报 ImportError。
+        cached = sys.modules.pop(sc33_config._TIMER_STORE_MODULE, None)
+        try:
+            with mock.patch.dict(os.environ, {sc33_config.CONFIG_PATH_ENV: str(self.config_path)}):
+                os.environ.pop(sc33_config.RECEIVER_DIR_ENV, None)
+                data = json.loads(self._run("get"))
+            self.assertEqual(data["params"]["gap_seconds"], 30.0)
+        finally:
+            if cached is not None:
+                sys.modules[sc33_config._TIMER_STORE_MODULE] = cached
+            else:
+                sys.modules.pop(sc33_config._TIMER_STORE_MODULE, None)

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}难度看板 | 教师 MD 库 | StudyCheck{% endblock %}
+{% block content %}
+<main class="mdlib">
+  <header><div><p class="eyebrow">STUDYCHECK · TEACHING</p><h1>难度看板</h1><p>库内资料按难度档位分组：A 基础巩固 / B 进阶提升 / C 挑战冲刺；没标档位的归“未分档”。一条资料按卡数最多的档位归组（并列时 A 优先）。</p></div><a href="{% url 'teacher-md-library' %}">返回教师 MD 库</a></header>
+  {% if messages %}<div class="notices">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+  <p class="total">共 {{ total }} 份资料</p>
+  {% for group in group_list %}
+  <section class="panel"><h2>{{ group.label }} · {{ group.items|length }} 份</h2>
+    <p class="tier-desc">{{ group.desc }}</p>
+    {% for item in group.items %}<article class="item"><div><strong>{{ item.title }}</strong>
+      {% if item.format == 'course_archive' %}<span class="shape shape-archive">课程册</span>{% else %}<span class="shape shape-single">逐集</span>{% endif %}
+      <small>{{ item.status }} · {{ item.cards }} 张任务卡 · A {{ item.difficulties.A }} / B {{ item.difficulties.B }} / C {{ item.difficulties.C }} / 未分档 {{ item.difficulties.ungraded }} · {{ item.source_filename }}{% if item.created_at %} · {{ item.created_at|date:"Y-m-d H:i" }}{% endif %}</small><small>SHA-256 {{ item.source_sha256 }}</small></div>
+    </article>{% empty %}<p>本档暂无资料。</p>{% endfor %}
+  </section>
+  {% endfor %}
+</main>
+<style>
+.mdlib{max-width:1180px;margin:0 auto;padding:24px;color:#342e42}.mdlib header{display:flex;justify-content:space-between;align-items:start;gap:18px;padding:28px;border-radius:22px;background:linear-gradient(120deg,#fff,#f7f0fc);border:1px solid #e8ddec}.mdlib h1{font-size:2rem;margin:.2em 0}.mdlib h2{font-size:1.25rem}.mdlib p{line-height:1.6}.mdlib .eyebrow{color:#76638e;letter-spacing:.16em;font-size:.75rem}.mdlib .panel{margin-top:20px;padding:24px;border-radius:20px;background:#fff;border:1px solid #e9e1ed;box-shadow:0 8px 28px #44334a0a}.mdlib .total{margin-top:16px;color:#746b78}.mdlib .tier-desc{color:#746b78}.mdlib .item{display:grid;gap:16px;border-top:1px solid #eee5f1;padding:18px 0}.mdlib small{display:block;color:#746b78;margin-top:5px;overflow-wrap:anywhere}.mdlib .shape{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:700;vertical-align:middle}.mdlib .shape-archive{background:#ede7fb;color:#5a3fa0}.mdlib .shape-single{background:#e4f3ee;color:#1c6b50}.mdlib .notices{background:#f0e9ff;border-radius:12px;padding:8px 16px}@media(max-width:700px){.mdlib header{display:block}}
+</style>
+{% endblock %}

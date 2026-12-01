@@ -8,16 +8,35 @@ FeedbackTicket / FeedbackStatusLog、8 类 category 与状态流转。
 
 from django.db import models
 
+# SC-14 学习事件类型（与客户端 services/learning_recorder.py 同步）。
+LEARNING_EVENT_TYPES = frozenset(
+    {
+        "learning_heartbeat",
+        "video_start",
+        "video_end",
+        "submit",
+        "page_stay",
+        "paste",
+    }
+)
+
 
 class ClientEvent(models.Model):
-    """客户端上报的一条事件（log / crash / video_error）。"""
+    """客户端上报的一条事件（log / crash / video_error / SC-14 学习事件）。"""
 
     class EventType(models.TextChoices):
         LOG = "log", "日志"
         CRASH = "crash", "崩溃"
         VIDEO_ERROR = "video_error", "视频错误"
+        # SC-14 学习事件：服务端存 ClientEvent，客户端本地另留 jsonl 审计副本。
+        LEARNING_HEARTBEAT = "learning_heartbeat", "学习心跳"
+        VIDEO_START = "video_start", "视频开始"
+        VIDEO_END = "video_end", "视频结束"
+        SUBMIT = "submit", "提交"
+        PAGE_STAY = "page_stay", "页面停留"
+        PASTE = "paste", "粘贴（只记发生）"
 
-    event_type = models.CharField("事件类型", max_length=16, choices=EventType.choices, db_index=True)
+    event_type = models.CharField("事件类型", max_length=32, choices=EventType.choices, db_index=True)
     # 只存 student_id，不存姓名/学校（任务书 §四决策 1）。
     student_id = models.CharField("学生 ID", max_length=64, blank=True, default="")
     # 匿名机器标识（廖一涵 6 问第 3 问未定前，先以客户端上报的 machine_id 为准）。
@@ -50,7 +69,7 @@ class EventFingerprint(models.Model):
     """指纹聚合：一行 = 同一异常（同指纹）的全部上报。"""
 
     fingerprint = models.CharField("指纹", max_length=40, primary_key=True)
-    event_type = models.CharField("事件类型", max_length=16, choices=ClientEvent.EventType.choices)
+    event_type = models.CharField("事件类型", max_length=32, choices=ClientEvent.EventType.choices)
     count = models.PositiveIntegerField("上报次数", default=0)
     first_seen = models.DateTimeField("首次出现", auto_now_add=True)
     last_seen = models.DateTimeField("最近出现", auto_now=True)

@@ -1314,6 +1314,53 @@ def _field_label(field: dict[str, Any]) -> str:
     return str(field.get("label") or field.get("key") or "").strip()
 
 
+# S07 自查守卫（services/codex_input_index.py）只认三种题号：`第 N 题`、
+# `STUDENT_ANSWER_START/END:Tnnn` 标记、STUDYCHECK_EVAL_V1 评分块里的
+# task_id。提交 MD 以前三者一个都没有（只有“第 N 讲”与“视频 N”），自查在
+# 调 Codex 之前就以 incomplete_input_index 失败（2026-12-01 真机 S07）。
+# 这里按索引器的原样格式补齐前两种：题面行带“第 N 题”（有 T 卡号时前缀
+# T 编号），答案包进 STUDENT_ANSWER 标记。评分块不补：生成器手里没有评分
+# 口径（task_config 刻意不含 STUDYCHECK_EVAL_V1 载荷，见
+# task_config_generate.generate_local_config），且前两种任一已足够让守卫
+# 通过；伪造一个只有 task_id 的空评分块反而会误导 Codex。
+_TASK_ID_FROM_KEY_RE = re.compile(r"^(T\d+)_")
+_QUESTION_INDEX_FROM_KEY_RE = re.compile(r"_q(\d+)$")
+_QUESTION_NUMBER_IN_LABEL_RE = re.compile(r"第\s*\d+\s*题")
+
+
+def _task_id_from_field_key(key: str) -> str:
+    """Field key `{card_id}_q{n}` / `{card_id}_work{n}` 里的 T 卡号。"""
+    match = _TASK_ID_FROM_KEY_RE.match(key)
+    return match.group(1) if match else ""
+
+
+def _question_number_from_field_key(key: str, fallback: int) -> int:
+    """题序：优先 key 尾缀 `_q{n}`，否则用本视频内的渲染序。
+
+    `_work{n}`（实践作业）不用尾缀数字：同一卡的 q 题与 work 项会撞号，
+    work 项按渲染序顺延。
+    """
+    match = _QUESTION_INDEX_FROM_KEY_RE.search(key)
+    if match:
+        try:
+            number = int(match.group(1))
+        except ValueError:
+            number = 0
+        if number > 0:
+            return number
+    return fallback
+
+
+def _question_heading(label: str, task_id: str, question_number: int) -> str:
+    """题面行：`T001 第 1 题：<label>`；label 自带“第 N 题”时不再重复加。"""
+    prefix = ""
+    if task_id:
+        prefix += f"{task_id} "
+    if not _QUESTION_NUMBER_IN_LABEL_RE.search(label):
+        prefix += f"第 {question_number} 题："
+    return f"**{prefix}{label}：**"
+
+
 def _attachment_text(entry: dict[str, Any]) -> str:
     file_name = str(entry.get("file_name") or entry.get("saved_name") or "未命名附件")
     saved_path = str(entry.get("saved_path") or "")
@@ -1383,16 +1430,35 @@ def _homework_sections(item: dict[str, Any], fields: list[dict[str, Any]], task_
     if not answers and not attachments:
         lines.extend(["未保存本视频作业。", ""])
         return lines
+    rendered = 0
     for field in fields:
         if _is_summary_field(field):
             continue
         key = str(field.get("key") or "").strip()
         if not key:
             continue
+        rendered += 1
         label = _field_label(field)
         value = answers.get(key, "").strip()
         field_attachments = attachments.get(key, [])
-        lines.extend([f"**{label}：** {value or ('见附件' if field_attachments else '未填写')}", ""])
+        task_id = _task_id_from_field_key(key)
+        question_number = _question_number_from_field_key(key, rendered)
+        heading = _question_heading(label, task_id, question_number)
+        if value:
+            lines.extend([heading, ""])
+            if task_id:
+                lines.extend(
+                    [
+                        f"<!-- STUDENT_ANSWER_START:{task_id} -->",
+                        value,
+                        f"<!-- STUDENT_ANSWER_END:{task_id} -->",
+                        "",
+                    ]
+                )
+            else:
+                lines.extend([value, ""])
+        else:
+            lines.extend([f"{heading} {('见附件' if field_attachments else '未填写')}", ""])
         if field_attachments:
             lines.append("附件：")
             lines.extend(f"- {_attachment_text(entry)}" for entry in field_attachments)

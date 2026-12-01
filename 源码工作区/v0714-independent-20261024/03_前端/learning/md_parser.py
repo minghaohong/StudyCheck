@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -78,6 +79,7 @@ ARCHIVE_DURATION_TOKEN_RE = re.compile(r"^(?:\d{1,2}:)?\d{1,2}:\d{2}$")
 # md 解析口径版本（单一真源）。任何会影响 task_config 里「时长 / 观看门槛 /
 # 卡集合」的解析变化都必须 +1：
 #   3 = 元信息行不再依赖段位（V11 的时长在第 3 段也能取到）+ 候选备用卡打 optional
+# 难度分档（SC-43）只给卡加 difficulty 元数据，不动时长/门槛/卡集合，故不 +1。
 # runtime_context.load_valid_task_config_cache 用它让旧缓存失效，
 # 于是升级后第一次打开就会重新解析成正确值——**学习记录不受影响**，
 # 重解析只重建 task_config 与 item 上的度量字段，不碰答案/附件/自查结论。
@@ -390,6 +392,85 @@ EPISODE_ANSWER_TAG_RE = re.compile(r"STUDENT_ANSWER_(?:START|END):(T\d{3})")
 # 卡片形态的链接行尾部常带「（时长 23:06）」；裸 URL 形态的时长写在分集行中间。
 EPISODE_INLINE_DURATION_RE = re.compile(r"(?:(\d{1,2}):)?(\d{1,2}):(\d{2})")
 
+# ── 难度分档（SC-43，2026-12-01）─────────────────────────────────────────
+# 档位与说明与前端难度选择器（03_前端/web_ui_probe/app.js 的 DIFFICULTY_LEVELS）
+# 同一套：A 基础巩固 / B 进阶提升 / C 挑战冲刺；前端用 data-difficulty + localStorage
+# 存「学生当前选的档位」，这里解析的是「MD 里每集标的档位」，两者同名不同层。
+DIFFICULTY_LEVELS = {
+    "A": {"label": "A 档", "desc": "基础巩固：按任务顺序完成即可，适合打好基础。"},
+    "B": {"label": "B 档", "desc": "进阶提升：需要理解知识点并能迁移应用。"},
+    "C": {"label": "C 档", "desc": "挑战冲刺：综合多个知识点，鼓励拓展与探究。"},
+}
+DIFFICULTY_ORDER = ("A", "B", "C")
+# 档位行：卡内一行 ``- 难度：B``。全角/半角冒号、大小写、尾部「档/级」都接受；
+# 值不是 A/B/C（如 ``- 难度：D``）时正则仍命中，由 normalize_difficulty 判为无效。
+DIFFICULTY_LINE_RE = re.compile(r"^\s*[-*+]?\s*难度\s*[：:]\s*([A-Za-z])\s*(?:档|级)?\s*$")
+
+
+def normalize_difficulty(value: Any) -> str | None:
+    """把任意写法归一成档位 ``A``/``B``/``C``；认不出返回 None（= 未分档）。
+
+    接受 ``B`` / ``b`` / ``B 档`` / ``B级``；``D`` / ``基础`` / 空值一律 None。
+    与后端 ``dashboard/md_library.py``、``learning/md_spec.py`` 里的同名口径一致，
+    改动须三处同步（后端不 import 前端解析器，见 md_library.py 顶注）。
+    """
+    text = re.sub(r"\s+", "", str(value or "")).upper()
+    text = text.rstrip("档级")
+    if len(text) == 1 and text in DIFFICULTY_LEVELS:
+        return text
+    return None
+
+
+def parse_difficulty_line(line: str) -> str | None:
+    """解析一行档位行；不是档位行或值非法都返回 None（不让导入失败）。"""
+    match = DIFFICULTY_LINE_RE.match(str(line or ""))
+    if not match:
+        return None
+    return normalize_difficulty(match.group(1))
+
+
+def difficulty_summary(cards: list[dict[str, Any]] | None) -> dict[str, int]:
+    """统计一组卡的档位分布；没有档位行的卡计入 ``ungraded``（未分档）。"""
+    summary = {"A": 0, "B": 0, "C": 0, "ungraded": 0}
+    for card in cards or []:
+        level = normalize_difficulty((card or {}).get("difficulty"))
+        summary[level if level else "ungraded"] += 1
+    return summary
+
+
+def content_hash(cards: list[dict[str, Any]] | None) -> str:
+    """一组卡的内容摘要（sha256 hex）：集号、链接、时长、题面、**档位**。
+
+    档位算进哈希：同一份 MD 只改某集档位，摘要必变；老 MD（无档位行）的卡
+    difficulty 为 None，摘要按 ``null`` 计，与改动前同一批卡算出的值一致
+    （本函数是新增的，SC-43-1 的“老 MD 一致”指导入行为，见基线对照）。
+    题面只取去首尾空白后的文本；卡按（集号，链接）排序，与文件顺序无关。
+    """
+    rows: list[dict[str, Any]] = []
+    for card in cards or []:
+        card = card or {}
+        urls = [str(url) for url in (card.get("urls") or []) if str(url).strip()]
+        questions = [
+            str(entry.get("text") or "").strip()
+            for entry in (card.get("questions") or [])
+            if str(entry.get("text") or "").strip()
+        ]
+        seconds = int(card.get("duration_seconds") or 0)
+        if not seconds:
+            seconds = parse_duration_text(str(card.get("duration") or ""))
+        rows.append(
+            {
+                "label": str(card.get("episode_label") or card.get("card_id") or ""),
+                "url": urls[0] if urls else "",
+                "duration_seconds": seconds,
+                "questions": questions,
+                "difficulty": normalize_difficulty(card.get("difficulty")),
+            }
+        )
+    rows.sort(key=lambda row: (row["label"], row["url"]))
+    raw = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
 
 def parse_duration_text(text: str) -> int:
     """把 ``00:18:57`` / ``30:09`` / ``6:29`` 解析成秒；解析不了返回 0。
@@ -463,6 +544,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
         url = plain.group("url").strip()
         question = ""
         task_id = ""
+        difficulty: str | None = None
         eval_payload: dict[str, Any] = {}
         for follow in lines[index + 1: index + 12]:
             if EPISODE_PLAIN_LINE_RE.match(follow) or follow.startswith("### "):
@@ -470,6 +552,9 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
             question_match = EPISODE_QUESTION_RE.match(follow)
             if question_match and not question:
                 question = question_match.group(1).strip()
+            level = parse_difficulty_line(follow)
+            if level and not difficulty:
+                difficulty = level
             tag_match = EPISODE_ANSWER_TAG_RE.search(follow)
             if tag_match and not task_id:
                 task_id = tag_match.group(1)
@@ -485,6 +570,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
                 "questions": ([{"kind": "题目", "text": question}] if question else []),
                 "homework": [],
                 "eval_payload": eval_payload,
+                "difficulty": difficulty,
                 "duration_seconds": parse_duration_text(plain.group("dur")),
                 "line_number": index + 1,
             }
@@ -502,6 +588,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
         title = rest
         question = ""
         duration_seconds = 0
+        difficulty: str | None = None
         eval_payload: dict[str, Any] = {}
         for line in lines[index + 1:end]:
             video_match = EPISODE_VIDEO_LINE_RE.match(line)
@@ -514,6 +601,10 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
             question_match = EPISODE_QUESTION_RE.match(line)
             if question_match and not question:
                 question = question_match.group(1).strip()
+                continue
+            level = parse_difficulty_line(line)
+            if level and not difficulty:
+                difficulty = level
                 continue
             eval_match = EVAL_BLOCK_RE.search(line)
             if eval_match and not eval_payload:
@@ -529,6 +620,7 @@ def extract_episode_cards(markdown_path: Path) -> list[dict[str, Any]]:
                 "questions": ([{"kind": "题目", "text": question}] if question else []),
                 "homework": [],
                 "eval_payload": eval_payload,
+                "difficulty": difficulty,
                 "duration_seconds": duration_seconds,
                 "line_number": index + 1,
             }
@@ -672,6 +764,7 @@ def _parse_archive_card(
     homework: list[dict[str, str]] = []
     questions: list[dict[str, str]] = []
     eval_payload: dict[str, Any] = {}
+    difficulty: str | None = None
     index = 1
     while index < len(block):
         line = block[index].strip()
@@ -685,6 +778,13 @@ def _parse_archive_card(
             index += 1
             continue
         if not line:
+            index += 1
+            continue
+        # 档位行（SC-43）：必须在元信息/标题分支之前认，否则没出链接前会被
+        # 当成标题续行吞进 title_parts。
+        level = parse_difficulty_line(line)
+        if level and not difficulty:
+            difficulty = level
             index += 1
             continue
         if not meta:
@@ -778,6 +878,7 @@ def _parse_archive_card(
         "homework": homework,
         "questions": questions,
         "eval_payload": eval_payload,
+        "difficulty": difficulty,
         "line_number": line_number,
     }
 
@@ -936,6 +1037,8 @@ def analyze_markdown_structure(markdown_path: Path) -> dict[str, Any]:
         "card_count": card_count,
         "archive_cards": cards,
         "episode_card_count": episode_card_count,
+        "difficulties": difficulty_summary(episode_cards or cards),
+        "content_sha256": content_hash(episode_cards or cards),
         "md_spec": md_spec_payload,
         "md_spec_episode_count": int(md_spec_payload.get("episode_count") or 0) if md_spec_payload else 0,
         "md_spec_problems": md_spec_problems,

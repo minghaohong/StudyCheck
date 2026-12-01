@@ -270,3 +270,29 @@ def compare_versions(events: Iterable[Any], a: str, b: str) -> dict[str, Any]:
         "delta": delta,
         "direction": direction,
     }
+
+
+def _version_key(version: str) -> tuple:
+    """版本号排序键：数字段按数值比（如 0.12.10 > 0.12.9），非数字段按字符串比。"""
+    key = []
+    for part in version.replace("-", ".").split("."):
+        if part.isdigit():
+            key.append((0, int(part), ""))
+        else:
+            key.append((1, 0, part))
+    return tuple(key)
+
+
+def default_version_pair(events: Iterable[Any]) -> tuple[str, str] | None:
+    """默认对比版本对：事件里 distinct 的 app_version 按版本号升序取最后两个。
+
+    返回 (旧版本 a, 新版本 b)；不足两个版本返回 None。
+    灰度场景下不用手动传 ?from_version=&to_version= 即可回溯新版错误率
+    是否高于旧版（SC-34 #5）。
+    """
+    versions = {_as_text(_get(event, "app_version")) for event in events}
+    versions.discard("")
+    if len(versions) < 2:
+        return None
+    ordered = sorted(versions, key=_version_key)
+    return (ordered[-2], ordered[-1])

@@ -26,6 +26,10 @@
          "title": "流程控制语句-02", "question_sha256": "…"}
       ]
     }
+
+每集还可带可选的 ``difficulty``（SC-43 难度分档，``A``/``B``/``C``；不带 = 未分档）：
+``{"p": "P048", ..., "difficulty": "B"}``。规格块的 schema 仍为
+``STUDYCHECK_MD_SPEC_V1``（只加可选字段，不升版，旧客户端照常忽略未知字段）。
 """
 from __future__ import annotations
 
@@ -41,6 +45,18 @@ SPEC_BLOCK_RE = re.compile(r"<!--\s*STUDYCHECK_MD_SPEC:([A-Za-z0-9_\-=]+)\s*-->"
 # 题面摘要的算法：去掉所有空白后取 sha256 前 16 位十六进制。
 # 生成端与校验端必须完全一致，否则每一集都会被误判成「题面不一致」。
 _DIGEST_LENGTH = 16
+
+_DIFFICULTY_LEVELS = ("A", "B", "C")
+
+
+def clean_difficulty(value: object) -> str | None:
+    """档位归一（``A``/``B``/``C``，其余一律 None = 未分档）。
+
+    与 ``learning/md_parser.py`` 的 ``normalize_difficulty`` 同口径；本模块不
+    import md_parser（md_parser 反向 import 本模块，循环），改动须两处同步。
+    """
+    text = re.sub(r"\s+", "", str(value or "")).upper().rstrip("档级")
+    return text if len(text) == 1 and text in _DIFFICULTY_LEVELS else None
 
 
 def question_digest(question: str) -> str:
@@ -125,6 +141,10 @@ def build_spec(
         question = str(item.get("question") or "").strip()
         if question:
             row["question_sha256"] = question_digest(question)
+        # 档位只在有值时写进规格：老 MD（无档位）生成的规格与改动前逐字节一致。
+        difficulty = clean_difficulty(item.get("difficulty"))
+        if difficulty:
+            row["difficulty"] = difficulty
         rows.append(row)
     payload: dict[str, Any] = {
         "schema": SPEC_SCHEMA,
@@ -164,6 +184,7 @@ def build_spec_from_cards(cards: list[dict[str, Any]], **kwargs: Any) -> dict[st
                 "sec": int(card.get("duration_seconds") or 0) or _duration_seconds(card),
                 "title": str(card.get("title") or ""),
                 "question": questions[0] if questions else "",
+                "difficulty": str(card.get("difficulty") or ""),
             }
         )
     return build_spec(episodes, **kwargs)
@@ -220,6 +241,14 @@ def reconcile(spec: dict[str, Any], cards: list[dict[str, Any]]) -> list[str]:
             problems.append(f"{label} 没有解析到题面")
         elif item.get("question_sha256") and question_digest(questions[0]) != item["question_sha256"]:
             problems.append(f"{label} 题面与规格不一致")
+        # 档位对账（SC-43）：规格里写了档位才比；规格没写档位是老行为，不追。
+        spec_level = clean_difficulty(item.get("difficulty"))
+        if spec_level:
+            card_level = clean_difficulty(card.get("difficulty"))
+            if card_level != spec_level:
+                problems.append(
+                    f"{label} 难度档位与规格不一致：规格 {spec_level} 档，解析结果 {card_level or '未分档'}"
+                )
         payload = card.get("eval_payload") or {}
         required = int(payload.get("watch_required_seconds") or 0)
         seconds = int(item.get("sec") or 0)

@@ -32,6 +32,11 @@ py -3.14 tools\verify\check_episode_md.py 某学生包.md --verify-remote --remo
 分集行格式不合规（疑似逐集行但缺时长/分隔符不符）、多集共用同一题面
 （章节题面）、规格块表头集数/总时长与逐集 sec 未同步、逐集卡与课程册卡
 或章节标题混排。
+
+2026-12-01 SC-43 难度分档：每集可标一行 ``- 难度：A/B/C``（大小写、全半角冒号、
+尾部「档/级」都认；档位含义与前端选择器一致：A 基础巩固 / B 进阶提升 /
+C 挑战冲刺）。档位进逐集明细、档位汇总与内容摘要（``content_sha256``），
+规格块对账时规格写了档位才比；值非法（如 D）只 WARN、按未分档处理，不拦导入。
 """
 from __future__ import annotations
 
@@ -287,6 +292,26 @@ def _report_malformed_rows(errors: list[str], malformed: list[tuple[int, str]]) 
         )
 
 
+MAX_DIFFICULTY_WARNINGS = 10
+
+
+def _invalid_difficulty_lines(markdown_path: Path) -> list[tuple[int, str]]:
+    """形似档位行（``- 难度：X``）但值不在 A/B/C 里的行（行号，截断后的行文本）。
+
+    只认 ``DIFFICULTY_LINE_RE`` 命中的行：正文里随口提「难度较大」不会误报。
+    """
+    try:
+        text = markdown_path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    bad: list[tuple[int, str]] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        match = md_parser.DIFFICULTY_LINE_RE.match(line)
+        if match and not md_parser.normalize_difficulty(match.group(1)):
+            bad.append((line_no, line.strip()[:80]))
+    return bad
+
+
 def _spec_extra_problems(spec: dict[str, Any], cards: list[dict[str, Any]]) -> list[str]:
     """reconcile() 之外的规格对账：表头集数/总时长、逐集 sec。
 
@@ -345,6 +370,8 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
         "warnings": warnings,
         "episodes": [],
         "remote_checks": [],
+        "difficulties": {"A": 0, "B": 0, "C": 0, "ungraded": 0},
+        "content_sha256": md_parser.content_hash([]),
     }
     try:
         cards, form = _episode_rows(markdown_path)
@@ -355,6 +382,8 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
 
     result["form"] = form
     result["episode_count"] = len(cards)
+    result["difficulties"] = md_parser.difficulty_summary(cards)
+    result["content_sha256"] = md_parser.content_hash(cards)
     if not cards:
         # 一张卡都没认出来，但文件里有疑似分集行：不是“空文件”，是分集行写坏了——
         # 必须 ERROR，不能只 WARN（否则整份半角分隔/缺时长的 md 也能 EXIT=0 蒙混过关）。
@@ -385,6 +414,11 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
     if form == "episode":
         _report_malformed_rows(errors, _malformed_episode_rows(markdown_path))
 
+    # 档位行写坏（SC-43）：形似档位行但值不在 A/B/C 里（如 `- 难度：D`），
+    # 解析器按未分档处理；这里只 WARN，不拦导入（与缺题面同口径）。
+    for line_no, text in _invalid_difficulty_lines(markdown_path)[:MAX_DIFFICULTY_WARNINGS]:
+        warnings.append(f"第{line_no}行难度档位无法识别（{text}），已按未分档处理")
+
     seen_labels: dict[tuple[str, str], int] = {}
     groups: dict[str, list[int]] = {}
     for index, card in enumerate(cards, start=1):
@@ -403,6 +437,7 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
             "duration_seconds": duration,
             "question": questions[0] if questions else "",
             "question_count": len(questions),
+            "difficulty": md_parser.normalize_difficulty(card.get("difficulty")),
             "has_eval": bool(payload),
             "eval_required_seconds": required,
         }
@@ -575,6 +610,11 @@ def render_markdown(results: list[dict[str, Any]], *, summary: bool = False) -> 
         lines.append("")
         lines.append(f"- 路径：{item['path']}")
         lines.append(f"- 形态：{item.get('form')}；集数：{item.get('episode_count', 0)}")
+        diffs = item.get("difficulties") or {}
+        lines.append(
+            f"- 难度分档：A {diffs.get('A', 0)} / B {diffs.get('B', 0)} / "
+            f"C {diffs.get('C', 0)} / 未分档 {diffs.get('ungraded', 0)}"
+        )
         spec = item.get("spec") or {}
         lines.append(
             f"- 规格块：{'有' if spec.get('present') else '无'}"
@@ -610,12 +650,13 @@ def render_markdown(results: list[dict[str, Any]], *, summary: bool = False) -> 
         if episodes:
             lines.append("### 逐集明细")
             lines.append("")
-            lines.append("| 集 | 时长 | 题面 | 评分块 | URL |")
-            lines.append("|---|---|---|---|---|")
+            lines.append("| 集 | 难度 | 时长 | 题面 | 评分块 | URL |")
+            lines.append("|---|---|---|---|---|---|")
             for row in episodes[:200]:
                 lines.append(
-                    "| {label} | {dur}s | {q} | {ev} | {url} |".format(
+                    "| {label} | {diff} | {dur}s | {q} | {ev} | {url} |".format(
                         label=row["label"],
+                        diff=row.get("difficulty") or "未分档",
                         dur=row["duration_seconds"],
                         q="有" if row["question_count"] else "缺",
                         ev=("门槛 %ss" % row["eval_required_seconds"]) if row["has_eval"] else "缺",

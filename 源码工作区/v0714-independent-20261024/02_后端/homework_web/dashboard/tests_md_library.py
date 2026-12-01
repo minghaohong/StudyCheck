@@ -1,15 +1,41 @@
 import base64
 import hashlib
 import json
+from io import StringIO
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import Profile
-from .md_library import validate_markdown
+from .md_library import record_remote_verification, remote_verification_ok, validate_markdown
 from .models import Assignment, AssignmentVersion, MarkdownLibraryItem
+
+# SC-41-5：远端核对的 CI fixture（仓库内固定文件，不联网）。
+REPO_ROOT = Path(__file__).resolve().parents[5]  # …/dashboard→…/homework_web→…/02_后端→…/v0714→…/源码工作区→仓库根
+REMOTE_FIXTURE = REPO_ROOT / "docs" / "evidence" / "SC-41" / "remote-fixture.json"
+
+# 两集控样：与 fixture 真值一致（P001 04:49=289s，P002 08:39=519s，BV1tDsgzxECr）。
+REMOTE_VALID_MD = """# 控样｜逐集作业
+
+## 逐集学习任务
+
+- P001 Python 入门第 1 讲｜04:49｜https://www.bilibili.com/video/BV1tDsgzxECr/?p=1
+  - 题目：第 1 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。
+- P002 Python 入门第 2 讲｜08:39｜https://www.bilibili.com/video/BV1tDsgzxECr/?p=2
+  - 题目：第 2 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。
+"""
+
+
+def _mark_remote_passed(item):
+    """测试里直接记一条已通过的远端核对（绑定当前内容摘要）。"""
+    return record_remote_verification(
+        item, status="passed", errors=[], checked_at="2026-12-01T00:00:00+00:00",
+        source="fixture", mismatches=0,
+    )
 
 
 def sample_md():
@@ -74,6 +100,7 @@ class MarkdownLibraryTests(TestCase):
         item = MarkdownLibraryItem.objects.get()
         self.assertEqual(item.status, MarkdownLibraryItem.Status.VALIDATED)
         self.assertEqual(item.source_sha256, hashlib.sha256(original.encode()).hexdigest())
+        _mark_remote_passed(item)  # SC-41-5：approve 前须远端核对通过
         self.client.post(reverse("teacher-md-library-approve", args=[item.id]), {"review_note": "已核对视频与题目依据"})
         self.assertEqual(self.client.post(reverse("teacher-md-library-publish", args=[item.id]), {
             "school_name": "示例学校", "student_ids": [str(self.student.profile.id)],
@@ -107,7 +134,8 @@ class MarkdownLibraryTests(TestCase):
         self.client.post(reverse("teacher-md-library-approve", args=[item.id]), {"review_note": ""})
         item.refresh_from_db()
         self.assertEqual(item.status, MarkdownLibraryItem.Status.VALIDATED)
-        # 有依据的备注才能标记可下发
+        # 有依据的备注才能标记可下发（且须远端核对通过）
+        _mark_remote_passed(item)
         self.client.post(reverse("teacher-md-library-approve", args=[item.id]), {"review_note": "已抽查第1-6卡视频与题目"})
         item.refresh_from_db()
         self.assertEqual(item.status, MarkdownLibraryItem.Status.APPROVED)
@@ -119,6 +147,7 @@ class MarkdownLibraryTests(TestCase):
         upload = SimpleUploadedFile("book.md", text.encode("utf-8"), content_type="text/markdown")
         self.client.post(reverse("teacher-md-library"), {"markdown": upload})
         item = MarkdownLibraryItem.objects.get()
+        _mark_remote_passed(item)  # SC-41-5：approve 前须远端核对通过
         self.client.post(reverse("teacher-md-library-approve", args=[item.id]), {"review_note": "已抽查视频与题目依据"})
         self.client.post(reverse("teacher-md-library-publish", args=[item.id]), {
             "school_name": "示例学校", "student_ids": [str(self.student.profile.id)],
@@ -159,3 +188,169 @@ class MarkdownShapeDetectionTests(TestCase):
         result = validate_markdown(text)
         self.assertFalse(result["ok"])
         self.assertTrue(any("视频链接" in p for p in result["problems"]))
+
+
+class RemoteVerificationGateTests(TestCase):
+    """SC-41-5：approve 必须过远端核验门；核对由管理命令跑、结果记进 validation。"""
+
+    def setUp(self):
+        users = get_user_model().objects
+        self.teacher = users.create_user("md_remote_teacher", password="ExamplePass2026!")
+        self.teacher.profile.role = Profile.Role.TEACHER
+        self.teacher.profile.save(update_fields=["role"])
+        self.client.force_login(self.teacher)
+
+    def _create_item(self, text=REMOTE_VALID_MD):
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return MarkdownLibraryItem.objects.create(
+            title="控样课", source_filename="sample.md", source_sha256=digest,
+            source_markdown=text, validation={"ok": True, "cards": 2, "format": "single_card"},
+            created_by=self.teacher,
+        )
+
+    def _approve(self, item, note="已抽查视频与题目依据"):
+        return self.client.post(
+            reverse("teacher-md-library-approve", args=[item.id]), {"review_note": note}
+        )
+
+    def test_approve_blocked_without_remote_verification(self):
+        item = self._create_item()
+        self._approve(item)
+        item.refresh_from_db()
+        self.assertEqual(item.status, MarkdownLibraryItem.Status.VALIDATED)
+        self.assertFalse(remote_verification_ok(item)[0])
+
+    def test_approve_blocked_when_remote_failed(self):
+        item = self._create_item()
+        record_remote_verification(item, status="failed", errors=["P001 远端时长偏差超过 ±2s"],
+                                   checked_at="2026-12-01T00:00:00+00:00", source="fixture", mismatches=1)
+        self._approve(item)
+        item.refresh_from_db()
+        self.assertEqual(item.status, MarkdownLibraryItem.Status.VALIDATED)
+
+    def test_approve_blocked_when_content_changed_after_check(self):
+        item = self._create_item()
+        _mark_remote_passed(item)
+        # 内容变了、摘要变了：旧核对记录不再绑定当前内容，必须重核。
+        item.source_sha256 = "0" * 64
+        item.save(update_fields=["source_sha256"])
+        self.assertFalse(remote_verification_ok(item)[0])
+        self._approve(item)
+        item.refresh_from_db()
+        self.assertEqual(item.status, MarkdownLibraryItem.Status.VALIDATED)
+
+    def test_approve_passes_after_remote_verification(self):
+        item = self._create_item()
+        _mark_remote_passed(item)
+        self.assertTrue(remote_verification_ok(item)[0])
+        self._approve(item)
+        item.refresh_from_db()
+        self.assertEqual(item.status, MarkdownLibraryItem.Status.APPROVED)
+
+    def test_remote_verify_command_passes_with_fixture(self):
+        self.assertTrue(REMOTE_FIXTURE.is_file(), f"fixture 不存在：{REMOTE_FIXTURE}")
+        item = self._create_item()
+        out = StringIO()
+        call_command("md_library_remote_verify", item.pk, fixture=REMOTE_FIXTURE, stdout=out, stderr=StringIO())
+        summary = json.loads(out.getvalue())
+        self.assertEqual(summary["status"], "passed")
+        self.assertEqual(summary["remote_checks"], "2/2")
+        item.refresh_from_db()
+        record = item.validation["remote_verification"]
+        self.assertEqual(record["status"], "passed")
+        self.assertEqual(record["source_sha256"], item.source_sha256)
+        # 核对通过后 approve 放行
+        self._approve(item)
+        item.refresh_from_db()
+        self.assertEqual(item.status, MarkdownLibraryItem.Status.APPROVED)
+
+    def test_remote_verify_command_records_failed_on_mismatch(self):
+        bad = REMOTE_VALID_MD.replace("04:49", "04:46")  # 本地 286s vs 远端 289s，超 ±2s
+        item = self._create_item(text=bad)
+        out = StringIO()
+        with self.assertRaises(CommandError):
+            call_command("md_library_remote_verify", item.pk, fixture=REMOTE_FIXTURE, stdout=out, stderr=StringIO())
+        summary = json.loads(out.getvalue())
+        self.assertEqual(summary["status"], "failed")
+        self.assertIn("±2s", summary["remote_errors"][0])
+        item.refresh_from_db()
+        self.assertEqual(item.validation["remote_verification"]["status"], "failed")
+        self._approve(item)
+        item.refresh_from_db()
+        self.assertEqual(item.status, MarkdownLibraryItem.Status.VALIDATED)
+
+    def test_remote_verify_command_dry_run_writes_nothing(self):
+        item = self._create_item()
+        out = StringIO()
+        call_command("md_library_remote_verify", item.pk, fixture=REMOTE_FIXTURE,
+                     dry_run=True, stdout=out, stderr=StringIO())
+        item.refresh_from_db()
+        self.assertNotIn("remote_verification", item.validation)
+
+
+class DifficultyTierTests(TestCase):
+    """SC-43：难度分档进校验与入库；老 MD 的校验行为不变。"""
+
+    def setUp(self):
+        users = get_user_model().objects
+        self.teacher = users.create_user("md_tier_teacher", password="ExamplePass2026!")
+        self.teacher.profile.role = Profile.Role.TEACHER
+        self.teacher.profile.save(update_fields=["role"])
+        self.client.force_login(self.teacher)
+
+    def test_validate_reports_tier_counts(self):
+        text = sample_md().replace(
+            "  - 题目：写出视频中的一步操作\n",
+            "  - 题目：写出视频中的一步操作\n  - 难度：B\n",
+        )
+        result = validate_markdown(text)
+        self.assertTrue(result["ok"], result.get("problems"))
+        self.assertEqual(result["difficulties"], {"A": 0, "B": 1, "C": 0, "ungraded": 0})
+
+    def test_validate_old_md_reports_all_ungraded(self):
+        result = validate_markdown(sample_md())
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["difficulties"], {"A": 0, "B": 0, "C": 0, "ungraded": 1})
+        # 老 MD 的行为口径不变：ok/problems/cards/videos/format 与改动前一致。
+        self.assertEqual(result["problems"], [])
+        self.assertEqual(result["cards"], 1)
+        self.assertEqual(result["videos"], 1)
+        self.assertEqual(result["format"], "single_card")
+
+    def test_validate_archive_tier_counts(self):
+        text = sample_archive_md(cards=6)
+        text = text.replace("L001 / 第1课 示例标题\n", "L001 / 第1课 示例标题\n- 难度：A\n", 1)
+        text = text.replace("L002 / 第2课 示例标题\n", "L002 / 第2课 示例标题\n- 难度：b\n", 1)
+        result = validate_markdown(text)
+        self.assertTrue(result["ok"], result.get("problems"))
+        self.assertEqual(result["format"], "course_archive")
+        self.assertEqual(result["difficulties"], {"A": 1, "B": 1, "C": 0, "ungraded": 4})
+
+    def test_validate_ignores_invalid_tier(self):
+        text = sample_md().replace(
+            "  - 题目：写出视频中的一步操作\n",
+            "  - 题目：写出视频中的一步操作\n  - 难度：D\n",
+        )
+        result = validate_markdown(text)
+        self.assertTrue(result["ok"], result.get("problems"))
+        self.assertEqual(result["difficulties"], {"A": 0, "B": 0, "C": 0, "ungraded": 1})
+
+    def test_upload_stores_difficulties_and_sha_changes_with_tier(self):
+        """只改档位行：全文 sha256 必变（档位算进哈希），两份各存各的汇总。"""
+        tier_b = sample_md().replace(
+            "  - 题目：写出视频中的一步操作\n",
+            "  - 题目：写出视频中的一步操作\n  - 难度：B\n",
+        )
+        tier_c = tier_b.replace("  - 难度：B\n", "  - 难度：C\n")
+        self.assertNotEqual(hashlib.sha256(tier_b.encode()).hexdigest(),
+                            hashlib.sha256(tier_c.encode()).hexdigest())
+        self.client.post(reverse("teacher-md-library"),
+                         {"markdown": SimpleUploadedFile("b.md", tier_b.encode("utf-8"))})
+        self.client.post(reverse("teacher-md-library"),
+                         {"markdown": SimpleUploadedFile("c.md", tier_c.encode("utf-8"))})
+        self.assertEqual(MarkdownLibraryItem.objects.count(), 2)
+        by_sha = {item.source_sha256: item for item in MarkdownLibraryItem.objects.all()}
+        item_b = by_sha[hashlib.sha256(tier_b.encode()).hexdigest()]
+        item_c = by_sha[hashlib.sha256(tier_c.encode()).hexdigest()]
+        self.assertEqual(item_b.validation["difficulties"], {"A": 0, "B": 1, "C": 0, "ungraded": 0})
+        self.assertEqual(item_c.validation["difficulties"], {"A": 0, "B": 0, "C": 1, "ungraded": 0})

@@ -1,15 +1,16 @@
 {
-  "version": "0.12.1",
-  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.1/StudyCheckSetup-v0.12.1.exe",
-  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.12.1.exe",
-  "file_name": "StudyCheckSetup-v0.12.1.exe",
-  "sha256": "6d0ca0aca51a593fde9ff928bddafc3f7f87c84395c8762e49ac0e0352a5c006",
-  "file_size_bytes": 166387523,
-  "changelog": "v0.12.1：①修复手动与自动更新同时下载抢文件；②学习计时改走 5 秒心跳、门槛对齐 85%；③自查索引上限提到 2 万字、超限会被守卫拦下；④失效直链自动重解析、卡住自动重试；⑤片长回填与体检防清零、一键修复一次清完；⑥同步失败给对症提示；⑦自查守卫补数评分块与 T 编号；⑧yt-dlp 依赖补齐。",
+  "version": "0.13.0",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.13.0/StudyCheckSetup-v0.13.0.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.13.0.exe",
+  "file_name": "StudyCheckSetup-v0.13.0.exe",
+  "changelog": "v0.13.0：①学习计时修复：计时会话复用后有效时长不再清零；②设备令牌失效可在客户端直接重新激活；③提交身份面板新增本地数据快照恢复；④论文提交增加回执，观看进度与提交记录可查；⑤难度档位可点选切换；⑥学习进度统计口径统一，进度显示更准确；⑦多项稳定性修复。",
   "force_update": false,
-  "updated_at": "2026-11-21 18:18:26+08:00",
-  "portable_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.12.1-portable.zip",
-  "portable_fallback_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.12.1/StudyCheck-v0.12.1-portable.zip",
-  "portable_sha256": "1ff2fe11efa37c18a55be7ea1a38e78559c465bdd564f9a14b5dec069aa25845",
-  "portable_size_bytes": 178806232
+  "updated_at": "2026-12-01 12:33:18+08:00",
+  "portable_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.13.0-portable.zip",
+  "portable_fallback_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.13.0/StudyCheck-v0.13.0-portable.zip",
+  "channel": "stable",
+  "sha256": "057022cc919eea9988b4ff8b5f00ab3eaa2d446c15e6a115fec077669e44f419",
+  "file_size_bytes": 172895559,
+  "portable_sha256": "410a8c00898b12026e1f2dfb88a3b8f57aaa25a5d17ca5011dc0d0368b685efd",
+  "portable_size_bytes": 185324605
 }

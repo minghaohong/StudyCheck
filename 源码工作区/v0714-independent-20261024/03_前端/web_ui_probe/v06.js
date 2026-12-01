@@ -75,7 +75,7 @@
       '<span class="badge" id="v06RedoBadge">0 项</span></div><div id="v06RedoList" class="v06-list"></div></article>',
       '<article class="panel v06-panel"><div class="panel-head"><div><p class="eyebrow">DELIVERY QUEUE</p><h2>提交可靠性中心</h2></div>',
       '<div class="page-actions"><button class="secondary small" id="v06Flush">立即补传</button></div></div>',
-      '<div id="v06QueueStats" class="v06-stats"></div><div id="v06QueueList" class="v06-list"></div></article>',
+      '<div id="v06QueueStats" class="v06-stats"></div><div id="v06ReactivateHost"></div><div id="v06QueueList" class="v06-list"></div></article>',
       '<article class="panel v06-panel"><div class="panel-head"><div><p class="eyebrow">SCORE RETURN</p><h2>成绩回流</h2></div>',
       '<span class="badge" id="v06GradeBadge">待评分</span></div><div id="v06GradeBody" class="v06-grade"></div></article>'
     ].join('');
@@ -261,6 +261,9 @@
     var statsHost = document.querySelector('#v06QueueStats');
     var listHost = document.querySelector('#v06QueueList');
     if (!statsHost || !listHost) return;
+    // SC-05：令牌失效横幅与激活表单不走队列列表（列表每次刷新都会清空），
+    // 挂在独立的 #v06ReactivateHost 里，表单里已填的内容不会被刷新冲掉。
+    renderReactivation(payload);
     var grade = core.grade;
     var model = grade ? grade.queueModel(payload) : {ok: false, message: '缺少队列模型', stats: [], items: []};
     statsHost.replaceChildren();
@@ -376,6 +379,184 @@
     }
   }
 
+  // ==== SC-05 device reactivation begin ====
+  // 可靠性中心「重新激活设备」：后端在 submission-center 里给 needs_reactivation
+  // 时才挂横幅；Django 服务地址目前没有服务端定值（backend_base_url 指向的是
+  // 接收端，不是 Django），不编地址——由学生在表单里填一次，记在本地
+  // localStorage（studycheck.djangoBaseUrl），下次自动带出来；设置页里也有
+  // 同一个地址输入框，两边共用这一个 key。
+  var DJANGO_BASE_URL_KEY = 'studycheck.djangoBaseUrl';
+  var reactivationBox = null;
+
+  function readDjangoBaseUrl() {
+    try { return String(localStorage.getItem(DJANGO_BASE_URL_KEY) || '').trim(); }
+    catch (error) { return ''; }
+  }
+
+  function saveDjangoBaseUrl(value) {
+    try { localStorage.setItem(DJANGO_BASE_URL_KEY, String(value || '').trim()); }
+    catch (error) { /* 本地存不下也不拦激活 */ }
+  }
+
+  function reactivationInputValue(selector, trim) {
+    var node = document.querySelector(selector);
+    if (!node) return '';
+    var value = String(node.value || '');
+    return trim === false ? value : value.trim();
+  }
+
+  function reactivationField(labelText, id, type, placeholder, hint) {
+    var label = el('label', 'field-label', labelText);
+    var input = document.createElement('input');
+    input.id = id;
+    input.type = type || 'text';
+    if (placeholder) input.placeholder = placeholder;
+    label.appendChild(input);
+    if (hint) {
+      var note = el('small', 'v06-time', hint);
+      label.appendChild(note);
+    }
+    return input;
+  }
+
+  function buildReactivationForm() {
+    var form = el('div', 'v06-item');
+    form.id = 'v06ReactivateForm';
+    form.hidden = true;
+    form.appendChild(el('p', '', '填好下面几项就能领一个新令牌。本地作业数据不会删除，也不会自动登录。'));
+    var baseUrlInput = reactivationField('Django 服务地址', 'v06ReactivateBaseUrl', 'text',
+      '例如：https://studycheck.example.com', '由老师提供；填一次后会记住在这台电脑上。');
+    baseUrlInput.value = readDjangoBaseUrl();
+    reactivationField('账号', 'v06ReactivateUsername', 'text', '请输入账号');
+    reactivationField('密码', 'v06ReactivatePassword', 'password', '请输入密码');
+    reactivationField('一次性激活码（没有密码时填）', 'v06ReactivateCode', 'text', '有密码可留空');
+    reactivationField('设备备注（选填）', 'v06ReactivateLabel', 'text', '例如：宿舍小米笔记本');
+    var actions = el('div', 'page-actions');
+    var submit = el('button', 'primary small', '激活并重试');
+    submit.id = 'v06ReactivateSubmit';
+    submit.type = 'button';
+    submit.addEventListener('click', function () { submitReactivation(); });
+    actions.appendChild(submit);
+    var cancel = el('button', 'secondary small', '收起');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () {
+      form.hidden = true;
+      var toggle = document.querySelector('#v06ReactivateBtn');
+      if (toggle) toggle.textContent = '重新激活设备';
+    });
+    actions.appendChild(cancel);
+    form.appendChild(actions);
+    var status = el('small', 'v06-time', '');
+    status.id = 'v06ReactivateStatus';
+    form.appendChild(status);
+    return form;
+  }
+
+  function buildReactivationBox() {
+    if (reactivationBox) return reactivationBox;
+    var host = document.querySelector('#v06ReactivateHost');
+    if (!host) {
+      // 兜底：ensureView 还没建出 host 时（极少见），挂在队列列表前面。
+      var list = document.querySelector('#v06QueueList');
+      if (!list || !list.parentNode) return null;
+      host = document.createElement('div');
+      host.id = 'v06ReactivateHost';
+      list.parentNode.insertBefore(host, list);
+    }
+    var box = el('div', 'v06-item');
+    box.dataset.level = 'warn';
+    box.id = 'v06ReactivateBox';
+    var head = el('div', 'v06-item-head');
+    head.appendChild(el('strong', '', '设备令牌已失效'));
+    var toggle = el('button', 'secondary small v06-action', '重新激活设备');
+    toggle.id = 'v06ReactivateBtn';
+    toggle.addEventListener('click', function () {
+      var form = document.querySelector('#v06ReactivateForm');
+      if (!form) return;
+      form.hidden = !form.hidden;
+      toggle.textContent = form.hidden ? '重新激活设备' : '收起';
+    });
+    head.appendChild(toggle);
+    box.appendChild(head);
+    var message = el('p', '', '');
+    message.id = 'v06ReactivateMessage';
+    box.appendChild(message);
+    box.appendChild(buildReactivationForm());
+    host.appendChild(box);
+    reactivationBox = box;
+    return box;
+  }
+
+  function renderReactivation(payload) {
+    var needs = !!(payload && payload.needs_reactivation);
+    if (!needs) {
+      if (reactivationBox) reactivationBox.hidden = true;
+      return;
+    }
+    var box = buildReactivationBox();
+    if (!box) return;
+    box.hidden = false;
+    var info = (payload && payload.reactivation) || {};
+    var message = document.querySelector('#v06ReactivateMessage');
+    if (message) {
+      var text = String(info.message || '设备令牌已失效，请重新激活设备。本地作业数据不会删除，也不会自动登录。');
+      if (info.count) text += '（共 ' + info.count + ' 条提交因此无法重试）';
+      message.textContent = text;
+    }
+    var baseUrlInput = document.querySelector('#v06ReactivateBaseUrl');
+    if (baseUrlInput && !baseUrlInput.value) baseUrlInput.value = readDjangoBaseUrl();
+  }
+
+  async function submitReactivation() {
+    var status = document.querySelector('#v06ReactivateStatus');
+    var submitBtn = document.querySelector('#v06ReactivateSubmit');
+    function fail(message) {
+      if (status) status.textContent = message;
+      notice(message, 'warn');
+    }
+    var baseUrl = reactivationInputValue('#v06ReactivateBaseUrl');
+    var username = reactivationInputValue('#v06ReactivateUsername');
+    var password = reactivationInputValue('#v06ReactivatePassword', false);
+    var code = reactivationInputValue('#v06ReactivateCode');
+    var label = reactivationInputValue('#v06ReactivateLabel');
+    if (!baseUrl) { fail('请先填写 Django 服务地址（由老师提供）。'); return; }
+    if (!username) { fail('请填写账号。'); return; }
+    if (!password && !code) { fail('请填写账号密码或一次性激活码。'); return; }
+    saveDjangoBaseUrl(baseUrl);
+    if (submitBtn) submitBtn.disabled = true;
+    if (status) status.textContent = '正在激活…';
+    try {
+      var response = await fetch('/api/v06/device/reactivate', {
+        method: 'POST',
+        headers: localHeaders({'Content-Type': 'application/json'}),
+        body: JSON.stringify({
+          base_url: baseUrl,
+          username: username,
+          password: password,
+          activation_code: code,
+          device_label: label
+        })
+      });
+      var created = await response.json();
+      if (created && created.ok) {
+        if (status) status.textContent = '设备已重新激活，可以点「立即补传」重试队列。';
+        notice('设备已重新激活，可以点「立即补传」重试队列。', 'info');
+        var form = document.querySelector('#v06ReactivateForm');
+        if (form) form.hidden = true;
+        var toggle = document.querySelector('#v06ReactivateBtn');
+        if (toggle) toggle.textContent = '重新激活设备';
+        await loadQueue();
+      } else {
+        fail((created && created.error) || '激活失败，请检查账号与地址后重试。');
+      }
+    } catch (error) {
+      fail('激活失败：' + (error && error.message ? error.message : '未知错误'));
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+  // ==== SC-05 device reactivation end ====
+
   async function loadSnapshot() {
     try {
       var response = await fetch('/api/state', {headers: localHeaders()});
@@ -478,6 +659,7 @@
     refresh: refresh,
     flushQueue: flushQueue,
     retryOne: retryOne,
+    renderQueue: renderQueue,
     state: function () { return overview; }
   };
 })();

@@ -16,10 +16,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date
 
 from django.conf import settings
 
-from . import audience, logical_assignment, selectors
+from . import audience, logical_assignment, reports, selectors
 from .models import Assignment, StudentGroup, TeacherFeedback
 from .review_repository import ReviewDataError, list_latest_records
 
@@ -169,14 +170,23 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
     completed &= targets if targets else completed
 
     # 学生明细
-    per_student: dict[tuple[str, str], dict] = defaultdict(lambda: {"days": set(), "scores": [], "status": set(), "updated": ""})
+    per_student: dict[tuple[str, str], dict] = defaultdict(lambda: {"days": set(), "scores": [], "status": set(), "updated": "", "timeline": [], "dates": []})
     for record in scoped:
         key = (record.school_name.strip(), record.student_name.strip())
         entry = per_student[key]
         entry["days"].add(record.learning_day_label or record.assignment_name)
-        entry["scores"].append(percent_of(record.score, record.max_score))
+        percent = percent_of(record.score, record.max_score)
+        entry["scores"].append(percent)
         entry["status"].add(record.status)
         entry["updated"] = max(entry["updated"], str(getattr(record, "updated_at", "") or ""))
+        # SC-35-4：给共用 risks 判定留时间线（日期, 自查百分分）与提交日期，
+        # 与 reports.build_reports 的 per_student 同形，不再另扫一遍记录。
+        moment = reports._as_date(getattr(record, "checked_at", "") or "") or reports._as_date(getattr(record, "updated_at", "") or "")
+        if moment is not None:
+            entry["timeline"].append((moment, percent))
+            entry["dates"].append(moment)
+        else:
+            entry["timeline"].append((date.min, percent))
 
     student_rows = []
     for key in sorted(targets or per_student.keys(), key=lambda item: (item[0], item[1])):
@@ -199,12 +209,52 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
     teacher_scores = [row["teacher_score"] for row in student_rows if row["teacher_score"] is not None]
     final_scores = [row["final_score"] for row in student_rows if row["final_score"] is not None]
     submitted_count = len([row for row in student_rows if row["submitted"]])
+
+    # SC-35-4：风险列表复用报表侧五项规则（reports.build_risks），与
+    # teacher_reports 同一份判定、同一份列入原因；只用本函数已算好的
+    # per_student 聚合，不再另读一遍评审库（否则一次加载变三遍全量读库，
+    # 恶化 SC-35-2）。教师结论只在选了作业时才挂得到，与学生明细同口径。
+    risk_decision_codes: dict[tuple[str, str], str] = {}
+    risk_deviations: dict[tuple[str, str], dict] = {}
+    for row in student_rows:
+        risk_key = (row["school"], row["name"])
+        risk_fb = feedback.get((risk_key[0], assignment_key, risk_key[1])) if assignment_key else None
+        risk_decision_codes[risk_key] = risk_fb.decision if risk_fb else ""
+        if row["ai_score"] is not None and row["teacher_score"] is not None:
+            risk_delta = round(float(row["teacher_score"]) - float(row["ai_score"]), 1)
+            risk_deviations[risk_key] = {
+                "ai_score": row["ai_score"],
+                "teacher_score": round(float(row["teacher_score"]), 1),
+                "abs_delta": round(abs(risk_delta), 1),
+            }
+    risks = reports.build_risks(
+        [
+            {
+                "school": row["school"],
+                "name": row["name"],
+                "submitted": row["submitted"],
+                "submit_count": len(per_student.get((row["school"], row["name"]), {}).get("scores", [])),
+            }
+            for row in student_rows
+        ],
+        timelines={key: value.get("timeline", []) for key, value in per_student.items()},
+        last_dates={
+            key: (max(value["dates"]) if value.get("dates") else None)
+            for key, value in per_student.items()
+        },
+        decision_codes=risk_decision_codes,
+        deviations=risk_deviations,
+    )
+
     summary = {
         "target_count": len(student_rows),
         "submitted_count": submitted_count,
         "missing_count": len(student_rows) - submitted_count,
         # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
         "completion_rate": selectors.completion_rate(submitted_count, student_rows),
+        # SC-35-1 / metrics.md §4：逐题对错无落库字段，正确率无数据可验；
+        # 仪表盘一律返回 None（不展示），绝不拿分数或及格率冒充。
+        "accuracy_rate": None,
         "average_ai_score": round(sum(ai_scores) / len(ai_scores), 1) if ai_scores else None,
         "average_teacher_score": round(sum(teacher_scores) / len(teacher_scores), 1) if teacher_scores else None,
         "average_final_score": round(sum(final_scores) / len(final_scores), 1) if final_scores else None,
@@ -325,6 +375,7 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
         "data_error": data_error,
         "summary": summary,
         "students": student_rows,
+        "risks": risks,
         "days": days,
         "assignments": assignment_rows,
         "groups": group_rows,

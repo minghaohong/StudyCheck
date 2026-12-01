@@ -1,14 +1,14 @@
 # 干净机矩阵报告：0.13.0（stable）
 
-> 生成时间：2026-12-01T03:06:29+08:00｜工具：tools/verify/clean_machine_matrix.py
+> 生成时间：2026-12-01T12:36:09+08:00｜工具：tools/verify/clean_machine_matrix.py
 > 结论：**BLOCKED**｜共 66 格：PASS 0 / FAIL 0 / BLOCKED 0 / NOT RUN 66
 
 ## 候选包
 
-- 版本：0.13.0｜源码 VERSION：0.12.1
-- 安装包：StudyCheckSetup-v0.13.0.exe｜状态 BLOCKED｜路径 （无）｜sha256 （无）
-- 便携包：StudyCheck-v0.13.0-portable.zip｜状态 BLOCKED｜路径 （无）｜sha256 （无）｜包内版本标记 （无）
-- 更新清单：D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\03_前端\update_manifest.json｜清单版本 0.12.1｜状态 BLOCKED
+- 版本：0.13.0｜源码 VERSION：0.13.0
+- 安装包：StudyCheckSetup-v0.13.0.exe｜状态 PASS｜路径 D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\release安装包\StudyCheckSetup-v0.13.0.exe｜sha256 057022cc919eea9988b4ff8b5f00ab3eaa2d446c15e6a115fec077669e44f419
+- 便携包：StudyCheck-v0.13.0-portable.zip｜状态 PASS｜路径 D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\release安装包\StudyCheck-v0.13.0-portable.zip｜sha256 410a8c00898b12026e1f2dfb88a3b8f57aaa25a5d17ca5011dc0d0368b685efd｜包内版本标记 0.13.0
+- 更新清单：D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\03_前端\update_manifest.json｜清单版本 0.13.0｜状态 PASS
 
 ## 矩阵（6 行 x 11 步）
 
@@ -31,5 +31,5 @@
 ## 口径
 
 - 机器口径出处：任务书 `03_冯思语_任务书_v2_20261125.md` F6（6 个虚拟机快照 M1–M6）；任务简报所写 Hyper-V 4 + 实机 2 与任务书不一致，以任务书为准。
-- 步骤口径出处：任务书 F5（11 步）；每步的操作/期望现象/出错时看什么日志以 SC-21 的 `docs/smoke_checklist.md` 为准，该文件尚未合入真源。
+- 步骤口径出处：任务书 F5（11 步）；每步的操作/期望现象/出错时看什么日志以 SC-21 的 `docs/smoke_checklist.md` 为准，该文件已于 2026-12-01 03:15 合入真源。
 - P0 未核清前从严：任何 FAIL 均按否决发版处理；P0 清单以 SC-21 `docs/release_gate.md` 为准。

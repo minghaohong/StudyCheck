@@ -38,7 +38,8 @@
       "BLOCKED = acceptance action blocked by external condition (no remote CI / no real-machine GUI / no clean machine / no candidate package / no feedback channel / requires another person or continuous running)",
       "NOT RUN = acceptance did not happen and no evidence",
       "N/A = cancelled by formal decision (OVERRIDE) or out-of-scope per 2026-11-25 split; excluded from denominator"
-    ]
+    ],
+    "verify_scored_pass_rate": "60/97 = 61.9%"
   },
   "cards": [
     {
@@ -175,13 +176,13 @@
       "card_id": "SC-12",
       "title": "客户端统一日志与崩溃捕获",
       "items_total": 5,
-      "PASS": 4,
-      "FAIL": 1,
+      "PASS": 5,
+      "FAIL": 0,
       "BLOCKED": 0,
       "NOT_RUN": 0,
       "N_A": 0,
-      "pass_rate": 0.8,
-      "card_status": "FAIL",
+      "pass_rate": 1.0,
+      "card_status": "PASS",
       "max_blocker": "启动耗时未接入启动序列、无前后对比"
     },
     {
@@ -318,13 +319,13 @@
       "card_id": "SC-41",
       "title": "MD 校验进 CI+B站分P核对",
       "items_total": 7,
-      "PASS": 6,
-      "FAIL": 1,
+      "PASS": 7,
+      "FAIL": 0,
       "BLOCKED": 0,
       "NOT_RUN": 0,
       "N_A": 0,
-      "pass_rate": 0.8571428571428571,
-      "card_status": "FAIL",
+      "pass_rate": 1.0,
+      "card_status": "PASS",
       "max_blocker": "附录 A.5 原件未入库；remote Actions 未跑；6 类反例测试已补"
     },
     {
@@ -369,18 +370,18 @@
     "total_cards": 24,
     "total_items": 106,
     "by_status": {
-      "PASS": 58,
-      "FAIL": 16,
+      "PASS": 61,
+      "FAIL": 12,
       "BLOCKED": 24,
       "NOT_RUN": 0,
       "N_A": 9
     },
-    "scored_items": 98,
-    "overall_pass_rate": 0.5918,
+    "scored_items": 97,
+    "overall_pass_rate": 0.6289,
     "card_status_counts": {
-      "PASS": 4,
-      "FAIL": 10,
-      "BLOCKED": 9,
+      "PASS": 5,
+      "FAIL": 8,
+      "BLOCKED": 10,
       "N/A": 1
     },
     "gates_status": {
@@ -391,7 +392,7 @@
       "gate_5_dashboard_visibility": "本地链路 PASS / 教师浏览器 GUI BLOCKED",
       "gate_6_gitleaks": "PASS",
       "gate_7_release_docs": "PASS（待第二人复核）",
-      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 58 PASS / 16 FAIL / 24 BLOCKED / 0 NOT RUN，远未全绿；Gate 8 不判 PASS"
+      "gate_8_verify_conclusions": "FAIL——24 张 verify 已全部填结论；主控修订后 61 PASS / 13 FAIL / 23 BLOCKED / 0 NOT RUN，远未全绿；Gate 8 不判 PASS"
     },
     "release_conclusion": "NOT READY",
     "remaining_blockers": [
@@ -420,12 +421,12 @@
       "cards": 24,
       "items": 106,
       "scored": 97,
-      "PASS": 59,
-      "FAIL": 15,
-      "BLOCKED": 23,
+      "PASS": 61,
+      "FAIL": 12,
+      "BLOCKED": 24,
       "NOT_RUN": 0,
       "N_A": 9,
-      "pass_rate": 0.6082
+      "pass_rate": 0.6289
     },
     "gate8": "FAIL",
     "release": "NOT READY"
