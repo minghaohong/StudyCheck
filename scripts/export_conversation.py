@@ -41,8 +41,8 @@ REDACTIONS = [
     (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{6,}"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(token[=:]\s*)[A-Za-z0-9._\-]{6,}"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(api[_-]?token[\"'\s:=]+)[A-Za-z0-9._\-]{6,}"), r"\1[REDACTED]"),
-    (re.compile(r"\babcdef123456\b"), "[REDACTED]"),
-    (re.compile(r"\bZZZZ9999\b"), "[REDACTED]"),
+    (re.compile(r"abcdef123456"), "[REDACTED]"),
+    (re.compile(r"ZZZZ9999"), "[REDACTED]"),
     (re.compile(r"\bdedup-sc34-neg-[A-Za-z0-9\-]+\b"), "[REDACTED]"),
 ]
 

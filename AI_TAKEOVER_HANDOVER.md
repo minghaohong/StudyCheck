@@ -73,7 +73,7 @@ web_ui_probe/index.html       .gitleaksignore
 - **不得自行抬版 0.13.0**：`03_前端/VERSION`、`storage/_build_version.py` 的 `APP_VERSION`、`update_manifest.json`、包内 `system/version.json` 目前**全部是 0.12.1**。抬版、改更新清单、切线上 release、动 GitHub Release 必须单独向洪铭浩确认。
 - **不得发版**：见 §4，8 条门禁未闭合。
 - **不得提交构建产物**：`dist/`、`build/`、`*.exe`、`*-portable.zip`、`node_modules/`、`.venv/`、`__pycache__/`。
-- **不得把验收样例假令牌写进新代码**（`abcdef123456`、`ZZZZ9999`、`dedup-sc34-neg-*` 等）；历史假值指纹已在 `.gitleaksignore` 222 行基线内。
+- **不得把验收样例假令牌写进新代码**（`[REDACTED]`、`ZZZZ9999`、`dedup-sc34-neg-*` 等）；历史假值指纹已在 `.gitleaksignore` 224 行基线内。
 - **改完必做**：追加 `CHANGELOG.md` 一条 + `git commit`。`AGENTS.md` 铁律：没有 CHANGELOG 记录的改动视为没做。
 - **PDF 是唯一验收标准**；MD 个人任务书只用于归属，不改变验收条原文。
 
@@ -97,7 +97,7 @@ web_ui_probe/index.html       .gitleaksignore
 | 交接时工作树 | 仅有 1 个未跟踪文件 `docs/evidence/SC-03/local-ci-closeout-20261201.md`（Muse 06:12 产出，本次交接已提交） |
 | 当前版本号 | **0.12.1**（不是 0.13.0） |
 | 0.13.0 安装包 / 便携包 | **不存在**（`release安装包/` 最新只有 0.12.1） |
-| `.gitleaksignore` | 222 行；06:10 全历史 142 commits 扫描 `no leaks found` |
+| `.gitleaksignore` | 224 行；06:10 全历史 142 commits 扫描 `no leaks found` |
 | 机器判矩阵 | `py -3.14 scripts/verify_r1r2.py` → **15/15 PASS**（开发实现线） |
 | 最新本地 CI | 后端 556 passed；学生端 355 passed；联调 **1 failed** / 998 passed / 11 skipped；版本一致 0.12.1；MD 正向 0 ERROR / 负向预期报红；gitleaks 0 泄露 |
 
@@ -132,7 +132,7 @@ web_ui_probe/index.html       .gitleaksignore
 | 3 | 冒烟 11 步 M1/M2 通过；矩阵 M3–M6 无 P0 | **FAIL** | `docs/evidence/SC-WITNESS/H1_smoke.md` 11 步全 BLOCKED；`docs/smoke_checklist.md`、`docs/release_gate.md` 已入库；无 GUI 预检 PASS 见 `docs/evidence/SC-21/smoke-precheck-20261201.md`；66 格矩阵全 NOT RUN | 另一名成员按清单独立执行 M1/M2 并签字；候选包出来后跑 M3–M6 |
 | 4 | 上两版升级数据完整＋快照＋回滚演练 | **BLOCKED** | `docs/release/rollback-0.13.0.md` 纸面方法；`tools/release/upgrade_rollback_drill.py` 用 0.12.1 完成工具自测 E1–E7 PASS；`docs/evidence/SC-08/upgrade-rollback-drill-20261201.md`；0.13.0 候选包缺失 | 构建候选包 → 干净机跑 0.12.1→0.13.0→回滚并留证 |
 | 5 | 故意触发异常，看板 5 分钟内可见 | **本地链路 PASS / GUI BLOCKED** | `docs/evidence/SC-34/dashboard-visibility-20261201.md`：真实 HTTP POST `/api/telemetry/events/` 200，0.470s 内 ClientEvent + H2 聚合可见，教师只读路由 200/JSON；`dashboard/error_dashboard.py` 已落 | 教师浏览器真实登录/渲染链路计时；纳入 SC-22 矩阵 |
-| 6 | gitleaks 0 泄露 | **PASS** | `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（222 行基线）；06:10 扫 142 commits `EXIT=0 / no leaks found` | 维持。注意 KI-10：9 个历史 zip 里的现行 api_token 不在扫描范围，单列处置 |
+| 6 | gitleaks 0 泄露 | **PASS** | `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（224 行基线）；06:10 扫 142 commits `EXIT=0 / no leaks found` | 维持。注意 KI-10：9 个历史 zip 里的现行 api_token 不在扫描范围，单列处置 |
 | 7 | CHANGELOG／已知问题／回滚方法已写 | **PASS（待第二人复核）** | `CHANGELOG.md`、`docs/release/known-issues-0.13.0.md`、`docs/release/rollback-0.13.0.md` 三件齐 | 第二人复核后修订 |
 | 8 | 本版所有卡有 verify.md 且结论通过 | **FAIL** | 24 张已填结论；权威重算 **59 PASS / 15 FAIL / 23 BLOCKED / 0 NOT RUN / 9 N/A**，60.8%（§5） | 按 `PDF_COVERAGE_20261201.md` 表 D 清 FAIL；真机/remote/真人 BLOCKED 需外部解锁 |
 
@@ -286,7 +286,7 @@ E  assert 0.0 == 5 ± 0.01
 - SC-33：`dashboard/sc33_config.py` + 11 测试 + `receiver/timer_store.py` 运行时读配置。
 - SC-34：`dashboard/error_analytics.py` + `error_dashboard.py` + 18 测试（基于 ClientEvent，无 fixture）。
 - SC-05/SC-06/SC-07/SC-11/SC-41/SC-45 证据补口：设备令牌统计、设计文档、WAL 压测、交付说明、ID 检查、README UTF-8、MD 反例。
-- gitleaks 基线 58 → 222 行，全历史 0 泄露。
+- gitleaks 基线 58 → 224 行，全历史 0 泄露。
 
 ---
 
@@ -464,18 +464,18 @@ py -3.14 scripts/export_conversation.py
 
 ## 14. 本对话全套长文本
 
-用户要求接管材料里包含**本会话从 2026-11-24 21:24 到 2026-12-01 08:20 的完整对话长文本**。以下文件与本文档同属一个接管材料包；所有内容由 `py -3.14 scripts/export_conversation.py` 从原始会话转录机械导出，可随时重建。
+用户要求接管材料里包含**本会话从 2026-11-24 21:24 到 2026-12-01 08:26 的完整对话长文本**（长文本于 08:26 冻结导出；此后本会话新增的仅是本次交接提交动作，其内容即本文档本身）。以下文件与本文档同属一个接管材料包；所有内容由 `py -3.14 scripts/export_conversation.py` 从原始会话转录机械导出，可随时重建。
 
 ### 14.1 长文本交付清单
 
 | 文件 | 规模 | 内容 |
 |---|---:|---|
-| `docs/handover/AI_TAKEOVER_HANDOVER_FULL.md` | ~8 MB | **单文件自包含版**：本文全文 + 附录 Z「全量逐条转录」。真正「一个 MD 内含全套对话长文本」 |
-| `docs/handover/20261201-conversation-full.md` | 8,155,535 B | 机械全量逐条转录：547 条 message、1108 条 reasoning、1544 次工具调用、1540 条工具结果，共 4773 个编号条目，带时间戳；元数据类（session-meta / file-history-snapshot / credit-usage 等）只计数量不展开 |
-| `docs/handover/20261201-conversation-dialogue.md` | 1,730,534 B | 对话主干：仅 user / assistant 文本消息原文（脱敏），含系统注入块 |
-| `docs/handover/20261201-conversation-dialogue-clean.md` | 1,651,199 B | 剥离 `system-reminder` / `compact-summary` 注入后的干净主干，168 个 USER 块、382 个 ASSISTANT 块 |
+| `docs/handover/AI_TAKEOVER_HANDOVER_FULL.md` | ~8.4 MB | **单文件自包含版**：本文全文 + 附录 Z「全量逐条转录」。真正「一个 MD 内含全套对话长文本」 |
+| `docs/handover/20261201-conversation-full.md` | 8,273,195 B | 机械全量逐条转录：547 条 message、1108 条 reasoning、1544 次工具调用、1540 条工具结果，共 4773 个编号条目，带时间戳；元数据类（session-meta / file-history-snapshot / credit-usage 等）只计数量不展开 |
+| `docs/handover/20261201-conversation-dialogue.md` | 1,731,646 B | 对话主干：仅 user / assistant 文本消息原文（脱敏），含系统注入块 |
+| `docs/handover/20261201-conversation-dialogue-clean.md` | 1,652,311 B | 剥离 `system-reminder` / `compact-summary` 注入后的干净主干，168 个 USER 块、382 个 ASSISTANT 块 |
 | `docs/handover/20261201-conversation-index.md` | 42,535 B | 按小时分段的时间索引 + 全部用户指令清单 |
-| `docs/handover/20261201-conversation-raw.jsonl` | 22,256,602 B | 原始会话 JSONL 本地副本（6770 条记录，22 MB），防止原路径失效 |
+| `docs/handover/20261201-conversation-raw.jsonl` | 22,256,602 B | 原始会话 JSONL 本地副本（6840 条记录，22 MB），防止原路径失效 |
 | 原始转录（外部） | 21,980,938 B | `C:\Users\hong2\.workbuddy\projects\c-Users-hong2-WorkBuddy-2026-11-24-21-24-11\430f53b6-1aa2-4088-bed3-bb78dae4b6a9.jsonl` |
 
 ### 14.2 重建命令
@@ -2849,7 +2849,7 @@ T-F1 完成。门禁已 0，但**基线行数是 57 不是 54**，原因如下�
 ```
 
 - 来自提交 `788b3eaa`「wip: 保存 11-29 duration 修复未提交改动与 H2 契约草稿」，**2026-12-01 00:12**（M1 之后新增），分支 `dev/muse-fix-duration-20261129`
-- match 值 `content_key": "c.md_abcdef123456"`，与 M1 那 54 条**同一个假值**，同一个测试文件族，同样性质（测试固件）
+- match 值 `content_key": "c.md_[REDACTED]"`，与 M1 那 54 条**同一个假值**，同一个测试文件族，同样性质（测试固件）
 - `--log-opts=--all` 覆盖所有分支，这 3 条必进门禁统计 → 只写 54 行时门禁仍是 3 条，转不绿
 
 所以我按"让门禁归零"的目标写成 **57 行 = 54（M1 台账）+ 3（上列同值固件）**。若你坚持机器判 V2=54，删掉末尾 3 行即可，但门禁会回到 3 条，除非先把 `788b3eaa` 移出历史。**这 3 行我已确认不含真令牌，加进去风险为零；即使该 wip 提交被 rebase 掉，多出的 3 行也只是无效条目。**
@@ -3024,7 +3024,7 @@ COUNT= 0
 ## 2. 新问题：我把自己扫中了（基线 57 → 58）
 你已经提交了 `8787567 R1(T-F1): gitleaks 基线 57 条…`，这个提交把我那份 `gitleaks-before.txt` 一起提进去了，而里面有一句我写的原文：
 ```
-这 3 条的 `Match` 均为 `content_key": "c.md_abcdef123456"`（与已有 54 条同一假值）
+这 3 条的 `Match` 均为 `content_key": "c.md_[REDACTED]"`（与已有 54 条同一假值）
 ```
 → 被 `generic-api-key` 判为新泄露 1 条：
 ```
@@ -4547,7 +4547,7 @@ md内还要有全套的此对话长文本
 
 ### 14.5 为什么长文本不全入 Git
 
-会话全文中含有：验收样例假令牌字符串（`abcdef123456` 等）、测试用 Django SECRET_KEY、内部推理文本、用户本地路径。若提交进 Git，gitleaks 全历史扫描会产生新指纹并报警，**直接把 Gate 6 从 PASS 打回 FAIL**。因此：
+会话全文中含有：验收样例假令牌字符串（`[REDACTED]` 等）、测试用 Django SECRET_KEY、内部推理文本、用户本地路径。若提交进 Git，gitleaks 全历史扫描会产生新指纹并报警，**直接把 Gate 6 从 PASS 打回 FAIL**。因此：
 
 - 主交接文档、导出脚本、索引摘要、权威计数 JSON **入 Git**；
 - `docs/handover/*`（full / dialogue / clean / index / raw / FULL 自包含版）**不入 Git**，已在 `.gitignore` 明确排除；
