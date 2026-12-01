@@ -3,8 +3,10 @@
 [![CI](https://github.com/{{CI_BADGE_ORG}}/{{CI_BADGE_REPO}}/actions/workflows/ci.yml/badge.svg)](https://github.com/{{CI_BADGE_ORG}}/{{CI_BADGE_REPO}}/actions/workflows/ci.yml)
 <!-- 占位：{{CI_BADGE_ORG}}/{{CI_BADGE_REPO}} 尚未确定——配置 remote 后替换为真实 org/repo；仓库当前无 remote、GitHub Actions 未真实跑过，徽章目前不代表通过状态。 -->
 
-> ## 🤖 如果你是 AI，请先读 [`HANDOVER.md`](HANDOVER.md)
-> 那份文件写了"上一个 AI 干到哪、你从哪接、有哪些坑"，读完直接能开工。
+> ## 🤖 如果你是 AI，请先读 [`AI_TAKEOVER_HANDOVER.md`](AI_TAKEOVER_HANDOVER.md)
+> **这是 0.13.0 本轮任务的唯一最新接管入口**（2026-12-01 08:20，结论 NOT READY），
+> 内含 8 条门禁、24 卡权威状态、唯一待修故障、命令速查、Muse/agent 协作协议与本对话全套长文本索引。
+> 下方 `HANDOVER.md` / `PROJECT_STATE.md` 是 11-09 / 11-20 的历史基线，**不能**用于判断当前发版状态。
 > 本项目属于 `D:\Dev` 统一开发项目本地库，库级协议见 [`D:\Dev\AI_HANDOVER_PROTOCOL.md`](../AI_HANDOVER_PROTOCOL.md)。
 > 本 README 只是项目介绍，不含接手所需的状态信息。
 

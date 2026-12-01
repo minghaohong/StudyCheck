@@ -1529,5 +1529,25 @@
         "SC-25-4"
       ]
     }
-  ]
+  ],
+  "superseded_notice": {
+    "date": "2026-12-01 08:10",
+    "reason": "多轮手工改判导致表内数字不一致；不得作为发版判据",
+    "authoritative_source": "plans/SC-*-verify.md 逐行结论列",
+    "authoritative_command": "py -3.14 scripts/verify_count.py",
+    "authoritative_result_file": "docs/evidence/verify-count-20261201.json",
+    "authoritative_counts": {
+      "cards": 24,
+      "items": 106,
+      "scored": 97,
+      "PASS": 59,
+      "FAIL": 15,
+      "BLOCKED": 23,
+      "NOT_RUN": 0,
+      "N_A": 9,
+      "pass_rate": 0.6082
+    },
+    "gate8": "FAIL",
+    "release": "NOT READY"
+  }
 }

@@ -1,5 +1,14 @@
 # Gate 8 · 24 张 verify 核查结论汇总 · 2026-12-01（修订版）
 
+> **【2026-12-01 08:10 主控订正 · 数字以本段为准】**
+> 本文件内各表数字为 04:22–05:46 多轮手工改判的遗留快照，**彼此不一致，且无法与 `plans/SC-*-verify.md` 逐行状态对齐**，不得作为发版判据引用。
+> 权威口径：以 24 张 `plans/SC-*-verify.md` 逐行「结论」列为唯一数据源，用 `py -3.14 scripts/verify_count.py` 重算（结果落盘 `docs/evidence/verify-count-20261201.json`）：
+> **24 卡 / 106 条 / 计分 97 / PASS 59、FAIL 15、BLOCKED 23、NOT RUN 0、N/A 9 → 验收级 PASS 率 60.8%**；
+> 卡级 4 PASS（SC-02/06/07/31）、9 FAIL（SC-01/04/05/09/11/12/24/34/41）、10 BLOCKED（SC-03/08/13/21/22/23/25/33/42/45）、1 N/A（SC-15）。
+> 下表保留原样作为历史判定过程留痕；引用数字时一律以重算结果为准。**发版结论仍为 NOT READY，Gate 8 仍 FAIL**（15 FAIL + 23 BLOCKED 未清）。
+> 另：2026-12-01 06:10 本地 CI 收口复跑发现联调 1 项既有失败（`test_timer_session_reuse_keeps_effective_seconds`），Gate 1 的「本地全绿」表述已作废，见 `docs/evidence/SC-03/local-ci-closeout-20261201.md`。
+
+
 > 编制：verify-conclusions agent｜时间：2026-12-01 05:03
 > 仓库：`D:\Dev\StudyCheck`｜分支：`release/0.13.0` @ `1277d29`
 > 输入：24 张 `plans/SC-*-verify.md`（逐卡核定）＋ `docs/evidence/PDF_COVERAGE_20261201.md`（逐条底稿）＋ `docs/evidence/R1_R2_verify_matrix.md`（实现线机器判 15/15，**仅作实现线证据，不作为 verify PASS 依据**）

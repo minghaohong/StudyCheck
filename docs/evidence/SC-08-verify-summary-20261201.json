@@ -409,5 +409,25 @@
     "note": "修订版：相对 04:39 初版。主控复核改动已逐项验真采纳：SC-31 #5 FAIL->PASS（02_后端/docs/metrics.md §4 正确率按题计数，D9 定稿）、SC-42 #1/#2 FAIL->PASS（skills/video-study-md-builder/ 已入源码树，008a1b2，8 个跟踪文件）、SC-41 #1 证据更新仍 FAIL；本轮按任务特别口径：SC-08 #2/#3 FAIL->BLOCKED（无真实演练）。 05:03 二次修正：主控 3b08712 把 SC-01 #3 改判 PASS 并合计 38/36/23；本轮独立复查：合计行与各卡分行之和不符（应为 40/34/22，含 #3 PASS 时；38/36/23 之和为 107≠106），且 SC-01 #3 的 PASS 不成立（8 个备份变体仍在 Git 索引内，仅移目录未出索引），#3 改回 FAIL；最终 39/35/22=40.2%。",
     "head_before": "e1633e2",
     "head_after": "08d1d19"
+  },
+  "superseded_notice": {
+    "date": "2026-12-01 08:10",
+    "reason": "多轮手工改判导致表内数字不一致；不得作为发版判据",
+    "authoritative_source": "plans/SC-*-verify.md 逐行结论列",
+    "authoritative_command": "py -3.14 scripts/verify_count.py",
+    "authoritative_result_file": "docs/evidence/verify-count-20261201.json",
+    "authoritative_counts": {
+      "cards": 24,
+      "items": 106,
+      "scored": 97,
+      "PASS": 59,
+      "FAIL": 15,
+      "BLOCKED": 23,
+      "NOT_RUN": 0,
+      "N_A": 9,
+      "pass_rate": 0.6082
+    },
+    "gate8": "FAIL",
+    "release": "NOT READY"
   }
 }

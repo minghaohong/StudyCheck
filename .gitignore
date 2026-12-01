@@ -243,3 +243,11 @@ auth.json
 
 # R1 测试沙箱误提交：pytest 临时目录，非交付物
 源码工作区/*/02_后端/homework_web/.pytest_tmp_*/
+
+# ---------- AI 接管材料：会话长文本（2026-12-01）----------
+# 会话全文含验收样例假令牌、测试用 SECRET_KEY 与内部推理文本，
+# 入库会产生新的 gitleaks 指纹并污染历史（打回 Gate 6）。
+# 主交接 MD 与导出脚本入库，长文本副本只留本地磁盘。
+docs/handover/*.jsonl
+docs/handover/*-conversation-*.md
+docs/handover/AI_TAKEOVER_HANDOVER_FULL.md

@@ -7,10 +7,10 @@
 ## KI-01 · 无 remote CI 真跑（门禁 1）
 
 - **现象**：仓库无 remote（`git remote -v` 为空，2026-12-01 实测）；GitHub Actions 零运行记录。`.github/workflows/ci.yml` 已不再空转，但尚无 remote 可触发。
-- **本地进展**：2026-12-01 `docs/evidence/SC-03/local-ci-rerun-20261201.md` 已完整复现六类作业：后端 518 passed、学生端 328 passed、联调 987 passed / 11 skipped、版本一致、MD 正向 0 ERROR / 负向预期报红、gitleaks 0 泄露；上一轮 5 个失败已修复并精确复跑 6/6。
-- **影响**：门禁 1 的本地部分已绿，但“CI 全绿”在任务书口径下仍需远端 CI 真跑；不能把本地证据当成 remote Actions 记录。
+- **本地进展（截至 2026-12-01 08:10 最新）**：`docs/evidence/SC-03/local-ci-closeout-20261201.md`（06:02–06:10，HEAD `4f3417a`）：后端 556 passed、学生端 355 passed、联调 **1 failed / 998 passed / 11 skipped**、版本一致、MD 正向 0 ERROR / 负向预期报红、gitleaks 142 commits 0 泄露。上一轮 5 个失败已修掉 4 个；剩余 1 项为 `test_timer_session_reuse_keeps_effective_seconds`（期望 `effective_seconds=5`，实际 0.0），主控已单用例复现确认。
+- **影响**：门禁 1 的本地部分**尚未全绿**（1 项失败），且“CI 全绿”在任务书口径下仍需远端 CI 真跑；不能把本地证据当成 remote Actions 记录。
 - **规避**：给仓库配 remote、推送 `release/0.13.0`、跑通首轮 Actions；远端绿后才能把门禁 1 判 PASS。
-- **跟踪来源**：`docs/evidence/SC-03/local-ci-rerun-20261201.md`；`docs/release/release-checklist-0.13.0.md` Gate 1；`docs/evidence/R1_R2_verify_matrix.md`。
+- **跟踪来源**：`docs/evidence/SC-03/local-ci-closeout-20261201.md`（最新）；`docs/evidence/SC-03/local-ci-rerun-20261201.md`；`docs/release/release-checklist-0.13.0.md` Gate 1；`AI_TAKEOVER_HANDOVER.md` §7（缺陷定位）。
 
 ## KI-02 · GUI 冒烟 11 步未真跑（门禁 3）
 
@@ -35,7 +35,7 @@
 
 ## KI-05 · verify 结论未全转绿（门禁 8）
 
-- **现象**：`plans/SC-*-verify.md` 24 份骨架已存在，但结论栏全部待核/空；`git grep -l PASS -- plans/` 0 命中；两处抽查到的结论格为「待核」。
+- **现象（2026-12-01 08:10 订正）**：24 张 `plans/SC-*-verify.md` **已全部填结论**（初版「结论栏全待核」的描述已过时）。按 `py -3.14 scripts/verify_count.py` 重算：106 条 / 计分 97 / PASS 59、FAIL 15、BLOCKED 23、N/A 9，通过率 60.8%，远未全绿。注意 `docs/evidence/SC-08-verify-summary-20261201.*` 与 `PDF_COVERAGE_20261201.*` 的汇总数字彼此不一致，属多轮手工改判遗留，已在文首订正，权威值以 plans 逐行重算为准。
 - **影响**：门禁 8「本版所有卡有 `verify.md` 且结论通过」不成立；R1/R2 机器判矩阵（`docs/evidence/R1_R2_verify_matrix.md`，R1-F1～R2-E2E3E4 全 PASS）是机器判据，不能替代各卡 verify 结论。
 - **规避**：逐卡填结论（PASS / FAIL / BLOCKED / NOT RUN + 证据命令与原始输出），结论未全绿之前不发版。
 - **跟踪来源**：`plans/` 24 份（2026-12-01 实测）；`CHANGELOG.md`「已知未闭环」第 7 条。
@@ -57,7 +57,7 @@
 
 ## KI-08 · SC-33 接线需另行复核（已部分复核）
 
-- **现象**：R1/R2 机器判矩阵中 R2-B3（SC-33 接线）曾备注“需三行对照与幂等测试另行复核”。2026-12-01 已补齐 18 例专项测试、三行对照与幂等断言；后续本地 CI 复跑又暴露 `interaction_ok=None` 被误判为 `False` 的缺陷，主控已修复，`test_timer_session_reuse_keeps_effective_seconds` 在精确复跑与全量联调中均通过。
+- **现象**：R1/R2 机器判矩阵中 R2-B3（SC-33 接线）曾备注“需三行对照与幂等测试另行复核”。2026-12-01 已补齐 18 例专项测试、三行对照与幂等断言；后续本地 CI 复跑又暴露 `interaction_ok=None` 被误判为 `False` 的缺陷，主控已修复；**但 06:10 全量联调与 08:10 单用例复跑均显示 `test_timer_session_reuse_keeps_effective_seconds` 仍 FAIL（`effective_seconds` 期望 5、实际 0.0）**，此前「均通过」的表述已作废，见 KI-01 与 `AI_TAKEOVER_HANDOVER.md` §7。
 - **影响**：代码与单测层已闭合；但“真实客户端心跳—服务端落库—教师端展示”的端到端真人链路仍需在 Gate 3 / Gate 5 / SC-22 矩阵中复核。
 - **规避**：不把 SC-33 单测全过当成产品端到端 PASS；等真机矩阵与看板可见链路闭合后再给最终结论。
 - **跟踪来源**：`docs/evidence/R1_R2_verify_matrix.md` R2-B3 行；`docs/evidence/SC-03/local-ci-rerun-20261201.md`；`02_后端/receiver/test_timer_decision_sc33.py`。
@@ -80,21 +80,21 @@
 
 - **OI-01 `old_url` 逐字节一致**：已裁决（方案 1 + 子规则：规范化后等值，`non_video_direct_link` 允许空串并豁免等值校验），已直接落进契约正文（`docs/h2_repair_queue_contract.md`，2026-12-01）。跟踪来源：`docs/contracts/OPEN-ISSUES.md` §1.5.1。
 - **OI-02 `status` 三值装不下 `staged`**：已结案（裁决 1：删 `status`，状态只在服务端表维护）。跟踪来源：`docs/contracts/OPEN-ISSUES.md` §2。
-- **门禁 6 gitleaks 0 泄露**：已转绿。证据：`docs/evidence/SC-01/gitleaks-after.txt`（2026-12-01 00:24，gitleaks 8.30.1，71 commits，0 leaks，EXIT=0）、R1/R2 矩阵复跑（2026-12-01 01:52，基线 210 行，EXIT=0）与 `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（2026-12-01 03:24 更新，测试样例 / 负例 fixture 假值指纹入库，基线 217 行，108 commits，EXIT=0）。注意基线 58→210→215→217 行的扩容来自测试固件/验收样例假值，与「旧令牌不轮换、不停用」的 OVERRIDE 零冲突。
+- **门禁 6 gitleaks 0 泄露**：已转绿。证据：`docs/evidence/SC-01/gitleaks-after.txt`（2026-12-01 00:24，gitleaks 8.30.1，71 commits，0 leaks，EXIT=0）、R1/R2 矩阵复跑（2026-12-01 01:52，基线 210 行，EXIT=0）与 `docs/evidence/SC-01/gitleaks-baseline-215-20261201.md`（2026-12-01 03:24 更新，测试样例 / 负例 fixture 假值指纹入库，基线 217 行，108 commits，EXIT=0）。注意基线 58→210→215→217→222 行的扩容来自测试固件/验收样例假值，与「旧令牌不轮换、不停用」的 OVERRIDE 零冲突。
 - **H2 三个关键数字（修正前历史口径）**：独立复算成立（15 字段 / 27 组 / 7 个整组消失），与系统值 diff 为空。该口径描述的是修正前 fixture 的风险；修正后正式 fixture 为 15 字段 / 34 组 / 0 个整组消失。跟踪来源：`docs/evidence/SC-WITNESS/H2_recompute.md` §5、`docs/evidence/SC-34/h2-fixture-corrected-20261201.md`。
 
 ## 状态总览
 
 | 编号 | 缺口 | 状态 | 堵住哪条门禁 |
 |---|---|---|---|
-| KI-01 | 无 remote CI 真跑 | FAIL | 门禁 1 |
+| KI-01 | 无 remote CI 真跑＋本地 1 项失败 | FAIL | 门禁 1 |
 | KI-02 | GUI 冒烟未真跑 | FAIL | 门禁 3 |
 | KI-03 | 升级/回滚演练未做 | FAIL | 门禁 4 |
 | KI-04 | 5 分钟看板真链路未做 | FAIL | 门禁 5 |
 | KI-05 | verify 结论未全转绿 | FAIL | 门禁 8 |
 | KI-06 | 0.13.0 版本未抬 | FAIL | 门禁 2（0.13.0 口径） |
 | KI-07 | H2 fixture 口径偏差 | CLOSED（已修正） | 原 Gate 3 / 5 证据链风险解除 |
-| KI-08 | SC-33 接线需另行复核 | NOT RUN | 门禁 8 |
+| KI-08 | SC-33 端到端一致性待真机复核（含计时复用缺陷） | NOT RUN | 门禁 8 |
 | KI-09 | 遥测桥接未做外网真发 | NOT RUN | 门禁 5 |
 | KI-10 | 历史 zip 包现行 api_token | FAIL | 门禁之外，单列 |
 
