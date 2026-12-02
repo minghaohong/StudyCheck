@@ -59,7 +59,10 @@ def _resolve_new_md_dir() -> Path:
     for candidate in candidates:
         if candidate.is_dir():
             return candidate
-    raise FileNotFoundError("找不到续学 MD 母本目录：" + "、".join(str(item) for item in candidates))
+    # CI 上没有这批真实学生作业母本：文件库被 .gitignore 排除、仓库是公开库，
+    # 真实作业含学生姓名学号不能进仓。找不到母本时整模块跳过；本地仍跑，
+    # 以后通过 STUDYCHECK_MD_LIB 提供母本时测试会自动跑起来。
+    pytest.skip("跳过：找不到续学 MD 母本目录（CI 无真实学生作业数据）：" + "、".join(str(item) for item in candidates), allow_module_level=True)
 
 
 NEW_MD_DIR = _resolve_new_md_dir()
