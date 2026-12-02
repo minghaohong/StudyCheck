@@ -1,18 +1,18 @@
 {
   "source": "plans/SC-*-verify.md（逐行状态，唯一权威）",
-  "generated_at": "2026-12-02T13:12:24+08:00",
-  "recompute_method": "scripts/verify_count.py 原样重算（未改脚本），以拉回的 plans/SC-*-verify.md 逐行状态为唯一权威数据源；重算时间 2026-12-02 13:12 CST，SC-03 裁决改判后（Actions 首跑 run 46808910637）。",
+  "generated_at": "2026-12-03T02:10:35+08:00",
+  "recompute_method": "scripts/verify_count.py 原样重算（未改脚本），以拉回的 plans/SC-*-verify.md 逐行状态为唯一权威数据源；重算时间 2026-12-03 02:12 CST，SC-03-2 改判后（合流后 main 两轮 4 绿）。",
   "cards_count": 28,
   "items_total": 124,
   "scored_items": 114,
   "by_status": {
-    "PASS": 88,
-    "FAIL": 3,
+    "PASS": 89,
+    "FAIL": 2,
     "BLOCKED": 23,
     "NOT RUN": 0,
     "N/A": 10
   },
-  "pass_rate": 0.7719,
+  "pass_rate": 0.7807,
   "cards": [
     {
       "card_id": "SC-01",
@@ -41,14 +41,14 @@
     {
       "card_id": "SC-03",
       "items_total": 4,
-      "PASS": 2,
-      "FAIL": 1,
+      "PASS": 3,
+      "FAIL": 0,
       "BLOCKED": 1,
       "NOT_RUN": 0,
       "N_A": 0,
       "scored": 4,
-      "pass_rate": 0.5,
-      "card_status": "FAIL"
+      "pass_rate": 0.75,
+      "card_status": "BLOCKED"
     },
     {
       "card_id": "SC-04",
