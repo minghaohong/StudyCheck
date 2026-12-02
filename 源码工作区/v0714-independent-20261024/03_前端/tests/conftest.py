@@ -19,4 +19,4 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _EXPLICIT = any("playback_suite" in str(Path(arg).as_posix()) for arg in sys.argv[1:])
 
-collect_ignore_glob = [] if _EXPLICIT else ["playback_suite/*"]
+collect_ignore_glob = [] if _EXPLICIT else ["playback_suite"]

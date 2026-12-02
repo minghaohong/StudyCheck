@@ -12,14 +12,15 @@
 > NOTE 2026-12-02 执行轮 C 组快照同步（铭浩令按照建议来）：表 A 仅 SC-08/SC-11 两行已同步到 json 现状（SC-08 P3/F1→P4/F0、SC-11 P1/B4→P2/B3）；§0.4 N/A 18 条/计分 110 条→16 条/112 条；文末挡清单第 2 条（无候选包）与第 6 条（24 张 verify 全部待核）已订正为过期。表 A 合计行、line 75 计分口径行、表 C 其余行、line 20 历史长串本次未动，仍为 04:22-05:46 遗留快照；引用数字一律以 json 重算为准。另 SC-44-3 事件规格已批，见 docs/evidence/SC-44/sc44-3-event-spec-20261202.md。
 > NOTE 2026-12-02 A 组执行轮（铭浩“按照建议来”）：SC-05-2 BLOCKED→PASS（接受≤60s 延迟，口径见 plans/SC-05-verify.md #2；横幅目视列为残留）、SC-11-5 BLOCKED→PASS（rollback-0.13.0.md §2.5 定稿；ui_id_check 2026-12-02 在 MING 当场重跑 PASS，0 问题，基线 305 id）、SC-32-1/2/3 NOT_RUN→N/A（分工总表写死本期不做；零实现，决策 1–5 未拍板）、SC-21-3 仍 FAIL（预算口径按建议 B 定稿拆快速/完整冒烟，口径文字已落 docs/smoke_checklist.md；重跑未做成：Cua 桥不通 + MING 真 Codex 仍 403（01:51 探针 71 次）+ S08/S09 缺测试环境）、SC-35-1 仍 BLOCKED（本期不做，维持 BLOCKED/下期，不擅自落库）；verify 重算 PASS 85 / FAIL 2 / BLOCKED 27 / N/A 10（74.6%），PDF 86/109 = 78.9%。scored_items / pass_rate_scored 由 C 组 01:51 订正的 112 / 0.75 同步更新为 109 / 0.789。
 > NOTE 2026-12-02 SC-13-1 改判（总协调已验收）：B1 落盘+真机重跑 PASS——三文件落盘哈希 c9d928b2…/541496cdd3cf…/687e840ac3a0…（10/10 APPLIED+VERIFIED）；最坏相位 12.0s 到达（服务端 44→47 恰 +3）；正常相位 10.0/8.0/4.0s；离线 report 延迟 0.7–11.3ms 全 <100ms；无重复发送、无 .tmp、pending 空；pytest 19/19 + SC-13-4 回归通过；证据 sc13-1-b1-land-ming-20261202.log、rerun-evidence-20261202/；verify 重算 PASS 86 / FAIL 2 / BLOCKED 26 / N/A 10（75.4%），PDF 87/109 = 79.8%。SC-13 卡 BLOCKED→PASS。发版结论仍 NOT READY。
-> 卡级 13 PASS（SC-01/SC-02/SC-06/SC-07/SC-08/SC-12/SC-13/SC-14/SC-24/SC-31/SC-33/SC-42/SC-43）、1 FAIL（SC-21）、12 BLOCKED（SC-03/SC-04/SC-05/SC-09/SC-11/SC-22/SC-23/SC-34/SC-35/SC-41/SC-44/SC-45）、0 NOT RUN、3 N/A（SC-15/SC-25/SC-32）。
-> 下表保留原样作为历史判定过程留痕；引用数字时一律以重算结果为准。**发版结论仍为 NOT READY，Gate 8 仍 FAIL**（2 FAIL + 26 BLOCKED 未清）。
+> NOTE 2026-12-02 Actions 三红执行轮（铭浩点选“落盘三处修复，重跑验证，SC-03 按建议改判”）：Actions 首跑 run 46808910637（head 890c514，2026-12-02T04:18:29Z，手动 dispatch，1 绿 3 红，8 分 25 秒）；SC-03-2 BLOCKED→FAIL（CI 不绿，判据不满足）、SC-03-3 BLOCKED→PASS（全程 8 分 25 秒，最长作业 421 秒，均在 20 分钟内）、SC-23-2 BLOCKED→PASS（后端 608 tests OK，测试进 CI）；SC-03-1 维持 BLOCKED（无故意失败 PR，从未检验）、SC-41-4 维持 BLOCKED（paths 过滤未证）；SC-03 卡 BLOCKED→FAIL、SC-23 卡 BLOCKED→PASS；Gate 1 BLOCKED→FAIL；三处修复已落盘（ci.yml：md-check 末尾加 exit 0；version 作业生成 _build_version.py + 检查命令换 verify_version.py；两个 conftest：闸两边 resolve、collect_ignore_glob 改 ["playback_suite"]），见 docs/evidence/SC-03/actions-3red-fix-20261202.md；verify 重算 PASS 88 / FAIL 3 / BLOCKED 23 / N/A 10（77.2%），PDF 89/109 = 81.7%。发版结论仍 NOT READY。
+> 卡级 14 PASS（SC-01/SC-02/SC-06/SC-07/SC-08/SC-12/SC-13/SC-14/SC-23/SC-24/SC-31/SC-33/SC-42/SC-43）、2 FAIL（SC-03/SC-21）、10 BLOCKED（SC-04/SC-05/SC-09/SC-11/SC-22/SC-34/SC-35/SC-41/SC-44/SC-45）、0 NOT RUN、3 N/A（SC-15/SC-25/SC-32）。
+> 下表保留原样作为历史判定过程留痕；引用数字时一律以重算结果为准。**发版结论仍为 NOT READY，Gate 8 仍 FAIL**（3 FAIL + 23 BLOCKED 未清）。
 > 另：2026-12-01 06:10 本地 CI 收口复跑发现联调 1 项既有失败（`test_timer_session_reuse_keeps_effective_seconds`），Gate 1 的「本地全绿」表述已作废，见 `docs/evidence/SC-03/local-ci-closeout-20261201.md`。
 
 
 > 编制：pdf-coverage agent（Muse 覆盖审计线）｜时间：2026-12-01 04:22
 > 验收标准来源：**《StudyCheck 项目组·项目说明与改进任务书》（2026-11-21，PDF）** 第六部分逐卡编号化验收条
-> 分支：`release/0.13.0`｜**发版结论：NOT READY（8 条门禁 3 PASS / 2 FAIL / 3 BLOCKED）**
+> 分支：`release/0.13.0`｜**发版结论：NOT READY（8 条门禁 3 PASS / 3 FAIL / 2 BLOCKED）**
 > 主控修订：2026-12-01 04:58，SC-31-4、SC-42-1/2/4 按当前源码树事实改判；主控再次修订后 PASS 41 / FAIL 37 / BLOCKED 11 / NOT RUN 22 / N/A 17，验收级 PASS 率 41/111 = 36.9%。2026-12-01 11:20 PDF 收尾改判（总管）后 PASS 61 / FAIL 5 / BLOCKED 23 / NOT RUN 22 / N/A 17，验收级 PASS 率 61/111 = 55.0%。仍 FAIL 5 项：SC-01-4、SC-05-2、SC-11-1/2/5。2026-12-01 12:10 主控改判（采纳验收建议）：SC-05-2 FAIL→BLOCKED；PDF 计数 PASS 61 / FAIL 4 / BLOCKED 24 / NOT RUN 22 / N/A 17，验收级 PASS 率 61/111 = 55.0% 不变。仍 FAIL 4 项：SC-01-4、SC-11-1/2/5。2026-12-01 15:15 D 组裁定（铭浩批准四项按建议办）后：SC-01-4 FAIL→N/A、SC-11-1 FAIL→BLOCKED、SC-11-5 FAIL→BLOCKED；PDF 计数 PASS 61 / FAIL 1 / BLOCKED 26 / NOT RUN 22 / N/A 18，验收级 PASS 率 61/110 = 55.5% 不变（pass_rate_scored 61/128 = 0.477）。仍 FAIL 1 项：SC-11-2（父提交重建对照进行中）。2026-12-01 D 组 round-2：SC-11-2 FAIL→PASS（父提交 483d122 重建对照成立，数量对照三项全成立；永久缺口：合入前原始输出永久缺失、父提交后端 manifest portable_url 一项既有失败）；PDF 计数 PASS 62 / FAIL 0 / BLOCKED 26 / NOT RUN 22 / N/A 18，验收级 PASS 率 62/110 = 56.4%。FAIL 清零。D 组四项全部落盘。2026-12-01 16:20 总协调改判：SC-42-4 BLOCKED→PASS（真实 B 站远端核对全绿：10 集、ERROR 0、WARN 0、偏差 0 秒，exit 0，证据 docs/evidence/SC-42/remote-verify-20261201.md/.json）；PDF 计数 PASS 63 / FAIL 0 / BLOCKED 25 / NOT RUN 22 / N/A 18，验收级 PASS 率 63/110 = 57.3%。16:46 总协调改判：SC-44-1/2/5 NOT RUN→PASS、SC-44-3/4 NOT RUN→BLOCKED（6 类分类+Top3+17 测试已实现，灰度数据缺失；证据 docs/evidence/SC-44/sc44-playback-rate-20261201.md）、SC-45-4 NOT RUN→PASS（24 README 全绿、唯一 BOM 已去；证据 docs/evidence/SC-45/readme-utf8-fix-20261201.md）；PDF 计数 PASS 67 / FAIL 0 / BLOCKED 27 / NOT RUN 16 / N/A 18，验收级 PASS 率 67/110 = 60.9%。16:51 总协调改判：SC-43-1/2/4 NOT RUN→PASS、SC-43-3 NOT RUN→BLOCKED（视图已验、路由未接，裁决 plans/REQ-SC43-routes.md；证据 docs/evidence/SC-43/sc43-difficulty-tiers-20261201.md）；PDF 计数 PASS 70 / FAIL 0 / BLOCKED 28 / NOT RUN 12 / N/A 18，验收级 PASS 率 70/110 = 63.6%。17:10 总协调改判：SC-14-1/2/4/5 NOT RUN→PASS、SC-14-3 NOT RUN→BLOCKED（端点已验、路由未挂，裁决 plans/REQ-SC14-ROUTE.md；证据 plans/SC-14-verify.md）；PDF 计数 PASS 74 / FAIL 0 / BLOCKED 29 / NOT RUN 7 / N/A 18，验收级 PASS 率 74/110 = 67.3%。17:15 总协调改判：SC-35-1/3 NOT RUN→BLOCKED、SC-35-2/4 NOT RUN→PASS（#1 正确率无逐题数据；#3 端点已验但路由未接，裁决 plans/REQ-SC35-ROUTE.md；证据 plans/SC-35-verify.md）；PDF 计数 PASS 76 / FAIL 0 / BLOCKED 31 / NOT RUN 3 / N/A 18，验收级 PASS 率 76/110 = 69.1%。SC-22-1/2 仍 BLOCKED，阻塞原因更新为干净机 0 台（证据 docs/evidence/SC-22/clean-machine-feasibility-20261201.md）。；17:20 总协调改判：SC-13-4 BLOCKED→PASS、SC-33-3 BLOCKED→PASS（本地后端实跑，证据 docs/evidence/SC-05/local-backend-eval-20261201.md）；SC-05-2 plans 口径 PASS→BLOCKED 订正（撤销后首次请求仍 200，缓存 60s）；SC-13-1 仍 BLOCKED（到达 300.06s，待裁定边界）；PDF 计数 PASS 78 / FAIL 0 / BLOCKED 29 / NOT RUN 3 / N/A 18，验收级 PASS 率 78/110 = 70.9%。；19:02 总协调改判：SC-08-2 BLOCKED→FAIL、SC-08-3 BLOCKED→PASS（真机 R3/R4，证据 docs/evidence/SC-08/gate4-real-machine-20261201.md）、SC-21-2 N/A→PASS、SC-21-3 N/A→FAIL（真机 M1 独立执行约 57 分钟，证据 docs/evidence/SC-21/smoke-m1m2-real-machine-20261201.md）；SC-21-2/3 转计分，计分条 110→112；Gate 4 BLOCKED→FAIL；PDF 计数 PASS 80 / FAIL 2 / BLOCKED 27 / NOT RUN 3 / N/A 16，验收级 PASS 率 80/112 = 71.4%。2026-12-01 20:23 主控同步（SC-08-2/SC-21-3 修后改判）：SC-08-2 FAIL→PASS（先上报、再回滚，冻结复现通过）、SC-21-3 仍 FAIL（S07 已修、用时未重测、预算口径待定）；SC-08 卡 FAIL→PASS；Gate 4 FAIL→BLOCKED；PDF 计数 PASS 81 / FAIL 1 / BLOCKED 27 / NOT RUN 3 / N/A 16，验收级 PASS 率 81/112 = 72.3%。2026-12-01 20:50 三路由落盘同步：SC-14-3/SC-35-3/SC-43-3 BLOCKED→PASS（主控落盘 dashboard/urls.py +15/-0，reverse 三条全命中，manage.py check 0 issues；证据 docs/evidence/SC-14/sc14-3-route-landing-20261201.md、docs/evidence/SC-35/sc35-3-route-landing-20261201.md、docs/evidence/SC-43/sc43-3-route-landing-20261201.md）；SC-14/SC-43 卡 → PASS，SC-35 卡仍 BLOCKED（SC-35-1）；PDF 计数 PASS 84 / FAIL 1 / BLOCKED 24 / NOT RUN 3 / N/A 16，验收级 PASS 率 84/112 = 75.0%。
 > 机器可读版：`docs/evidence/PDF_COVERAGE_20261201.json`（结构：generated_at / source / summary / cards / gates / remaining_actions）
 
@@ -46,7 +47,7 @@
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 | SC-01 | 泄露令牌轮换与交付包清理 | 洪铭浩 | P0 | 5 | 3 | 0 | 0 | 0 | 2 | PASS | SC-01-4 已改 N/A（OVERRIDE 冻结，见 guardrail）；KI-10 zip 处置仍 FAIL（门禁外） |
 | SC-02 | 更新清单自动生成+版本一致性 | 洪铭浩 | P0 | 4 | 3 | 0 | 0 | 0 | 1 | PASS | 仅剩干净机热更新（无 0.13.0 候选包） |
-| SC-03 | 建立 CI | 洪铭浩 | P0 | 4 | 1 | 0 | 3 | 0 | 0 | BLOCKED | remote 已建并 push，Actions 零运行 |
+| SC-03 | 建立 CI | 洪铭浩 | P0 | 4 | 2 | 1 | 1 | 0 | 0 | FAIL | Actions 首跑 1 绿 3 红（run 46808910637，8 分 25 秒）；SC-03-2 FAIL、SC-03-3 PASS，SC-03-1 仍 BLOCKED（无故意失败 PR） |
 | SC-04 | 错误回传服务端（洪半边） | 洪铭浩 | P0 | 5 | 3 | 0 | 1 | 0 | 1 | BLOCKED | 401 负例等 L3 合入 |
 | SC-05 | 学生身份与设备令牌 | 洪铭浩 | P1 | 4 | 3 | 0 | 1 | 0 | 0 | BLOCKED | SC-05-2 已 PASS（接受≤60s 延迟口径，横幅目视列为残留）；SC-05-4 等真人签字 |
 | SC-06 | 后端生产安全配置 | 洪铭浩 | P1 | 3 | 3 | 0 | 0 | 0 | 0 | PASS | p99 延迟仍高，关注 locked_retries 趋势 |
@@ -60,7 +61,7 @@
 | SC-15 | 开发者版与发布通道 | （归属调整） | P1 | 4 | 0 | 0 | 0 | 0 | 4 | N/A | 11-25 分工标本期不做、非廖的活；洪 f471b5b 交付未逐条核验 |
 | SC-21 | 发版门禁清单与冒烟清单 | 冯思语 | P1 | 3 | 2 | 1 | 0 | 0 | 0 | FAIL | M1 独立执行零提问 PASS；实测约 57 分钟超 15 分钟预算 FAIL；S07 确定性缺陷待修 |
 | SC-22 | 干净机矩阵测试 | 冯思语 | P1 | 4 | 1 | 0 | 2 | 0 | 1 | BLOCKED | 候选包已就绪；干净机 0 台，66 格全 NOT RUN |
-| SC-23 | 完成率口径统一（金标准） | 黄恩琪（实施）/冯思语（复核） | P0 | 4 | 3 | 0 | 1 | 0 | 0 | BLOCKED | “16 处”口径待主控定；Actions 未跑 |
+| SC-23 | 完成率口径统一（金标准） | 黄恩琪（实施）/冯思语（复核） | P0 | 4 | 4 | 0 | 0 | 0 | 0 | PASS | SC-23-2 已 PASS（后端 608 tests OK，测试进 CI）；“16 处”口径待主控定 |
 | SC-24 | 错误提示/反馈入口/难度选择界面 | 冯思语 | P1 | 5 | 4 | 0 | 0 | 0 | 1 | PASS | 学生试用未发生（SC-24-3 N/A） |
 | SC-25 | 错误值班制度与缺陷分派 | 冯思语 | P1 | 4 | 0 | 0 | 0 | 0 | 4 | N/A | 制度文本齐备；4 条验收全部需连续运行/到期后才能验 |
 | SC-31 | 指标定义表 | 黄恩琪 | P1 | 7 | 6 | 0 | 0 | 0 | 1 | PASS | 六指标齐且已入源码树；金标准复算待第二人 |
@@ -105,9 +106,9 @@
 
 | 条 | 验收标准（摘要） | 状态 | 证据 | 剩余动作 |
 |---|---|---|---|---|
-| SC-03-1 | 故意失败测试 PR 红 | BLOCKED | `git remote -v` 为空、Actions 零运行；本地六类作业全绿（`docs/evidence/SC-03/local-ci-rerun-20261201.md`） | 配 remote 推送后跑首轮 Actions |
-| SC-03-2 | CI 绿且日志含两端测试数 | BLOCKED | 本地：后端 518 passed / 学生端 328 passed / 联调 987 passed / 11 skipped（同上）；remote 未跑 | 同上 |
-| SC-03-3 | 单次 CI ≤20 分钟 | BLOCKED | `ci.yml` 四作业 timeout 20min；本地合计约 9 分钟，未在 Actions 计时 | Actions 首跑后计时 |
+| SC-03-1 | 故意失败测试 PR 红 | BLOCKED | Actions 首跑 run 46808910637 已完成（手动 dispatch），但无 PR、无分支保护配置（ci.yml 头注：main 保护待组织仓库建好后配置）；“故意失败测试 PR”判据从未被检验 | 配分支保护 + 提故意失败测试 PR 验证 |
+| SC-03-2 | CI 绿且日志含两端测试数 | FAIL | Actions 首跑 run 46808910637：CI 不绿（3 红 1 绿），总耗时 8 分 25 秒；后端 608 tests OK；三红均为 CI 步骤设计问题（MD 步骤 $LASTEXITCODE 残留、版本一致性缺构建期产物、学生端 pytest 收集闸未 resolve），与 5 份补丁无关；三处修复已落盘（`docs/evidence/SC-03/actions-3red-fix-20261202.md`），待重跑验证 | 三处修复重跑翻绿后改判 |
+| SC-03-3 | 单次 CI ≤20 分钟 | PASS | Actions 首跑 run 46808910637 全程 8 分 25 秒（04:18:29Z→约 04:26:54Z）；最长作业后端 421 秒 ≈ 7 分钟；四作业均在 20 分钟 timeout 内 | 无 |
 | SC-03-4 | README 徽章+本地复现 CI 说明 | PASS | 徽章已指向 minghaohong/StudyCheck（工作区改动）；“本地复现 CI”章节已在 HEAD README 第 95 行（`docs/evidence/SC-03/sc03-4-recheck-20261201.md`） | 无（徽章待 Actions 首跑出结果后才代表通过状态） |
 
 ### SC-04 错误回传服务端·洪半边（洪铭浩，P0）
@@ -231,7 +232,7 @@
 | 条 | 验收标准（摘要） | 状态 | 证据 | 剩余动作 |
 |---|---|---|---|---|
 | SC-23-1 | 三处数值一致 | PASS | completion_rate() 单一实现，10 处调用点收敛；71 测试 OK（`docs/evidence/SC-23/sc23-1-rate-recheck-20261201.md`） | REQ-1 模板 None% 显示待主控定夺 |
-| SC-23-2 | 测试进入 CI | BLOCKED | `ci.yml:59` 会收集 dashboard 测试；测试文件已随分支合入、本地 CI 全绿（518 passed）；remote Actions 未跑 | Actions 首跑确认 |
+| SC-23-2 | 测试进入 CI | PASS | Actions 首跑 run 46808910637：后端作业 `manage.py test dashboard` 远端跑通，608 tests OK，含 dashboard 完成率测试；`ci.yml:59` 收集 dashboard 测试 | 无 |
 | SC-23-3 | 名单查询统一 selectors | PASS | `R1_R2_verify_matrix.md` R2-B2：两处私有过滤清零（analytics.py:95 / reports.py:152-157） | 无 |
 | SC-23-4 | 审计 16 处调用点 | PASS | 审计完成：真实生产调用点 10 处，字面命中 16 行（含注释与定义）；审计记录已存（`docs/evidence/SC-23/sc23-4-callsites-recheck-20261201.md`） | 主控定夺“16 处”口径 |
 

@@ -33,7 +33,7 @@ os.environ.setdefault("STUDYCHECK_USER_DATA_DIR", str(_TMP_ROOT / "user_data"))
 # 而不是默默把测试数据写进真实目录。
 from storage import path_context  # noqa: E402  （必须在设好环境变量之后）
 
-if _TMP_ROOT not in Path(path_context.USER_DATA_DIR).resolve().parents:
+if _TMP_ROOT.resolve() not in Path(path_context.USER_DATA_DIR).resolve().parents:
     raise RuntimeError(
         "播放链路用例没有拿到隔离的 user_data："
         f"{path_context.USER_DATA_DIR}。请单独跑 `pytest tests/playback_suite`，"

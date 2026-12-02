@@ -97,7 +97,7 @@ jobs:
           python -m pytest 04_测试与联调/tests -q
 
   version-consistency:
-    name: 版本一致性（make_manifest.py --check-only）
+    name: 版本一致性（verify_version.py）
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -105,9 +105,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - name: 生成 _build_version.py（与 build_exe.ps1 同格式，生成文件不进 git）
+        shell: pwsh
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: |
+          $version = (Get-Content -LiteralPath "03_前端/VERSION" -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "::error::VERSION 不是 X.Y.Z 形式：$version"; exit 1 }
+          Set-Content -LiteralPath "03_前端/storage/_build_version.py" -Encoding UTF8 -Value @("APP_VERSION = `"$version`"", "APP_CHANNEL = `"stable`"")
       - name: 版本一致性检查
         working-directory: 源码工作区/v0714-independent-20261024
-        run: python tools/release/make_manifest.py --check-only
+        run: python tools/verify/verify_version.py
 
   md-check:
     name: MD 体检（SC-41 / SC-42 真门禁）
@@ -167,3 +174,4 @@ jobs:
             exit 1
           }
           Write-Host "md-check 通过：skill/CLI 齐全，正向样例 0 ERROR，负向样例已报红"
+          exit 0
