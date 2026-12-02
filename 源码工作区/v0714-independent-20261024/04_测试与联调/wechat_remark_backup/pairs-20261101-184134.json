@@ -1,0 +1,42 @@
+{
+ "time": "2026-11-01T18:41:34",
+ "mode": "apply",
+ "total": 3,
+ "updated": 3,
+ "failed": 0,
+ "items": [
+  {
+   "name": "王志铠",
+   "before": "新华软工 王志铠/学习平台",
+   "target": "26级|新华|软工|王志铠|学习平台",
+   "units": 30,
+   "source": "原备注自填(新华软工)；年级取26；不在课程选择表/作业清单",
+   "status": "updated",
+   "profile": "26级|新华|软工|王志铠|学习平台",
+   "profile_ok": true,
+   "seconds": 14.0
+  },
+  {
+   "name": "陈泓舟",
+   "before": "26 计科创新陈泓舟（新华）/学习平台",
+   "target": "26级|新华|计科|陈泓舟|学习平台",
+   "units": 30,
+   "source": "原备注自填(26计科创新/新华)；不在课程选择表/作业清单",
+   "status": "updated",
+   "profile": "26级|新华|计科|陈泓舟|学习平台",
+   "profile_ok": true,
+   "seconds": 9.9
+  },
+  {
+   "name": "萧诗琪",
+   "before": "广工商26通信工程萧诗琪/学习平台",
+   "target": "26级|广工商|通信|萧诗琪|学习平台",
+   "units": 32,
+   "source": "原备注自填(广工商26通信工程)；不在课程选择表/作业清单",
+   "status": "updated",
+   "profile": "26级|广工商|通信|萧诗琪|学习平台",
+   "profile_ok": true,
+   "seconds": 10.9
+  }
+ ]
+}

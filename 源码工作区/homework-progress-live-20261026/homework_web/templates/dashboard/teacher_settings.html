@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}系统状态 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading"><div><p class="section-kicker">只读检查</p><h1>系统状态</h1></div></header>
+  <section class="data-section"><div class="section-heading"><h2>关键组件</h2></div><div class="result-table-wrap"><table class="result-table"><thead><tr><th>组件</th><th>状态</th></tr></thead><tbody>{% for name, ok in checks %}<tr><td class="result-table__primary">{{ name }}</td><td>{% if ok %}<span class="review-status review-status--passed">可用</span>{% else %}<span class="review-status review-status--failed">未就绪</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div><p class="muted-state">此页面只显示健康状态，不显示路径、密钥或令牌。</p></section>
+</div>
+{% endblock %}

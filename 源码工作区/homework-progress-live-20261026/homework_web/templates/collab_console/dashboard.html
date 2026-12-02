@@ -1,0 +1,84 @@
+{% extends "collab_console/base.html" %}
+{% block title %}总览 - StudyCheck 测试后台{% endblock %}
+{% block content %}
+<div class="cards">
+  <div class="card"><div class="label">正式版本</div><div class="value">{{ summary.release_id|default:"—" }}</div></div>
+  <div class="card"><div class="label">回滚版本</div><div class="value">{{ summary.previous_release|default:"—" }}</div></div>
+  <div class="card"><div class="label">机制状态</div><div class="value">{{ summary.status|default:"—" }}</div></div>
+  <div class="card"><div class="label">磁盘占用</div><div class="value">{{ disk_usage }}</div></div>
+  <div class="card"><div class="label">提交总数</div><div class="value">{{ submission_count }}</div></div>
+  <div class="card"><div class="label">待处理提交</div><div class="value">{{ pending_count }}</div></div>
+  <div class="card"><div class="label">失败候选</div><div class="value">{{ failed_count }}</div></div>
+</div>
+
+<div class="panel">
+  <h2>机制状态（只读）</h2>
+  {% if summary.available %}
+  <table>
+    <tr><th>正式版本</th><td class="mono">{{ summary.release_id|default:"—" }}</td></tr>
+    <tr><th>回滚版本</th><td class="mono">{{ summary.previous_release|default:"—" }}</td></tr>
+    <tr><th>状态</th><td>{{ summary.status|default:"—" }}</td></tr>
+    <tr><th>检查时间</th><td class="muted">{{ summary.checked_at }}</td></tr>
+  </table>
+  {% else %}
+  <p class="muted">状态不可用：{{ summary.reason|default:"未知原因" }}</p>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h2>最近事件</h2>
+  <table>
+    <tr><th>事件</th><th>板块</th><th>状态</th><th>接收时间</th><th>报告</th></tr>
+    {% for event in events %}
+    <tr>
+      <td class="mono">{{ event.event_id }}</td>
+      <td>{{ event.module_id|default:"—" }}</td>
+      <td>
+        {% if event.status == "STABLE" %}<span class="pill ok">{{ event.status }}</span>
+        {% elif event.status == "REJECTED" %}<span class="pill bad">{{ event.status }}</span>
+        {% else %}<span class="pill">{{ event.status }}</span>{% endif %}
+      </td>
+      <td class="muted">{{ event.received_at }}</td>
+      <td class="mono">{{ event.report|default:"—" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">暂无事件</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h2>板块版本摘要</h2>
+  <table>
+    <tr><th>板块</th><th>版本</th><th>状态</th><th>发布时间</th></tr>
+    {% for v in versions %}
+    <tr>
+      <td>{{ v.module_id }}</td>
+      <td class="mono">{{ v.version }}</td>
+      <td>{{ v.status|default:"—" }}</td>
+      <td class="muted">{{ v.published_at|default:"—" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">暂无版本摘要</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h2>最近测试任务</h2>
+  <table>
+    <tr><th>任务</th><th>动作</th><th>提交</th><th>状态</th><th>发起人</th></tr>
+    {% for task in recent_tasks %}
+    <tr>
+      <td class="mono">{{ task.task_id }}</td>
+      <td>{{ task.action }}</td>
+      <td class="mono">{{ task.event_id|default:"—" }}</td>
+      <td><span class="pill {% if task.status == 'succeeded' %}ok{% elif task.status == 'failed' %}bad{% endif %}">{{ task.status }}</span></td>
+      <td>{{ task.requested_by|default:"—" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">暂无测试任务</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}补交审批 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1180px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">ANSWER WINDOW</p>
+      <h1>补交审批</h1>
+      <p>学生单视频作答窗口过期后可自行申请时长。批准后进入「待学生领取」，学生点「开始补时」才真正开始计时，避免老师上课时批准、学生几小时后回来发现窗口已过期。</p>
+    </div>
+  </header>
+  <nav style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;" aria-label="申请状态">
+    <a class="btn {% if state == 'pending' %}btn-primary{% endif %}" href="?state=pending">待审批</a>
+    <a class="btn {% if state == 'approved' %}btn-primary{% endif %}" href="?state=approved">已批准</a>
+    <a class="btn {% if state == 'rejected' %}btn-primary{% endif %}" href="?state=rejected">已拒绝</a>
+    <a class="btn {% if state == 'all' %}btn-primary{% endif %}" href="?state=all">全部</a>
+  </nav>
+  {% if items %}
+    <div style="display:grid;gap:14px;">
+      {% for item in items %}
+        <article class="card" style="padding:20px;">
+          <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+            <div>
+              <h2 style="font-size:19px;margin:0 0 8px;">{{ item.student_name }} · {{ item.school_name }}</h2>
+              <p style="margin:0;">作业 {{ item.assignment_key|default:"未命名" }} · 学习日 {{ item.day_key|default:"未标记" }} · 视频 {{ item.video_id }}</p>
+              <p style="margin:8px 0 0;">申请原因：{{ item.reason|default:"未填写" }}</p>
+              <details style="margin-top:10px;"><summary>查看申请时已保存的答案</summary>
+                {% for key, answer in item.answer_snapshot.answers.items %}
+                  <p><strong>{{ key }}</strong>：{{ answer|default:"（未填写）"|linebreaksbr }}</p>
+                {% empty %}<p>申请时暂无文字答案。</p>{% endfor %}
+                {% for key, files in item.answer_snapshot.attachments.items %}
+                  <p><strong>{{ key }} 的附件</strong>：{% for file in files %}{{ file.name|default:"未命名附件" }} {% empty %}无{% endfor %}</p>
+                {% endfor %}
+                <small>本地保存时间：{{ item.answer_snapshot.saved_at|default:"未记录" }}</small>
+              </details>
+              {% if item.submission_evidence %}
+                <p style="margin-top:10px;"><strong>后续提交：</strong>{{ item.submission_evidence.checked_at }} ·
+                  {% if item.submission_evidence.timing_status == 'teacher_approved' %}教师放行窗口内提交{% elif item.submission_evidence.timing_status == 'expired' %}超时后提交{% else %}原窗口内提交{% endif %} ·
+                  自查得分 {{ item.submission_evidence.score }}；原答案已填写 {{ item.submission_evidence.before_field_count }} 项，后续 {{ item.submission_evidence.after_field_count }} 项。</p>
+                {% if item.submission_evidence.changed_fields %}<p>修改的题目：{{ item.submission_evidence.changed_fields|join:'、' }}</p>{% endif %}
+              {% endif %}
+            </div>
+            <div>
+              <strong>{% if item.status == 'approved' %}{% if item.needs_activation %}已批准·待学生领取{% elif item.grant_state == 'active' %}已批准·计时中{% elif item.grant_state == 'expired' %}已批准·已结束{% else %}已批准{% endif %}{% elif item.status == 'rejected' %}已拒绝{% else %}待审批{% endif %}</strong>
+              <br><small>申请 {{ item.requested_at }}</small>
+              <br><small>申请时长 {% widthratio item.window_seconds 60 1 %} 分钟</small>
+              {% if item.needs_activation %}<br><small>领取期限 {{ item.grant_pickup_expires_text|default:"未设置" }}</small>
+              {% elif item.grant_state == 'active' %}<br><small>窗口 {{ item.grant_started_text }} → {{ item.grant_expires_text }}</small>{% endif %}
+            </div>
+          </div>
+          {% if item.status == 'pending' %}
+            <form method="post" action="{% url 'teacher-resubmit-decide' item.request_id %}" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px;">
+              {% csrf_token %}
+              <label style="flex:1 1 280px;">给学生的说明<input class="form-control" name="teacher_note" maxlength="500" placeholder="可选：说明批准或拒绝理由"></label>
+              <button class="btn btn-primary" name="decision" value="approved" type="submit">批准（学生领取后开始计时）</button>
+              <button class="btn" name="decision" value="rejected" type="submit">拒绝</button>
+            </form>
+          {% else %}
+            <p style="margin:12px 0 0;">教师说明：{{ item.teacher_note|default:"无" }}{% if item.window_index %} · 第 {{ item.window_index }} 次窗口{% endif %}</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state-panel"><strong>当前没有此状态的申请</strong><p>学生超时后可在播放页发起申请；云端收到后会显示在这里。</p></div>
+  {% endif %}
+</div>
+<script>
+  // 待审批列表闲置时自动获取新申请；输入说明时保留当前编辑内容。
+  if (new URLSearchParams(location.search).get('state') === null || new URLSearchParams(location.search).get('state') === 'pending') {
+    setInterval(() => {
+      if (document.hidden || document.activeElement?.matches('input,textarea,button')) return;
+      location.reload();
+    }, 15000);
+  }
+</script>
+{% endblock %}

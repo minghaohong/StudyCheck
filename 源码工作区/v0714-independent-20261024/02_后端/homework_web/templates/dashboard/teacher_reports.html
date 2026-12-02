@@ -1,0 +1,397 @@
+{% extends "base.html" %}
+{% block title %}教学报表 | StudyCheck{% endblock %}
+{% block content %}
+<style>
+  .analytics-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+  .analytics-kpi{padding:16px 18px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+  .analytics-kpi small{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}
+  .analytics-kpi strong{font-size:24px;line-height:1.1}
+  .analytics-kpi span{display:block;font-size:11px;color:#9aa1b1;margin-top:4px}
+  .analytics-bar{height:8px;border-radius:999px;background:#eef0f6;overflow:hidden}
+  .analytics-bar i{display:block;height:100%;border-radius:999px;background:#2563eb}
+  .analytics-bar.warn i{background:#e09f3e}
+  .analytics-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .analytics-scope{font-size:12px;color:#6b7280;margin-top:6px}
+  .analytics-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3b4cca;font-size:11px}
+  .report-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .report-note{font-size:13px;color:#4b5563;margin:0 0 12px}
+  .report-note b{color:#111827}
+  .report-level{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;background:#fdecec;color:#a12a21;font-size:11px;font-weight:700;vertical-align:middle}
+  .report-table tr[data-tone="warn"] td{background:#fdf1f0}
+  .report-table td.delta{font-variant-numeric:tabular-nums;font-weight:600}
+  .report-risks{display:grid;gap:20px}
+  .report-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  .report-card{display:grid;gap:10px;padding:16px 18px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+  .report-card__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+  .report-card__head h3{margin:0;font-size:15px;line-height:1.4}
+  .report-card__meta{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#6b7280}
+  .report-card__names{margin:0;font-size:12px;color:#4b5563;line-height:1.7;word-break:break-all}
+  .report-card__form{display:grid;gap:10px;padding:14px;border:1px dashed #c9d0d5;border-radius:10px;background:#fafbfe}
+  .report-card__form[hidden]{display:none}
+  .report-card__form .filter-field{min-width:0}
+  .report-radio{display:flex;flex-wrap:wrap;align-items:center;gap:16px;font-size:13px}
+  .report-radio label{display:inline-flex;align-items:center;gap:6px}
+  .report-card__result{font-size:13px;line-height:1.6}
+  .report-card__result[hidden]{display:none}
+  .report-card__result.is-ok{color:#0f5c41}
+  .report-card__result.is-error{color:#a12a21}
+</style>
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">TEACHING REPORT</p>
+      <h1>教学报表</h1>
+      <p>把完成率、常见错误、自查与教师评分偏差、异常学生和薄弱点补发放到一页，先看问题出在哪，再决定补发什么。</p>
+      <p class="analytics-scope">当前口径：<span class="analytics-tag">{{ filters.scope_label }}</span></p>
+    </div>
+    <div class="report-actions">
+      {% if can_export %}
+      <a class="btn btn-primary" href="{% url 'teacher-reports-export' %}?school={{ filters.school_name|urlencode }}&amp;assignment={{ filters.assignment_key|urlencode }}&amp;group={{ filters.group_id|urlencode }}&amp;day={{ filters.learning_day_key|urlencode }}">导出 Excel</a>
+      {% endif %}
+      <a class="btn" href="{% url 'teacher-reports' %}?school={{ filters.school_name|urlencode }}&amp;assignment={{ filters.assignment_key|urlencode }}&amp;group={{ filters.group_id|urlencode }}&amp;day={{ filters.learning_day_key|urlencode }}">刷新</a>
+    </div>
+  </header>
+
+  {% if data_error %}<div class="empty-state-panel"><strong>数据读取不完整</strong><p>{{ data_error }}</p></div>{% endif %}
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">筛选</p><h2>选择报表范围</h2></div></div>
+    <form method="get" action="{% url 'teacher-reports' %}" class="filter-form">
+      <div class="filter-field">
+        <label for="r-school">学校</label>
+        <select class="form-select" id="r-school" name="school">
+          <option value="">全部学校</option>
+          {% for item in options.schools %}<option value="{{ item }}"{% if item == filters.school_name %} selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="r-assignment">作业</label>
+        <select class="form-select" id="r-assignment" name="assignment">
+          <option value="">全部作业</option>
+          {% for item in options.assignments %}<option value="{{ item.key }}"{% if item.key == filters.assignment_key %} selected{% endif %}>{{ item.title }}（{{ item.school }}）</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="r-group">分组</label>
+        <select class="form-select" id="r-group" name="group">
+          <option value="">全部分组</option>
+          {% for item in options.groups %}<option value="{{ item.id }}"{% if item.id|stringformat:"s" == filters.group_id %} selected{% endif %}>{{ item.school }} · {{ item.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="r-day">学习日</label>
+        <select class="form-select" id="r-day" name="day">
+          <option value="">全部学习日</option>
+          {% for item in options.days %}<option value="{{ item.key }}"{% if item.key == filters.learning_day_key %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">生成报表</button><a class="btn" href="{% url 'teacher-reports' %}">重置</a></div>
+    </form>
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">概览</p><h2>关键指标</h2></div></div>
+    <div class="analytics-kpis">
+      <div class="analytics-kpi"><small>在读人数</small><strong>{{ summary.target_count }}</strong><span>按当前筛选范围计算</span></div>
+      <div class="analytics-kpi"><small>已交人数</small><strong>{{ summary.submitted_count }}</strong><span>未提交 {{ summary.missing_count }} 人</span></div>
+      <div class="analytics-kpi">
+        <small>完成率</small><strong>{% if summary.completion_rate is not None %}{{ summary.completion_rate }}{% else %}—{% endif %}%</strong>
+        <div class="analytics-bar{% if summary.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ summary.completion_rate }}%"></i></div>
+        <span>已交 / 在读</span>
+      </div>
+      <div class="analytics-kpi"><small>自查均分</small><strong>{% if summary.average_ai_score is not None %}{{ summary.average_ai_score }}{% else %}—{% endif %}</strong><span>学生自查分换算百分制</span></div>
+      <div class="analytics-kpi"><small>教师均分</small><strong>{% if summary.average_teacher_score is not None %}{{ summary.average_teacher_score }}{% else %}—{% endif %}</strong><span>仅统计已评分的提交</span></div>
+      <div class="analytics-kpi"><small>最终均分</small><strong>{% if summary.average_final_score is not None %}{{ summary.average_final_score }}{% else %}—{% endif %}</strong><span>最高 {% if summary.highest_final is not None %}{{ summary.highest_final }}{% else %}—{% endif %} / 最低 {% if summary.lowest_final is not None %}{{ summary.lowest_final }}{% else %}—{% endif %}</span></div>
+      <div class="analytics-kpi"><small>及格率</small><strong>{{ summary.pass_rate }}%</strong><span>自查分 ≥ 60 的比例</span></div>
+      <div class="analytics-kpi"><small>评分可比人数</small><strong>{{ summary.deviation.compared }}</strong><span>自查分与教师分都有的人数</span></div>
+    </div>
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">常见错误</p><h2>哪些错犯得最多</h2></div></div>
+    {% if common_errors %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table report-table">
+        <thead><tr><th>问题</th><th class="num">出现次数</th><th class="num">涉及学生</th><th class="num">涉及作业</th><th>占已交比例</th><th>常见位置</th></tr></thead>
+        <tbody>
+          {% for item in common_errors %}
+          <tr>
+            <td>{{ item.text }}</td>
+            <td class="num">{{ item.count }}</td>
+            <td class="num">{{ item.student_count }}</td>
+            <td class="num">{{ item.assignment_count }}</td>
+            <td>
+              <div class="analytics-bar{% if item.share < 30 %} warn{% endif %}"><i style="width:{{ item.share }}%"></i></div>
+              <small>{{ item.share }}%</small>
+            </td>
+            <td>{% if item.locations %}{{ item.locations|join:"、" }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>当前范围没有收集到错误项</strong><p>提交里的问题项会在这里按出现人数排序。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">评分校准</p><h2>自查与教师评分偏差</h2></div></div>
+    <p class="report-note">
+      可比 <b>{{ summary.deviation.compared }}</b> 人，平均绝对偏差
+      <b>{% if summary.deviation.mean_abs is not None %}{{ summary.deviation.mean_abs }}{% else %}—{% endif %}</b> 分，
+      教师更低 <b>{{ summary.deviation.teacher_lower }}</b> 人，教师更高 <b>{{ summary.deviation.teacher_higher }}</b> 人，
+      基本一致 <b>{{ summary.deviation.consistent }}</b> 人。偏差 = 教师分 − 自查分，绝对偏差 ≥ 20 分标红。
+    </p>
+    {% if deviations %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table report-table">
+        <thead><tr><th>学校</th><th>姓名</th><th class="num">自查分</th><th class="num">教师分</th><th class="num">偏差</th><th>方向</th></tr></thead>
+        <tbody>
+          {% for item in deviations %}
+          <tr{% if item.tone == 'warn' %} data-tone="warn"{% endif %}>
+            <td>{{ item.school }}</td>
+            <td>{{ item.name }}</td>
+            <td class="num">{{ item.ai_score }}</td>
+            <td class="num">{{ item.teacher_score }}</td>
+            <td class="num delta">{% if item.delta > 0 %}+{{ item.delta }}{% else %}{{ item.delta }}{% endif %}</td>
+            <td>{{ item.direction }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>还没有可比对的评分</strong><p>同一名学生既要自查分也要教师分，才会进入偏差对比。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">异常学生</p><h2>需要单独处理的学生</h2></div></div>
+    {% if risks %}
+    <div class="report-risks">
+    {% for risk in risks %}
+    <div class="data-section" data-risk="{{ risk.code }}">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">规则 · 级别{{ risk.level_label }}</p>
+          <h2>{{ risk.label }}（{{ risk.count }}）{% if risk.level == 'high' %}<span class="report-level">高</span>{% endif %}</h2>
+        </div>
+      </div>
+      {% if risk.count %}
+      <div class="result-table-wrap">
+        <table class="result-table analytics-table report-table">
+          <thead><tr><th>学校</th><th>姓名</th><th>说明</th></tr></thead>
+          <tbody>
+            {% for item in risk.students %}
+            <tr><td>{{ item.school }}</td><td>{{ item.name }}</td><td>{{ item.detail }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="empty-state-panel"><strong>本范围内没有符合这条规则的学生</strong><p>换一个作业或分组再看看。</p></div>{% endif %}
+    </div>
+    {% endfor %}
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>当前没有异常规则可展示</strong><p>报表没有返回异常学生规则，请刷新后重试。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">按薄弱点补发</p><h2>只发给真正命中这个问题的学生</h2></div></div>
+    {% if reassign %}
+    <div class="report-cards">
+      {% for item in reassign %}
+      <article class="report-card" data-reassign-card data-topic="{{ item.topic }}">
+        <div class="report-card__head"><h3>{{ item.topic }}</h3></div>
+        <div class="report-card__meta">
+          <span>出现次数 {{ item.count }}</span>
+          <span>涉及学生 {{ item.student_count }} 人</span>
+        </div>
+        <p class="report-card__names">
+          {% for student in item.students|slice:":5" %}{{ student.name }}{% if not forloop.last %}、{% endif %}{% endfor %}{% if item.student_count > 5 %} 等 {{ item.student_count }} 人{% endif %}
+        </p>
+        <div class="report-actions">
+          <button type="button" class="btn btn-primary report-reassign__toggle">补发这份作业</button>
+        </div>
+        <div class="report-card__keys" hidden>
+          {% for student in item.students %}<input type="hidden" class="report-key" value="{{ student.school }}|||{{ student.name }}">{% endfor %}
+        </div>
+        <div class="report-card__form" hidden>
+          <div class="filter-field">
+            <label>作业名称</label>
+            <input type="text" class="form-control report-field-title" value="{{ item.suggested_title }}">
+          </div>
+          <div class="filter-field">
+            <label>学校</label>
+            <input type="text" class="form-control report-field-school" value="{{ filters.school_name }}" placeholder="补发作业要落在哪所学校">
+          </div>
+          <div class="filter-field">
+            <label>学习要求</label>
+            <textarea class="form-control report-field-instructions" rows="4">{{ item.suggested_instructions }}</textarea>
+          </div>
+          <div class="report-radio">
+            <label><input type="radio" name="publish-{{ forloop.counter }}" value="0" class="report-field-publish" checked> 存为草稿</label>
+            <label><input type="radio" name="publish-{{ forloop.counter }}" value="1" class="report-field-publish"> 立即发布</label>
+          </div>
+          <div class="report-actions">
+            <button type="button" class="btn btn-primary report-reassign__confirm">确认补发</button>
+            <button type="button" class="btn report-reassign__cancel">取消</button>
+          </div>
+        </div>
+        <div class="report-card__result" hidden></div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>当前范围没有可以补发的薄弱点</strong><p>同一个问题至少命中 2 名目标学生，才会生成补发建议。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">分组对比</p><h2>各分组进度</h2></div></div>
+    {% if groups %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table report-table">
+        <thead><tr><th>分组</th><th>学校</th><th class="num">成员</th><th class="num">已交</th><th>完成率</th><th class="num">平均分</th></tr></thead>
+        <tbody>
+          {% for item in groups %}
+          <tr{% if item.selected %} style="background:#f5f7ff"{% endif %}>
+            <td><a href="?group={{ item.id }}{% if filters.assignment_key %}&amp;assignment={{ filters.assignment_key|urlencode }}{% endif %}{% if filters.school_name %}&amp;school={{ filters.school_name|urlencode }}{% endif %}">{{ item.name }}</a></td>
+            <td>{{ item.school }}</td>
+            <td class="num">{{ item.member_count }}</td>
+            <td class="num">{{ item.submitted_count }}</td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>还没有分组数据</strong><p>先到学生管理里建立分组，再按分组对比进度。</p></div>{% endif %}
+  </section>
+
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">作业对比</p><h2>每份作业的完成情况</h2></div></div>
+    {% if assignments %}
+    <div class="result-table-wrap">
+      <table class="result-table analytics-table report-table">
+        <thead><tr><th>作业</th><th>学校</th><th>状态</th><th>截止时间</th><th class="num">目标</th><th class="num">已交</th><th>完成率</th><th class="num">平均分</th></tr></thead>
+        <tbody>
+          {% for item in assignments %}
+          <tr{% if item.selected %} style="background:#f5f7ff"{% endif %}>
+            <td><a href="?assignment={{ item.assignment_key|urlencode }}{% if filters.school_name %}&amp;school={{ filters.school_name|urlencode }}{% endif %}{% if filters.group_id %}&amp;group={{ filters.group_id|urlencode }}{% endif %}">{{ item.title }}</a></td>
+            <td>{{ item.school }}</td>
+            <td>{{ item.status }}</td>
+            <td>{% if item.deadline %}{{ item.deadline }}{% else %}—{% endif %}</td>
+            <td class="num">{{ item.target_count }}</td>
+            <td class="num">{{ item.submitted_count }}</td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state-panel"><strong>还没有作业数据</strong><p>发布作业并收到提交后，这里会按作业列出完成率。</p></div>{% endif %}
+  </section>
+</div>
+
+<form id="report-csrf-form" hidden>{% csrf_token %}</form>
+
+<script>
+(function () {
+  "use strict";
+  var REASSIGN_URL = "{% url 'teacher-api-reports-reassign' %}";
+  var SCOPE = {
+    school: "{{ filters.school_name|escapejs }}",
+    assignment: "{{ filters.assignment_key|escapejs }}",
+    group: "{{ filters.group_id|escapejs }}"
+  };
+  var csrfInput = document.querySelector("#report-csrf-form input[name=csrfmiddlewaretoken]");
+  var cards = Array.prototype.slice.call(document.querySelectorAll("[data-reassign-card]"));
+
+  function csrfToken() { return csrfInput ? csrfInput.value : ""; }
+  function escapeHtml(text) {
+    return String(text == null ? "" : text).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function showResult(box, ok, html) {
+    box.className = "report-card__result " + (ok ? "is-ok" : "is-error");
+    box.innerHTML = html;
+    box.hidden = false;
+  }
+
+  cards.forEach(function (card) {
+    var toggle = card.querySelector(".report-reassign__toggle");
+    var panel = card.querySelector(".report-card__form");
+    var cancel = card.querySelector(".report-reassign__cancel");
+    var confirm = card.querySelector(".report-reassign__confirm");
+    var result = card.querySelector(".report-card__result");
+    var titleInput = card.querySelector(".report-field-title");
+    var schoolInput = card.querySelector(".report-field-school");
+    var instructionsInput = card.querySelector(".report-field-instructions");
+    var publishInputs = Array.prototype.slice.call(card.querySelectorAll(".report-field-publish"));
+    if (!toggle || !panel || !confirm || !result) return;
+
+    toggle.addEventListener("click", function () {
+      panel.hidden = !panel.hidden;
+      result.hidden = true;
+    });
+
+    if (cancel) {
+      cancel.addEventListener("click", function () {
+        panel.hidden = true;
+      });
+    }
+
+    confirm.addEventListener("click", function () {
+      var keys = Array.prototype.slice.call(card.querySelectorAll(".report-key")).map(function (input) {
+        return input.value;
+      });
+      var publish = false;
+      publishInputs.forEach(function (input) {
+        if (input.checked && input.value === "1") publish = true;
+      });
+      var payload = {
+        topic: card.getAttribute("data-topic"),
+        school: SCOPE.school,
+        assignment: SCOPE.assignment,
+        group: SCOPE.group,
+        school_name: schoolInput ? schoolInput.value : "",
+        title: titleInput ? titleInput.value : "",
+        instructions: instructionsInput ? instructionsInput.value : "",
+        publish: publish,
+        student_keys: keys
+      };
+
+      confirm.disabled = true;
+      showResult(result, true, "正在生成补发作业…");
+      fetch(REASSIGN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+        body: JSON.stringify(payload)
+      }).then(function (response) {
+        return response.json().then(function (body) { return { status: response.status, body: body }; });
+      }).then(function (res) {
+        confirm.disabled = false;
+        var body = res.body || {};
+        if (!res.status || res.status >= 400 || !body.ok) {
+          var message = (body.error && body.error.message) || "补发没有成功，请稍后重试。";
+          if (body.error && body.error.detail) {
+            message += "（" + JSON.stringify(body.error.detail) + "）";
+          }
+          showResult(result, false, escapeHtml(message));
+          return;
+        }
+        var data = body.data || {};
+        showResult(
+          result,
+          true,
+          "已生成《" + escapeHtml(data.title || "") + "》，共 " + (data.target_count || 0) + " 人，状态："
+            + escapeHtml(data.status || "") + "。 <a href=\"" + escapeHtml(data.manage_url || "") + "\">去作业列表</a>"
+        );
+        panel.hidden = true;
+      }).catch(function () {
+        confirm.disabled = false;
+        showResult(result, false, "网络异常，补发没有成功，请重试。");
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

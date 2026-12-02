@@ -1,0 +1,1563 @@
+[
+ {
+  "student_id": "26-GH-001",
+  "name": "张龙涛",
+  "school": "广州航海学院",
+  "target": 138,
+  "report_remark": "已完成第1天第1集",
+  "report_count": 1,
+  "report_far": {
+   "BV1G4411H78N": 1
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV1G4411H78N": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-002",
+  "name": "张宸豪",
+  "school": "广州航海学院",
+  "target": 126,
+  "report_remark": "已完成第一个视频学习",
+  "report_count": 1,
+  "report_far": {
+   "BV1G4411H78N": 1
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV1G4411H78N": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-003",
+  "name": "刘文彬",
+  "school": "广州航海学院",
+  "target": 73,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-004",
+  "name": "陈文轩",
+  "school": "广州航海学院",
+  "target": 126,
+  "report_remark": "已完成P1到P10，P64到P67的学习",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": [
+   "P分集未唯一定位到合集，需指定课程作者或BV号",
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-005",
+  "name": "郭俊杰",
+  "school": "广州航海学院",
+  "target": 126,
+  "report_remark": "已完成第一天的前5个视频",
+  "report_count": 5,
+  "report_far": {
+   "BV1G4411H78N": 5
+  },
+  "cloud_old_count": 5,
+  "cloud_new_count": 9,
+  "cloud_new_far": {
+   "BV1G4411H78N": 9
+  },
+  "cloud_gained": 4,
+  "cloud_new_only": 4,
+  "baseline_new": 9,
+  "baseline_old": 5,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-006",
+  "name": "黎张浩贤",
+  "school": "广州航海学院",
+  "target": 200,
+  "report_remark": "无",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-007",
+  "name": "何嘉洋",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "黑马程序员python已看完",
+  "report_count": 96,
+  "report_far": {
+   "BV1QW4Y1A7FU": 98
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 96,
+  "baseline_old": 96,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-008",
+  "name": "郑远龙",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-009",
+  "name": "黄晓滨",
+  "school": "广州航海学院",
+  "target": 200,
+  "report_remark": "已看完前二十个视频",
+  "report_count": 20,
+  "report_far": {
+   "BV1Y84Y1L7NN": 20
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 20,
+  "baseline_old": 20,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-010",
+  "name": "杨梓圣",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-011",
+  "name": "李炜豪",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "已完成第一天的三个视频",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV1QW4Y1A7FU": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 1,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": [
+   "第1天称已完成3个，但该阶段共15个，未明确具体位置",
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-012",
+  "name": "夏梓能",
+  "school": "广州航海学院",
+  "target": 124,
+  "report_remark": "已完成前四天大部分的学习，黑马程序员看到P44",
+  "report_count": 44,
+  "report_far": {
+   "BV1ZH4Y137WS": 44
+  },
+  "cloud_old_count": 11,
+  "cloud_new_count": 14,
+  "cloud_new_far": {
+   "BV1ZH4Y137WS": 93,
+   "BV1N34Y1H7X7": 6
+  },
+  "cloud_gained": 3,
+  "cloud_new_only": 12,
+  "baseline_new": 56,
+  "baseline_old": 53,
+  "issues": [
+   "包含“大部分/部分任务”，不能确定完整集号"
+  ]
+ },
+ {
+  "student_id": "26-GH-013",
+  "name": "邓颖欣",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成第一天视频和第二天的第一个视频",
+  "report_count": 6,
+  "report_far": {
+   "BV1TH411Z7SN": 6
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 6,
+  "baseline_old": 6,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-014",
+  "name": "廖奕桢",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成到p08",
+  "report_count": 8,
+  "report_far": {
+   "BV1TH411Z7SN": 8
+  },
+  "cloud_old_count": 8,
+  "cloud_new_count": 9,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 9
+  },
+  "cloud_gained": 1,
+  "cloud_new_only": 1,
+  "baseline_new": 9,
+  "baseline_old": 8,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-015",
+  "name": "方梓霖",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成第一天全部视频",
+  "report_count": 5,
+  "report_far": {
+   "BV1TH411Z7SN": 5
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 5,
+  "baseline_old": 5,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-016",
+  "name": "利佳瑜",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成第一，二天的八个视频",
+  "report_count": 8,
+  "report_far": {
+   "BV1TH411Z7SN": 8
+  },
+  "cloud_old_count": 9,
+  "cloud_new_count": 13,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 13
+  },
+  "cloud_gained": 4,
+  "cloud_new_only": 5,
+  "baseline_new": 13,
+  "baseline_old": 9,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-017",
+  "name": "吕沁瑶",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成江协科大5-2之前的视频",
+  "report_count": 11,
+  "report_far": {
+   "BV1TH411Z7SN": 11
+  },
+  "cloud_old_count": 3,
+  "cloud_new_count": 3,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 14
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 2,
+  "baseline_new": 13,
+  "baseline_old": 13,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-018",
+  "name": "贡磊",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-019",
+  "name": "蔡均慧",
+  "school": "广州航海学院",
+  "target": 49,
+  "report_remark": "已完成第一天第一个视频",
+  "report_count": 1,
+  "report_far": {
+   "BV1TH411Z7SN": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-020",
+  "name": "麦冰莹",
+  "school": "广州航海学院",
+  "target": 124,
+  "report_remark": "已完成第一天的第一个视频",
+  "report_count": 1,
+  "report_far": {
+   "BV1N34Y1H7X7": 1
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV1N34Y1H7X7": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-021",
+  "name": "杨宇鹏",
+  "school": "广州航海学院",
+  "target": 49,
+  "report_remark": "江协科技",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 5,
+  "cloud_new_count": 5,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 6
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 5,
+  "baseline_new": 5,
+  "baseline_old": 5,
+  "issues": [
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-022",
+  "name": "郑熙悦",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "已完成第一天的三个视频",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": [
+   "第1天称已完成3个，但该阶段共15个，未明确具体位置",
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-023",
+  "name": "钟宏广",
+  "school": "广州航海学院",
+  "target": 126,
+  "report_remark": "已完成第八天的部分任务",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": [
+   "包含“大部分/部分任务”，不能确定完整集号",
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-024",
+  "name": "黄杉镁",
+  "school": "广州航海学院",
+  "target": 50,
+  "report_remark": "已完成第一天的五个视频",
+  "report_count": 5,
+  "report_far": {
+   "BV1TH411Z7SN": 5
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 5,
+  "baseline_old": 5,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-025",
+  "name": "曾岳阳",
+  "school": "广州航海学院",
+  "target": 186,
+  "report_remark": "it程序员看到第四天（就是第15个小时了）",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 7,
+  "cloud_new_count": 7,
+  "cloud_new_far": {
+   "BV14VD6YQEFA": 7
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 7,
+  "baseline_new": 7,
+  "baseline_old": 7,
+  "issues": [
+   "“看到第几天”未说明当天完成到哪集，不能据此剔除",
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-026",
+  "name": "吴嘉晨",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "江协科技",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 2,
+  "cloud_new_count": 4,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 5
+  },
+  "cloud_gained": 2,
+  "cloud_new_only": 4,
+  "baseline_new": 4,
+  "baseline_old": 2,
+  "issues": [
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-027",
+  "name": "龙浩",
+  "school": "广州航海学院",
+  "target": 102,
+  "report_remark": "已完成第二天视频第五个",
+  "report_count": 1,
+  "report_far": {
+   "BV1MW411Q7JN": 15
+  },
+  "cloud_old_count": 18,
+  "cloud_new_count": 18,
+  "cloud_new_far": {
+   "BV1MW411Q7JN": 18
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 17,
+  "baseline_new": 18,
+  "baseline_old": 18,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-028",
+  "name": "孟楠",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "无",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-029",
+  "name": "郑仰博",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "md无问题（it黑马看到p22）",
+  "report_count": 20,
+  "report_far": {
+   "BV1QW4Y1A7FU": 22
+  },
+  "cloud_old_count": 21,
+  "cloud_new_count": 21,
+  "cloud_new_far": {
+   "BV1QW4Y1A7FU": 23
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 1,
+  "baseline_new": 21,
+  "baseline_old": 21,
+  "issues": [
+   "备注涉及原选课之外的2集，未剔除"
+  ]
+ },
+ {
+  "student_id": "26-GH-030",
+  "name": "林梓佳",
+  "school": "广州航海学院",
+  "target": 91,
+  "report_remark": "已完成明德扬verilog  P17、P18、P30\n小梅哥 Xilinx FPGA  P2、P13、P14、P16\n已自学第一天p1到p15的内容",
+  "report_count": 22,
+  "report_far": {
+   "BV1H4411Z7WH": 30,
+   "BV1VA411C7DZ": 16
+  },
+  "cloud_old_count": 5,
+  "cloud_new_count": 5,
+  "cloud_new_far": {
+   "BV1H4411Z7WH": 15
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 22,
+  "baseline_old": 22,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-031",
+  "name": "邹华毅",
+  "school": "广州航海学院",
+  "target": 124,
+  "report_remark": "已完成黑马c++p1-p22",
+  "report_count": 22,
+  "report_far": {
+   "BV1ZH4Y137WS": 22
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 22,
+  "baseline_old": 22,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-032",
+  "name": "余伟涛",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "江协科技",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": [
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-GH-033",
+  "name": "段东林",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成P1到P22的学习，即7-2之前的视频已完成",
+  "report_count": 22,
+  "report_far": {
+   "BV1TH411Z7SN": 22
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 22,
+  "baseline_old": 22,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-034",
+  "name": "陈剑铭",
+  "school": "广州航海学院",
+  "target": 44,
+  "report_remark": "已完成第一天的前四个视频",
+  "report_count": 4,
+  "report_far": {
+   "BV1TH411Z7SN": 4
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 4,
+  "baseline_old": 4,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-035",
+  "name": "曾培颖",
+  "school": "广州航海学院",
+  "target": 179,
+  "report_remark": "（完成第一天第一个视频）",
+  "report_count": 1,
+  "report_far": {
+   "BV1QW4Y1A7FU": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-036",
+  "name": "黄炜桐",
+  "school": "广州航海学院",
+  "target": 49,
+  "report_remark": "已看完江协前13个视频",
+  "report_count": 13,
+  "report_far": {
+   "BV1TH411Z7SN": 13
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 13,
+  "baseline_old": 13,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-037",
+  "name": "陈昱涵",
+  "school": "广州航海学院",
+  "target": 126,
+  "report_remark": "已完成创智Qt第一天全部视频",
+  "report_count": 10,
+  "report_far": {
+   "BV1G4411H78N": 10
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 10,
+  "baseline_old": 10,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-038",
+  "name": "叶梓轩",
+  "school": "广州航海学院",
+  "target": 215,
+  "report_remark": "已完成第一天学习",
+  "report_count": 19,
+  "report_far": {
+   "BV1BT4Y1W7AW": 19
+  },
+  "cloud_old_count": 4,
+  "cloud_new_count": 5,
+  "cloud_new_far": {
+   "BV1BT4Y1W7AW": 5
+  },
+  "cloud_gained": 1,
+  "cloud_new_only": 0,
+  "baseline_new": 19,
+  "baseline_old": 19,
+  "issues": []
+ },
+ {
+  "student_id": "26-GH-039",
+  "name": "李雅锐",
+  "school": "广州航海学院",
+  "target": 54,
+  "report_remark": "P1到P25的学习",
+  "report_count": 25,
+  "report_far": {
+   "BV11X4Y1J7SI": 25
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 3,
+  "cloud_new_far": {
+   "BV11X4Y1J7SI": 26
+  },
+  "cloud_gained": 2,
+  "cloud_new_only": 1,
+  "baseline_new": 26,
+  "baseline_old": 25,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-001",
+  "name": "黄恩琪",
+  "school": "广州新华学院",
+  "target": 179,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-002",
+  "name": "黄思曼",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "已看完黑马c++P1-P53的视频内容",
+  "report_count": 53,
+  "report_far": {
+   "BV1ZH4Y137WS": 53
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV1N34Y1H7X7": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 1,
+  "baseline_new": 54,
+  "baseline_old": 54,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-003",
+  "name": "苏宬珲",
+  "school": "广州新华学院",
+  "target": 54,
+  "report_remark": "已完成p1至p15的学习",
+  "report_count": 15,
+  "report_far": {
+   "BV11X4Y1J7SI": 15
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV11X4Y1J7SI": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 15,
+  "baseline_old": 15,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-004",
+  "name": "陈钰莹",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "已完成黑马c++第一个视频",
+  "report_count": 1,
+  "report_far": {
+   "BV1ZH4Y137WS": 1
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV1ZH4Y137WS": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-005",
+  "name": "陈子珊",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "已完成黑马c++p1到p105",
+  "report_count": 105,
+  "report_far": {
+   "BV1ZH4Y137WS": 105
+  },
+  "cloud_old_count": 8,
+  "cloud_new_count": 9,
+  "cloud_new_far": {
+   "BV1ZH4Y137WS": 8,
+   "BV1N34Y1H7X7": 2
+  },
+  "cloud_gained": 1,
+  "cloud_new_only": 1,
+  "baseline_new": 106,
+  "baseline_old": 105,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-006",
+  "name": "肖静怡",
+  "school": "广州新华学院",
+  "target": 48,
+  "report_remark": "已完成硬件光阴第一视频",
+  "report_count": 1,
+  "report_far": {
+   "BV1J7411A7SW": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-007",
+  "name": "陈思绮",
+  "school": "广州新华学院",
+  "target": 73,
+  "report_remark": "已完成叶江航合集的第一个视频和铁头山羊合集的前两个视频",
+  "report_count": 3,
+  "report_far": {
+   "BV11X4Y1J7SI": 2,
+   "BV1UTNP62EU1": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 3,
+  "baseline_old": 3,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-008",
+  "name": "余泽宏",
+  "school": "广州新华学院",
+  "target": 73,
+  "report_remark": "已看完叶江航p1到p7内容",
+  "report_count": 7,
+  "report_far": {
+   "BV1UTNP62EU1": 7
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 7,
+  "baseline_old": 7,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-009",
+  "name": "王楚灵",
+  "school": "广州新华学院",
+  "target": 107,
+  "report_remark": "已完成第一天前四个视频",
+  "report_count": 4,
+  "report_far": {
+   "BV1ZH4Y137WS": 4
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 4,
+  "baseline_old": 4,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-010",
+  "name": "王志丹",
+  "school": "广州新华学院",
+  "target": 73,
+  "report_remark": "已完成叶江航p1和铁头山羊p1-p8",
+  "report_count": 9,
+  "report_far": {
+   "BV11X4Y1J7SI": 8,
+   "BV1UTNP62EU1": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 9,
+  "baseline_old": 9,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-011",
+  "name": "陈跃欣",
+  "school": "广州新华学院",
+  "target": 44,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-012",
+  "name": "林嘉轩",
+  "school": "广州新华学院",
+  "target": 73,
+  "report_remark": "已完成铁头山羊第一视频",
+  "report_count": 1,
+  "report_far": {
+   "BV11X4Y1J7SI": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-013",
+  "name": "黄君御",
+  "school": "广州新华学院",
+  "target": 73,
+  "report_remark": "已完成第一天的前三个视频",
+  "report_count": 3,
+  "report_far": {
+   "BV1UTNP62EU1": 3
+  },
+  "cloud_old_count": 3,
+  "cloud_new_count": 3,
+  "cloud_new_far": {
+   "BV1UTNP62EU1": 3
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 3,
+  "baseline_old": 3,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-014",
+  "name": "陈兴烨",
+  "school": "广州新华学院",
+  "target": 54,
+  "report_remark": "无",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-015",
+  "name": "黄宇",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "已经看完黑马c++前80集内容",
+  "report_count": 80,
+  "report_far": {
+   "BV1ZH4Y137WS": 80
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 80,
+  "baseline_old": 80,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-016",
+  "name": "冯思语",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "目前md无问题",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-017",
+  "name": "冯雅诗",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "已完成黑马C++p1～p80",
+  "report_count": 80,
+  "report_far": {
+   "BV1ZH4Y137WS": 80
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 80,
+  "baseline_old": 80,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-018",
+  "name": "翁群杰",
+  "school": "广州新华学院",
+  "target": 179,
+  "report_remark": "已完成黑马Python第一个视频",
+  "report_count": 1,
+  "report_far": {
+   "BV1QW4Y1A7FU": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-019",
+  "name": "麦梓聪",
+  "school": "广州新华学院",
+  "target": 130,
+  "report_remark": "已看完黑马c++P1-P62",
+  "report_count": 62,
+  "report_far": {
+   "BV1ZH4Y137WS": 62
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 62,
+  "baseline_old": 62,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-020",
+  "name": "曾梓贤",
+  "school": "广州新华学院",
+  "target": 54,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-022",
+  "name": "黄品溢",
+  "school": "广州新华学院",
+  "target": 124,
+  "report_remark": "已看完黑马c++P1-P40",
+  "report_count": 40,
+  "report_far": {
+   "BV1ZH4Y137WS": 40
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 40,
+  "baseline_old": 40,
+  "issues": []
+ },
+ {
+  "student_id": "26-XH-023",
+  "name": "郑思洁",
+  "school": "广州新华学院",
+  "target": 73,
+  "report_remark": "已完成叶江航5个 铁豆山羊4个",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": [
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-XH-024",
+  "name": "廖一涵",
+  "school": "广州新华学院",
+  "target": 67,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-001",
+  "name": "黄志圣",
+  "school": "广州理工学院",
+  "target": 44,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 5,
+  "cloud_new_count": 6,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 12
+  },
+  "cloud_gained": 1,
+  "cloud_new_only": 6,
+  "baseline_new": 6,
+  "baseline_old": 5,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-002",
+  "name": "刘家志",
+  "school": "广州理工学院",
+  "target": 54,
+  "report_remark": "已完成第一天 7 个视频",
+  "report_count": 7,
+  "report_far": {
+   "BV11X4Y1J7SI": 7
+  },
+  "cloud_old_count": 7,
+  "cloud_new_count": 11,
+  "cloud_new_far": {
+   "BV11X4Y1J7SI": 11
+  },
+  "cloud_gained": 4,
+  "cloud_new_only": 4,
+  "baseline_new": 11,
+  "baseline_old": 7,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-003",
+  "name": "黄深濠",
+  "school": "广州理工学院",
+  "target": 179,
+  "report_remark": "已完成第一天视频",
+  "report_count": 15,
+  "report_far": {
+   "BV1QW4Y1A7FU": 17
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 15,
+  "baseline_old": 15,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-004",
+  "name": "林嘉琪",
+  "school": "广州理工学院",
+  "target": 71,
+  "report_remark": "已完成第一天视频",
+  "report_count": 8,
+  "report_far": {
+   "BV1UTNP62EU1": 8
+  },
+  "cloud_old_count": 4,
+  "cloud_new_count": 7,
+  "cloud_new_far": {
+   "BV1UTNP62EU1": 7
+  },
+  "cloud_gained": 3,
+  "cloud_new_only": 0,
+  "baseline_new": 8,
+  "baseline_old": 8,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-005",
+  "name": "陈润毅",
+  "school": "广州理工学院",
+  "target": 54,
+  "report_remark": "已完成前4天P1到P20的学习",
+  "report_count": 20,
+  "report_far": {
+   "BV11X4Y1J7SI": 20
+  },
+  "cloud_old_count": 3,
+  "cloud_new_count": 3,
+  "cloud_new_far": {
+   "BV11X4Y1J7SI": 10
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 20,
+  "baseline_old": 20,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-006",
+  "name": "许愿",
+  "school": "广州理工学院",
+  "target": 73,
+  "report_remark": "已完成第一天视频",
+  "report_count": 8,
+  "report_far": {
+   "BV1UTNP62EU1": 8
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 3,
+  "cloud_new_far": {
+   "BV1UTNP62EU1": 2,
+   "BV11X4Y1J7SI": 1
+  },
+  "cloud_gained": 2,
+  "cloud_new_only": 1,
+  "baseline_new": 9,
+  "baseline_old": 8,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-007",
+  "name": "谢尧明",
+  "school": "广州理工学院",
+  "target": 44,
+  "report_remark": "已完成第一天的前4个视频和第二天的前2个视频",
+  "report_count": 6,
+  "report_far": {
+   "BV1TH411Z7SN": 7
+  },
+  "cloud_old_count": 7,
+  "cloud_new_count": 8,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 8
+  },
+  "cloud_gained": 1,
+  "cloud_new_only": 2,
+  "baseline_new": 8,
+  "baseline_old": 7,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-008",
+  "name": "蔡乐怡",
+  "school": "广州理工学院",
+  "target": 73,
+  "report_remark": "已完成叶江航合集前8个视频与铁头山羊合集前9个视频",
+  "report_count": 17,
+  "report_far": {
+   "BV11X4Y1J7SI": 9,
+   "BV1UTNP62EU1": 8
+  },
+  "cloud_old_count": 13,
+  "cloud_new_count": 13,
+  "cloud_new_far": {
+   "BV1UTNP62EU1": 8,
+   "BV11X4Y1J7SI": 15
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 5,
+  "baseline_new": 22,
+  "baseline_old": 22,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-009",
+  "name": "谢文海",
+  "school": "广州理工学院",
+  "target": 44,
+  "report_remark": "已完成第一天视频",
+  "report_count": 5,
+  "report_far": {
+   "BV1TH411Z7SN": 5
+  },
+  "cloud_old_count": 6,
+  "cloud_new_count": 6,
+  "cloud_new_far": {
+   "BV1TH411Z7SN": 6
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 1,
+  "baseline_new": 6,
+  "baseline_old": 6,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-010",
+  "name": "廖艳珍",
+  "school": "广州理工学院",
+  "target": 73,
+  "report_remark": "已完成第一天的课程，即叶江航课程的P1-P8",
+  "report_count": 8,
+  "report_far": {
+   "BV1UTNP62EU1": 8
+  },
+  "cloud_old_count": 7,
+  "cloud_new_count": 8,
+  "cloud_new_far": {
+   "BV1UTNP62EU1": 8
+  },
+  "cloud_gained": 1,
+  "cloud_new_only": 0,
+  "baseline_new": 8,
+  "baseline_old": 8,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-011",
+  "name": "王淑彩",
+  "school": "广州理工学院",
+  "target": 54,
+  "report_remark": "已完成第一天第一集",
+  "report_count": 1,
+  "report_far": {
+   "BV11X4Y1J7SI": 1
+  },
+  "cloud_old_count": 1,
+  "cloud_new_count": 1,
+  "cloud_new_far": {
+   "BV11X4Y1J7SI": 1
+  },
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-012",
+  "name": "连梓浩",
+  "school": "广州理工学院",
+  "target": 54,
+  "report_remark": "已完成第一天所有视频",
+  "report_count": 7,
+  "report_far": {
+   "BV11X4Y1J7SI": 7
+  },
+  "cloud_old_count": 7,
+  "cloud_new_count": 9,
+  "cloud_new_far": {
+   "BV11X4Y1J7SI": 9
+  },
+  "cloud_gained": 2,
+  "cloud_new_only": 2,
+  "baseline_new": 9,
+  "baseline_old": 7,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-013",
+  "name": "邢一文",
+  "school": "广州理工学院",
+  "target": 50,
+  "report_remark": "",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 0,
+  "baseline_old": 0,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-014",
+  "name": "汤锵华",
+  "school": "广州理工学院",
+  "target": 73,
+  "report_remark": "已完成叶江航的前5个视频与铁头山羊的前5个视频",
+  "report_count": 10,
+  "report_far": {
+   "BV11X4Y1J7SI": 5,
+   "BV1UTNP62EU1": 5
+  },
+  "cloud_old_count": 5,
+  "cloud_new_count": 9,
+  "cloud_new_far": {
+   "BV1UTNP62EU1": 9
+  },
+  "cloud_gained": 4,
+  "cloud_new_only": 4,
+  "baseline_new": 14,
+  "baseline_old": 10,
+  "issues": []
+ },
+ {
+  "student_id": "26-GL-015",
+  "name": "黄奕童",
+  "school": "广州理工学院",
+  "target": 51,
+  "report_remark": "叶江航看到p10",
+  "report_count": 10,
+  "report_far": {
+   "BV1UTNP62EU1": 10
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 10,
+  "baseline_old": 10,
+  "issues": []
+ },
+ {
+  "student_id": "26-FD-001",
+  "name": "曾镜源",
+  "school": "佛山大学",
+  "target": 165,
+  "report_remark": "4集",
+  "report_count": 0,
+  "report_far": {},
+  "cloud_old_count": 6,
+  "cloud_new_count": 8,
+  "cloud_new_far": {
+   "BV1XA4Y1K7LU": 8
+  },
+  "cloud_gained": 2,
+  "cloud_new_only": 8,
+  "baseline_new": 8,
+  "baseline_old": 6,
+  "issues": [
+   "未解析出可唯一定位的完成分集"
+  ]
+ },
+ {
+  "student_id": "26-FD-002",
+  "name": "汤嘉璇",
+  "school": "佛山大学",
+  "target": 165,
+  "report_remark": "已完成第一天第一集",
+  "report_count": 1,
+  "report_far": {
+   "BV1XA4Y1K7LU": 1
+  },
+  "cloud_old_count": 0,
+  "cloud_new_count": 0,
+  "cloud_new_far": {},
+  "cloud_gained": 0,
+  "cloud_new_only": 0,
+  "baseline_new": 1,
+  "baseline_old": 1,
+  "issues": []
+ }
+]

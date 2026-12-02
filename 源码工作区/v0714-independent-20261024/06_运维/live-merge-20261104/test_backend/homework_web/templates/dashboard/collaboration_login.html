@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}协作成员登录{% endblock %}
+
+{% block content %}
+<div class="workspace-shell py-4">
+  <div class="card mx-auto" style="max-width: 520px;">
+    <div class="card-header"><h1 class="card-title">协作成员登录</h1></div>
+    <div class="card-body">
+      <p class="text-secondary">当前为内网 staging 协作入口，请选择本人姓名。上传记录会绑定该姓名和服务器时间。</p>
+      {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label" for="name">本人姓名</label>
+          <select class="form-select" id="name" name="name" required>
+            <option value="">请选择</option>
+            {% for name in allowed_names %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">进入上传页面</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+== 1. id 集合 ==
+基线: D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\03_前端\web_ui_probe\tools\baseline\index.baseline.html
+基线 id 数: 212   当前 id 数: 305
+缺失 id (0): 无
+新增 id (93): aiDeclOwnWork, aiDeclTool, aiDeclUsed, contactAdminButton, contactDialog, contactFormLink, contactVersion, difficultyBadgeHost, feedbackCancelButton, feedbackCancelButtonBottom, feedbackCategory, feedbackContent, feedbackDialog, feedbackDialogTitle, feedbackForm, feedbackStatus, feedbackSubmitButton, focusDoneCard, focusDoneHint, focusDoneNote, focusDonePrimary, focusDoneSecondary, focusDoneTitle, homeReadiness, homeReadinessBadge, homeReadinessGo, homeReadinessHint, homeReadinessList, homeReadinessTitle, onboardDialog, onboardHint, onboardLater, onboardNext, onboardSteps, selfAssessCancel, selfAssessConfirm, selfAssessDialog, selfAssessmentCount, selfAssessmentInput, statChapters, statDue, statPassed, statTotal, submitFeedbackButton, thesisAddBtn, thesisAnalysisHistory, thesisAnalysisResult, thesisAnalysisSection, thesisAnalyzeBtn, thesisAnalyzeStatus, thesisBody, thesisChapterList, thesisConfigAiRequired, thesisConfigChapters, thesisConfigPanel, thesisConfigPass, thesisConfigReset, thesisConfigRubric, thesisConfigSave, thesisConfigStatus, thesisConfigToggle, thesisConfigWeightSum, thesisDeleteBtn, thesisDetail, thesisDetailTitle, thesisExplainBtn, thesisExplainPanel, thesisExplainResult, thesisExplainStatus, thesisExplainText, thesisExportBtn, thesisFileInput, thesisGuideBtn, thesisGuideResult, thesisGuideSection, thesisImportBtn, thesisImportHint, thesisList, thesisNewCourse, thesisNewDeadline, thesisNewTitle, thesisNote, thesisPassBadge, thesisReportContent, thesisReportCopy, thesisReportDialog, thesisReportPath, thesisResourcesBtn, thesisRubricList, thesisSearch, thesisSelfCheckStatus, thesisStats, thesisTotalScore
+
+== 2. data-* 属性值 ==
+  全部 12 类 data 属性的取值都没丢
+
+== 3. JS 引用的 id 是否都存在（index.html 或 js 自己生成）==
+JS 里引用到的 id 共 246 个
+  其中 26 个由 js 动态创建（不在 index.html，属正常）: firstRunRepairButton, p1Badge, p1Cards, p1Export, p1File, p1Notice, p1Plan, p1Restore, p2Refresh, uiFontSize, uiFontSizeValue, v06DiagBadge, v06DiagList, v06DiagRefresh, v06Flush, v06GradeBadge, v06GradeBody, v06InlineDiag, v06Notice, v06QueueList, v06QueueStats, v06RedoBadge, v06RedoList, v06Refresh, v06TrackBadge, v06TrackSteps
+  [i] 1 个改造前就不存在（历史遗留，js 侧有 if 守卫，不影响）: v06PanelState
+  本次改动没有让任何 id 引用失效，缺失 0 个
+
+== 4. workspace-view 是否都在 #scrollArea 内 ==
+  ok
+
+==== 结论: FAIL（问题数 93）====

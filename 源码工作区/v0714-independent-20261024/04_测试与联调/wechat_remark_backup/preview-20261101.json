@@ -1,0 +1,803 @@
+{
+ "generated_at": "2026-11-01T17:45:42",
+ "format": "{年级}｜{学校}｜{专业}｜{姓名}｜【学习平台】",
+ "counts": {
+  "ready": 21,
+  "lack_major": 6,
+  "ambiguous": 0,
+  "outsider": 12,
+  "keep": 1,
+  "no_contact": 64,
+  "all_people": 91
+ },
+ "ready": [
+  {
+   "id": "26-GH-016",
+   "grade": "26级",
+   "school": "广航",
+   "name": "利佳瑜",
+   "direction": "E1 单片机与控制",
+   "in_xlsx": true,
+   "current": "广航26物联网 利佳瑜/学习平台",
+   "major": "物联网",
+   "major_source": "微信当前备注",
+   "target": "26级｜广航｜物联网｜利佳瑜｜【学习平台】"
+  },
+  {
+   "id": "26-GH-017",
+   "grade": "26级",
+   "school": "广航",
+   "name": "吕沁瑶",
+   "direction": "E1 单片机与控制",
+   "in_xlsx": true,
+   "current": "广航电子 吕沁瑶(26广航电子)",
+   "major": "电信",
+   "major_source": "微信当前备注",
+   "target": "26级｜广航｜电信｜吕沁瑶｜【学习平台】"
+  },
+  {
+   "id": "26-XH-002",
+   "grade": "26级",
+   "school": "新华",
+   "name": "黄思曼",
+   "direction": "C2 仪器上位机软件",
+   "in_xlsx": true,
+   "current": "新华26计科创卓 黄思曼/学习平台",
+   "major": "计科",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜计科｜黄思曼｜【学习平台】"
+  },
+  {
+   "id": "26-XH-012",
+   "grade": "26级",
+   "school": "新华",
+   "name": "林嘉轩",
+   "direction": "E1 单片机与控制",
+   "in_xlsx": true,
+   "current": "26电子林嘉轩",
+   "major": "电信",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜电信｜林嘉轩｜【学习平台】"
+  },
+  {
+   "id": "26-XH-019",
+   "grade": "26级",
+   "school": "新华",
+   "name": "麦梓聪",
+   "direction": "C2 仪器上位机软件",
+   "in_xlsx": true,
+   "current": "计科麦梓聪",
+   "major": "计科",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜计科｜麦梓聪｜【学习平台】"
+  },
+  {
+   "id": "26-XH-022",
+   "grade": "26级",
+   "school": "新华",
+   "name": "黄品溢",
+   "direction": "C2 仪器上位机软件",
+   "in_xlsx": true,
+   "current": "黄品溢 26计科",
+   "major": "计科",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜计科｜黄品溢｜【学习平台】"
+  },
+  {
+   "id": "26-GL-006",
+   "grade": "26级",
+   "school": "广理",
+   "name": "许愿",
+   "direction": "E1 单片机与控制",
+   "in_xlsx": true,
+   "current": "许愿（26广理电子） 电子广理二组",
+   "major": "电信",
+   "major_source": "微信当前备注",
+   "target": "26级｜广理｜电信｜许愿｜【学习平台】"
+  },
+  {
+   "id": "26-GL-014",
+   "grade": "26级",
+   "school": "广理",
+   "name": "汤锵华",
+   "direction": "E1 单片机与控制",
+   "in_xlsx": true,
+   "current": "广理26电气 汤锵华/学习平台",
+   "major": "电气",
+   "major_source": "微信当前备注",
+   "target": "26级｜广理｜电气｜汤锵华｜【学习平台】"
+  },
+  {
+   "id": "26-GL-015",
+   "grade": "26级",
+   "school": "广理",
+   "name": "黄奕童",
+   "direction": "E1 单片机与控制",
+   "in_xlsx": true,
+   "current": "广理26机制 黄奕童/学习平台",
+   "major": "机制",
+   "major_source": "微信当前备注",
+   "target": "26级｜广理｜机制｜黄奕童｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "广工商",
+   "name": "张智文",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "广州工商学院三水校区2026届大一通信工程B1班张智文/学习平台",
+   "major": "通信",
+   "major_source": "微信当前备注",
+   "target": "26级｜广工商｜通信｜张智文｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "广工商",
+   "name": "李洁梅",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26 广工商网络工程李洁梅/学习平台",
+   "major": "网工",
+   "major_source": "微信当前备注",
+   "target": "26级｜广工商｜网工｜李洁梅｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "广工商",
+   "name": "梁文铨",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "广工商电信专业梁文铨/学习平台",
+   "major": "电信",
+   "major_source": "微信当前备注",
+   "target": "26级｜广工商｜电信｜梁文铨｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "新华",
+   "name": "吕雨书",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26 计科 创新吕雨书 广州新华学院/学习平台",
+   "major": "计科",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜计科｜吕雨书｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "新华",
+   "name": "吴奕枫",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "广州新华学院 26电子 吴奕枫/学习平台",
+   "major": "电信",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜电信｜吴奕枫｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "新华",
+   "name": "李宇航",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26 电气 李宇航/学习平台",
+   "major": "电气",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜电气｜李宇航｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "新华",
+   "name": "梁培杰",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26集成电路梁培杰/学习平台",
+   "major": "集成电路",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜集成电路｜梁培杰｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "25级",
+   "school": "新华",
+   "name": "许炜昊",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "广州新华25电气 许炜昊/学习平台",
+   "major": "电气",
+   "major_source": "微信当前备注",
+   "target": "25级｜新华｜电气｜许炜昊｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "新华",
+   "name": "郭良玺",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26软工郭良玺/学习平台",
+   "major": "软工",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜软工｜郭良玺｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "新华",
+   "name": "龙静怡",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26电子商务龙静怡/学习平台 广州新华学院",
+   "major": "电商",
+   "major_source": "微信当前备注",
+   "target": "26级｜新华｜电商｜龙静怡｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "广理",
+   "name": "廖晓熙",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26 智能制造专业廖晓熙/学习平台",
+   "major": "智能制造",
+   "major_source": "微信当前备注",
+   "target": "26级｜广理｜智能制造｜廖晓熙｜【学习平台】"
+  },
+  {
+   "id": "",
+   "grade": "26级",
+   "school": "广理",
+   "name": "樊浩轩",
+   "direction": "产品经理",
+   "in_xlsx": false,
+   "current": "26 电气工程及其自动化 广州理工学院 樊浩轩/学习平台",
+   "major": "电气",
+   "major_source": "微信当前备注",
+   "target": "26级｜广理｜电气｜樊浩轩｜【学习平台】"
+  }
+ ],
+ "lack_major": [
+  {
+   "id": "26-XH-001",
+   "grade": "26级",
+   "school": "新华",
+   "name": "黄恩琪",
+   "in_xlsx": true,
+   "current": "黄恩琪",
+   "major": "",
+   "major_source": "",
+   "target": ""
+  },
+  {
+   "id": "26-XH-005",
+   "grade": "26级",
+   "school": "新华",
+   "name": "陈子珊",
+   "in_xlsx": true,
+   "current": "陈子珊",
+   "major": "",
+   "major_source": "",
+   "target": ""
+  },
+  {
+   "id": "26-XH-013",
+   "grade": "26级",
+   "school": "新华",
+   "name": "黄君御",
+   "in_xlsx": true,
+   "current": "黄君御",
+   "major": "",
+   "major_source": "",
+   "target": ""
+  },
+  {
+   "id": "26-XH-015",
+   "grade": "26级",
+   "school": "新华",
+   "name": "黄宇",
+   "in_xlsx": true,
+   "current": "广州新华学院计算机方向 黄宇",
+   "major": "",
+   "major_source": "",
+   "target": ""
+  },
+  {
+   "id": "26-XH-016",
+   "grade": "26级",
+   "school": "新华",
+   "name": "冯思语",
+   "in_xlsx": true,
+   "current": "冯思语",
+   "major": "",
+   "major_source": "",
+   "target": ""
+  },
+  {
+   "id": "26-XH-024",
+   "grade": "26级",
+   "school": "新华",
+   "name": "廖一涵",
+   "in_xlsx": true,
+   "current": "廖一涵",
+   "major": "",
+   "major_source": "",
+   "target": ""
+  }
+ ],
+ "ambiguous": [],
+ "outsider": [
+  "崔仕豪 人工智能",
+  "广工商26通信工程萧诗琪/学习平台",
+  "黄炜佳 电子信息",
+  "新华26人工创新 陈柱睿/学习平台",
+  "新华软工 王志铠/学习平台",
+  "余家鑫 26人工余家鑫",
+  "125 管歆怡",
+  "26 计科创新陈泓舟（新华）/学习平台",
+  "26计科黄伊可",
+  "26计科 李琛诗",
+  "26计科 李敏君",
+  "26 人工赖烨鑫"
+ ],
+ "keep": [
+  "佛大曾亚光教授"
+ ],
+ "no_contact": [
+  {
+   "id": "26-GH-001",
+   "grade": "26级",
+   "school": "广航",
+   "name": "张龙涛",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-002",
+   "grade": "26级",
+   "school": "广航",
+   "name": "张宸豪",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-003",
+   "grade": "26级",
+   "school": "广航",
+   "name": "刘文彬",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-004",
+   "grade": "26级",
+   "school": "广航",
+   "name": "陈文轩",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-005",
+   "grade": "26级",
+   "school": "广航",
+   "name": "郭俊杰",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-006",
+   "grade": "26级",
+   "school": "广航",
+   "name": "黎张浩贤",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-007",
+   "grade": "26级",
+   "school": "广航",
+   "name": "何嘉洋",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-008",
+   "grade": "26级",
+   "school": "广航",
+   "name": "郑远龙",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-009",
+   "grade": "26级",
+   "school": "广航",
+   "name": "黄晓滨",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-010",
+   "grade": "26级",
+   "school": "广航",
+   "name": "杨梓圣",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-011",
+   "grade": "26级",
+   "school": "广航",
+   "name": "李炜豪",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-012",
+   "grade": "26级",
+   "school": "广航",
+   "name": "夏梓能",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-013",
+   "grade": "26级",
+   "school": "广航",
+   "name": "邓颖欣",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-014",
+   "grade": "26级",
+   "school": "广航",
+   "name": "廖奕桢",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-015",
+   "grade": "26级",
+   "school": "广航",
+   "name": "方梓霖",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-018",
+   "grade": "26级",
+   "school": "广航",
+   "name": "贡磊",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-019",
+   "grade": "26级",
+   "school": "广航",
+   "name": "蔡均慧",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-020",
+   "grade": "26级",
+   "school": "广航",
+   "name": "麦冰莹",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-021",
+   "grade": "26级",
+   "school": "广航",
+   "name": "杨宇鹏",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-022",
+   "grade": "26级",
+   "school": "广航",
+   "name": "郑熙悦",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-023",
+   "grade": "26级",
+   "school": "广航",
+   "name": "钟宏广",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-024",
+   "grade": "26级",
+   "school": "广航",
+   "name": "黄杉镁",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-025",
+   "grade": "26级",
+   "school": "广航",
+   "name": "曾岳阳",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-026",
+   "grade": "26级",
+   "school": "广航",
+   "name": "吴嘉晨",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-027",
+   "grade": "26级",
+   "school": "广航",
+   "name": "龙浩",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-028",
+   "grade": "26级",
+   "school": "广航",
+   "name": "孟楠",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-029",
+   "grade": "26级",
+   "school": "广航",
+   "name": "郑仰博",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-030",
+   "grade": "26级",
+   "school": "广航",
+   "name": "林梓佳",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-031",
+   "grade": "26级",
+   "school": "广航",
+   "name": "邹华毅",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-032",
+   "grade": "26级",
+   "school": "广航",
+   "name": "余伟涛",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-033",
+   "grade": "26级",
+   "school": "广航",
+   "name": "段东林",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-034",
+   "grade": "26级",
+   "school": "广航",
+   "name": "陈剑铭",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-035",
+   "grade": "26级",
+   "school": "广航",
+   "name": "曾培颖",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-036",
+   "grade": "26级",
+   "school": "广航",
+   "name": "黄炜桐",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-037",
+   "grade": "26级",
+   "school": "广航",
+   "name": "陈昱涵",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-038",
+   "grade": "26级",
+   "school": "广航",
+   "name": "叶梓轩",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GH-039",
+   "grade": "26级",
+   "school": "广航",
+   "name": "李雅锐",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-003",
+   "grade": "26级",
+   "school": "新华",
+   "name": "苏宬珲",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-004",
+   "grade": "26级",
+   "school": "新华",
+   "name": "陈钰莹",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-006",
+   "grade": "26级",
+   "school": "新华",
+   "name": "肖静怡",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-007",
+   "grade": "26级",
+   "school": "新华",
+   "name": "陈思绮",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-008",
+   "grade": "26级",
+   "school": "新华",
+   "name": "余泽宏",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-009",
+   "grade": "26级",
+   "school": "新华",
+   "name": "王楚灵",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-010",
+   "grade": "26级",
+   "school": "新华",
+   "name": "王志丹",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-011",
+   "grade": "26级",
+   "school": "新华",
+   "name": "陈跃欣",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-014",
+   "grade": "26级",
+   "school": "新华",
+   "name": "陈兴烨",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-017",
+   "grade": "26级",
+   "school": "新华",
+   "name": "冯雅诗",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-018",
+   "grade": "26级",
+   "school": "新华",
+   "name": "翁群杰",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-020",
+   "grade": "26级",
+   "school": "新华",
+   "name": "曾梓贤",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-XH-023",
+   "grade": "26级",
+   "school": "新华",
+   "name": "郑思洁",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-001",
+   "grade": "26级",
+   "school": "广理",
+   "name": "黄志圣",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-002",
+   "grade": "26级",
+   "school": "广理",
+   "name": "刘家志",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-003",
+   "grade": "26级",
+   "school": "广理",
+   "name": "黄深濠",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-004",
+   "grade": "26级",
+   "school": "广理",
+   "name": "林嘉琪",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-005",
+   "grade": "26级",
+   "school": "广理",
+   "name": "陈润毅",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-007",
+   "grade": "26级",
+   "school": "广理",
+   "name": "谢尧明",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-008",
+   "grade": "26级",
+   "school": "广理",
+   "name": "蔡乐怡",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-009",
+   "grade": "26级",
+   "school": "广理",
+   "name": "谢文海",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-010",
+   "grade": "26级",
+   "school": "广理",
+   "name": "廖艳珍",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-011",
+   "grade": "26级",
+   "school": "广理",
+   "name": "王淑彩",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-012",
+   "grade": "26级",
+   "school": "广理",
+   "name": "连梓浩",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-GL-013",
+   "grade": "26级",
+   "school": "广理",
+   "name": "邢一文",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-FD-001",
+   "grade": "26级",
+   "school": "佛大",
+   "name": "曾镜源",
+   "in_xlsx": true
+  },
+  {
+   "id": "26-FD-002",
+   "grade": "26级",
+   "school": "佛大",
+   "name": "汤嘉璇",
+   "in_xlsx": true
+  }
+ ]
+}

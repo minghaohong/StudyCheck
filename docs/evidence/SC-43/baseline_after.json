@@ -1,0 +1,936 @@
+{
+ "fixtures": {
+  "old_archive": {
+   "analyze": {
+    "archive_cards": [
+     {
+      "author": "主讲",
+      "card_id": "L001",
+      "card_number": 1,
+      "card_prefix": "L",
+      "day_key": "",
+      "day_label": "",
+      "difficulty": null,
+      "duration": "00:01:01",
+      "eval_payload": {},
+      "excluded_urls": [],
+      "homework": [
+       {
+        "kind": "作业1",
+        "text": "完成第1课的练习并记录证据"
+       }
+      ],
+      "line_number": 3,
+      "optional": false,
+      "original_position": "L001",
+      "questions": [
+       {
+        "kind": "题目",
+        "text": "写出本集的关键操作"
+       }
+      ],
+      "series": "第1周",
+      "title": "第1课 示例标题",
+      "topic": "01 主题1",
+      "urls": [
+       "https://www.bilibili.com/video/BV1sqNb6TEss/?p=1"
+      ]
+     },
+     {
+      "author": "主讲",
+      "card_id": "L002",
+      "card_number": 2,
+      "card_prefix": "L",
+      "day_key": "",
+      "day_label": "",
+      "difficulty": null,
+      "duration": "00:01:02",
+      "eval_payload": {},
+      "excluded_urls": [],
+      "homework": [
+       {
+        "kind": "作业1",
+        "text": "完成第2课的练习并记录证据"
+       }
+      ],
+      "line_number": 9,
+      "optional": false,
+      "original_position": "L002",
+      "questions": [
+       {
+        "kind": "题目",
+        "text": "写出本集的关键操作"
+       }
+      ],
+      "series": "第1周",
+      "title": "第2课 示例标题",
+      "topic": "01 主题2",
+      "urls": [
+       "https://www.bilibili.com/video/BV1sqNb6TEss/?p=2"
+      ]
+     },
+     {
+      "author": "主讲",
+      "card_id": "L003",
+      "card_number": 3,
+      "card_prefix": "L",
+      "day_key": "",
+      "day_label": "",
+      "difficulty": null,
+      "duration": "00:01:03",
+      "eval_payload": {},
+      "excluded_urls": [],
+      "homework": [
+       {
+        "kind": "作业1",
+        "text": "完成第3课的练习并记录证据"
+       }
+      ],
+      "line_number": 15,
+      "optional": false,
+      "original_position": "L003",
+      "questions": [
+       {
+        "kind": "题目",
+        "text": "写出本集的关键操作"
+       }
+      ],
+      "series": "第1周",
+      "title": "第3课 示例标题",
+      "topic": "01 主题3",
+      "urls": [
+       "https://www.bilibili.com/video/BV1sqNb6TEss/?p=3"
+      ]
+     },
+     {
+      "author": "主讲",
+      "card_id": "L004",
+      "card_number": 4,
+      "card_prefix": "L",
+      "day_key": "",
+      "day_label": "",
+      "difficulty": null,
+      "duration": "00:01:04",
+      "eval_payload": {},
+      "excluded_urls": [],
+      "homework": [
+       {
+        "kind": "作业1",
+        "text": "完成第4课的练习并记录证据"
+       }
+      ],
+      "line_number": 21,
+      "optional": false,
+      "original_position": "L004",
+      "questions": [
+       {
+        "kind": "题目",
+        "text": "写出本集的关键操作"
+       }
+      ],
+      "series": "第1周",
+      "title": "第4课 示例标题",
+      "topic": "01 主题4",
+      "urls": [
+       "https://www.bilibili.com/video/BV1sqNb6TEss/?p=4"
+      ]
+     },
+     {
+      "author": "主讲",
+      "card_id": "L005",
+      "card_number": 5,
+      "card_prefix": "L",
+      "day_key": "",
+      "day_label": "",
+      "difficulty": null,
+      "duration": "00:01:05",
+      "eval_payload": {},
+      "excluded_urls": [],
+      "homework": [
+       {
+        "kind": "作业1",
+        "text": "完成第5课的练习并记录证据"
+       }
+      ],
+      "line_number": 27,
+      "optional": false,
+      "original_position": "L005",
+      "questions": [
+       {
+        "kind": "题目",
+        "text": "写出本集的关键操作"
+       }
+      ],
+      "series": "第1周",
+      "title": "第5课 示例标题",
+      "topic": "01 主题5",
+      "urls": [
+       "https://www.bilibili.com/video/BV1sqNb6TEss/?p=5"
+      ]
+     },
+     {
+      "author": "主讲",
+      "card_id": "L006",
+      "card_number": 6,
+      "card_prefix": "L",
+      "day_key": "",
+      "day_label": "",
+      "difficulty": null,
+      "duration": "00:01:06",
+      "eval_payload": {},
+      "excluded_urls": [],
+      "homework": [
+       {
+        "kind": "作业1",
+        "text": "完成第6课的练习并记录证据"
+       }
+      ],
+      "line_number": 33,
+      "optional": false,
+      "original_position": "L006",
+      "questions": [
+       {
+        "kind": "题目",
+        "text": "写出本集的关键操作"
+       }
+      ],
+      "series": "第1周",
+      "title": "第6课 示例标题",
+      "topic": "01 主题6",
+      "urls": [
+       "https://www.bilibili.com/video/BV1sqNb6TEss/?p=6"
+      ]
+     }
+    ],
+    "card_count": 6,
+    "char_count": 802,
+    "content_sha256": "937ae82d1444a4fb6f6242172e7fe45a4d61412831069a4db38091cf44fabf60",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 6
+    },
+    "episode_card_count": 0,
+    "excluded_links": [],
+    "has_task_sections": false,
+    "heading_count": 1,
+    "headings": [
+     "课程册示例｜逐集学习作业"
+    ],
+    "invalid_url_count": 0,
+    "invalid_urls": [],
+    "invalid_urls_truncated": 0,
+    "issues": [
+     "该 md 不是单张任务卡：1 KB，识别到 6 张作业卡 / 6 个视频链接，但没有「学习目标 / 学习材料 / 必做任务」这类任务章节。"
+    ],
+    "kind": "course_archive",
+    "line_count": 37,
+    "link_count": 6,
+    "md_spec": {},
+    "md_spec_episode_count": 0,
+    "md_spec_problems": [],
+    "ok": true,
+    "size_bytes": 1306,
+    "suggestions": [
+     "已按「完整课程册」处理：把每张作业卡拆成独立视频任务导入，不自动下载全部视频。",
+     "需要生成作业题时，请按专题或单卡拆分后再分别导入。"
+    ],
+    "task_section_titles": [],
+    "video_count": 6
+   },
+   "archive_cards": [
+    {
+     "author": "主讲",
+     "card_id": "L001",
+     "card_number": 1,
+     "card_prefix": "L",
+     "day_key": "",
+     "day_label": "",
+     "difficulty": null,
+     "duration": "00:01:01",
+     "eval_payload": {},
+     "excluded_urls": [],
+     "homework": [
+      {
+       "kind": "作业1",
+       "text": "完成第1课的练习并记录证据"
+      }
+     ],
+     "line_number": 3,
+     "optional": false,
+     "original_position": "L001",
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出本集的关键操作"
+      }
+     ],
+     "series": "第1周",
+     "title": "第1课 示例标题",
+     "topic": "01 主题1",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/?p=1"
+     ]
+    },
+    {
+     "author": "主讲",
+     "card_id": "L002",
+     "card_number": 2,
+     "card_prefix": "L",
+     "day_key": "",
+     "day_label": "",
+     "difficulty": null,
+     "duration": "00:01:02",
+     "eval_payload": {},
+     "excluded_urls": [],
+     "homework": [
+      {
+       "kind": "作业1",
+       "text": "完成第2课的练习并记录证据"
+      }
+     ],
+     "line_number": 9,
+     "optional": false,
+     "original_position": "L002",
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出本集的关键操作"
+      }
+     ],
+     "series": "第1周",
+     "title": "第2课 示例标题",
+     "topic": "01 主题2",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/?p=2"
+     ]
+    },
+    {
+     "author": "主讲",
+     "card_id": "L003",
+     "card_number": 3,
+     "card_prefix": "L",
+     "day_key": "",
+     "day_label": "",
+     "difficulty": null,
+     "duration": "00:01:03",
+     "eval_payload": {},
+     "excluded_urls": [],
+     "homework": [
+      {
+       "kind": "作业1",
+       "text": "完成第3课的练习并记录证据"
+      }
+     ],
+     "line_number": 15,
+     "optional": false,
+     "original_position": "L003",
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出本集的关键操作"
+      }
+     ],
+     "series": "第1周",
+     "title": "第3课 示例标题",
+     "topic": "01 主题3",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/?p=3"
+     ]
+    },
+    {
+     "author": "主讲",
+     "card_id": "L004",
+     "card_number": 4,
+     "card_prefix": "L",
+     "day_key": "",
+     "day_label": "",
+     "difficulty": null,
+     "duration": "00:01:04",
+     "eval_payload": {},
+     "excluded_urls": [],
+     "homework": [
+      {
+       "kind": "作业1",
+       "text": "完成第4课的练习并记录证据"
+      }
+     ],
+     "line_number": 21,
+     "optional": false,
+     "original_position": "L004",
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出本集的关键操作"
+      }
+     ],
+     "series": "第1周",
+     "title": "第4课 示例标题",
+     "topic": "01 主题4",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/?p=4"
+     ]
+    },
+    {
+     "author": "主讲",
+     "card_id": "L005",
+     "card_number": 5,
+     "card_prefix": "L",
+     "day_key": "",
+     "day_label": "",
+     "difficulty": null,
+     "duration": "00:01:05",
+     "eval_payload": {},
+     "excluded_urls": [],
+     "homework": [
+      {
+       "kind": "作业1",
+       "text": "完成第5课的练习并记录证据"
+      }
+     ],
+     "line_number": 27,
+     "optional": false,
+     "original_position": "L005",
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出本集的关键操作"
+      }
+     ],
+     "series": "第1周",
+     "title": "第5课 示例标题",
+     "topic": "01 主题5",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/?p=5"
+     ]
+    },
+    {
+     "author": "主讲",
+     "card_id": "L006",
+     "card_number": 6,
+     "card_prefix": "L",
+     "day_key": "",
+     "day_label": "",
+     "difficulty": null,
+     "duration": "00:01:06",
+     "eval_payload": {},
+     "excluded_urls": [],
+     "homework": [
+      {
+       "kind": "作业1",
+       "text": "完成第6课的练习并记录证据"
+      }
+     ],
+     "line_number": 33,
+     "optional": false,
+     "original_position": "L006",
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出本集的关键操作"
+      }
+     ],
+     "series": "第1周",
+     "title": "第6课 示例标题",
+     "topic": "01 主题6",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/?p=6"
+     ]
+    }
+   ],
+   "check_cli_exit": 1,
+   "check_cli_stdout": "[失败] old_archive.md：6 集，ERROR 1，WARN 7\n    ✗ 题面疑似章节题面：L001、L002、L003、L004、L005、L006 共用同一题面「写出本集的关键操作」\n    ! 缺少 STUDYCHECK_MD_SPEC 隐藏规格块：无法自动对账（不影响导入）\n    ! L001 没有隐藏评分块（自查没有判分依据）\n    ! L002 没有隐藏评分块（自查没有判分依据）\n    ! L003 没有隐藏评分块（自查没有判分依据）\n    ! L004 没有隐藏评分块（自查没有判分依据）\n    ! L005 没有隐藏评分块（自查没有判分依据）\n    ! L006 没有隐藏评分块（自查没有判分依据）\n\n合计：1 份，ERROR 1，WARN 7\n",
+   "check_file": {
+    "content_sha256": "937ae82d1444a4fb6f6242172e7fe45a4d61412831069a4db38091cf44fabf60",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 6
+    },
+    "episode_count": 6,
+    "episodes": [
+     {
+      "difficulty": null,
+      "duration_seconds": 61,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "L001",
+      "question": "写出本集的关键操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/?p=1"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 62,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "L002",
+      "question": "写出本集的关键操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/?p=2"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 63,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "L003",
+      "question": "写出本集的关键操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/?p=3"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 64,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "L004",
+      "question": "写出本集的关键操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/?p=4"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 65,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "L005",
+      "question": "写出本集的关键操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/?p=5"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 66,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "L006",
+      "question": "写出本集的关键操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/?p=6"
+     }
+    ],
+    "errors": [
+     "题面疑似章节题面：L001、L002、L003、L004、L005、L006 共用同一题面「写出本集的关键操作」"
+    ],
+    "form": "archive",
+    "name": "old_archive.md",
+    "path": "<TMP>\\old_archive.md",
+    "remote_checks": [],
+    "spec": {
+     "episode_count": 0,
+     "present": false,
+     "total_seconds": 0
+    },
+    "warnings": [
+     "缺少 STUDYCHECK_MD_SPEC 隐藏规格块：无法自动对账（不影响导入）",
+     "L001 没有隐藏评分块（自查没有判分依据）",
+     "L002 没有隐藏评分块（自查没有判分依据）",
+     "L003 没有隐藏评分块（自查没有判分依据）",
+     "L004 没有隐藏评分块（自查没有判分依据）",
+     "L005 没有隐藏评分块（自查没有判分依据）",
+     "L006 没有隐藏评分块（自查没有判分依据）"
+    ]
+   },
+   "content_hash": "937ae82d1444a4fb6f6242172e7fe45a4d61412831069a4db38091cf44fabf60",
+   "episode_cards": []
+  },
+  "old_episode": {
+   "analyze": {
+    "archive_cards": [],
+    "card_count": 0,
+    "char_count": 266,
+    "content_sha256": "e58a3835710af9c7662a1486e10efbad16fd00415259d5fa8a776c80c12ca269",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 2
+    },
+    "episode_card_count": 2,
+    "excluded_links": [],
+    "has_task_sections": false,
+    "heading_count": 2,
+    "headings": [
+     "控样｜逐集作业",
+     "逐集学习任务"
+    ],
+    "invalid_url_count": 0,
+    "invalid_urls": [],
+    "invalid_urls_truncated": 0,
+    "issues": [],
+    "kind": "single_card",
+    "line_count": 8,
+    "link_count": 2,
+    "md_spec": {},
+    "md_spec_episode_count": 0,
+    "md_spec_problems": [],
+    "ok": true,
+    "size_bytes": 448,
+    "suggestions": [],
+    "task_section_titles": [],
+    "video_count": 2
+   },
+   "archive_cards": [],
+   "check_cli_exit": 0,
+   "check_cli_stdout": "[提醒] old_episode.md：2 集，ERROR 0，WARN 3\n    ! 缺少 STUDYCHECK_MD_SPEC 隐藏规格块：无法自动对账（不影响导入）\n    ! P001 没有隐藏评分块（自查没有判分依据）\n    ! P002 没有隐藏评分块（自查没有判分依据）\n\n合计：1 份，ERROR 0，WARN 3\n",
+   "check_file": {
+    "content_sha256": "e58a3835710af9c7662a1486e10efbad16fd00415259d5fa8a776c80c12ca269",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 2
+    },
+    "episode_count": 2,
+    "episodes": [
+     {
+      "difficulty": null,
+      "duration_seconds": 289,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "P001",
+      "question": "第 1 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=1"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 519,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "P002",
+      "question": "第 2 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=2"
+     }
+    ],
+    "errors": [],
+    "form": "episode",
+    "name": "old_episode.md",
+    "path": "<TMP>\\old_episode.md",
+    "remote_checks": [],
+    "spec": {
+     "episode_count": 0,
+     "present": false,
+     "total_seconds": 0
+    },
+    "warnings": [
+     "缺少 STUDYCHECK_MD_SPEC 隐藏规格块：无法自动对账（不影响导入）",
+     "P001 没有隐藏评分块（自查没有判分依据）",
+     "P002 没有隐藏评分块（自查没有判分依据）"
+    ]
+   },
+   "content_hash": "e58a3835710af9c7662a1486e10efbad16fd00415259d5fa8a776c80c12ca269",
+   "episode_cards": [
+    {
+     "card_id": "",
+     "difficulty": null,
+     "duration_seconds": 289,
+     "episode_label": "P001",
+     "eval_payload": {},
+     "homework": [],
+     "line_number": 5,
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "第 1 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。"
+      }
+     ],
+     "title": "Python 入门第 1 讲",
+     "urls": [
+      "https://www.bilibili.com/video/BV1tDsgzxECr/?p=1"
+     ]
+    },
+    {
+     "card_id": "",
+     "difficulty": null,
+     "duration_seconds": 519,
+     "episode_label": "P002",
+     "eval_payload": {},
+     "homework": [],
+     "line_number": 7,
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "第 2 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。"
+      }
+     ],
+     "title": "Python 入门第 2 讲",
+     "urls": [
+      "https://www.bilibili.com/video/BV1tDsgzxECr/?p=2"
+     ]
+    }
+   ]
+  },
+  "old_episode_eval": {
+   "analyze": {
+    "archive_cards": [],
+    "card_count": 0,
+    "char_count": 590,
+    "content_sha256": "31eea4f5305eac180a891e073a70f1cf50f2e644b31a02c4ef64e66e32a56b83",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 1
+    },
+    "episode_card_count": 1,
+    "excluded_links": [],
+    "has_task_sections": false,
+    "heading_count": 2,
+    "headings": [
+     "示例课",
+     "Day01｜第1天"
+    ],
+    "invalid_url_count": 0,
+    "invalid_urls": [],
+    "invalid_urls_truncated": 0,
+    "issues": [],
+    "kind": "single_card",
+    "line_count": 6,
+    "link_count": 1,
+    "md_spec": {},
+    "md_spec_episode_count": 0,
+    "md_spec_problems": [],
+    "ok": true,
+    "size_bytes": 640,
+    "suggestions": [],
+    "task_section_titles": [],
+    "video_count": 1
+   },
+   "archive_cards": [],
+   "check_cli_exit": 0,
+   "check_cli_stdout": "[提醒] old_episode_eval.md：1 集，ERROR 0，WARN 1\n    ! 缺少 STUDYCHECK_MD_SPEC 隐藏规格块：无法自动对账（不影响导入）\n\n合计：1 份，ERROR 0，WARN 1\n",
+   "check_file": {
+    "content_sha256": "31eea4f5305eac180a891e073a70f1cf50f2e644b31a02c4ef64e66e32a56b83",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 1
+    },
+    "episode_count": 1,
+    "episodes": [
+     {
+      "difficulty": null,
+      "duration_seconds": 41,
+      "eval_required_seconds": 41,
+      "has_eval": true,
+      "label": "P001",
+      "question": "写出视频中的一步操作",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1sqNb6TEss/"
+     }
+    ],
+    "errors": [],
+    "form": "episode",
+    "name": "old_episode_eval.md",
+    "path": "<TMP>\\old_episode_eval.md",
+    "remote_checks": [],
+    "spec": {
+     "episode_count": 0,
+     "present": false,
+     "total_seconds": 0
+    },
+    "warnings": [
+     "缺少 STUDYCHECK_MD_SPEC 隐藏规格块：无法自动对账（不影响导入）"
+    ]
+   },
+   "content_hash": "31eea4f5305eac180a891e073a70f1cf50f2e644b31a02c4ef64e66e32a56b83",
+   "episode_cards": [
+    {
+     "card_id": "",
+     "difficulty": null,
+     "duration_seconds": 41,
+     "episode_label": "P001",
+     "eval_payload": {
+      "answer_window_minutes": 20,
+      "questions": [
+       {
+        "id": "Q1",
+        "points": 10,
+        "question": "写出视频中的一步操作",
+        "reference_answer": "能复述一步真实操作",
+        "rubric": [
+         {
+          "point": "准确",
+          "score": 10
+         }
+        ]
+       }
+      ],
+      "schema": "STUDYCHECK_EVAL_V1",
+      "task_id": "T001",
+      "total": 10,
+      "video_duration_seconds": 41,
+      "watch_required_seconds": 41
+     },
+     "homework": [],
+     "line_number": 4,
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "写出视频中的一步操作"
+      }
+     ],
+     "title": "示例视频",
+     "urls": [
+      "https://www.bilibili.com/video/BV1sqNb6TEss/"
+     ]
+    }
+   ]
+  },
+  "old_episode_spec": {
+   "analyze": {
+    "archive_cards": [],
+    "card_count": 0,
+    "char_count": 844,
+    "content_sha256": "e58a3835710af9c7662a1486e10efbad16fd00415259d5fa8a776c80c12ca269",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 2
+    },
+    "episode_card_count": 2,
+    "excluded_links": [],
+    "has_task_sections": false,
+    "heading_count": 2,
+    "headings": [
+     "控样｜逐集作业",
+     "逐集学习任务"
+    ],
+    "invalid_url_count": 0,
+    "invalid_urls": [],
+    "invalid_urls_truncated": 0,
+    "issues": [],
+    "kind": "single_card",
+    "line_count": 10,
+    "link_count": 2,
+    "md_spec": {
+     "episode_count": 2,
+     "episodes": [
+      {
+       "p": "P001",
+       "question_sha256": "1b51b32bc71c4861",
+       "sec": 289,
+       "title": "Python 入门第 1 讲",
+       "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=1"
+      },
+      {
+       "p": "P002",
+       "question_sha256": "fe5c45b092cb83bf",
+       "sec": 519,
+       "title": "Python 入门第 2 讲",
+       "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=2"
+      }
+     ],
+     "schema": "STUDYCHECK_MD_SPEC_V1",
+     "source": "old_episode.md",
+     "total_seconds": 808
+    },
+    "md_spec_episode_count": 2,
+    "md_spec_problems": [],
+    "ok": true,
+    "size_bytes": 1026,
+    "suggestions": [],
+    "task_section_titles": [],
+    "video_count": 2
+   },
+   "archive_cards": [],
+   "check_cli_exit": 0,
+   "check_cli_stdout": "[提醒] old_episode_spec.md：2 集，ERROR 0，WARN 2\n    ! P001 没有隐藏评分块（自查没有判分依据）\n    ! P002 没有隐藏评分块（自查没有判分依据）\n\n合计：1 份，ERROR 0，WARN 2\n",
+   "check_file": {
+    "content_sha256": "e58a3835710af9c7662a1486e10efbad16fd00415259d5fa8a776c80c12ca269",
+    "difficulties": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "ungraded": 2
+    },
+    "episode_count": 2,
+    "episodes": [
+     {
+      "difficulty": null,
+      "duration_seconds": 289,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "P001",
+      "question": "第 1 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=1"
+     },
+     {
+      "difficulty": null,
+      "duration_seconds": 519,
+      "eval_required_seconds": 0,
+      "has_eval": false,
+      "label": "P002",
+      "question": "第 2 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+      "question_count": 1,
+      "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=2"
+     }
+    ],
+    "errors": [],
+    "form": "episode",
+    "name": "old_episode_spec.md",
+    "path": "<TMP>\\old_episode_spec.md",
+    "remote_checks": [],
+    "spec": {
+     "episode_count": 2,
+     "present": true,
+     "total_seconds": 808
+    },
+    "warnings": [
+     "P001 没有隐藏评分块（自查没有判分依据）",
+     "P002 没有隐藏评分块（自查没有判分依据）"
+    ]
+   },
+   "content_hash": "e58a3835710af9c7662a1486e10efbad16fd00415259d5fa8a776c80c12ca269",
+   "episode_cards": [
+    {
+     "card_id": "",
+     "difficulty": null,
+     "duration_seconds": 289,
+     "episode_label": "P001",
+     "eval_payload": {},
+     "homework": [],
+     "line_number": 5,
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "第 1 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。"
+      }
+     ],
+     "title": "Python 入门第 1 讲",
+     "urls": [
+      "https://www.bilibili.com/video/BV1tDsgzxECr/?p=1"
+     ]
+    },
+    {
+     "card_id": "",
+     "difficulty": null,
+     "duration_seconds": 519,
+     "episode_label": "P002",
+     "eval_payload": {},
+     "homework": [],
+     "line_number": 7,
+     "questions": [
+      {
+       "kind": "题目",
+       "text": "第 2 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。"
+      }
+     ],
+     "title": "Python 入门第 2 讲",
+     "urls": [
+      "https://www.bilibili.com/video/BV1tDsgzxECr/?p=2"
+     ]
+    }
+   ]
+  }
+ },
+ "tag": "after"
+}

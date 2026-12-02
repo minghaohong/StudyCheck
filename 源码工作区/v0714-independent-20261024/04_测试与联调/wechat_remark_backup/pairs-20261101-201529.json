@@ -1,0 +1,53 @@
+{
+ "time": "2026-11-01T20:15:29",
+ "mode": "apply",
+ "total": 4,
+ "updated": 4,
+ "failed": 0,
+ "items": [
+  {
+   "name": "杜紙",
+   "before": "杜紙",
+   "target": "杜紙",
+   "units": 4,
+   "source": "重试",
+   "status": "updated",
+   "profile": "杜紙",
+   "profile_ok": true,
+   "seconds": 13.0
+  },
+  {
+   "name": "卢銮君",
+   "before": "卢銮君",
+   "target": "卢銮君",
+   "units": 6,
+   "source": "重试",
+   "status": "updated",
+   "profile": "卢銮君",
+   "profile_ok": true,
+   "seconds": 10.6
+  },
+  {
+   "name": "黄镇标",
+   "before": "黄镇标",
+   "target": "黄镇标",
+   "units": 6,
+   "source": "重试",
+   "status": "updated",
+   "profile": "黄镇标",
+   "profile_ok": true,
+   "seconds": 10.5
+  },
+  {
+   "name": "马聪",
+   "before": "马聪",
+   "target": "马聪",
+   "units": 4,
+   "source": "重试",
+   "status": "updated",
+   "profile": "马聪",
+   "profile_ok": true,
+   "seconds": 11.8
+  }
+ ]
+}

@@ -1,0 +1,68 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}作业管理{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/favicon.ico' %}">
+  <link rel="stylesheet" href="{% static 'vendor/tabler/tabler.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/homework-web.css' %}">
+</head>
+<body>
+  <header class="app-header">
+    <div class="workspace-shell app-header__inner">
+      {% if user.is_authenticated and user.is_staff or user.is_authenticated and user.profile.role == 'teacher' %}
+        <a class="app-brand" href="{% url 'teacher-dashboard' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
+      {% elif user.is_authenticated %}
+        <a class="app-brand" href="{% url 'student-dashboard' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
+      {% else %}
+        <a class="app-brand" href="{% url 'login' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
+      {% endif %}
+      <nav class="app-nav" aria-label="主导航">
+        {% if user.is_authenticated %}
+          {% if user.is_staff or user.profile.role == 'teacher' %}
+            <a href="{% url 'teacher-today' %}" {% if request.resolver_match.url_name == 'teacher-today' or request.resolver_match.url_name == 'teacher-today-detail' %}aria-current="page"{% endif %}>今日看板</a>
+            <a href="{% url 'teacher-groups' %}" {% if request.resolver_match.url_name == 'teacher-groups' or request.resolver_match.url_name == 'teacher-groups-detail' %}aria-current="page"{% endif %}>分组</a>
+            <a href="{% url 'teacher-dashboard' %}" {% if request.resolver_match.url_name == 'teacher-dashboard' %}aria-current="page"{% endif %}>提交管理</a>
+            <a href="{% url 'teacher-grading' %}" {% if request.resolver_match.url_name == 'teacher-grading' %}aria-current="page"{% endif %}>批量评分</a>
+            <a href="{% url 'teacher-resubmit-requests' %}" {% if request.resolver_match.url_name == 'teacher-resubmit-requests' %}aria-current="page"{% endif %}>补交审批</a>
+            <a href="{% url 'teacher-schedules' %}" {% if request.resolver_match.url_name == 'teacher-schedules' %}aria-current="page"{% endif %}>课表汇总</a>
+            <a href="{% url 'teacher-analytics' %}" {% if request.resolver_match.url_name == 'teacher-analytics' or request.resolver_match.url_name == 'teacher-advanced-analytics' %}aria-current="page"{% endif %}>数据看板</a>
+            <a href="{% url 'teacher-homework-progress' %}" {% if request.resolver_match.url_name == 'teacher-homework-progress' %}aria-current="page"{% endif %}>作业进度</a>
+            <a href="{% url 'teacher-v11-group-progress' %}" {% if request.resolver_match.url_name == 'teacher-v11-group-progress' %}aria-current="page"{% endif %}>分组进度</a>
+            <a href="{% url 'teacher-reports' %}" {% if request.resolver_match.url_name == 'teacher-reports' %}aria-current="page"{% endif %}>教学报表</a>
+            <a href="{% url 'teacher-assignments' %}" {% if request.resolver_match.url_name == 'teacher-assignments' %}aria-current="page"{% endif %}>作业管理</a>
+            <a href="{% url 'teacher-students' %}" {% if request.resolver_match.url_name == 'teacher-students' %}aria-current="page"{% endif %}>学生管理</a>
+            <a href="{% url 'teacher-notifications' %}" {% if request.resolver_match.url_name == 'teacher-notifications' or request.resolver_match.url_name == 'teacher-reminders' %}aria-current="page"{% endif %}>提醒与通知</a>
+            <a href="{% url 'teacher-settings' %}" {% if request.resolver_match.url_name == 'teacher-settings' %}aria-current="page"{% endif %}>系统设置</a>
+          {% else %}
+            <a href="{% url 'student-dashboard' %}" {% if request.resolver_match.url_name == 'student-dashboard' %}aria-current="page"{% endif %}>我的作业</a>
+          {% endif %}
+          {% if user.is_staff %}<a href="{% url 'account-manage' %}" {% if request.resolver_match.url_name == 'account-manage' %}aria-current="page"{% endif %}>账号管理</a>{% endif %}
+          {% if user.is_staff %}<a href="{% url 'collaboration-upload' %}" {% if request.resolver_match.url_name == 'collaboration-upload' %}aria-current="page"{% endif %}>协作上传</a>{% endif %}
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="nav-command" type="submit">退出登录</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}" {% if request.resolver_match.url_name == 'login' %}aria-current="page"{% endif %}>登录</a>
+          <a href="{% url 'register' %}" {% if request.resolver_match.url_name == 'register' %}aria-current="page"{% endif %}>学生注册</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="app-main">
+    {% if messages %}
+      <div class="workspace-shell message-stack" role="status">
+        {% for message in messages %}<div class="app-message app-message--{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'vendor/tabler/tabler.min.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

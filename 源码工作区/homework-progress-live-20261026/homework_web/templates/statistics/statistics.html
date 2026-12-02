@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}成绩统计 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">教师工作台</p>
+      <h1>成绩统计</h1>
+    </div>
+    <div class="identity-block">
+      <span>{{ user.get_full_name|default:user.username }}</span>
+      <span class="status-label status-label--teacher">{{ user.profile.get_role_display|default:"教师" }}</span>
+    </div>
+  </header>
+
+  <section class="filter-section" aria-labelledby="stats-filter-title">
+    <div class="section-heading">
+      <h2 id="stats-filter-title">筛选条件</h2>
+    </div>
+    <form class="filter-form" method="get">
+      {% if filters.school and user.profile.role != 'teacher' %}
+      <div class="filter-field">
+        <label for="filter-school">学校</label>
+        <input id="filter-school" class="form-control" name="school" value="{{ filters.school }}" placeholder="输入学校名称">
+      </div>
+      {% endif %}
+      <div class="filter-field">
+        <label for="filter-class">班级</label>
+        <input id="filter-class" class="form-control" name="class_name" value="{{ filters.class_name }}" placeholder="输入班级">
+      </div>
+      <div class="filter-field">
+        <label for="filter-assignment">作业</label>
+        <input id="filter-assignment" class="form-control" name="assignment" value="{{ filters.assignment }}" placeholder="输入作业名称">
+      </div>
+      <div class="filter-field">
+        <label for="filter-student">学生</label>
+        <input id="filter-student" class="form-control" name="student" value="{{ filters.student }}" placeholder="姓名或学生编号">
+      </div>
+      <div class="filter-field">
+        <label for="filter-from">提交日期起</label>
+        <input id="filter-from" class="form-control" type="date" name="date_from" value="{{ filters.date_from }}">
+      </div>
+      <div class="filter-field">
+        <label for="filter-to">提交日期止</label>
+        <input id="filter-to" class="form-control" type="date" name="date_to" value="{{ filters.date_to }}">
+      </div>
+      <div class="filter-field">
+        <label for="filter-final">最终状态</label>
+        <select id="filter-final" class="form-select" name="final_status">
+          <option value="">全部结论</option>
+          {% for value, label in final_status_options %}
+            <option value="{{ value }}"{% if filters.final_status == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-field filter-field--check">
+        <label for="filter-history">
+          <input id="filter-history" type="checkbox" name="show_history" value="1"{% if filters.show_history %} checked{% endif %}>
+          查看历史版本
+        </label>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" type="submit">查询</button>
+        <a class="btn btn-outline-secondary" href="{% url 'statistics:statistics' %}">清除</a>
+        <a class="btn btn-outline-secondary" href="{% url 'statistics:statistics-export' %}{% if filter_query %}?{{ filter_query }}{% endif %}">导出 CSV</a>
+      </div>
+    </form>
+  </section>
+
+  {% if data_error %}
+    <section class="data-section">
+      <div class="empty-state-panel empty-state-panel--error">
+        <div>
+          <strong>评审数据暂时不可用</strong>
+          <p>请检查服务器上的评审数据库配置后重试。统计为实时只读计算，未缓存任何成绩。</p>
+        </div>
+      </div>
+    </section>
+  {% else %}
+    {% if summary %}
+    <section class="data-section" aria-labelledby="summary-title">
+      <div class="section-heading">
+        <h2 id="summary-title">汇总指标</h2>
+        <span class="count-label">实时只读</span>
+      </div>
+      <div class="result-table-wrap">
+        <table class="result-table">
+          <tbody>
+            <tr>
+              <th scope="row">提交人数</th><td>{{ summary.submitted_count }}</td>
+              <th scope="row">未交人数</th><td>{{ summary.not_submitted_count }}</td>
+              <th scope="row">名册人数</th><td>{{ summary.roster_count }}</td>
+            </tr>
+            <tr>
+              <th scope="row">通过</th><td>{{ summary.passed_count }}</td>
+              <th scope="row">退回修改</th><td>{{ summary.returned_count }}</td>
+              <th scope="row">需注意</th><td>{{ summary.warning_count }}</td>
+            </tr>
+            <tr>
+              <th scope="row">未通过</th><td>{{ summary.failed_count }}</td>
+              <th scope="row">异常/待复核</th><td>{{ summary.error_count }}</td>
+              <th scope="row">平均分</th>
+              <td>{% if summary.average_score is not None %}{{ summary.average_score }} / {{ summary.average_max_score }}{% else %}—{% endif %}</td>
+            </tr>
+            <tr>
+              <th scope="row">版本分布</th>
+              <td colspan="3">
+                {% for version, count in summary.version_distribution %}第 {{ version }} 版 × {{ count }}{% if not forloop.last %}；{% endif %}{% empty %}无提交{% endfor %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="data-section" aria-labelledby="detail-title">
+      <div class="section-heading">
+        <h2 id="detail-title">提交明细</h2>
+        <span class="count-label">{{ total_count }} 条</span>
+      </div>
+      {% if rows %}
+      <div class="result-table-wrap">
+        <table class="result-table result-table--teacher">
+          <thead>
+            <tr>
+              <th scope="col">学校</th>
+              <th scope="col">班级</th>
+              <th scope="col">学生</th>
+              <th scope="col">作业</th>
+              <th scope="col">版本</th>
+              <th scope="col">提交时间</th>
+              <th scope="col">AI 分数</th>
+              <th scope="col">AI / 云端状态</th>
+              <th scope="col">最终结论</th>
+              <th scope="col">教师反馈</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td>{{ row.core.school_name }}</td>
+                <td>{{ row.core.class_name }}</td>
+                <td class="result-table__primary">{{ row.core.student_name }}{% if row.core.student_id %}<br><small>{{ row.core.student_id }}</small>{% endif %}</td>
+                <td>{{ row.core.assignment_name|default:"未命名作业" }}</td>
+                <td class="result-table__nowrap">v{{ row.core.submission_version }}</td>
+                <td class="result-table__nowrap">{{ row.core.checked_at|slice:":16" }}</td>
+                <td class="result-table__nowrap">{{ row.core.score|floatformat:"-2" }} / {{ row.core.max_score|floatformat:"-2" }}</td>
+                <td>{{ row.ai_status_label }}</td>
+                <td>
+                  <span class="review-status{% if row.final_bucket == 'passed' %} review-status--passed{% elif row.final_bucket == 'warning' %} review-status--warning{% elif row.final_bucket == 'failed' %} review-status--failed{% else %} review-status--error{% endif %}">{{ row.final_label }}</span>
+                </td>
+                <td>{{ row.teacher_comment }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if total_pages > 1 %}
+        <nav class="pagination-nav" aria-label="统计明细分页">
+          {% if page > 1 %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page|add:-1 }}">上一页</a>{% else %}<span>上一页</span>{% endif %}
+          <strong>第 {{ page }} / {{ total_pages }} 页</strong>
+          {% if page < total_pages %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page|add:1 }}">下一页</a>{% else %}<span>下一页</span>{% endif %}
+        </nav>
+      {% endif %}
+      {% else %}
+      <div class="empty-state-panel">
+        <div>
+          <strong>没有符合条件的提交</strong>
+          <p>可以调整筛选条件，或等待学生完成提交。</p>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

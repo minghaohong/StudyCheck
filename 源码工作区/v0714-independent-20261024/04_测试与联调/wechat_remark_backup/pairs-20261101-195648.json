@@ -1,0 +1,262 @@
+{
+ "time": "2026-11-01T19:56:48",
+ "mode": "apply",
+ "total": 23,
+ "updated": 23,
+ "failed": 0,
+ "items": [
+  {
+   "name": "姚康洁",
+   "before": "潮实23级|2班|姚康洁",
+   "target": "潮实24级|2班|姚康洁",
+   "units": 19,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|2班|姚康洁",
+   "profile_ok": true,
+   "seconds": 14.9
+  },
+  {
+   "name": "张羽仪",
+   "before": "潮实23级|3班|张羽仪",
+   "target": "潮实24级|3班|张羽仪",
+   "units": 19,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|3班|张羽仪",
+   "profile_ok": true,
+   "seconds": 10.3
+  },
+  {
+   "name": "陈婧洋",
+   "before": "潮实23级|3班|陈婧洋",
+   "target": "潮实24级|3班|陈婧洋",
+   "units": 19,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|3班|陈婧洋",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "陈荧欣",
+   "before": "潮实23级|9班|陈荧欣",
+   "target": "潮实24级|9班|陈荧欣",
+   "units": 19,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|9班|陈荧欣",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "林凯",
+   "before": "潮实23级|10班|林凯",
+   "target": "潮实24级|10班|林凯",
+   "units": 18,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|10班|林凯",
+   "profile_ok": true,
+   "seconds": 10.9
+  },
+  {
+   "name": "王梓诺",
+   "before": "潮实23级|17班|王梓诺",
+   "target": "潮实24级|17班|王梓诺",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|17班|王梓诺",
+   "profile_ok": true,
+   "seconds": 10.2
+  },
+  {
+   "name": "许格语",
+   "before": "潮实23级|17班|许格语",
+   "target": "潮实24级|17班|许格语",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|17班|许格语",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "蔡子燕",
+   "before": "潮实23级|18班|蔡子燕",
+   "target": "潮实24级|18班|蔡子燕",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|18班|蔡子燕",
+   "profile_ok": true,
+   "seconds": 11.9
+  },
+  {
+   "name": "蔡驰",
+   "before": "潮实23级|22班|蔡驰",
+   "target": "潮实24级|22班|蔡驰",
+   "units": 18,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|22班|蔡驰",
+   "profile_ok": true,
+   "seconds": 10.3
+  },
+  {
+   "name": "陈浠桐",
+   "before": "潮实23级|23班|陈浠桐",
+   "target": "潮实24级|23班|陈浠桐",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|23班|陈浠桐",
+   "profile_ok": true,
+   "seconds": 20.2
+  },
+  {
+   "name": "郑妤婕",
+   "before": "潮实23级|24班|郑妤婕",
+   "target": "潮实24级|24班|郑妤婕",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|24班|郑妤婕",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "陈健苗",
+   "before": "潮实23级|24班|陈健苗",
+   "target": "潮实24级|24班|陈健苗",
+   "units": 20,
+   "source": "无时间记录（无记录，按同批推定）",
+   "status": "updated",
+   "profile": "潮实24级|24班|陈健苗",
+   "profile_ok": true,
+   "seconds": 10.2
+  },
+  {
+   "name": "陈梓昕",
+   "before": "潮实23级|24班|陈梓昕",
+   "target": "潮实24级|24班|陈梓昕",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|24班|陈梓昕",
+   "profile_ok": true,
+   "seconds": 10.2
+  },
+  {
+   "name": "何菱可",
+   "before": "潮实23级|28班|何菱可",
+   "target": "潮实24级|28班|何菱可",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|28班|何菱可",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "吴槿",
+   "before": "潮实23级|28班|吴槿",
+   "target": "潮实24级|28班|吴槿",
+   "units": 18,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|28班|吴槿",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "王惜雯",
+   "before": "潮实23级|28班|王惜雯",
+   "target": "潮实24级|28班|王惜雯",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|28班|王惜雯",
+   "profile_ok": true,
+   "seconds": 12.0
+  },
+  {
+   "name": "陈斯诺",
+   "before": "潮实23级|28班|陈斯诺",
+   "target": "潮实24级|28班|陈斯诺",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|28班|陈斯诺",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "林乐颜",
+   "before": "潮实23级|29班|林乐颜",
+   "target": "潮实24级|29班|林乐颜",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|29班|林乐颜",
+   "profile_ok": true,
+   "seconds": 11.5
+  },
+  {
+   "name": "陈俏亦",
+   "before": "潮实23级|30班|陈俏亦",
+   "target": "潮实24级|30班|陈俏亦",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|30班|陈俏亦",
+   "profile_ok": true,
+   "seconds": 11.6
+  },
+  {
+   "name": "周雨祺",
+   "before": "潮实23级|33班|周雨祺",
+   "target": "潮实24级|33班|周雨祺",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|33班|周雨祺",
+   "profile_ok": true,
+   "seconds": 11.7
+  },
+  {
+   "name": "郭梓泰",
+   "before": "潮实23级|33班|郭梓泰",
+   "target": "潮实24级|33班|郭梓泰",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|33班|郭梓泰",
+   "profile_ok": true,
+   "seconds": 10.7
+  },
+  {
+   "name": "范沁雅",
+   "before": "潮实23级|34班|范沁雅",
+   "target": "潮实24级|34班|范沁雅",
+   "units": 20,
+   "source": "2024-2025学年读高,入学2024",
+   "status": "updated",
+   "profile": "潮实24级|34班|范沁雅",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "吴沛哲",
+   "before": "潮实23级|35班|吴沛哲",
+   "target": "潮实22级|35班|吴沛哲",
+   "units": 20,
+   "source": "2024-2025学年读二,入学2022",
+   "status": "updated",
+   "profile": "潮实22级|35班|吴沛哲",
+   "profile_ok": true,
+   "seconds": 11.0
+  }
+ ]
+}

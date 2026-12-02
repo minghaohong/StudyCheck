@@ -1,0 +1,39 @@
+# T-E2E3E4 验收原始输出（SC-42）
+日期：2026-12-01　仓库：D:/Dev/StudyCheck　分支：release/0.13.0
+工作根：源码工作区/v0714-independent-20261024（工具与 skill 落点）
+
+## V1  find skills -maxdepth 2 -name SKILL.md | wc -l
+$ cd 源码工作区/v0714-independent-20261024 && find skills -maxdepth 2 -name SKILL.md | wc -l
+1
+
+## V1b grep -n rubric skills/video-study-md-builder/SKILL.md
+$ grep -n rubric skills/video-study-md-builder/SKILL.md
+17:6. Run `validate`. Do not deliver files with missing/duplicate episodes, visible answers, undecodable evaluator blocks, or rubrics whose points do not total 100.
+19:## Grading rubric (100-point system)
+21:A valid evaluator block uses a **100-point** rubric split as **题目 60 + 作业 40**:
+24:- The `rubric` entries must sum to the outer `points`; never emit a legacy-scale rubric.
+25:- Allocate rubric points as `题目 60` + `作业 40` (two criteria). A legacy split such as 4/4/2 is invalid.
+
+## 10 分残留精确检查
+$ grep -rnE "10 分|10分|total 10[^0-9]|\"total\": *10$" skills/video-study-md-builder || echo NO_EXACT_10_RESIDUE
+NO_EXACT_10_RESIDUE
+
+## V2  用 skill 生成 10 集 MD + 严格体检
+$ python skills/video-study-md-builder/scripts/study_md_pipeline.py build docs/evidence/SC-42/gen_input/project.json
+built 26-E2E-001_SC42正向样例_逐集个人作业.md: 10 tasks
+$ python skills/video-study-md-builder/scripts/study_md_pipeline.py validate <生成目录>
+[PASS] 26-E2E-001_SC42正向样例_逐集个人作业.md: 10 tasks
+$ python tools/verify/check_episode_md.py <生成目录> --write-spec
+[写入] 26-E2E-001_SC42正向样例_逐集个人作业.md：已写入 10 集规格（6350 秒）
+[通过] 26-E2E-001_SC42正向样例_逐集个人作业.md：10 集，ERROR 0，WARN 0
+
+合计：1 份，ERROR 0，WARN 0
+$ python tools/verify/check_episode_md.py <生成目录> --strict ; echo EXIT=$?
+[通过] 26-E2E-001_SC42正向样例_逐集个人作业.md：10 集，ERROR 0，WARN 0
+
+合计：1 份，ERROR 0，WARN 0
+EXIT=0
+
+## V3  --help | grep -c verify-remote
+$ python tools/verify/check_episode_md.py --help | grep -c verify-remote
+1

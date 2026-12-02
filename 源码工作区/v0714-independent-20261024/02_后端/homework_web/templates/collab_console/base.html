@@ -1,0 +1,77 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% load static %}
+<link rel="icon" href="{% static 'img/favicon.ico' %}">
+<title>{% block title %}StudyCheck 测试后台{% endblock %}</title>
+<style>
+  :root { --primary:#1668dc; --bg:#f5f7fa; --card:#fff; --border:#dfe3ea; --text:#1f2733; --muted:#6b7280; --ok:#16a34a; --bad:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { background:#fff; border-bottom:1px solid var(--border); padding:10px 24px; display:flex; align-items:center; gap:20px; }
+  header .brand { font-weight:700; font-size:16px; display:flex; align-items:center; gap:8px; }
+  header .brand img { width:30px; height:30px; border-radius:9px; object-fit:cover; box-shadow:0 5px 12px rgba(122,105,81,.18); }
+  header nav a { color:var(--text); text-decoration:none; margin-right:14px; padding:4px 2px; font-size:14px; }
+  header nav a.active, header nav a:hover { color:var(--primary); border-bottom:2px solid var(--primary); }
+  header .user { margin-left:auto; font-size:13px; color:var(--muted); }
+  main { max-width:1200px; margin:20px auto; padding:0 16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:14px; }
+  .card .label { font-size:12px; color:var(--muted); }
+  .card .value { font-size:20px; font-weight:700; margin-top:4px; }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:18px; }
+  .panel h2 { margin:0 0 12px; font-size:15px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+  th { background:#fafbfc; font-weight:600; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; background:#eef2f7; color:var(--muted); }
+  .pill.ok { background:#e7f6ec; color:var(--ok); }
+  .pill.bad { background:#fdecec; color:var(--bad); }
+  .btn { display:inline-block; padding:6px 14px; border-radius:6px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:13px; cursor:pointer; text-decoration:none; }
+  .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .btn.danger { background:#fff; color:var(--bad); border-color:#f3c6c6; }
+  .form-row { margin-bottom:10px; }
+  .form-row label { display:block; font-size:13px; margin-bottom:4px; }
+  .form-row input, .form-row select, .form-row textarea { width:100%; max-width:420px; padding:7px 10px; border:1px solid var(--border); border-radius:6px; font-size:13px; }
+  .alert { padding:10px 14px; border-radius:6px; margin-bottom:14px; font-size:13px; }
+  .alert.ok { background:#e7f6ec; color:var(--ok); }
+  .alert.err { background:#fdecec; color:var(--bad); }
+  .mono { font-family:Consolas,monospace; font-size:12px; }
+  .muted { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><img src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck">StudyCheck 测试后台</span>
+  <nav>
+    {% if nav == "dashboard" %}<a class="active" href="{% url 'collab:dashboard' %}">总览</a>{% else %}<a href="{% url 'collab:dashboard' %}">总览</a>{% endif %}
+    {% if nav == "submissions" %}<a class="active" href="{% url 'collab:submissions' %}">全部提交</a>{% else %}<a href="{% url 'collab:submissions' %}">全部提交</a>{% endif %}
+    {% if nav == "tasks" %}<a class="active" href="{% url 'collab:tasks' %}">测试任务</a>{% else %}<a href="{% url 'collab:tasks' %}">测试任务</a>{% endif %}
+    {% if nav == "audit" %}<a class="active" href="{% url 'collab:audit' %}">审计</a>{% else %}<a href="{% url 'collab:audit' %}">审计</a>{% endif %}
+    {% if "admin" in request.user.member_profile.roles %}<a href="{% url 'collab:accounts' %}" {% if nav == "accounts" %}class="active"{% endif %}>账号管理</a>{% endif %}
+  </nav>
+  <span class="user">{{ request.user.get_username }}（{{ request.user.member_profile.roles }}）
+    <form method="post" action="{% url 'collab:logout' %}" style="display:inline;">{% csrf_token %}<button type="submit" class="btn" style="padding:2px 8px;">退出</button></form>
+  </span>
+</header>
+<main>
+{% if messages %}
+  {% for message in messages %}<div class="alert {% if message.tags == 'error' %}err{% else %}ok{% endif %}">{{ message }}</div>{% endfor %}
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+{% if nav == "dashboard" or nav == "submissions" %}
+<script>
+  // 只读页面每 10 秒刷新；用户正在编辑筛选框或页面不可见时暂停。
+  window.setInterval(function () {
+    const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+    if (!document.hidden && !["input", "select", "textarea"].includes(tag)) {
+      window.location.reload();
+    }
+  }, 10000);
+</script>
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,65 @@
+{
+ "time": "2026-11-01T18:29:03",
+ "mode": "apply",
+ "total": 5,
+ "updated": 5,
+ "failed": 0,
+ "too_long": 0,
+ "items": [
+  {
+   "name": "林嘉轩",
+   "before": "26电子林嘉轩",
+   "target": "26级|新华|电信|林嘉轩|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|电信|林嘉轩|学习平台",
+   "profile": "26级|新华|电信|林嘉轩|学习平台",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "麦梓聪",
+   "before": "计科麦梓聪",
+   "target": "26级|新华|计科|麦梓聪|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|计科|麦梓聪|学习平台",
+   "profile": "26级|新华|计科|麦梓聪|学习平台",
+   "profile_ok": true,
+   "seconds": 9.5
+  },
+  {
+   "name": "李宇航",
+   "before": "26 电气 李宇航/学习平台",
+   "target": "26级|新华|电气|李宇航|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|电气|李宇航|学习平台",
+   "profile": "26级|新华|电气|李宇航|学习平台",
+   "profile_ok": true,
+   "seconds": 10.4
+  },
+  {
+   "name": "许炜昊",
+   "before": "广州新华25电气 许炜昊/学习平台",
+   "target": "25级|新华|电气|许炜昊|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "25级|新华|电气|许炜昊|学习平台",
+   "profile": "25级|新华|电气|许炜昊|学习平台",
+   "profile_ok": true,
+   "seconds": 11.3
+  },
+  {
+   "name": "郭良玺",
+   "before": "26软工郭良玺/学习平台",
+   "target": "26级|新华|软工|郭良玺|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|软工|郭良玺|学习平台",
+   "profile": "26级|新华|软工|郭良玺|学习平台",
+   "profile_ok": true,
+   "seconds": 10.2
+  }
+ ]
+}

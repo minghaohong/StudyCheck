@@ -1,0 +1,63 @@
+{
+ "fixtures": {
+  "old_archive": {
+   "cards": 6,
+   "difficulties": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "ungraded": 6
+   },
+   "format": "course_archive",
+   "homework": 6,
+   "ok": true,
+   "problems": [],
+   "questions": 6,
+   "videos": 6
+  },
+  "old_episode": {
+   "cards": 0,
+   "difficulties": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "ungraded": 0
+   },
+   "format": "single_card",
+   "ok": false,
+   "problems": [
+    "未识别到标准 P001 视频卡。"
+   ],
+   "videos": 2
+  },
+  "old_episode_eval": {
+   "cards": 1,
+   "difficulties": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "ungraded": 1
+   },
+   "format": "single_card",
+   "ok": true,
+   "problems": [],
+   "videos": 1
+  },
+  "old_episode_spec": {
+   "cards": 0,
+   "difficulties": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "ungraded": 0
+   },
+   "format": "single_card",
+   "ok": false,
+   "problems": [
+    "未识别到标准 P001 视频卡。"
+   ],
+   "videos": 2
+  }
+ },
+ "tag": "after"
+}

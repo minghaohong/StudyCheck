@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">教师工作台</p>
+      <h1>{{ title }}</h1>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url back_url %}">返回提交查看</a>
+  </header>
+
+  <section class="empty-state-panel framework-placeholder" aria-labelledby="placeholder-title">
+    <div>
+      <strong id="placeholder-title">功能入口已预留</strong>
+      <p>{{ description }}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

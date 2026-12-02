@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "passed": {
+      "type": "boolean"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "grade": {
+      "type": "string"
+    },
+    "score": {
+      "type": "number"
+    },
+    "grade_reason": {
+      "type": "string"
+    },
+    "needs_human_review": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "passed",
+    "summary",
+    "issues",
+    "suggestions",
+    "evidence"
+  ]
+}

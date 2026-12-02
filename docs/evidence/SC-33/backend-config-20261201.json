@@ -1,0 +1,43 @@
+{
+  "card": "SC-33",
+  "item": 2,
+  "title": "规则参数可在后台配置，修改有审计记录",
+  "date": "2026-12-01",
+  "executor": "sc33-config agent",
+  "scope": "后端入口层（dashboard/sc33_config.py）；路由未落（红级文件，REQ-GATE33）",
+  "result": "PASS",
+  "result_note": "后端入口层测试 11/11 通过；需主控按 REQ-GATE33 落路由后对外生效；学生端/真机一致性(#3)未闭合",
+  "files_added": [
+    "源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/sc33_config.py",
+    "源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/tests_sc33_config.py",
+    "plans/REQ-GATE33-sc33-config-routes.md",
+    "docs/evidence/SC-33/backend-config-20261201.md"
+  ],
+  "files_modified": [],
+  "red_files_touched": [],
+  "receiver_algorithm_changed": false,
+  "test": {
+    "command": "DJANGO_DEBUG=true ..\\.venv-studycheck\\Scripts\\python.exe manage.py test dashboard.tests_sc33_config -v 2",
+    "cwd": "源码工作区/v0714-independent-20261024/02_后端/homework_web",
+    "exit_code": 0,
+    "tests_total": 11,
+    "tests_passed": 11,
+    "tests_failed": 0,
+    "log": "docs/evidence/SC-33/backend-config-test-20261201.log"
+  },
+  "endpoints": {
+    "path": "/teacher/api/sc33-params",
+    "get": "教师/管理员可见当前参数、配置路径、最后审计记录",
+    "post": "教师/管理员可改；仅接受 receiver PARAM_FIELD_NAMES；非法字段/越界 400 且不写审计；成功返回 before/after 并追加 *.audit.jsonl",
+    "auth": "roles_required(teacher, admin)；未豁免 CSRF",
+    "config_path_env": "SC33_DECISION_PARAMS_PATH（默认评审库同目录 timer_decision_config.json）"
+  },
+  "req": "plans/REQ-GATE33-sc33-config-routes.md",
+  "pending_actions": [
+    "主控在 dashboard/urls.py 追加 sc33-params 路由（REQ-GATE33）",
+    "落路由后复跑 dashboard.tests_sc33_config 确认 11/11"
+  ],
+  "not_claimed": [
+    "SC-33 #3 学生端显示与真机一致性未闭合"
+  ]
+}

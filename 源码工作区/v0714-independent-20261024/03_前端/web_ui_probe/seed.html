@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>seed</title>
+<body>seeding…
+<script>
+// 仅用于界面自检截图：预置身份与「引导已看过」标记，方便截主界面。
+// 截图完成即删除，不进产品。
+(function () {
+  var session = new URLSearchParams(location.search).get('session') || '';
+  try { localStorage.setItem('studycheck:onboard-v1', '2026-11-20T00:00:00.000Z'); } catch (e) {}
+  fetch('/api/profile', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-StudyCheck-Session': session},
+    body: JSON.stringify({student_name: '演示学生', school_name: '示例学校'})
+  }).then(function (r) { return r.json(); }).then(function () {
+    document.title = 'seeded';
+    document.body.textContent = 'seeded';
+  }).catch(function () { document.body.textContent = 'seed-failed'; });
+})();
+</script>

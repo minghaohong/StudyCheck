@@ -1,0 +1,22 @@
+{
+  "case": "only_L005_with_L007_unsubmitted",
+  "expected_cards": [
+    "L005"
+  ],
+  "self_check_status": "passed",
+  "passed": true,
+  "grade": "A",
+  "summary": "本次提交通过。",
+  "review_evidence": [
+    "正式提交文件列出 L005 的题1、题2和作业1答案，并注明 L007 未提交。",
+    "L005 的 README.md 与 student_work.json 均包含对应答案，内容与正式提交文件一致。",
+    "索引显示本次无图片或视频证据文件，未提供额外评审要求。"
+  ],
+  "sample_files": [
+    "05_submit/Day01_正式提交作业.md"
+  ],
+  "completed_questions": [],
+  "issues": [],
+  "technical_error": null,
+  "duration_seconds": 125.04
+}

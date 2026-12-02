@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}提交管理 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="teacher-hero">
+    <div class="teacher-hero__copy">
+      <p class="section-kicker">StudyCheck · 教师工作台</p>
+      <h1>今天的教学进度，一眼看清</h1>
+      <p>发布任务、跟进完成情况、评分和提醒都集中在一个工作台完成。</p>
+      <div class="teacher-hero__actions">
+        <a class="btn btn-primary" href="{% url 'teacher-assignments' %}">发布或管理作业</a>
+        <a class="btn btn-light" href="{% url 'statistics:statistics' %}">查看成绩统计</a>
+      </div>
+    </div>
+    <div class="teacher-hero__identity">
+      <span class="teacher-avatar">{{ user.get_full_name|default:user.username|slice:":1" }}</span>
+      <div><small>当前教师</small><strong>{{ user.get_full_name|default:user.username }}</strong></div>
+      <span class="status-label status-label--teacher">在线</span>
+    </div>
+  </header>
+
+  <section class="command-metrics" aria-label="教学数据总览">
+    <article><span>最新提交</span><strong>{{ overview_metrics.submissions|default:0 }}</strong><small>按学生、作业、学习日去重</small></article>
+    <article><span>活跃学生</span><strong>{{ overview_metrics.students|default:0 }}</strong><small>已有云端提交记录</small></article>
+    <article><span>覆盖作业</span><strong>{{ overview_metrics.assignments|default:0 }}</strong><small>当前统计范围</small></article>
+    <article class="command-metric--good"><span>自查通过</span><strong>{{ overview_metrics.passed|default:0 }}</strong><small>可进入教师复核</small></article>
+    <article class="command-metric--alert"><span>需要处理</span><strong>{{ overview_metrics.attention|default:0 }}</strong><small>失败、异常或退回</small></article>
+    <article><span>平均得分率</span><strong>{% if overview_metrics.average_score != None %}{{ overview_metrics.average_score|floatformat:1 }}%{% else %}—{% endif %}</strong><small>仅统计有满分的记录</small></article>
+  </section>
+
+  <nav class="teacher-shortcuts" aria-label="教师常用功能">
+    <a href="{% url 'teacher-assignments' %}"><span>01</span><strong>作业发布</strong><small>上传 MD、设置期限与规则</small></a>
+    <a href="#ops-dashboard-title"><span>02</span><strong>完成跟踪</strong><small>名单、排名与提醒状态</small></a>
+    <a href="#all-submissions-title"><span>03</span><strong>批阅评分</strong><small>查看提交与教师复合评分</small></a>
+    <a href="{% url 'teacher-students' %}"><span>04</span><strong>学生管理</strong><small>维护学校与学生账号</small></a>
+  </nav>
+
+  <section class="ops-dashboard" aria-labelledby="ops-dashboard-title">
+    <div class="section-heading ops-dashboard__heading">
+      <div><p class="section-kicker">教学运营</p><h2 id="ops-dashboard-title">完成情况、排名与提醒</h2></div>
+      {% if operations.selected_key %}
+        <div class="button-row">
+          {% if operations.missing %}
+            <form method="post" action="{% url 'teacher-reminder-send' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="assignment" value="{{ operations.selected_key }}">
+              <button class="btn btn-primary" type="submit">发送到学生客户端</button>
+            </form>
+          {% endif %}
+          <a class="btn btn-outline-secondary" href="{% url 'teacher-reminder-export' %}?assignment={{ operations.selected_key|urlencode }}">导出待提醒名单</a>
+        </div>
+      {% endif %}
+    </div>
+    {% if operations.assignment_options %}
+      <form method="get" class="ops-assignment-picker">
+        <label for="overview-assignment">查看作业</label>
+        <select id="overview-assignment" class="form-select" name="overview_assignment" onchange="this.form.submit()">
+          {% for item in operations.assignment_options %}<option value="{{ item.key }}"{% if item.key == operations.selected_key %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+        </select>
+        <noscript><button class="btn btn-outline-secondary" type="submit">查看</button></noscript>
+      </form>
+      <div class="ops-summary-grid">
+        <article class="ops-metric ops-metric--complete"><span>已完成学生</span><strong>{{ operations.completed|length }}</strong><small>至少完成一个学习日</small></article>
+        <article class="ops-metric ops-metric--missing"><span>待完成学生</span><strong>{{ operations.missing|length }}</strong><small>可导出为提醒执行清单</small></article>
+        <article class="ops-metric"><span>已提交学习日</span><strong>{{ operations.days|length }}</strong><small>{{ operations.selected_name }}</small></article>
+        <article class="ops-metric"><span>客户端提醒</span><strong>{{ operations.notice_stats.read }} / {{ operations.notice_stats.total }}</strong><small>已读 / 已发送，已送达 {{ operations.notice_stats.delivered }}</small></article>
+      </div>
+      <div class="ops-detail-grid">
+        <article class="ops-panel">
+          <div class="ops-panel__title"><h3>待完成名单</h3><span>{{ operations.missing|length }} 人</span></div>
+          {% if operations.missing %}<ul class="ops-name-list">{% for item in operations.missing %}<li><strong>{{ item.name }}</strong><span>{{ item.school }}</span></li>{% endfor %}</ul>{% else %}<p class="ops-empty">全部学生均已有提交。</p>{% endif %}
+        </article>
+        <article class="ops-panel">
+          <div class="ops-panel__title"><h3>Day 作业名单</h3><span>{{ operations.days|length }} 组</span></div>
+          {% if operations.days %}<ul class="ops-day-list">{% for day in operations.days %}<li><div><strong>{{ day.label }}</strong><span>{{ day.count }} 人</span></div><p>{{ day.names }}</p></li>{% endfor %}</ul>{% else %}<p class="ops-empty">尚无学习日提交。</p>{% endif %}
+        </article>
+        <article class="ops-panel ops-panel--ranking">
+          <div class="ops-panel__title"><h3>总体 / 校内排名</h3><span>按平均得分率</span></div>
+          {% if operations.rankings %}<div class="result-table-wrap"><table class="result-table"><thead><tr><th>总榜</th><th>校榜</th><th>学生</th><th>学校</th><th>得分率</th></tr></thead><tbody>{% for row in operations.rankings|slice:":10" %}<tr><td>#{{ row.overall_rank }}</td><td>#{{ row.school_rank }}</td><td class="result-table__primary">{{ row.name }}</td><td>{{ row.school }}</td><td>{{ row.score|floatformat:1 }}%</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="ops-empty">尚无可排名成绩。</p>{% endif %}
+        </article>
+      </div>
+      {% if operations.day_matrix.columns %}
+      <article class="ops-panel ops-panel--matrix">
+        <div class="ops-panel__title">
+          <h3>按学习日完成情况</h3>
+          <span>
+            {% if operations.day_matrix.multi_day %}多天作业：{{ operations.day_matrix.columns|length }} 个学习日，{{ operations.day_matrix.incomplete_count }} 人有欠交{% else %}单学习日作业{% endif %}
+            {% if operations.day_matrix.completion_rate is not None %} · 整体完成率 {{ operations.day_matrix.completion_rate|floatformat:1 }}%{% endif %}
+          </span>
+        </div>
+        <div class="result-table-wrap">
+          <table class="result-table day-matrix">
+            <thead>
+              <tr>
+                <th>学生</th>
+                <th>学校</th>
+                {% for column in operations.day_matrix.columns %}<th>{{ column.label }}</th>{% endfor %}
+                <th>已交 / 应交</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in operations.day_matrix.rows %}
+              <tr>
+                <td class="result-table__primary">{{ row.name }}</td>
+                <td>{{ row.school }}</td>
+                {% for cell in row.cells %}<td class="day-matrix__cell{% if cell.done %} is-done{% else %} is-missing{% endif %}">{% if cell.done %}已交{% else %}未交{% endif %}</td>{% endfor %}
+                <td>{% if row.done_count == row.total_days %}<strong>{{ row.done_count }} / {{ row.total_days }}</strong>{% else %}<span class="day-matrix__lack">{{ row.done_count }} / {{ row.total_days }}</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if operations.day_matrix.multi_day %}
+        <div class="day-matrix__legend">
+          {% for day in operations.missing_by_day %}
+          <div class="day-matrix__legend-item">
+            <strong>{{ day.label }}</strong>
+            {% if day.count %}<span class="day-matrix__lack">欠交 {{ day.count }} 人</span><p>{{ day.names_text }}</p>{% else %}<span class="day-matrix__ok">全部已交</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </article>
+      {% endif %}
+      <p class="ops-note">点击“发送到学生客户端”后，提醒会定向发送给未完成学生；同一作业同一学生每天只发送一次。学生打开客户端或刷新提醒后，教师端会显示送达和已读数量。</p>
+    {% else %}
+      <div class="empty-state-panel"><div><strong>暂无提交数据</strong><p>收到第一份学生提交后，这里会自动生成完成名单、Day名单和排名。</p></div></div>
+    {% endif %}
+  </section>
+
+  <section class="filter-section" aria-labelledby="review-filter-title">
+    <div class="section-heading">
+      <h2 id="review-filter-title">筛选记录</h2>
+    </div>
+    <form class="filter-form" method="get">
+      <div class="filter-field">
+        <label for="filter-school">学校</label>
+        <input id="filter-school" class="form-control" name="school" value="{{ filters.school }}" placeholder="输入学校名称">
+      </div>
+      <div class="filter-field">
+        <label for="filter-assignment">作业</label>
+        <input id="filter-assignment" class="form-control" name="assignment" value="{{ filters.assignment }}" placeholder="输入作业名称">
+      </div>
+      <div class="filter-field">
+        <label for="filter-student">学生姓名</label>
+        <input id="filter-student" class="form-control" name="student" value="{{ filters.student }}" placeholder="输入姓名">
+      </div>
+      <div class="filter-field">
+        <label for="filter-learning-day">学习日</label>
+        <input id="filter-learning-day" class="form-control" name="learning_day" value="{{ filters.learning_day }}" placeholder="例如：第 2 天">
+      </div>
+      <div class="filter-field">
+        <label for="filter-status">状态</label>
+        <select id="filter-status" class="form-select" name="status">
+          <option value="">全部状态</option>
+          {% for value, label in status_options %}
+            <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" type="submit">查询</button>
+        <a class="btn btn-outline-secondary" href="{% url 'teacher-dashboard' %}">清除</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="data-section" aria-labelledby="all-submissions-title">
+    <div class="section-heading">
+      <h2 id="all-submissions-title">全部提交</h2>
+      <span class="count-label">{{ review_page.total_count|default:0 }} 项</span>
+    </div>
+
+    {% if data_error %}
+      <div class="empty-state-panel empty-state-panel--error">
+        <div>
+          <strong>评审数据暂时不可用</strong>
+          <p>请检查服务器上的评审数据库配置后重试。</p>
+        </div>
+      </div>
+    {% elif review_page.records %}
+      <div class="result-table-wrap">
+        <table class="result-table result-table--teacher">
+          <thead>
+            <tr>
+              <th scope="col">学校</th>
+              <th scope="col">学生</th>
+              <th scope="col">作业</th>
+              <th scope="col">学习日</th>
+              <th scope="col">提交时间</th>
+              <th scope="col">得分</th>
+              <th scope="col">AI 初评状态</th>
+              <th scope="col" aria-label="操作"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in review_page.records %}
+              <tr>
+                <td>{{ record.school_name }}</td>
+                <td class="result-table__primary">{{ record.student_name }}</td>
+                <td>{{ record.assignment_name|default:"未命名作业" }}</td>
+                <td>{{ record.learning_day_label }}</td>
+                <td class="result-table__nowrap">{{ record.checked_at_display }}</td>
+                <td class="result-table__nowrap">{{ record.score|floatformat:"-2" }} / {{ record.max_score|floatformat:"-2" }}</td>
+                <td>
+                  <span class="review-status{% if record.status == 'passed' %} review-status--passed{% elif record.status == 'warning' %} review-status--warning{% elif record.status == 'failed' %} review-status--failed{% else %} review-status--error{% endif %}">{{ record.status_label }}</span>
+                </td>
+                <td class="result-table__action"><a href="{% url 'submission-detail' record.id %}">查看详情</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if review_page.total_pages > 1 %}
+        <nav class="pagination-nav" aria-label="提交记录分页">
+          {% if review_page.has_previous %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ review_page.previous_page_number }}">上一页</a>{% else %}<span>上一页</span>{% endif %}
+          <strong>第 {{ review_page.page_number }} / {{ review_page.total_pages }} 页</strong>
+          {% if review_page.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ review_page.next_page_number }}">下一页</a>{% else %}<span>下一页</span>{% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-state-panel">
+        <div>
+          <strong>没有符合条件的提交</strong>
+          <p>可以调整筛选条件，或等待学生完成提交。</p>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

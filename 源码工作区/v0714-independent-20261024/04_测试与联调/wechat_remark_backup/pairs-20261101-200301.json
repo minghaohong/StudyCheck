@@ -1,0 +1,20 @@
+{
+ "time": "2026-11-01T20:03:01",
+ "mode": "apply",
+ "total": 1,
+ "updated": 1,
+ "failed": 0,
+ "items": [
+  {
+   "name": "陈仲锴",
+   "before": "26级|新华|陈仲锴",
+   "target": "陈仲锴",
+   "units": 6,
+   "source": "回滚：2022-12加好友，按骏荣规则不属新华26级",
+   "status": "updated",
+   "profile": "陈仲锴",
+   "profile_ok": true,
+   "seconds": 12.5
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "changelog": "v0.9.21：修复 v0.9.18 更新后旧进度未接续、已有空课程无法二次恢复、更新替换后仍显示旧版本的问题。新版会从本地和云端接回同课程的观看与完成状态，不迁移旧答案、附件及自查结论；新增包内版本标记与更新前一致性校验。",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.21/StudyCheckSetup-v0.9.21.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.9.21.exe",
+  "file_name": "StudyCheckSetup-v0.9.21.exe",
+  "file_size_bytes": 154786782,
+  "force_update": false,
+  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.21/StudyCheck-v0.9.21-portable.zip",
+  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.9.21-portable.zip",
+  "portable_sha256": "74511a43d5ee53b0d242d4263815c4545925822618a1b782b34f5c92d649a653",
+  "portable_size_bytes": 166908225,
+  "sha256": "52ab113f3bf8b5e0e65fd50c410a25a700270aecd9c45e56bc6872e772162b1b",
+  "updated_at": "2026-11-05 00:52:00+08:00",
+  "version": "0.9.21"
+}

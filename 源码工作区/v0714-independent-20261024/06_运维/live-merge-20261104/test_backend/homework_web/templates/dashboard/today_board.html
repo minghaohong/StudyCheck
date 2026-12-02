@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}今日作业看板 | 作业管理{% endblock %}
+
+{% block content %}
+<style>
+  .tb-shell { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+  .tb-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+  .tb-kicker { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--app-muted); }
+  .tb-head h1 { margin: 0; font-size: 26px; line-height: 1.25; }
+  .tb-head p.tb-sub { margin: 8px 0 0; color: var(--app-muted); font-size: 13px; }
+  .tb-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tb-tools input[type="date"] { padding: 7px 10px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; }
+  .tb-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--app-border); background: #fff; color: var(--app-ink); text-decoration: none; font-size: 13px; cursor: pointer; }
+  .tb-btn:hover { border-color: var(--app-accent); color: var(--app-accent); }
+  .tb-btn--primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+  .tb-btn--primary:hover { background: var(--app-accent-hover); color: #fff; }
+  .tb-btn--ghost { background: transparent; }
+
+  .tb-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 18px 0 26px; }
+  .tb-metric { background: #fff; border: 1px solid var(--app-border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--app-shadow); }
+  .tb-metric span { display: block; font-size: 12px; color: var(--app-muted); margin-bottom: 6px; }
+  .tb-metric strong { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
+  .tb-metric small { display: block; margin-top: 6px; font-size: 11px; color: var(--app-muted); }
+  .tb-metric--due strong { color: var(--app-accent); }
+  .tb-metric--ok strong { color: #1f7a4d; }
+  .tb-metric--warn strong { color: #a76513; }
+  .tb-metric--bad strong { color: #b3372f; }
+  .tb-metric--info strong { color: #2a5f9e; }
+
+  .tb-notice { border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 16px; border: 1px solid #f0d9a8; background: #fdf6e6; color: #7a5410; }
+
+  .tb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .tb-card { background: #fff; border: 1px solid var(--app-border); border-radius: 14px; padding: 18px; box-shadow: var(--app-shadow); display: flex; flex-direction: column; }
+  .tb-card__top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .tb-card h2 { margin: 0 0 6px; font-size: 16px; line-height: 1.4; word-break: break-word; }
+  .tb-card__meta { font-size: 12px; color: var(--app-muted); display: flex; gap: 8px; flex-wrap: wrap; }
+  .tb-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #f1eefc; color: var(--app-accent); border: 1px solid #ded6f8; }
+  .tb-chip--test { background: #f4f4f5; color: #6b7280; border-color: #e4e4e7; }
+  .tb-chip--arch { background: #fdf2e9; color: #a76513; border-color: #f3dcc4; }
+
+  .tb-bar { height: 8px; border-radius: 999px; background: #eef1f4; overflow: hidden; margin: 14px 0 10px; display: flex; }
+  .tb-bar i { display: block; height: 100%; }
+  .tb-bar i.on { background: #2f9e6b; }
+  .tb-bar i.late { background: #d9a13a; }
+
+  .tb-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 12px; }
+  .tb-nums div { text-align: left; }
+  .tb-nums span { display: block; font-size: 11px; color: var(--app-muted); }
+  .tb-nums strong { font-size: 18px; }
+  .tb-nums .n-ok strong { color: #1f7a4d; }
+  .tb-nums .n-late strong { color: #a76513; }
+  .tb-nums .n-leave strong { color: #2a5f9e; }
+  .tb-nums .n-miss strong { color: #b3372f; }
+
+  .tb-names { font-size: 12px; color: #4b5563; line-height: 1.7; margin: 0 0 14px; min-height: 22px; }
+  .tb-names b { color: #b3372f; font-weight: 600; }
+  .tb-card__foot { margin-top: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .tb-empty { background: #fff; border: 1px dashed var(--app-border); border-radius: 14px; padding: 36px; text-align: center; color: var(--app-muted); }
+
+  @media (max-width: 900px) {
+    .tb-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+
+<div class="tb-shell">
+  <div class="tb-head">
+    <div>
+      <p class="tb-kicker">TODAY · 今日作业</p>
+      <h1>{{ reference|date:"Y 年 n 月 j 日" }} 作业看板</h1>
+      <p class="tb-sub">
+        应交按名单算 · 实交按服务端收到的提交算 ·
+        {% if data.totals.boards %}共 {{ data.totals.boards }} 份正式作业{% else %}暂无正式作业{% endif %}
+      </p>
+    </div>
+    <form class="tb-tools" method="get">
+      <input type="date" name="date" value="{{ reference|date:'Y-m-d' }}">
+      <button class="tb-btn tb-btn--primary" type="submit">查看这一天</button>
+      {% if include_test %}
+        <a class="tb-btn" href="?date={{ reference|date:'Y-m-d' }}">只看正式作业</a>
+      {% else %}
+        <a class="tb-btn tb-btn--ghost" href="?date={{ reference|date:'Y-m-d' }}&show_test=1">含已归档测试作业</a>
+      {% endif %}
+      <a class="tb-btn tb-btn--ghost" href="{% url 'teacher-today-pack' %}?date={{ reference|date:'Y-m-d' }}{% if include_test %}&show_test=1{% endif %}">导出评审包 .md</a>
+    </form>
+  </div>
+
+  {% if fallback %}
+    <div class="tb-notice">
+      今天没有任何作业活动，下面显示的是最近一次有记录的日期 <strong>{{ reference|date:"Y-m-d" }}</strong>。
+      换日期可以回看历史。
+    </div>
+  {% endif %}
+
+  <section class="tb-summary" aria-label="今日汇总">
+    <article class="tb-metric tb-metric--due"><span>应交</span><strong>{{ data.totals.total }}</strong><small>名单内学生人次</small></article>
+    <article class="tb-metric tb-metric--ok"><span>实交</span><strong>{{ data.totals.submitted }}</strong><small>服务端真实收到</small></article>
+    <article class="tb-metric tb-metric--warn"><span>迟交</span><strong>{{ data.totals.late }}</strong><small>超过判定日截止</small></article>
+    <article class="tb-metric tb-metric--info"><span>请假</span><strong>{{ data.totals.leave }}</strong><small>不计入未交</small></article>
+    <article class="tb-metric tb-metric--bad"><span>未交</span><strong>{{ data.totals.missing }}</strong><small>名单内确实没有</small></article>
+  </section>
+
+  {% if formal_boards %}
+    <div class="tb-grid">
+      {% for board in formal_boards %}
+        <article class="tb-card">
+          <div class="tb-card__top">
+            <div>
+              <h2>{{ board.title }}</h2>
+              <div class="tb-card__meta">
+                <span>{{ board.day_label|default:board.day_key|default:"未标学习日" }}</span>
+                <span>·</span>
+                <span>截止 {{ board.due_label }}</span>
+                <span>·</span>
+                <span>名单口径：{% if board.roster_source == 'roster' %}教师维护{% else %}云端档案{% endif %}</span>
+              </div>
+            </div>
+            <span class="tb-chip">正式</span>
+          </div>
+
+          <div class="tb-bar" role="img" aria-label="按时 {{ board.on_time }}，迟交 {{ board.late }}，未交 {{ board.missing }}">
+            {% if board.total %}
+              <i class="on" style="width: {{ board.bar_on }}%"></i>
+              <i class="late" style="width: {{ board.bar_late }}%"></i>
+            {% endif %}
+          </div>
+
+          <div class="tb-nums">
+            <div><span>应交</span><strong>{{ board.total }}</strong></div>
+            <div class="n-ok"><span>已交</span><strong>{{ board.submitted }}</strong></div>
+            <div class="n-late"><span>迟交</span><strong>{{ board.late }}</strong></div>
+            <div class="n-miss"><span>未交</span><strong>{{ board.missing }}</strong></div>
+          </div>
+          <div class="tb-nums" style="grid-template-columns: repeat(2, minmax(0,1fr));">
+            <div class="n-leave"><span>请假</span><strong>{{ board.leave }}</strong></div>
+            <div><span>提交率</span><strong>{{ board.submit_rate }}%</strong></div>
+          </div>
+
+          <p class="tb-names">
+            {% if board.missing %}
+              未交：{% for name in board.missing_names %}{% if not forloop.first %}、{% endif %}<b>{{ name }}</b>{% endfor %}
+            {% else %}
+              名单内全部有提交。
+            {% endif %}
+          </p>
+
+          <div class="tb-card__foot">
+            <a class="tb-btn tb-btn--primary" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">查看明细</a>
+            <a class="tb-btn" href="{% url 'teacher-today-board-pack' board.board_id %}?date={{ reference|date:'Y-m-d' }}">导出 .md</a>
+            <span class="tb-card__meta">{{ board.schools|join:"、" }}</span>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="tb-empty">
+      <p><strong>{{ reference|date:"Y-m-d" }} 没有正式作业看板。</strong></p>
+      <p>学生端还没有任何提交，或者这一天的记录都被归档成了测试作业。</p>
+    </div>
+  {% endif %}
+
+  {% if include_test and test_boards %}
+    <h2 style="margin: 34px 0 12px; font-size: 16px;">已归档的测试作业（{{ test_boards|length }} 份，不进统计）</h2>
+    <div class="tb-grid">
+      {% for board in test_boards %}
+        <article class="tb-card" style="opacity:.82;">
+          <div class="tb-card__top">
+            <div>
+              <h2>{{ board.title }}</h2>
+              <div class="tb-card__meta"><span>{{ board.day_label|default:board.day_key }}</span><span>· 记录提交 {{ board.submitted }} 人</span></div>
+            </div>
+            <span class="tb-chip tb-chip--test">测试</span>
+          </div>
+          <p class="tb-names">共 {{ board.total }} 条记录，已从今日统计中排除。</p>
+          <div class="tb-card__foot">
+            <a class="tb-btn" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">查看明细</a>
+            <form method="post" action="{% url 'teacher-today-kind' %}" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="board_id" value="{{ board.board_id }}">
+              <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+              <input type="hidden" name="action" value="formal">
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="tb-btn" type="submit">标为正式作业</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

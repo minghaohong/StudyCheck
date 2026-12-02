@@ -1,0 +1,203 @@
+{
+ "files": [
+  {
+   "path": "..\\..\\docs\\evidence\\SC-42\\generated_10ep\\26-E2E-001_SC42正向样例_逐集个人作业.md",
+   "name": "26-E2E-001_SC42正向样例_逐集个人作业.md",
+   "errors": [],
+   "warnings": [],
+   "episodes": [
+    {
+     "label": "P001",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=1",
+     "duration_seconds": 289,
+     "question": "第 1 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P002",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=2",
+     "duration_seconds": 519,
+     "question": "第 2 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P003",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=3",
+     "duration_seconds": 427,
+     "question": "第 3 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P004",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=4",
+     "duration_seconds": 633,
+     "question": "第 4 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P005",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=5",
+     "duration_seconds": 471,
+     "question": "第 5 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P006",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=6",
+     "duration_seconds": 543,
+     "question": "第 6 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P007",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=7",
+     "duration_seconds": 912,
+     "question": "第 7 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P008",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=8",
+     "duration_seconds": 953,
+     "question": "第 8 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P009",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=9",
+     "duration_seconds": 777,
+     "question": "第 9 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    },
+    {
+     "label": "P010",
+     "url": "https://www.bilibili.com/video/BV1tDsgzxECr/?p=10",
+     "duration_seconds": 826,
+     "question": "第 10 讲：结合本集内容，说明一个核心概念并给出可验证的操作步骤。",
+     "question_count": 1,
+     "has_eval": true,
+     "eval_required_seconds": 0
+    }
+   ],
+   "remote_checks": [
+    {
+     "label": "P001",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 1,
+     "local_seconds": 289,
+     "remote_seconds": 289,
+     "source": "live"
+    },
+    {
+     "label": "P002",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 2,
+     "local_seconds": 519,
+     "remote_seconds": 519,
+     "source": "cache"
+    },
+    {
+     "label": "P003",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 3,
+     "local_seconds": 427,
+     "remote_seconds": 427,
+     "source": "cache"
+    },
+    {
+     "label": "P004",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 4,
+     "local_seconds": 633,
+     "remote_seconds": 633,
+     "source": "cache"
+    },
+    {
+     "label": "P005",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 5,
+     "local_seconds": 471,
+     "remote_seconds": 471,
+     "source": "cache"
+    },
+    {
+     "label": "P006",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 6,
+     "local_seconds": 543,
+     "remote_seconds": 543,
+     "source": "cache"
+    },
+    {
+     "label": "P007",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 7,
+     "local_seconds": 912,
+     "remote_seconds": 912,
+     "source": "cache"
+    },
+    {
+     "label": "P008",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 8,
+     "local_seconds": 953,
+     "remote_seconds": 953,
+     "source": "cache"
+    },
+    {
+     "label": "P009",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 9,
+     "local_seconds": 777,
+     "remote_seconds": 777,
+     "source": "cache"
+    },
+    {
+     "label": "P010",
+     "ok": true,
+     "bvid": "BV1tDsgzxECr",
+     "p": 10,
+     "local_seconds": 826,
+     "remote_seconds": 826,
+     "source": "cache"
+    }
+   ],
+   "form": "episode",
+   "episode_count": 10,
+   "spec": {
+    "present": true,
+    "episode_count": 10,
+    "total_seconds": 6350
+   }
+  }
+ ],
+ "errors": 0,
+ "warnings": 0
+}

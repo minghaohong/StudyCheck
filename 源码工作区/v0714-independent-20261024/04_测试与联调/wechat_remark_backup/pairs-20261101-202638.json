@@ -1,0 +1,53 @@
+{
+ "time": "2026-11-01T20:26:38",
+ "mode": "apply",
+ "total": 4,
+ "updated": 4,
+ "failed": 0,
+ "items": [
+  {
+   "name": "李炜豪",
+   "before": "夏₪PIDFN〄",
+   "target": "26级|广航|智能|李炜豪|学习平台",
+   "units": 30,
+   "source": "群聊自报：广航26人工智能（11-01 02:09）",
+   "status": "updated",
+   "profile": "26级|广航|智能|李炜豪|学习平台",
+   "profile_ok": true,
+   "seconds": 13.2
+  },
+  {
+   "name": "夏梓能",
+   "before": "Cupid is so dumb",
+   "target": "26级|广航|智能|夏梓能|学习平台",
+   "units": 30,
+   "source": "群聊自报：广航26人工智能（11-01 02:09）",
+   "status": "updated",
+   "profile": "26级|广航|智能|夏梓能|学习平台",
+   "profile_ok": true,
+   "seconds": 13.0
+  },
+  {
+   "name": "蔡乐怡",
+   "before": "呃呃",
+   "target": "26级|广理|电气|蔡乐怡|学习平台",
+   "units": 30,
+   "source": "群聊自报：广理26电气（11-01 01:26）",
+   "status": "updated",
+   "profile": "26级|广理|电气|蔡乐怡|学习平台",
+   "profile_ok": true,
+   "seconds": 11.4
+  },
+  {
+   "name": "陈思绮",
+   "before": "Epiphany",
+   "target": "26级|新华|电子|陈思绮|学习平台",
+   "units": 30,
+   "source": "自报26电子+追问学校答“新华”（11-01 01:26）",
+   "status": "updated",
+   "profile": "26级|新华|电子|陈思绮|学习平台",
+   "profile_ok": true,
+   "seconds": 10.3
+  }
+ ]
+}

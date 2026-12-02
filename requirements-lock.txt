@@ -1,0 +1,69 @@
+# StudyCheck 依赖锁文件（SC-45 / T-E1）
+#
+# 用途：一台干净机器按 README「怎么跑起来」安装依赖时，装出来的版本与
+#       CI（.github/workflows/ci.yml，Windows + Python 3.14）以及维护者
+#       本机 .venv-studycheck 完全一致。
+# 用法：python -m pip install -r requirements-lock.txt
+#
+# 约定：
+#   * 全部 pin 到 "包名==版本"，不用 >= / ~=，不用 extras 里的浮动版本；
+#   * 分四组：后端运行时 / 学生端桌面运行时 / 测试 / 打包；
+#   * 末尾"传递依赖"一节是从已验证环境 pip list 抄下来的实际解析结果，
+#     用来挡住上游发新版本导致的漂移，不要随手删。
+#
+# 版本来源：2026-12-01 在维护者机器上执行
+#   .venv-studycheck\Scripts\python.exe -m pip list
+#   python -m pip index versions <pkg>
+# 得到，全部为当时可用的实际版本。
+
+# ---------------------------------------------------------------- 后端运行时
+# 02_后端/homework_web/requirements.txt 的现行内容，逐条并入（不删不减）。
+Django==5.2.17
+gunicorn==23.0.0
+whitenoise==6.12.0
+# v0.7.2：教学报表「按维度导出 Excel」用 openpyxl 生成真正的 xlsx。
+# 缺这个包时 dashboard.reports.export_workbook() 会降级成 CSV——
+# 功能不报错但产物不是 Excel，属于「静默降级」，必须在部署时装上。
+openpyxl==3.1.5
+# 02_后端/reporter/report_worker.py 里 report_worker 用 openai 生成报告，
+# 是函数内延迟 import：缺包时只在生成报告那一步失败，测试发现不了，必须显式装。
+openai==3.60.0
+
+# ---------------------------------------------------------- 学生端桌面运行时
+# 03_前端 的真实导入（桌面壳、下载、OCR/PDF、视频）。
+# pywebview 6.x 在 Windows 上自动带上 pythonnet / clr-loader（WebView2 宿主），
+# 这两个不在这里 pin，属于平台相关依赖，交给 pip 解析。
+pywebview==6.2.1
+playwright==1.65.2
+yt-dlp==2026.11.23
+requests==2.34.2
+pillow==13.0.0
+cryptography==50.0.2
+pypdf==7.2.0
+websocket-client==1.9.2
+imageio-ffmpeg==0.8.1
+
+# ------------------------------------------------------------------- 测试
+# CI 两个作业都跑 pytest；后端作业另有 manage.py test（Django 自带 runner，无额外包）。
+pytest==9.2.0
+
+# ------------------------------------------------------------------- 打包
+# 只有出安装包/便携包才需要；日常开发和跑测试用不到，但装上不影响任何流程。
+pyinstaller==6.22.3
+
+# --------------------------------------------------------------- 传递依赖
+# 上面这些包在本机解析出来的实际版本（2026-12-01 pip list）。
+# 作用：上游一升级，新机器装出来的就不是"和现在一样的那一版"了。锁住。
+asgiref==3.13.0
+sqlparse==0.6.1
+tzdata==2026.6
+et_xmlfile==2.0.0
+packaging==26.3
+pluggy==1.7.0
+iniconfig==2.3.1
+Pygments==2.21.0
+colorama==0.4.6
+certifi==2026.10.23
+charset-normalizer==3.5.2
+idna==3.20
+urllib3==2.8.0

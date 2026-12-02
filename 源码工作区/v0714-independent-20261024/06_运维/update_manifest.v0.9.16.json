@@ -1,0 +1,15 @@
+{
+  "version": "0.9.16",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.16/StudyCheckSetup-v0.9.16.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.9.16.exe",
+  "file_name": "StudyCheckSetup-v0.9.16.exe",
+  "sha256": "9524940e511295435f591dba323356df3cd7066e61a8a2954f846068bc4532ff",
+  "file_size_bytes": 142939882,
+  "changelog": "v0.9.16：逐卡学习进度与作业答案同步；教师端进度校准；经典主题侧栏修正；重复提醒降噪；视频播放失败托底；更新与首次升级数据保护。",
+  "force_update": false,
+  "updated_at": "2026-11-04 04:10:58+08:00",
+  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.9.16/StudyCheck-v0.9.16-portable.zip",
+  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.9.16-portable.zip",
+  "portable_sha256": "5e9ec3447b3f10225e55a6d823a5af4cb94920d40d3049822af3902e2f6a4dc1",
+  "portable_size_bytes": 155152522
+}

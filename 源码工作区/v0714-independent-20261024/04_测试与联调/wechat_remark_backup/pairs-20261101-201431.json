@@ -1,0 +1,45 @@
+{
+ "time": "2026-11-01T20:14:31",
+ "mode": "apply",
+ "total": 4,
+ "updated": 0,
+ "failed": 4,
+ "items": [
+  {
+   "name": "杜紙",
+   "before": "杜紙",
+   "target": "杜紙",
+   "units": 4,
+   "source": "重试",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "卢銮君",
+   "before": "卢銮君",
+   "target": "卢銮君",
+   "units": 6,
+   "source": "重试",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "黄镇标",
+   "before": "黄镇标",
+   "target": "黄镇标",
+   "units": 6,
+   "source": "重试",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  },
+  {
+   "name": "马聪",
+   "before": "马聪",
+   "target": "马聪",
+   "units": 4,
+   "source": "重试",
+   "status": "failed",
+   "reason": "编辑窗/备注框无法唯一定位"
+  }
+ ]
+}

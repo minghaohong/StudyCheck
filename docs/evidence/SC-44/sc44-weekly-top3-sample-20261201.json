@@ -1,0 +1,172 @@
+{
+  "schema": "studycheck.playback_rate.v1",
+  "generated_at": "2026-12-01T16:24:22+08:00",
+  "version": null,
+  "classify_counts": {
+    "schema": "studycheck.playback_rate.v1",
+    "version": null,
+    "total_events": 234,
+    "total_failures": 234,
+    "excluded_log_events": 0,
+    "excluded_unknown_type_events": 0,
+    "classes": [
+      {
+        "class": "video_unavailable",
+        "label": "视频不可用",
+        "count": 17,
+        "share_pct": 7.26,
+        "affected_students": 12
+      },
+      {
+        "class": "non_video_direct_link",
+        "label": "非视频直链",
+        "count": 16,
+        "share_pct": 6.84,
+        "affected_students": 14
+      },
+      {
+        "class": "invalid_video_link",
+        "label": "无效视频链接",
+        "count": 31,
+        "share_pct": 13.25,
+        "affected_students": 21
+      },
+      {
+        "class": "video_error_unknown_reason",
+        "label": "视频失败原因码缺失或未知",
+        "count": 0,
+        "share_pct": 0.0,
+        "affected_students": 0
+      },
+      {
+        "class": "client_crash",
+        "label": "客户端崩溃致播放中断",
+        "count": 170,
+        "share_pct": 72.65,
+        "affected_students": 44
+      },
+      {
+        "class": "other_error",
+        "label": "其他错误类型（预留）",
+        "count": 0,
+        "share_pct": 0.0,
+        "affected_students": 0
+      }
+    ]
+  },
+  "weekly_top3": [
+    {
+      "week_start": "2026-11-16",
+      "week_end": "2026-11-22",
+      "total_failures": 75,
+      "classes_observed": 4,
+      "top": [
+        {
+          "class": "client_crash",
+          "label": "客户端崩溃致播放中断",
+          "count": 49,
+          "share_pct": 65.33,
+          "affected_students": 29
+        },
+        {
+          "class": "non_video_direct_link",
+          "label": "非视频直链",
+          "count": 10,
+          "share_pct": 13.33,
+          "affected_students": 9
+        },
+        {
+          "class": "invalid_video_link",
+          "label": "无效视频链接",
+          "count": 8,
+          "share_pct": 10.67,
+          "affected_students": 7
+        }
+      ]
+    },
+    {
+      "week_start": "2026-11-23",
+      "week_end": "2026-11-29",
+      "total_failures": 125,
+      "classes_observed": 4,
+      "top": [
+        {
+          "class": "client_crash",
+          "label": "客户端崩溃致播放中断",
+          "count": 92,
+          "share_pct": 73.6,
+          "affected_students": 40
+        },
+        {
+          "class": "invalid_video_link",
+          "label": "无效视频链接",
+          "count": 21,
+          "share_pct": 16.8,
+          "affected_students": 15
+        },
+        {
+          "class": "video_unavailable",
+          "label": "视频不可用",
+          "count": 7,
+          "share_pct": 5.6,
+          "affected_students": 7
+        }
+      ]
+    },
+    {
+      "week_start": "2026-11-30",
+      "week_end": "2026-12-06",
+      "total_failures": 34,
+      "classes_observed": 4,
+      "top": [
+        {
+          "class": "client_crash",
+          "label": "客户端崩溃致播放中断",
+          "count": 29,
+          "share_pct": 85.29,
+          "affected_students": 20
+        },
+        {
+          "class": "invalid_video_link",
+          "label": "无效视频链接",
+          "count": 2,
+          "share_pct": 5.88,
+          "affected_students": 2
+        },
+        {
+          "class": "video_unavailable",
+          "label": "视频不可用",
+          "count": 2,
+          "share_pct": 5.88,
+          "affected_students": 2
+        }
+      ]
+    }
+  ],
+  "excluded_no_timestamp": 0,
+  "first_vs_last_week": {
+    "week_a": "2026-11-16",
+    "week_b": "2026-11-30",
+    "total_a": 75,
+    "total_b": 34,
+    "delta": -41,
+    "direction": "down",
+    "reason": null
+  },
+  "first_playable_rate": {
+    "rate": null,
+    "reason": "no_playback_attempt_events",
+    "attempts": 0,
+    "successes": 0,
+    "unlock": [
+      "灰度跑起来：测试服/生产灰度用户真实事件流入（两个版本同时有数据）",
+      "客户端上报首次播放尝试/成功事件（新 event_type，如 video_played）+ 灰度 cohort 标识",
+      "连续观测：第 2 周与第 4 周两个观测点齐了才能比提升"
+    ]
+  },
+  "source": {
+    "kind": "fixture",
+    "path": "fixtures\\h2_error_fixture.json",
+    "note": "全部为造数据（h2_error_fixture.json 原注），不是真实灰度统计值；仅演示分类与 Top3 生成逻辑。"
+  }
+}

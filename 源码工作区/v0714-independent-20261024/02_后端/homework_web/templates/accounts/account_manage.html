@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}账号管理 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack account-manage-shell">
+  <div class="page-heading">
+    <div>
+      <p class="section-kicker">管理员</p>
+      <h1>账号管理</h1>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'account-manage' %}">新建账号</a>
+  </div>
+
+  <div class="row g-3 account-manage-grid">
+    <section class="col-lg-5">
+      <div class="card account-form-panel h-100">
+      <div class="card-header">
+        <h2>{% if editing_account %}编辑账号{% else %}新建账号{% endif %}</h2>
+      </div>
+      <form method="post" class="card-body d-grid gap-3" data-account-form>
+        {% csrf_token %}
+        {% if editing_account %}<input type="hidden" name="account_id" value="{{ editing_account.pk }}">{% endif %}
+        {% for field in form %}
+          {% if field.name != 'is_active' %}
+            <div class="form-field {% if field.name == 'school_name' or field.name == 'student_name' %}student-only-field{% endif %}" data-field-name="{{ field.name }}">
+              {{ field.label_tag }}
+              {{ field }}
+              {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
+          {% else %}
+            <label class="form-check">{{ field }}<span>{{ field.label }}</span></label>
+          {% endif %}
+        {% endfor %}
+        {% if form.non_field_errors %}{% for error in form.non_field_errors %}<div class="field-error">{{ error }}</div>{% endfor %}{% endif %}
+        <button class="btn btn-primary" type="submit">保存账号</button>
+      </form>
+      </div>
+    </section>
+
+    <section class="col-lg-7">
+      <div class="card account-list-panel h-100">
+      <div class="card-header"><h2>已有账号</h2></div>
+      <div class="table-responsive">
+        <table class="table table-vcenter">
+          <thead><tr><th>账号</th><th>身份</th><th>学校</th><th>姓名</th><th>状态</th><th></th></tr></thead>
+          <tbody>
+          {% for account in accounts %}
+            <tr>
+              <td>{{ account.username }}</td>
+              <td>{% if account.is_staff %}管理员{% else %}{{ account.profile.get_role_display }}{% endif %}</td>
+              <td>{{ account.profile.school_name|default:"-" }}</td>
+              <td>{{ account.profile.student_name|default:"-" }}</td>
+              <td>{% if account.is_active %}启用{% else %}停用{% endif %}</td>
+              <td>{% if not account.is_staff %}<a href="{% url 'account-manage' %}?edit={{ account.pk }}">编辑</a>{% else %}-{% endif %}</td>
+            </tr>
+          {% empty %}<tr><td colspan="6">暂无账号</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+(() => {
+  const form = document.querySelector('[data-account-form]');
+  if (!form) return;
+  const role = form.querySelector('[name="role"]');
+  const fields = form.querySelectorAll('.student-only-field');
+  const sync = () => {
+    const student = role && role.value === 'student';
+    fields.forEach((field) => {
+      field.hidden = !student;
+      const input = field.querySelector('input');
+      if (input) {
+        input.required = student;
+        if (!student) input.value = '';
+      }
+    });
+  };
+  role?.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endblock %}

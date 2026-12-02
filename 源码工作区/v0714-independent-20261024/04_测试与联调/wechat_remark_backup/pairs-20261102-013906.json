@@ -1,0 +1,29 @@
+{
+ "time": "2026-11-02T01:39:06",
+ "mode": "apply",
+ "total": 2,
+ "updated": 0,
+ "failed": 2,
+ "items": [
+  {
+   "name": "黄筠皓",
+   "before": "9班黄筠皓",
+   "target": "黄筠皓|9班",
+   "units": 10,
+   "source": "姓名在尾",
+   "status": "failed",
+   "reason": "OSError: exception: access violation writing 0x0000000000000000",
+   "seconds": 11.3
+  },
+  {
+   "name": "张嘉祺",
+   "before": "🍇张嘉祺",
+   "target": "张嘉祺",
+   "units": 6,
+   "source": "人工",
+   "status": "failed",
+   "reason": "OSError: exception: access violation writing 0x0000000000000000",
+   "seconds": 7.5
+  }
+ ]
+}

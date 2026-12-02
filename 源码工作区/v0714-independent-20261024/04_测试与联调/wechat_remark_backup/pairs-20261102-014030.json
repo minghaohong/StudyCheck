@@ -1,0 +1,31 @@
+{
+ "time": "2026-11-02T01:40:30",
+ "mode": "apply",
+ "total": 2,
+ "updated": 2,
+ "failed": 0,
+ "items": [
+  {
+   "name": "夏梓能",
+   "before": "26级|广航|智能|夏梓能|学习平台",
+   "target": "夏梓能|26级|广航|智能|学习平台",
+   "units": 30,
+   "source": "结构",
+   "status": "updated",
+   "profile": "夏梓能|26级|广航|智能|学习平台",
+   "profile_ok": true,
+   "seconds": 12.9
+  },
+  {
+   "name": "李洁梅",
+   "before": "26级|广工商|网工|李洁梅|学习平台",
+   "target": "李洁梅|26级|广工商|网工|学习平台",
+   "units": 32,
+   "source": "结构",
+   "status": "updated",
+   "profile": "李洁梅|26级|广工商|网工|学习平台",
+   "profile_ok": true,
+   "seconds": 10.7
+  }
+ ]
+}

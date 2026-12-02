@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}学生注册 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="auth-shell auth-shell--wide">
+  <section class="auth-panel" aria-labelledby="register-title">
+    <div class="auth-panel__header">
+      <p class="section-kicker">学生入口</p>
+      <h1 id="register-title">学生注册</h1>
+    </div>
+    <form method="post" class="auth-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="form-field">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-hint">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary w-100" type="submit">创建账号</button>
+    </form>
+    <div class="auth-panel__footer">已有账号？<a href="{% url 'login' %}">返回登录</a></div>
+  </section>
+</div>
+{% endblock %}

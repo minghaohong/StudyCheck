@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}微信群同步 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div><p class="section-kicker">WECHAT DELIVERY</p><h1>微信群同步</h1><p>查看通报从服务器到专用微信电脑的实际发送状态。结果不明确的任务不会自动重发。</p></div>
+  </header>
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">新建配置</p><h2>关联实际消息群</h2></div></div>
+    <form method="post" class="filter-form">
+      {% csrf_token %}
+      <div class="filter-field"><label for="wg-name">微信显示群名</label><input class="form-control" id="wg-name" name="name" required maxlength="120" placeholder="必须与微信内群名核对"></div>
+      <div class="filter-field"><label for="wg-channel">稳定渠道标识</label><input class="form-control" id="wg-channel" name="channel_id" required pattern="[a-z0-9][a-z0-9._-]{2,79}" placeholder="例如 studycheck-test-group"></div>
+      <div class="filter-field"><label for="wg-hour">通报小时</label><input class="form-control" id="wg-hour" name="report_hour" type="number" min="0" max="23" value="19"></div>
+      <div class="filter-field"><label for="wg-minute">通报分钟</label><input class="form-control" id="wg-minute" name="report_minute" type="number" min="0" max="59" value="0"></div>
+      <div class="filter-field"><label for="wg-learning-groups">学习小组（可多选）</label><select class="form-select" id="wg-learning-groups" name="learning_groups" multiple size="5">{% for item in learning_groups %}<option value="{{ item.pk }}">{{ item.school_name }} · {{ item.name }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="wg-assignments">统计作业（可多选）</label><select class="form-select" id="wg-assignments" name="assignments" multiple size="5">{% for item in assignments %}<option value="{{ item.pk }}">{{ item.title }}</option>{% endfor %}</select></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">保存为未启用配置</button><span>保存后不会自动发群；完成预览和测试后再启用。</span></div>
+    </form>
+  </section>
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">消息群</p><h2>已配置渠道</h2></div></div>
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>群名称</th><th>稳定渠道标识</th><th>通报时间</th><th>状态</th></tr></thead><tbody>
+      {% for group in message_groups %}<tr><td>{{ group.name }}</td><td>{{ group.channel_id }}</td><td>{{ group.report_hour|stringformat:"02d" }}:{{ group.report_minute|stringformat:"02d" }} · {{ group.timezone_name }}</td><td>{% if group.is_active %}启用{% else %}未启用{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="4">尚未配置实际消息群。</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="data-section">
+    <div class="section-heading"><div><p class="section-kicker">发送任务</p><h2>最近 100 条</h2></div></div>
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>生成时间</th><th>群</th><th>通报</th><th>状态</th><th>尝试</th><th>执行器</th><th>结果</th></tr></thead><tbody>
+      {% for item in deliveries %}<tr><td>{{ item.created_at|date:"m-d H:i:s" }}</td><td>{{ item.report.group.name }}</td><td>{{ item.report.report_date }} · 修订 {{ item.report.revision }}</td><td>{{ item.get_status_display }}</td><td>{{ item.attempts }}</td><td>{{ item.executor.name|default:"—" }}</td><td>{% if item.last_error %}{{ item.last_error }}{% elif item.sent_at %}{{ item.sent_at|date:"m-d H:i:s" }} 已发送{% else %}—{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="7">暂无微信群发送任务。</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% if executors %}<section class="data-section"><div class="section-heading"><div><p class="section-kicker">执行器</p><h2>专用电脑</h2></div></div><div class="result-table-wrap"><table class="result-table"><thead><tr><th>名称</th><th>允许渠道</th><th>最后在线</th></tr></thead><tbody>{% for item in executors %}<tr><td>{{ item.name }}</td><td>{{ item.allowed_channel_ids|join:"、" }}</td><td>{{ item.last_seen_at|date:"m-d H:i:s"|default:"从未连接" }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+</div>
+{% endblock %}

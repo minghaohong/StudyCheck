@@ -1,0 +1,8 @@
+{
+  "server_url": "https://example.invalid",
+  "token": "运行 create_wechat_executor 后显示的一次性凭证",
+  "wechat_skill_dir": "C:\\Users\\你的用户名\\.codex\\skills\\wechat-automation",
+  "channels": {
+    "studycheck-test-group": "微信里的精确测试群名称"
+  }
+}

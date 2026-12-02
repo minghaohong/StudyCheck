@@ -1,0 +1,253 @@
+# ============================================================
+# StudyCheck 仓库忽略规则
+# 原则：只跟踪源码、文档、配置；产物、运行时、数据、二进制一律不进
+# 仓库实际跟踪约 60MB / 2600 个文件，工作区 24.9GB 中其余部分全部排除
+# ============================================================
+
+# ---------- 构建产物 ----------
+release安装包/
+*/release安装包/
+**/release安装包/
+dist/
+build/
+out/
+*.spec
+
+# ---------- 前端运行时与用户数据 ----------
+# 用户数据（含学生 PII）不入库
+03_前端/user_data/
+**/03_前端/user_data/
+# 便携运行时（node 89MB + ffmpeg）不入库：
+# 由 03_前端/prepare_portable_node.ps1 从 nodejs.org 拉取 Node 24.21.0 并校验 SHA256
+**/03_前端/system/runtime/
+**/03_前端/system/tmp/
+**/03_前端/system/*.log
+# 注意：system/ 下的 vendor / rules / schemas / assets / licenses 是源码与配置，
+# 2026-11-22 起必须入库（此前整目录忽略，导致 douyin-downloader 222 个文件、
+# codex schema、学生自查规则、图标资源在克隆后全部缺失）。
+
+# ---------- 测试产物与临时运行时 ----------
+patch_0911_stale_build/
+yt_dlp_test_runtime/
+**/patch_0911_stale_build/
+**/yt_dlp_test_runtime/
+**/06_运维/muse-v0917-inspection/
+.testdeps/
+
+# ---------- 跨盘目录联接（junction，不可跟踪） ----------
+源码工作区/ui-integration-v020-20261008/
+源码工作区/v074-full-audit-20261022/
+.git-codex-backup/
+
+# ---------- 历史工作区快照（各含一份完整旧副本，重复，只读归档） ----------
+源码工作区/audit-v26-20261007/
+源码工作区/incoming-theme-preview-20261021/
+源码工作区/integration-v051-20261020/
+源码工作区/server-config-20261007/
+源码工作区/ui-handover-20261007/
+源码工作区/deepseek-bilibili-series/
+
+# ---------- 运行时与自动生成 ----------
+**/system/runtime/
+**/staticfiles/
+**/StudyCheck-debug/
+**/StudyCheck-source/debug/
+*.gz
+
+
+# ---------- 根目录的大型归档/工作目录 ----------
+.venv-studycheck-e-test/
+.venv-studycheck/
+module-dev-packages/
+.tools/
+Codex本机迁移备份/
+outputs/
+tmp/
+tmp-leftover-after-move-20261027/
+RouterLab/
+.private-wechat-analysis/
+原生聊天验证/
+联调工作区/
+打包交付区/
+历史交接包/
+项目文档/
+下载器模块/
+MasqProbe/
+student_grade_system/
+wim_inspect/
+llm_question_batches/
+llm_question_review/
+input_bundle_20261102/
+input_bundle_20261104_后端进度版/
+output/
+pdf_extract_20261104/
+human-intent-memory/
+GitHub对接/
+个人链接清单_20261104/
+学习平台聊天资料/
+学生端学习任务_20261009/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.pytest_tmp/
+_pt_*/
+build_log*.txt
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# ---------- 二进制与安装包 ----------
+# 交付产物目录（归档 zip / 安装包 / 学生包，单包数百 MB 级）：只留打包脚本与校验清单
+交付/*
+!交付/_build_*.py
+!交付/_finalize_*.py
+!交付/SHA256SUMS_*.txt
+*.exe
+*.dll
+*.pyd
+*.msi
+*.msix
+*.appx
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.iso
+*.bin
+*.bdt
+*.rlib
+*.rmeta
+
+# ---------- 媒体（体积大，走归档不走仓库） ----------
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.ico
+*.webp
+*.mp4
+*.mov
+*.avi
+*.mp3
+*.wav
+
+# ---- 例外：界面必需资源必须入库 ----
+# 上面的全局媒体规则把前端图标/背景/logo 一起排除了，导致克隆后界面破图。
+# 2026-11-22 分发基线修复：以下路径明确放行（共 17 个文件，均为界面资源，无学生 PII）。
+!**/03_前端/system/assets/**
+!**/03_前端/web_ui_probe/assets/**
+!**/03_前端/system/vendor/douyin-downloader/img/**
+!**/02_后端/homework_web/static/img/**
+
+# ---------- 文档类二进制 ----------
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+
+# ---------- 数据库 ----------
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# ---------- 日志与临时文件 ----------
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+*.old
+*~
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---------- 环境与密钥 ----------
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+credentials.json
+secrets.json
+auth.json
+.token
+*_token.txt
+
+# ---------- 编辑器 ----------
+.vscode/settings.json
+.idea/
+*.sublime-*
+
+# ---------- 个人信息与临时备份（2026-11-09 接管时加入，勿入库）----------
+# 学生/家长聊天记录原文与媒体，属个人信息；脚本与变更说明仍可入库
+源码工作区/chat-audit-*/聊天记录*
+源码工作区/chat-audit-*/**/聊天记录*
+源码工作区/hosts.before-*
+# 明文口令脚本：账号创建脚本里写着学生初始密码，禁止入库（2026-11-09 收口时发现）
+源码工作区/chat-audit-*/create_aiyu_account.py
+
+# ---------- 本地工具运行时与生成产物 ----------
+# tools/ 下的 skill 自带 node/python 运行时，单份 130 MB，不入库
+源码工作区/*/tools/**/node_modules/
+源码工作区/*/tools/**/.venv/
+源码工作区/*/06_运维/generated/
+# 逐人生成清单（1.8 MB，可由 lineage-calibration-20261107/build_calibrated_manifest.py 重建）
+源码工作区/*/06_运维/lineage-calibration-*/personal_episode_lineage.json
+
+# ---------- 统一开发库汇集区（2026-11-09 建库）----------
+# 全盘散落件汇集：安装包/课程包/续学MD/历史版本/交接文档，含学生PII，禁止入库
+文件库/
+
+# ---------- 学生包交付产物（2026-11-09）----------
+# 打包脚本产物目录：成品 zip 归档到「文件库/学生作业/」，仓库只留生成脚本
+源码工作区/deliverable/
+
+# ---------- 抬版前后备份与逐人清单（2026-11-22 分发基线收口时加入）----------
+# backup-pre-* 是抬版前的整目录快照，单份含完整旧副本，用于回滚不入库
+源码工作区/backup-pre-*/
+# 逐人进度表含学生姓名与成绩，属个人信息，不入库
+源码工作区/*/06_运维/进度表_*.csv
+源码工作区/*/06_运维/*审计*.csv
+# 分发产物：打包生成的 zip 归档到「文件库/板块交付/」，仓库只留脚本
+分发交付*/
+# 远端校验缓存：24h TTL，可由 --verify-remote 再生成，不入库
+源码工作区/*/tools/verify/.cache/
+
+# R1 测试沙箱误提交：pytest 临时目录，非交付物
+源码工作区/*/02_后端/homework_web/.pytest_tmp_*/
+
+# ---------- AI 接管材料：会话长文本（2026-12-01）----------
+# 会话全文含验收样例假令牌、测试用 SECRET_KEY 与内部推理文本，
+# 入库会产生新的 gitleaks 指纹并污染历史（打回 Gate 6）。
+# 主交接 MD 与导出脚本入库，长文本副本只留本地磁盘。
+docs/handover/*.jsonl
+docs/handover/*-conversation-*.md
+docs/handover/AI_TAKEOVER_HANDOVER_FULL.md

@@ -1,0 +1,15 @@
+{
+ "generated_at": "2026-11-01T18:17:00",
+ "note": "验证「清空后走新增路径」时的副作用：备注已被清空，程序无法写回中文",
+ "items": [
+  {
+   "student_name": "陈柱睿",
+   "nickname": "黑少爷",
+   "original_remark": "新华26人工创新 陈柱睿/学习平台",
+   "current_remark": "",
+   "target_remark": "26级｜新华｜人工智能｜陈柱睿｜【学习平台】",
+   "action_required": "手动在微信里给「黑少爷」重设备注（原值或目标值均可）",
+   "status": "needs_manual_fix"
+  }
+ ]
+}

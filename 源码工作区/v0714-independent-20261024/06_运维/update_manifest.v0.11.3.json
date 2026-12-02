@@ -1,0 +1,15 @@
+{
+  "version": "0.11.3",
+  "download_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.11.3/StudyCheckSetup-v0.11.3.exe",
+  "fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheckSetup-v0.11.3.exe",
+  "file_name": "StudyCheckSetup-v0.11.3.exe",
+  "sha256": "5fdfe1832456cfc47985de608969505a1bc9bd6c1ee9dd6c4bc57f205495e9a6",
+  "file_size_bytes": 154316010,
+  "portable_url": "https://github.com/minghaohong/StudyCheck/releases/download/v0.11.3/StudyCheck-v0.11.3-portable.zip",
+  "portable_fallback_url": "https://xn--0trse316ksta.top/updates/StudyCheck-v0.11.3-portable.zip",
+  "portable_sha256": "a5b6f9fcdc5a029173098139022a9092b23d0a22c53e22ea09fb948fc619af17",
+  "portable_size_bytes": 166671581,
+  "changelog": "v0.11.3：修复身份确认页调用缺失函数而无法进入学习平台的问题；保留已有本地学习任务并同步云端身份。包含 v0.11.2 的体检入口及补时过期后重新申请修复。",
+  "force_update": false,
+  "updated_at": "2026-11-14 22:37:00+08:00"
+}

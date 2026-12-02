@@ -1,0 +1,1357 @@
+{
+  "root": "D:\\Dev\\StudyCheck\\源码工作区\\v0714-independent-20261024\\03_前端",
+  "full_rate": 4.46,
+  "rows": [
+    {
+      "file": "services/cloud_identity.py",
+      "lines": 108,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "boundary"
+      ],
+      "doc_chars": 454
+    },
+    {
+      "file": "services/codex_cli_runtime.py",
+      "lines": 793,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/codex_input_index.py",
+      "lines": 662,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/codex_result_parser.py",
+      "lines": 427,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/codex_service.py",
+      "lines": 785,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/douyin_browser_download.py",
+      "lines": 1390,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "boundary"
+      ],
+      "doc_chars": 556
+    },
+    {
+      "file": "services/douyin_dl/cli.py",
+      "lines": 123,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 26
+    },
+    {
+      "file": "services/douyin_dl/config.py",
+      "lines": 167,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 45
+    },
+    {
+      "file": "services/douyin_dl/cookie.py",
+      "lines": 69,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 171
+    },
+    {
+      "file": "services/douyin_dl/demo_verify.py",
+      "lines": 147,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 363
+    },
+    {
+      "file": "services/douyin_dl/engine/b_contract.py",
+      "lines": 150,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 116
+    },
+    {
+      "file": "services/douyin_dl/engine/b_fast.py",
+      "lines": 352,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "non_goal"
+      ],
+      "doc_chars": 821
+    },
+    {
+      "file": "services/douyin_dl/engine/base.py",
+      "lines": 139,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 18
+    },
+    {
+      "file": "services/douyin_dl/engine/parse_cache.py",
+      "lines": 150,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "boundary"
+      ],
+      "doc_chars": 366
+    },
+    {
+      "file": "services/douyin_dl/engine/parse_chain.py",
+      "lines": 384,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 458
+    },
+    {
+      "file": "services/douyin_dl/engine/third_party.py",
+      "lines": 568,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "non_goal"
+      ],
+      "doc_chars": 165
+    },
+    {
+      "file": "services/douyin_dl/engine/yt_dlp_source.py",
+      "lines": 274,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 229
+    },
+    {
+      "file": "services/douyin_dl/errors.py",
+      "lines": 292,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 187
+    },
+    {
+      "file": "services/douyin_dl/io.py",
+      "lines": 52,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 32
+    },
+    {
+      "file": "services/douyin_dl/scheduler.py",
+      "lines": 174,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 30
+    },
+    {
+      "file": "services/douyin_dl/tasks.py",
+      "lines": 86,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 33
+    },
+    {
+      "file": "services/douyin_dl/tests/test_douyin_dl.py",
+      "lines": 285,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 66
+    },
+    {
+      "file": "services/douyin_dl/tests/test_video_service_bridge.py",
+      "lines": 132,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 349
+    },
+    {
+      "file": "services/douyin_dl/tests/test_yt_dlp_source_errors.py",
+      "lines": 389,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 88
+    },
+    {
+      "file": "services/douyin_online.py",
+      "lines": 471,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "non_goal"
+      ],
+      "doc_chars": 393
+    },
+    {
+      "file": "services/douyin_service.py",
+      "lines": 1077,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/http_compat.py",
+      "lines": 108,
+      "score": 4,
+      "grade": "完整",
+      "missing": [],
+      "doc_chars": 551
+    },
+    {
+      "file": "services/module_loader.py",
+      "lines": 106,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "non_goal"
+      ],
+      "doc_chars": 279
+    },
+    {
+      "file": "services/playback_http_service.py",
+      "lines": 308,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/playback_marker_assets.py",
+      "skipped": true,
+      "lines": 22
+    },
+    {
+      "file": "services/playback_page_service.py",
+      "lines": 2494,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/playback_service.py",
+      "lines": 626,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "services/resubmit_gate.py",
+      "lines": 343,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 63
+    },
+    {
+      "file": "services/schedule_codex.py",
+      "lines": 558,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "interface"
+      ],
+      "doc_chars": 540
+    },
+    {
+      "file": "services/schedule_model.py",
+      "lines": 500,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "non_goal"
+      ],
+      "doc_chars": 473
+    },
+    {
+      "file": "services/schedule_ocr_grid.py",
+      "lines": 166,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 160
+    },
+    {
+      "file": "services/schedule_service.py",
+      "lines": 426,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 130
+    },
+    {
+      "file": "services/server_clock.py",
+      "lines": 141,
+      "score": 4,
+      "grade": "完整",
+      "missing": [],
+      "doc_chars": 918
+    },
+    {
+      "file": "services/single_flight.py",
+      "lines": 94,
+      "score": 4,
+      "grade": "完整",
+      "missing": [],
+      "doc_chars": 672
+    },
+    {
+      "file": "services/study_plan_service.py",
+      "lines": 295,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "non_goal"
+      ],
+      "doc_chars": 90
+    },
+    {
+      "file": "services/user_messages.py",
+      "lines": 127,
+      "score": 4,
+      "grade": "完整",
+      "missing": [],
+      "doc_chars": 796
+    },
+    {
+      "file": "services/video_service.py",
+      "lines": 2426,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/assignment_client.py",
+      "lines": 148,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 551
+    },
+    {
+      "file": "learning/assignment_delivery.py",
+      "lines": 136,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 223
+    },
+    {
+      "file": "learning/course_adoption.py",
+      "lines": 439,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "interface"
+      ],
+      "doc_chars": 601
+    },
+    {
+      "file": "learning/day_submit_store.py",
+      "lines": 1507,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/duration_backfill.py",
+      "lines": 303,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "non_goal"
+      ],
+      "doc_chars": 839
+    },
+    {
+      "file": "learning/file_locator.py",
+      "lines": 83,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/first_run.py",
+      "lines": 188,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "interface"
+      ],
+      "doc_chars": 428
+    },
+    {
+      "file": "learning/homework_deadline.py",
+      "lines": 127,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/homework_field_scope.py",
+      "lines": 190,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/homework_store.py",
+      "lines": 74,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/legacy_migration.py",
+      "lines": 205,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "interface"
+      ],
+      "doc_chars": 486
+    },
+    {
+      "file": "learning/md_parser.py",
+      "lines": 947,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/md_spec.py",
+      "lines": 222,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "boundary"
+      ],
+      "doc_chars": 798
+    },
+    {
+      "file": "learning/progress_authority.py",
+      "lines": 158,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "non_goal"
+      ],
+      "doc_chars": 1006
+    },
+    {
+      "file": "learning/progress_io.py",
+      "lines": 580,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/progress_store.py",
+      "lines": 1336,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/repair_durations.py",
+      "lines": 610,
+      "score": 4,
+      "grade": "完整",
+      "missing": [],
+      "doc_chars": 1417
+    },
+    {
+      "file": "learning/self_repair.py",
+      "lines": 949,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "boundary"
+      ],
+      "doc_chars": 453
+    },
+    {
+      "file": "learning/student_markdown.py",
+      "lines": 48,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 55
+    },
+    {
+      "file": "learning/task_requirements.py",
+      "lines": 128,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/task_store.py",
+      "lines": 205,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/timer_client.py",
+      "lines": 308,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "non_goal"
+      ],
+      "doc_chars": 235
+    },
+    {
+      "file": "learning/video_items.py",
+      "lines": 232,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "learning/view_model.py",
+      "lines": 78,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/assignment_feature.py",
+      "lines": 134,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 389
+    },
+    {
+      "file": "desktop/codex_setup_controller.py",
+      "lines": 346,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/dialogs.py",
+      "lines": 427,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/download_controller.py",
+      "lines": 920,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/playback_controller.py",
+      "lines": 537,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/result_controller.py",
+      "lines": 330,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/student_view.py",
+      "lines": 832,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 131
+    },
+    {
+      "file": "desktop/submit_controller.py",
+      "lines": 554,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/task_runner.py",
+      "lines": 85,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop/timer_feature.py",
+      "lines": 71,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "non_goal"
+      ],
+      "doc_chars": 223
+    },
+    {
+      "file": "desktop/ui_kit.py",
+      "lines": 149,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 122
+    },
+    {
+      "file": "desktop/update_controller.py",
+      "lines": 358,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/_build_version.py",
+      "skipped": true,
+      "lines": 1
+    },
+    {
+      "file": "storage/config_store.py",
+      "lines": 87,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/file_lock.py",
+      "lines": 94,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 283
+    },
+    {
+      "file": "storage/path_context.py",
+      "lines": 197,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/report_store.py",
+      "lines": 544,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/runtime_utils.py",
+      "lines": 232,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/schedule_store.py",
+      "lines": 191,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 478
+    },
+    {
+      "file": "storage/startup_storage_check.py",
+      "lines": 123,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/submission_outbox.py",
+      "lines": 386,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "interface",
+        "boundary"
+      ],
+      "doc_chars": 583
+    },
+    {
+      "file": "storage/submission_store.py",
+      "lines": 767,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "storage/write_guard.py",
+      "lines": 225,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "interface"
+      ],
+      "doc_chars": 672
+    },
+    {
+      "file": "workflows/assignment_sync.py",
+      "lines": 153,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 263
+    },
+    {
+      "file": "workflows/cloud_flow.py",
+      "lines": 196,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/cloud_profile.py",
+      "lines": 355,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/cloud_status.py",
+      "lines": 89,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/cloud_submit.py",
+      "lines": 335,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/codex_setup.py",
+      "lines": 310,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/course_view.py",
+      "lines": 1141,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/day_submit.py",
+      "lines": 37,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/download_video.py",
+      "lines": 345,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/import_md.py",
+      "lines": 332,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/learning_progress.py",
+      "lines": 56,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/learning_timer.py",
+      "lines": 119,
+      "score": 2,
+      "grade": "部分",
+      "missing": [
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 228
+    },
+    {
+      "file": "workflows/module_update.py",
+      "lines": 368,
+      "score": 1,
+      "grade": "缺",
+      "missing": [
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 593
+    },
+    {
+      "file": "workflows/playback_page.py",
+      "lines": 119,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/runtime_context.py",
+      "lines": 157,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/submission_bus.py",
+      "lines": 417,
+      "score": 3,
+      "grade": "部分",
+      "missing": [
+        "boundary"
+      ],
+      "doc_chars": 233
+    },
+    {
+      "file": "workflows/submit_review.py",
+      "lines": 722,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/task_config_generate.py",
+      "lines": 2063,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "workflows/update_check.py",
+      "lines": 151,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "web_desktop/actions.py",
+      "lines": 1928,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "web_desktop/state.py",
+      "lines": 424,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "app.py",
+      "lines": 339,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "client_launcher.py",
+      "lines": 142,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "desktop_app.py",
+      "lines": 2212,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    },
+    {
+      "file": "web_desktop_app.py",
+      "lines": 1614,
+      "score": 0,
+      "grade": "缺",
+      "missing": [
+        "doc",
+        "interface",
+        "boundary",
+        "non_goal"
+      ],
+      "doc_chars": 0
+    }
+  ]
+}

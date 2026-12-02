@@ -1,0 +1,66 @@
+{
+ "BV1tDsgzxECr": {
+  "pages": [
+   {
+    "page": 1,
+    "duration": 289,
+    "part": "001_课程简介（Python叕火了？）"
+   },
+   {
+    "page": 2,
+    "duration": 519,
+    "part": "02.Python概述（Python到底强在哪？）"
+   },
+   {
+    "page": 3,
+    "duration": 427,
+    "part": "03.编译型 vs 解释型（编程语言的两大门派）"
+   },
+   {
+    "page": 4,
+    "duration": 633,
+    "part": "04.安装Python解释器（10分钟搞定Python环境）"
+   },
+   {
+    "page": 5,
+    "duration": 471,
+    "part": "05.先来个打印吧（第一个Python程序）"
+   },
+   {
+    "page": 6,
+    "duration": 543,
+    "part": "06.安装PyCharm（最强的Python IDE长啥样？）"
+   },
+   {
+    "page": 7,
+    "duration": 912,
+    "part": "07.设置PyCharm（超贴心的设置方案）"
+   },
+   {
+    "page": 8,
+    "duration": 953,
+    "part": "08.PyCharm快捷键（最全的快捷键设置指南）"
+   },
+   {
+    "page": 9,
+    "duration": 777,
+    "part": "09.字面量（Python世界的第一块砖）"
+   },
+   {
+    "page": 10,
+    "duration": 826,
+    "part": "10.变量（让数据能被反复使用）"
+   },
+   {
+    "page": 35,
+    "duration": 732,
+    "part": "35_while循环"
+   },
+   {
+    "page": 36,
+    "duration": 262,
+    "part": "36_while循环案例"
+   }
+  ]
+ }
+}

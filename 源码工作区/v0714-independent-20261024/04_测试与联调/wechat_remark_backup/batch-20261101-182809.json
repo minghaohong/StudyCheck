@@ -1,0 +1,65 @@
+{
+ "time": "2026-11-01T18:28:09",
+ "mode": "apply",
+ "total": 5,
+ "updated": 5,
+ "failed": 0,
+ "too_long": 0,
+ "items": [
+  {
+   "name": "吕沁瑶",
+   "before": "广航电子 吕沁瑶(26广航电子)",
+   "target": "26级|广航|电信|吕沁瑶|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|广航|电信|吕沁瑶|学习平台",
+   "profile": "26级|广航|电信|吕沁瑶|学习平台",
+   "profile_ok": true,
+   "seconds": 11.8
+  },
+  {
+   "name": "许愿",
+   "before": "许愿（26广理电子） 电子广理二组",
+   "target": "26级|广理|电信|许愿|学习平台",
+   "units": 28,
+   "status": "updated",
+   "editor_value": "26级|广理|电信|许愿|学习平台",
+   "profile": "26级|广理|电信|许愿|学习平台",
+   "profile_ok": true,
+   "seconds": 9.5
+  },
+  {
+   "name": "吕雨书",
+   "before": "26 计科 创新吕雨书 广州新华学院/学习平台",
+   "target": "26级|新华|计科|吕雨书|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|计科|吕雨书|学习平台",
+   "profile": "26级|新华|计科|吕雨书|学习平台",
+   "profile_ok": true,
+   "seconds": 9.5
+  },
+  {
+   "name": "吴奕枫",
+   "before": "广州新华学院 26电子 吴奕枫/学习平台",
+   "target": "26级|新华|电信|吴奕枫|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|电信|吴奕枫|学习平台",
+   "profile": "26级|新华|电信|吴奕枫|学习平台",
+   "profile_ok": true,
+   "seconds": 9.3
+  },
+  {
+   "name": "樊浩轩",
+   "before": "26 电气工程及其自动化 广州理工学院 樊浩轩/学习平台",
+   "target": "26级|广理|电气|樊浩轩|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|广理|电气|樊浩轩|学习平台",
+   "profile": "26级|广理|电气|樊浩轩|学习平台",
+   "profile_ok": true,
+   "seconds": 10.3
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+  "case": "only_L007",
+  "expected_cards": [
+    "L007"
+  ],
+  "self_check_status": "failed",
+  "passed": false,
+  "grade": "D",
+  "summary": "L007的文字答案已提交，且三个文件中的内容一致；缺少正式提交所声明的视频。",
+  "review_evidence": [
+    "正式提交文件列出L007，并注明“本次提交视频数量：1”。",
+    "文件概览显示视频媒体文件为0个。",
+    "正式提交文件、README.md和student_work.json中的L007文字答案一致。"
+  ],
+  "sample_files": [
+    "05_submit/Day01_正式提交作业.md"
+  ],
+  "completed_questions": [],
+  "issues": [
+    "补交L007视频文件，以便按本次视频审核口径核对。"
+  ],
+  "technical_error": null,
+  "duration_seconds": 124.81
+}

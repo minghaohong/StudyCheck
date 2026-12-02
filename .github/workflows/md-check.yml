@@ -1,0 +1,92 @@
+# StudyCheck MD 体检（SC-41-4）——独立 workflow，只对 MD 相关改动触发
+#
+# 来历：从主 .github/workflows/ci.yml 的 md-check 作业原样括出，
+#   三段命令一字不改；主 ci.yml 的门禁一个字符都不动。
+# 为什么独立：主 ci.yml 的 on: 无 paths 过滤，任何改动都触发全量 4 作业；
+#   在主文件的 on.push 加 paths 会连带门禁其余 3 作业，作业级 if: 也不用。
+# 触发条件：push / pull_request 到 main 且改动含 md 或 docs 路径（含本文件自身），
+#   加 workflow_dispatch 手动触发；其他改动不触发本 workflow。
+# 状态：SC-41-4 仍 BLOCKED；remote 真跑验证等 GitHub Actions 首跑（属提交令的项）。
+
+name: MD Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/md-check.yml'
+      - '源码工作区/v0714-independent-20261024/tools/verify/check_episode_md.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/md-check.yml'
+      - '源码工作区/v0714-independent-20261024/tools/verify/check_episode_md.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  md-check:
+    name: MD 体检（SC-41 / SC-42 真门禁）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: MD 体检（skill + CLI 必备，正反向样例真跑）
+        shell: pwsh
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: |
+          $ErrorActionPreference = "Stop"
+          $skill = "skills/video-study-md-builder"
+          $cli = "tools/verify/check_episode_md.py"
+          Write-Host "== Skill 位置探测（仓根 + v0714；仅 v0714 那份真跑） =="
+          foreach ($candidate in @("../../skills/video-study-md-builder", $skill)) {
+            if (Test-Path (Join-Path $candidate "SKILL.md")) {
+              Write-Host "发现 skill：$candidate"
+            } else {
+              Write-Host "未发现 skill：$candidate"
+            }
+          }
+          if (-not (Test-Path (Join-Path $skill "SKILL.md"))) {
+            Write-Host "::error::主干 $skill/SKILL.md 缺失（仓根副本不算数），md-check 失败"
+            exit 1
+          }
+          if (-not (Test-Path $cli)) {
+            Write-Host "::error::缺少 $cli，md-check 失败"
+            exit 1
+          }
+          $positive = "../../docs/evidence/SC-42/generated_10ep"
+          $negative = "../../docs/evidence/SC-41/negative_wrong_link.md"
+          $fixture = "../../docs/evidence/SC-41/remote-fixture.json"
+          if ((-not (Test-Path $positive)) -or (-not (Test-Path $negative)) -or (-not (Test-Path $fixture))) {
+            Write-Host "::error::SC-41/SC-42 正反向样例或 fixture 缺失，md-check 失败"
+            exit 1
+          }
+          Write-Host "== 正向样例：skill 生成的 10 集 MD，严格体检 =="
+          python $cli $positive --strict
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::正向样例未通过严格体检，md-check 失败"
+            exit 1
+          }
+          Write-Host "== 正向样例：远端分P核对（固定 fixture，CI 不依赖外网） =="
+          python $cli $positive --verify-remote --remote-fixture $fixture --strict
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::正向样例远端核对未通过，md-check 失败"
+            exit 1
+          }
+          Write-Host "== 负向样例：P008/P035 错链必须报红 =="
+          python $cli $negative --verify-remote --remote-fixture $fixture
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "::error::负向样例未报红（错链漏检），md-check 失败"
+            exit 1
+          }
+          Write-Host "md-check 通过：skill/CLI 齐全，正向样例 0 ERROR，负向样例已报红"
+          exit 0

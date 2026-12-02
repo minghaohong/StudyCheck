@@ -1,0 +1,5753 @@
+{
+  "generated_at": "2026-11-04 00:44:21",
+  "targets": [
+    {
+      "target": "廖晓熙|26级|新华|智造|学习平台",
+      "count": 91,
+      "items": [
+        {
+          "page": 0,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 283,
+            "right": 1768,
+            "bottom": 429
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 429,
+            "right": 1768,
+            "bottom": 485
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 485,
+            "right": 1768,
+            "bottom": 526
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 526,
+            "right": 1768,
+            "bottom": 582
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 582,
+            "right": 1768,
+            "bottom": 638
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 638,
+            "right": 1768,
+            "bottom": 694
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 694,
+            "right": 1768,
+            "bottom": 750
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 750,
+            "right": 1768,
+            "bottom": 791
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 791,
+            "right": 1768,
+            "bottom": 893
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 893,
+            "right": 1768,
+            "bottom": 1063
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "同学这样还有办法吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1063,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "我现在人在外面下周得狂补了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 277,
+            "right": 1768,
+            "bottom": 333
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 333,
+            "right": 1768,
+            "bottom": 479
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 479,
+            "right": 1768,
+            "bottom": 535
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 535,
+            "right": 1768,
+            "bottom": 576
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 576,
+            "right": 1768,
+            "bottom": 632
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 632,
+            "right": 1768,
+            "bottom": 688
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 688,
+            "right": 1768,
+            "bottom": 744
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 744,
+            "right": 1768,
+            "bottom": 800
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "昨天 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 800,
+            "right": 1768,
+            "bottom": 841
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 841,
+            "right": 1768,
+            "bottom": 943
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 943,
+            "right": 1768,
+            "bottom": 1113
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "同学这样还有办法吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1113,
+            "right": 1768,
+            "bottom": 1169
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "是的。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 271,
+            "right": 1768,
+            "bottom": 327
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "我现在人在外面下周得狂补了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 327,
+            "right": 1768,
+            "bottom": 383
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 383,
+            "right": 1768,
+            "bottom": 529
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 529,
+            "right": 1768,
+            "bottom": 585
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 585,
+            "right": 1768,
+            "bottom": 626
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 626,
+            "right": 1768,
+            "bottom": 682
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 682,
+            "right": 1768,
+            "bottom": 738
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 738,
+            "right": 1768,
+            "bottom": 794
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 794,
+            "right": 1768,
+            "bottom": 850
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "昨天 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 850,
+            "right": 1768,
+            "bottom": 891
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 891,
+            "right": 1768,
+            "bottom": 993
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 993,
+            "right": 1768,
+            "bottom": 1163
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "慢了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 265,
+            "right": 1768,
+            "bottom": 321
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "是的。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 321,
+            "right": 1768,
+            "bottom": 377
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "我现在人在外面下周得狂补了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 377,
+            "right": 1768,
+            "bottom": 433
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 433,
+            "right": 1768,
+            "bottom": 579
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 579,
+            "right": 1768,
+            "bottom": 635
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 635,
+            "right": 1768,
+            "bottom": 676
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 676,
+            "right": 1768,
+            "bottom": 732
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 732,
+            "right": 1768,
+            "bottom": 788
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 788,
+            "right": 1768,
+            "bottom": 844
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 844,
+            "right": 1768,
+            "bottom": 900
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "昨天 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 900,
+            "right": 1768,
+            "bottom": 941
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 941,
+            "right": 1768,
+            "bottom": 1043
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1043,
+            "right": 1768,
+            "bottom": 1213
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "兄弟你的作业是不是满了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 259,
+            "right": 1768,
+            "bottom": 315
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "慢了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 315,
+            "right": 1768,
+            "bottom": 371
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "是的。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 371,
+            "right": 1768,
+            "bottom": 427
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "我现在人在外面下周得狂补了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 427,
+            "right": 1768,
+            "bottom": 483
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 483,
+            "right": 1768,
+            "bottom": 629
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 629,
+            "right": 1768,
+            "bottom": 685
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 685,
+            "right": 1768,
+            "bottom": 726
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 726,
+            "right": 1768,
+            "bottom": 782
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 782,
+            "right": 1768,
+            "bottom": 838
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 838,
+            "right": 1768,
+            "bottom": 894
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 894,
+            "right": 1768,
+            "bottom": 950
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "昨天 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 950,
+            "right": 1768,
+            "bottom": 991
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 991,
+            "right": 1768,
+            "bottom": 1093
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1093,
+            "right": 1768,
+            "bottom": 1263
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "10月31日 星期六 23:35",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 268,
+            "right": 1768,
+            "bottom": 309
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "兄弟你的作业是不是满了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 309,
+            "right": 1768,
+            "bottom": 365
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "慢了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 365,
+            "right": 1768,
+            "bottom": 421
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "是的。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 421,
+            "right": 1768,
+            "bottom": 477
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "我现在人在外面下周得狂补了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 477,
+            "right": 1768,
+            "bottom": 533
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 533,
+            "right": 1768,
+            "bottom": 679
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 679,
+            "right": 1768,
+            "bottom": 735
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "10月31日 星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 735,
+            "right": 1768,
+            "bottom": 776
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 776,
+            "right": 1768,
+            "bottom": 832
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 832,
+            "right": 1768,
+            "bottom": 888
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 888,
+            "right": 1768,
+            "bottom": 944
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 944,
+            "right": 1768,
+            "bottom": 1000
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "11月3日 星期二 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1000,
+            "right": 1768,
+            "bottom": 1041
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1041,
+            "right": 1768,
+            "bottom": 1143
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "个人逐集作业和自由安排作业是两个不同的部门的是吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 262,
+            "right": 1768,
+            "bottom": 318
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "10月31日 星期六 23:35",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 318,
+            "right": 1768,
+            "bottom": 359
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "兄弟你的作业是不是满了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 359,
+            "right": 1768,
+            "bottom": 415
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "慢了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 415,
+            "right": 1768,
+            "bottom": 471
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "是的。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 471,
+            "right": 1768,
+            "bottom": 527
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我现在人在外面下周得狂补了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 527,
+            "right": 1768,
+            "bottom": 583
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 583,
+            "right": 1768,
+            "bottom": 729
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "和教授说一声",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 729,
+            "right": 1768,
+            "bottom": 785
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "10月31日 星期六 23:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 785,
+            "right": 1768,
+            "bottom": 826
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我说了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 826,
+            "right": 1768,
+            "bottom": 882
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "做一次作业要一两个小时这正常吗。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 882,
+            "right": 1768,
+            "bottom": 938
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "用最新的版本",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 938,
+            "right": 1768,
+            "bottom": 994
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "OK 我回校就搞",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 994,
+            "right": 1768,
+            "bottom": 1050
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "11月3日 星期二 23:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1050,
+            "right": 1768,
+            "bottom": 1091
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1091,
+            "right": 1768,
+            "bottom": 1193
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "汤锵华|26级|广理|电气|学习平台",
+      "count": 88,
+      "items": [
+        {
+          "page": 0,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 287,
+            "right": 1768,
+            "bottom": 343
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 343,
+            "right": 1768,
+            "bottom": 399
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 399,
+            "right": 1768,
+            "bottom": 455
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 455,
+            "right": 1768,
+            "bottom": 511
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 511,
+            "right": 1768,
+            "bottom": 567
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 567,
+            "right": 1768,
+            "bottom": 742
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 742,
+            "right": 1768,
+            "bottom": 798
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 798,
+            "right": 1768,
+            "bottom": 854
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 854,
+            "right": 1768,
+            "bottom": 910
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 910,
+            "right": 1768,
+            "bottom": 951
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "下载时间好像有点长",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 951,
+            "right": 1768,
+            "bottom": 1007
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你有问题在群里接龙",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1007,
+            "right": 1768,
+            "bottom": 1063
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "没事了同学，我才发现下标有更新进度",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1063,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 162,
+            "right": 1768,
+            "bottom": 337
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 337,
+            "right": 1768,
+            "bottom": 393
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 393,
+            "right": 1768,
+            "bottom": 449
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 449,
+            "right": 1768,
+            "bottom": 505
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 505,
+            "right": 1768,
+            "bottom": 561
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 561,
+            "right": 1768,
+            "bottom": 617
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 617,
+            "right": 1768,
+            "bottom": 792
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 792,
+            "right": 1768,
+            "bottom": 848
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 848,
+            "right": 1768,
+            "bottom": 904
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 904,
+            "right": 1768,
+            "bottom": 960
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "昨天 22:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 960,
+            "right": 1768,
+            "bottom": 1001
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "下载时间好像有点长",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1001,
+            "right": 1768,
+            "bottom": 1057
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "你有问题在群里接龙",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1057,
+            "right": 1768,
+            "bottom": 1113
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "没事了同学，我才发现下标有更新进度",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1113,
+            "right": 1768,
+            "bottom": 1169
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 212,
+            "right": 1768,
+            "bottom": 387
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 387,
+            "right": 1768,
+            "bottom": 443
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 443,
+            "right": 1768,
+            "bottom": 499
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 499,
+            "right": 1768,
+            "bottom": 555
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 555,
+            "right": 1768,
+            "bottom": 611
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 611,
+            "right": 1768,
+            "bottom": 667
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 667,
+            "right": 1768,
+            "bottom": 842
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 842,
+            "right": 1768,
+            "bottom": 898
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 898,
+            "right": 1768,
+            "bottom": 954
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 954,
+            "right": 1768,
+            "bottom": 1010
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "昨天 22:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1010,
+            "right": 1768,
+            "bottom": 1051
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "下载时间好像有点长",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1051,
+            "right": 1768,
+            "bottom": 1107
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "你有问题在群里接龙",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1107,
+            "right": 1768,
+            "bottom": 1163
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 262,
+            "right": 1768,
+            "bottom": 437
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 437,
+            "right": 1768,
+            "bottom": 493
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 493,
+            "right": 1768,
+            "bottom": 549
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 549,
+            "right": 1768,
+            "bottom": 605
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 605,
+            "right": 1768,
+            "bottom": 661
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 661,
+            "right": 1768,
+            "bottom": 717
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 717,
+            "right": 1768,
+            "bottom": 892
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 892,
+            "right": 1768,
+            "bottom": 948
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 948,
+            "right": 1768,
+            "bottom": 1004
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1004,
+            "right": 1768,
+            "bottom": 1060
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "昨天 22:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1060,
+            "right": 1768,
+            "bottom": 1101
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "下载时间好像有点长",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1101,
+            "right": 1768,
+            "bottom": 1157
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "昨天 22:15",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 271,
+            "right": 1768,
+            "bottom": 312
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 312,
+            "right": 1768,
+            "bottom": 487
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 487,
+            "right": 1768,
+            "bottom": 543
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 543,
+            "right": 1768,
+            "bottom": 599
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 599,
+            "right": 1768,
+            "bottom": 655
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 655,
+            "right": 1768,
+            "bottom": 711
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 711,
+            "right": 1768,
+            "bottom": 767
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 767,
+            "right": 1768,
+            "bottom": 942
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 942,
+            "right": 1768,
+            "bottom": 998
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 998,
+            "right": 1768,
+            "bottom": 1054
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1054,
+            "right": 1768,
+            "bottom": 1110
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "昨天 22:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1110,
+            "right": 1768,
+            "bottom": 1151
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "26电气汤锵华",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 265,
+            "right": 1768,
+            "bottom": 321
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "昨天 22:15",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 321,
+            "right": 1768,
+            "bottom": 362
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 362,
+            "right": 1768,
+            "bottom": 537
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 537,
+            "right": 1768,
+            "bottom": 593
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 593,
+            "right": 1768,
+            "bottom": 649
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 649,
+            "right": 1768,
+            "bottom": 705
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 705,
+            "right": 1768,
+            "bottom": 761
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 761,
+            "right": 1768,
+            "bottom": 817
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 817,
+            "right": 1768,
+            "bottom": 992
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 992,
+            "right": 1768,
+            "bottom": 1048
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1048,
+            "right": 1768,
+            "bottom": 1104
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1104,
+            "right": 1768,
+            "bottom": 1160
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 259,
+            "right": 1768,
+            "bottom": 315
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "26电气汤锵华",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 315,
+            "right": 1768,
+            "bottom": 371
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "昨天 22:15",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 371,
+            "right": 1768,
+            "bottom": 412
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 412,
+            "right": 1768,
+            "bottom": 587
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 587,
+            "right": 1768,
+            "bottom": 643
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 643,
+            "right": 1768,
+            "bottom": 699
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "学长，更新0.9.11.2有问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 699,
+            "right": 1768,
+            "bottom": 755
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "里",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 755,
+            "right": 1768,
+            "bottom": 811
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 811,
+            "right": 1768,
+            "bottom": 867
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 867,
+            "right": 1768,
+            "bottom": 1042
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "对啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1042,
+            "right": 1768,
+            "bottom": 1098
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "你把梯子给我关了试试，你梯子超时了吧",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1098,
+            "right": 1768,
+            "bottom": 1154
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "王志丹|26级|新华|电子|学习平台",
+      "count": 75,
+      "items": [
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 210,
+            "right": 1768,
+            "bottom": 477
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 477,
+            "right": 1768,
+            "bottom": 533
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 533,
+            "right": 1768,
+            "bottom": 589
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 589,
+            "right": 1768,
+            "bottom": 645
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 645,
+            "right": 1768,
+            "bottom": 701
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 701,
+            "right": 1768,
+            "bottom": 757
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 757,
+            "right": 1768,
+            "bottom": 909
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:06",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 909,
+            "right": 1768,
+            "bottom": 950
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "教授有发通知给你们让你们更新吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 950,
+            "right": 1768,
+            "bottom": 1006
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "一个小时前刚发",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1006,
+            "right": 1768,
+            "bottom": 1062
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "[OK]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1062,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 260,
+            "right": 1768,
+            "bottom": 527
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 527,
+            "right": 1768,
+            "bottom": 583
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 583,
+            "right": 1768,
+            "bottom": 639
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 639,
+            "right": 1768,
+            "bottom": 695
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 695,
+            "right": 1768,
+            "bottom": 751
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 751,
+            "right": 1768,
+            "bottom": 807
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 807,
+            "right": 1768,
+            "bottom": 959
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "昨天 22:06",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 959,
+            "right": 1768,
+            "bottom": 1000
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "教授有发通知给你们让你们更新吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1000,
+            "right": 1768,
+            "bottom": 1056
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "一个小时前刚发",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1056,
+            "right": 1768,
+            "bottom": 1112
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "[OK]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1112,
+            "right": 1768,
+            "bottom": 1169
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 254,
+            "right": 1768,
+            "bottom": 310
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 310,
+            "right": 1768,
+            "bottom": 577
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 577,
+            "right": 1768,
+            "bottom": 633
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 633,
+            "right": 1768,
+            "bottom": 689
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 689,
+            "right": 1768,
+            "bottom": 745
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 745,
+            "right": 1768,
+            "bottom": 801
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 801,
+            "right": 1768,
+            "bottom": 857
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 857,
+            "right": 1768,
+            "bottom": 1009
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "昨天 22:06",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1009,
+            "right": 1768,
+            "bottom": 1050
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "教授有发通知给你们让你们更新吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1050,
+            "right": 1768,
+            "bottom": 1106
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "一个小时前刚发",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1106,
+            "right": 1768,
+            "bottom": 1162
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "然后截图我看看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 248,
+            "right": 1768,
+            "bottom": 304
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 304,
+            "right": 1768,
+            "bottom": 360
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 360,
+            "right": 1768,
+            "bottom": 627
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 627,
+            "right": 1768,
+            "bottom": 683
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 683,
+            "right": 1768,
+            "bottom": 739
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 739,
+            "right": 1768,
+            "bottom": 795
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 795,
+            "right": 1768,
+            "bottom": 851
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 851,
+            "right": 1768,
+            "bottom": 907
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 907,
+            "right": 1768,
+            "bottom": 1059
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "昨天 22:06",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1059,
+            "right": 1768,
+            "bottom": 1100
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "教授有发通知给你们让你们更新吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1100,
+            "right": 1768,
+            "bottom": 1156
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "然后截图我看看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 298,
+            "right": 1768,
+            "bottom": 354
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 354,
+            "right": 1768,
+            "bottom": 410
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 410,
+            "right": 1768,
+            "bottom": 677
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 677,
+            "right": 1768,
+            "bottom": 733
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 733,
+            "right": 1768,
+            "bottom": 789
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 789,
+            "right": 1768,
+            "bottom": 845
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 845,
+            "right": 1768,
+            "bottom": 901
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 901,
+            "right": 1768,
+            "bottom": 957
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 957,
+            "right": 1768,
+            "bottom": 1109
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "昨天 22:06",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1109,
+            "right": 1768,
+            "bottom": 1150
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "你点一下检查更新",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 292,
+            "right": 1768,
+            "bottom": 348
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "然后截图我看看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 348,
+            "right": 1768,
+            "bottom": 404
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 404,
+            "right": 1768,
+            "bottom": 460
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 460,
+            "right": 1768,
+            "bottom": 727
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 727,
+            "right": 1768,
+            "bottom": 783
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 783,
+            "right": 1768,
+            "bottom": 839
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 839,
+            "right": 1768,
+            "bottom": 895
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 895,
+            "right": 1768,
+            "bottom": 951
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 951,
+            "right": 1768,
+            "bottom": 1007
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1007,
+            "right": 1768,
+            "bottom": 1159
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "版本号",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 286,
+            "right": 1768,
+            "bottom": 342
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "你点一下检查更新",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 342,
+            "right": 1768,
+            "bottom": 398
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "然后截图我看看",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 398,
+            "right": 1768,
+            "bottom": 454
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 454,
+            "right": 1768,
+            "bottom": 510
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 510,
+            "right": 1768,
+            "bottom": 777
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "那我等会更新就行吗，我可能得先去上课了",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 777,
+            "right": 1768,
+            "bottom": 833
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "....",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 833,
+            "right": 1768,
+            "bottom": 889
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 889,
+            "right": 1768,
+            "bottom": 945
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我群里有和你们说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 945,
+            "right": 1768,
+            "bottom": 1001
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "一定要用最新的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1001,
+            "right": 1768,
+            "bottom": 1057
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1057,
+            "right": 1768,
+            "bottom": 1209
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "林嘉轩|26级|新华|电信|学习平台",
+      "count": 11,
+      "items": [
+        {
+          "page": 0,
+          "text": "10月12日 21:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 300,
+            "right": 1768,
+            "bottom": 341
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "我是群聊\"2026新华新生招新群\"的26电子林嘉轩",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 341,
+            "right": 1768,
+            "bottom": 397
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "10月12日 22:32",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 397,
+            "right": 1768,
+            "bottom": 438
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你已添加了赫兹，以上是打招呼的消息，使用常用打招呼内容介绍自己。",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 438,
+            "right": 1768,
+            "bottom": 471
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 21:37",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 471,
+            "right": 1768,
+            "bottom": 512
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 512,
+            "right": 1768,
+            "bottom": 779
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你好 我想问一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 779,
+            "right": 1768,
+            "bottom": 835
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "这咋解决啊",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 835,
+            "right": 1768,
+            "bottom": 891
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 22:03",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 891,
+            "right": 1768,
+            "bottom": 932
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "搜索，智能应用，关掉这个程序",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 932,
+            "right": 1768,
+            "bottom": 988
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "OKOK谢谢",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 988,
+            "right": 1768,
+            "bottom": 1044
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "吕沁瑶|26级|广航|电信|学习平台",
+      "count": 106,
+      "items": [
+        {
+          "page": 0,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 270,
+            "right": 1768,
+            "bottom": 326
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 326,
+            "right": 1768,
+            "bottom": 382
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 382,
+            "right": 1768,
+            "bottom": 438
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 438,
+            "right": 1768,
+            "bottom": 494
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 494,
+            "right": 1768,
+            "bottom": 550
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "昨天 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 550,
+            "right": 1768,
+            "bottom": 591
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 591,
+            "right": 1768,
+            "bottom": 648
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 648,
+            "right": 1768,
+            "bottom": 704
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 704,
+            "right": 1768,
+            "bottom": 760
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 760,
+            "right": 1768,
+            "bottom": 816
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 816,
+            "right": 1768,
+            "bottom": 872
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 872,
+            "right": 1768,
+            "bottom": 966
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你让 codex 修一下这个毛病",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 966,
+            "right": 1768,
+            "bottom": 1022
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "这个问题还是因为上周某天codex没有正常响应才发现的。\n引用 吕沁瑶|26级|广航|电信|学习平台 的消息 : 不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1022,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "任务管理器",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 264,
+            "right": 1768,
+            "bottom": 320
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 320,
+            "right": 1768,
+            "bottom": 376
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 376,
+            "right": 1768,
+            "bottom": 432
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 432,
+            "right": 1768,
+            "bottom": 488
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 488,
+            "right": 1768,
+            "bottom": 544
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 544,
+            "right": 1768,
+            "bottom": 600
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "昨天 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 600,
+            "right": 1768,
+            "bottom": 641
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 641,
+            "right": 1768,
+            "bottom": 698
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 698,
+            "right": 1768,
+            "bottom": 754
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 754,
+            "right": 1768,
+            "bottom": 810
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 810,
+            "right": 1768,
+            "bottom": 866
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 866,
+            "right": 1768,
+            "bottom": 922
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 922,
+            "right": 1768,
+            "bottom": 1016
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "你让 codex 修一下这个毛病",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1016,
+            "right": 1768,
+            "bottom": 1072
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "这个问题还是因为上周某天codex没有正常响应才发现的。\n引用 吕沁瑶|26级|广航|电信|学习平台 的消息 : 不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1072,
+            "right": 1768,
+            "bottom": 1169
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "右击 win 键",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 258,
+            "right": 1768,
+            "bottom": 314
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "任务管理器",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 314,
+            "right": 1768,
+            "bottom": 370
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 370,
+            "right": 1768,
+            "bottom": 426
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 426,
+            "right": 1768,
+            "bottom": 482
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 482,
+            "right": 1768,
+            "bottom": 538
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 538,
+            "right": 1768,
+            "bottom": 594
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 594,
+            "right": 1768,
+            "bottom": 650
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "昨天 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 650,
+            "right": 1768,
+            "bottom": 691
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 691,
+            "right": 1768,
+            "bottom": 748
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 748,
+            "right": 1768,
+            "bottom": 804
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 804,
+            "right": 1768,
+            "bottom": 860
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 860,
+            "right": 1768,
+            "bottom": 916
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 916,
+            "right": 1768,
+            "bottom": 972
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 972,
+            "right": 1768,
+            "bottom": 1066
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "你让 codex 修一下这个毛病",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1066,
+            "right": 1768,
+            "bottom": 1122
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "这个怎么查看？\n引用 MING· 的消息 : 你可以看看后台会不会挂了两个学习平台",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 227,
+            "right": 1768,
+            "bottom": 308
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "右击 win 键",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 308,
+            "right": 1768,
+            "bottom": 364
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "任务管理器",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 364,
+            "right": 1768,
+            "bottom": 420
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 420,
+            "right": 1768,
+            "bottom": 476
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 476,
+            "right": 1768,
+            "bottom": 532
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 532,
+            "right": 1768,
+            "bottom": 588
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 588,
+            "right": 1768,
+            "bottom": 644
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 644,
+            "right": 1768,
+            "bottom": 700
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "昨天 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 700,
+            "right": 1768,
+            "bottom": 741
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 741,
+            "right": 1768,
+            "bottom": 798
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 798,
+            "right": 1768,
+            "bottom": 854
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 854,
+            "right": 1768,
+            "bottom": 910
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 910,
+            "right": 1768,
+            "bottom": 966
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 966,
+            "right": 1768,
+            "bottom": 1022
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1022,
+            "right": 1768,
+            "bottom": 1116
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "你让 codex 修一下这个毛病",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1116,
+            "right": 1768,
+            "bottom": 1172
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "这个怎么查看？\n引用 MING· 的消息 : 你可以看看后台会不会挂了两个学习平台",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 277,
+            "right": 1768,
+            "bottom": 358
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "右击 win 键",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 358,
+            "right": 1768,
+            "bottom": 414
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "任务管理器",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 414,
+            "right": 1768,
+            "bottom": 470
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 470,
+            "right": 1768,
+            "bottom": 526
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 526,
+            "right": 1768,
+            "bottom": 582
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 582,
+            "right": 1768,
+            "bottom": 638
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 638,
+            "right": 1768,
+            "bottom": 694
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 694,
+            "right": 1768,
+            "bottom": 750
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月3日 星期二 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 750,
+            "right": 1768,
+            "bottom": 791
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 791,
+            "right": 1768,
+            "bottom": 848
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 848,
+            "right": 1768,
+            "bottom": 904
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 904,
+            "right": 1768,
+            "bottom": 960
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 960,
+            "right": 1768,
+            "bottom": 1016
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1016,
+            "right": 1768,
+            "bottom": 1072
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "不是，是因为我用的是cc switch作为中转，他的路由一直是开的，我就没管他了。可是不知道最近咋滴，本来是开机即启动，但是现在好像隐藏了。",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1072,
+            "right": 1768,
+            "bottom": 1166
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "有时候不小心上个没有清后台也会这样",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 271,
+            "right": 1768,
+            "bottom": 327
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "这个怎么查看？\n引用 MING· 的消息 : 你可以看看后台会不会挂了两个学习平台",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 327,
+            "right": 1768,
+            "bottom": 408
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "右击 win 键",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 408,
+            "right": 1768,
+            "bottom": 464
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "任务管理器",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 464,
+            "right": 1768,
+            "bottom": 520
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 520,
+            "right": 1768,
+            "bottom": 576
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 576,
+            "right": 1768,
+            "bottom": 632
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 632,
+            "right": 1768,
+            "bottom": 688
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 688,
+            "right": 1768,
+            "bottom": 744
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 744,
+            "right": 1768,
+            "bottom": 800
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "11月3日 星期二 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 800,
+            "right": 1768,
+            "bottom": 841
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 841,
+            "right": 1768,
+            "bottom": 898
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 898,
+            "right": 1768,
+            "bottom": 954
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 954,
+            "right": 1768,
+            "bottom": 1010
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1010,
+            "right": 1768,
+            "bottom": 1066
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1066,
+            "right": 1768,
+            "bottom": 1122
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "你可以看看后台会不会挂了两个学习平台",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 265,
+            "right": 1768,
+            "bottom": 321
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "有时候不小心上个没有清后台也会这样",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 321,
+            "right": 1768,
+            "bottom": 377
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "这个怎么查看？\n引用 MING· 的消息 : 你可以看看后台会不会挂了两个学习平台",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 377,
+            "right": 1768,
+            "bottom": 458
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "右击 win 键",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 458,
+            "right": 1768,
+            "bottom": 514
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "任务管理器",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 514,
+            "right": 1768,
+            "bottom": 570
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我先上课，对接群公告也有相关的方法",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 570,
+            "right": 1768,
+            "bottom": 626
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "你可以试试",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 626,
+            "right": 1768,
+            "bottom": 682
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "有用跟我说",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 682,
+            "right": 1768,
+            "bottom": 738
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "没有用就等我中午来弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 738,
+            "right": 1768,
+            "bottom": 794
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 794,
+            "right": 1768,
+            "bottom": 850
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "11月3日 星期二 08:36",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 850,
+            "right": 1768,
+            "bottom": 891
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "问题已经解决了，现在可以开始自查了[玫瑰]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 891,
+            "right": 1768,
+            "bottom": 948
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "有两个后台的原因吗",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 948,
+            "right": 1768,
+            "bottom": 1004
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "还是什么原因",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1004,
+            "right": 1768,
+            "bottom": 1060
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "自查太麻烦的话，多用 ai 做题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1060,
+            "right": 1768,
+            "bottom": 1116
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "实在做不下去就换新的 md 群里登记一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1116,
+            "right": 1768,
+            "bottom": 1172
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "吴奕枫|26级|新华|电信|学习平台",
+      "count": 105,
+      "items": [
+        {
+          "page": 0,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 157,
+            "right": 1768,
+            "bottom": 309
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 309,
+            "right": 1768,
+            "bottom": 365
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 365,
+            "right": 1768,
+            "bottom": 421
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 421,
+            "right": 1768,
+            "bottom": 477
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 477,
+            "right": 1768,
+            "bottom": 533
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 533,
+            "right": 1768,
+            "bottom": 589
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 589,
+            "right": 1768,
+            "bottom": 630
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 630,
+            "right": 1768,
+            "bottom": 686
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 686,
+            "right": 1768,
+            "bottom": 742
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 742,
+            "right": 1768,
+            "bottom": 798
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 798,
+            "right": 1768,
+            "bottom": 854
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 854,
+            "right": 1768,
+            "bottom": 910
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期一 21:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 910,
+            "right": 1768,
+            "bottom": 951
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "可以提交了 应该是我梯子的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 951,
+            "right": 1768,
+            "bottom": 1007
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1007,
+            "right": 1768,
+            "bottom": 1063
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1063,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 207,
+            "right": 1768,
+            "bottom": 359
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 359,
+            "right": 1768,
+            "bottom": 415
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 415,
+            "right": 1768,
+            "bottom": 471
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 471,
+            "right": 1768,
+            "bottom": 527
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 527,
+            "right": 1768,
+            "bottom": 583
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 583,
+            "right": 1768,
+            "bottom": 639
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 639,
+            "right": 1768,
+            "bottom": 680
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 680,
+            "right": 1768,
+            "bottom": 736
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 736,
+            "right": 1768,
+            "bottom": 792
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 792,
+            "right": 1768,
+            "bottom": 848
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 848,
+            "right": 1768,
+            "bottom": 904
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 904,
+            "right": 1768,
+            "bottom": 960
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "星期一 21:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 960,
+            "right": 1768,
+            "bottom": 1001
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "可以提交了 应该是我梯子的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1001,
+            "right": 1768,
+            "bottom": 1057
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1057,
+            "right": 1768,
+            "bottom": 1113
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1113,
+            "right": 1768,
+            "bottom": 1169
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 257,
+            "right": 1768,
+            "bottom": 409
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 409,
+            "right": 1768,
+            "bottom": 465
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 465,
+            "right": 1768,
+            "bottom": 521
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 521,
+            "right": 1768,
+            "bottom": 577
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 577,
+            "right": 1768,
+            "bottom": 633
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 633,
+            "right": 1768,
+            "bottom": 689
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 689,
+            "right": 1768,
+            "bottom": 730
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 730,
+            "right": 1768,
+            "bottom": 786
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 786,
+            "right": 1768,
+            "bottom": 842
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 842,
+            "right": 1768,
+            "bottom": 898
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 898,
+            "right": 1768,
+            "bottom": 954
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 954,
+            "right": 1768,
+            "bottom": 1010
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "星期一 21:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1010,
+            "right": 1768,
+            "bottom": 1051
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "可以提交了 应该是我梯子的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1051,
+            "right": 1768,
+            "bottom": 1107
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1107,
+            "right": 1768,
+            "bottom": 1163
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "为什么还会这样",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 251,
+            "right": 1768,
+            "bottom": 307
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 307,
+            "right": 1768,
+            "bottom": 459
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 459,
+            "right": 1768,
+            "bottom": 515
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 515,
+            "right": 1768,
+            "bottom": 571
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 571,
+            "right": 1768,
+            "bottom": 627
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 627,
+            "right": 1768,
+            "bottom": 683
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 683,
+            "right": 1768,
+            "bottom": 739
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "11月2日 星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 739,
+            "right": 1768,
+            "bottom": 780
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 780,
+            "right": 1768,
+            "bottom": 836
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 836,
+            "right": 1768,
+            "bottom": 892
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 892,
+            "right": 1768,
+            "bottom": 948
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 948,
+            "right": 1768,
+            "bottom": 1004
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1004,
+            "right": 1768,
+            "bottom": 1060
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "11月2日 星期一 21:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1060,
+            "right": 1768,
+            "bottom": 1101
+          },
+          "descendants": []
+        },
+        {
+          "page": 3,
+          "text": "可以提交了 应该是我梯子的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1101,
+            "right": 1768,
+            "bottom": 1157
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "我不是做了更新了吗？补丁也做了呀",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 245,
+            "right": 1768,
+            "bottom": 301
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "为什么还会这样",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 301,
+            "right": 1768,
+            "bottom": 357
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 357,
+            "right": 1768,
+            "bottom": 509
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 509,
+            "right": 1768,
+            "bottom": 565
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 565,
+            "right": 1768,
+            "bottom": 621
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 621,
+            "right": 1768,
+            "bottom": 677
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 677,
+            "right": 1768,
+            "bottom": 733
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 733,
+            "right": 1768,
+            "bottom": 789
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月2日 星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 789,
+            "right": 1768,
+            "bottom": 830
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 830,
+            "right": 1768,
+            "bottom": 886
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 886,
+            "right": 1768,
+            "bottom": 942
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 942,
+            "right": 1768,
+            "bottom": 998
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 998,
+            "right": 1768,
+            "bottom": 1054
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1054,
+            "right": 1768,
+            "bottom": 1110
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月2日 星期一 21:45",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1110,
+            "right": 1768,
+            "bottom": 1151
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "我不是做了更新了吗？补丁也做了呀",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 295,
+            "right": 1768,
+            "bottom": 351
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "为什么还会这样",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 351,
+            "right": 1768,
+            "bottom": 407
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 407,
+            "right": 1768,
+            "bottom": 559
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 559,
+            "right": 1768,
+            "bottom": 615
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 615,
+            "right": 1768,
+            "bottom": 671
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 671,
+            "right": 1768,
+            "bottom": 727
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 727,
+            "right": 1768,
+            "bottom": 783
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 783,
+            "right": 1768,
+            "bottom": 839
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "11月2日 星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 839,
+            "right": 1768,
+            "bottom": 880
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 880,
+            "right": 1768,
+            "bottom": 936
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 936,
+            "right": 1768,
+            "bottom": 992
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 992,
+            "right": 1768,
+            "bottom": 1048
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1048,
+            "right": 1768,
+            "bottom": 1104
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1104,
+            "right": 1768,
+            "bottom": 1160
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我的发！",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 289,
+            "right": 1768,
+            "bottom": 345
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我不是做了更新了吗？补丁也做了呀",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 345,
+            "right": 1768,
+            "bottom": 401
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "为什么还会这样",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 401,
+            "right": 1768,
+            "bottom": 457
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "动画表情 [气死我了]",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 457,
+            "right": 1768,
+            "bottom": 609
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "我来解决，我来解决",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 609,
+            "right": 1768,
+            "bottom": 665
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "真心对不起同学",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 665,
+            "right": 1768,
+            "bottom": 721
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 721,
+            "right": 1768,
+            "bottom": 777
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "不好意思，不好意思",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 777,
+            "right": 1768,
+            "bottom": 833
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "那我现在先不弄",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 833,
+            "right": 1768,
+            "bottom": 889
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "11月2日 星期一 21:38",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 889,
+            "right": 1768,
+            "bottom": 930
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "刚刚成功交了一个后面又不能交",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 930,
+            "right": 1768,
+            "bottom": 986
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "你等一下晚一点给我开远程",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 986,
+            "right": 1768,
+            "bottom": 1042
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "目前只有一位同学是这个情况",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1042,
+            "right": 1768,
+            "bottom": 1098
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "估计是本地的问题",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1098,
+            "right": 1768,
+            "bottom": 1154
+          },
+          "descendants": []
+        }
+      ]
+    }
+  ]
+}

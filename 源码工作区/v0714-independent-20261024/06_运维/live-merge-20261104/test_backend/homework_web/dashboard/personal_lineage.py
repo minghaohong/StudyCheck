@@ -1,0 +1,141 @@
+"""Teacher read-only view of original and continuation personal episode MDs."""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from datetime import date, timedelta
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET, require_POST
+from django.utils import timezone
+
+from accounts.models import Profile, role_for_user
+from .access import roles_required
+from .course_lineage import summarize_student_lineage
+from .personal_schedule import load_plans, pacing, set_plan
+from .review_repository import ReviewDataError, _readonly_connection
+from .roster_progress import _managed_identities
+
+
+def _load_manifest():
+    path = settings.PERSONAL_LINEAGE_MANIFEST_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if data.get("schema") != 1 or not isinstance(data.get("students"), list):
+        return None
+    return data
+
+
+def _build(request):
+    manifest = _load_manifest()
+    if manifest is None:
+        return {"ok": False, "error": "lineage_manifest_unavailable"}
+    selected_group = str(request.GET.get("group") or "").strip()
+    if selected_group not in ("", "计算机学习小组", "电子学习小组"):
+        return {"ok": False, "error": "invalid_group"}
+    selected_name = str(request.GET.get("name") or "").strip()
+    allowed = None if role_for_user(request.user) == Profile.Role.ADMIN else _managed_identities(request.user)
+    students = [student for student in manifest["students"]
+                if (not selected_group or student.get("group") == selected_group)
+                and (not selected_name or student.get("name") == selected_name)
+                and (allowed is None or (student.get("school"), student.get("name")) in allowed)]
+    if not students:
+        return {"ok": True, "students": [], "today": timezone.localdate().isoformat(),
+                "summary": {"people": 0, "target": 0, "baseline": 0,
+                                                           "pending_baseline": 0, "measured_watch": 0, "filled": 0, "remaining": 0}}
+    names = sorted({student["name"] for student in students})
+    placeholders = ",".join("?" for _ in names)
+    try:
+        with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
+            profile_rows = connection.execute(
+                f"SELECT student_name, school_name, snapshot_json FROM student_cloud_profiles WHERE student_name IN ({placeholders})",
+                names,
+            ).fetchall()
+            review_rows = connection.execute(
+                f"SELECT student_name, school_name, assignment_name, learning_day_key, upload_id FROM review_results "
+                f"WHERE student_name IN ({placeholders}) AND assignment_name LIKE '%逐集个人作业%'",
+                names,
+            ).fetchall()
+    except ReviewDataError:
+        return {"ok": False, "error": "review_database_unavailable"}
+    profiles = defaultdict(list)
+    reviews = defaultdict(list)
+    for row in profile_rows:
+        profiles[(row["school_name"], row["student_name"])].append(row["snapshot_json"])
+    for row in review_rows:
+        reviews[(row["school_name"], row["student_name"])].append(dict(row))
+    output = []
+    plans = load_plans(settings.PERSONAL_LINEAGE_SCHEDULE_PATH)
+    today = timezone.localdate()
+    for student in students:
+        key = (student["school"], student["name"])
+        courses = {}
+        for snapshot_text in profiles.get(key, []):
+            try:
+                snapshot = json.loads(snapshot_text or "{}")
+            except (ValueError, TypeError):
+                continue
+            courses.update(((snapshot.get("progress") or {}).get("courses") or {}))
+        result = summarize_student_lineage(student, {"progress": {"courses": courses}}, reviews.get(key, []))
+        result.update({"name": student["name"], "school": student["school"], "group": student["group"],
+                       "candidate_status": student["candidate_status"], "issues": student["issues"]})
+        result["pacing"] = pacing(plans.get(student["student_id"]), result["target_video_count"],
+                                  result["recognized_unique_count"], today)
+        result.pop("unmatched_video_keys", None)
+        output.append(result)
+    return {"ok": True, "students": output, "today": today.isoformat(),
+            "summary": {"people": len(output), "target": sum(row["target_video_count"] for row in output),
+                        "baseline": sum(row["student_report_or_cloud_baseline_count"] for row in output),
+                        "pending_baseline": sum(row["pending_review_baseline_count"] for row in output),
+                        "measured_watch": sum(row["measured_watch_count"] for row in output),
+                        "filled": sum(row["filled_count"] for row in output),
+                        "remaining": sum(row["remaining_video_count"] for row in output)}}
+
+
+@require_GET
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def api(request):
+    result = _build(request)
+    return JsonResponse(result, status=200 if result["ok"] else 503 if result["error"] != "invalid_group" else 400)
+
+
+@require_GET
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def page(request):
+    result = _build(request)
+    return render(request, "dashboard/personal_lineage.html", result)
+
+
+@require_POST
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def set_schedule(request):
+    selected_id = str(request.POST.get("student_id") or "").strip()
+    selected_group = str(request.POST.get("group") or "").strip()
+    try:
+        start = date.fromisoformat(str(request.POST.get("start_date") or ""))
+        due_text = str(request.POST.get("due_date") or "").strip()
+        due = date.fromisoformat(due_text) if due_text else start + timedelta(days=13)
+    except ValueError:
+        return JsonResponse({"ok": False, "error": "invalid_date"}, status=400)
+    if due < start or due > start + timedelta(days=13):
+        return JsonResponse({"ok": False, "error": "deadline_must_be_within_14_days"}, status=400)
+    result = _build(request)
+    if not result["ok"]:
+        return JsonResponse(result, status=503)
+    selected = [row for row in result["students"] if
+                (selected_id and row["student_id"] == selected_id) or
+                (not selected_id and selected_group and row["group"] == selected_group)]
+    if not selected:
+        return JsonResponse({"ok": False, "error": "no_authorized_student"}, status=404)
+    existing = load_plans(settings.PERSONAL_LINEAGE_SCHEDULE_PATH)
+    if any(existing.get(row["student_id"], {}).get("start_date", start.isoformat()) != start.isoformat() for row in selected):
+        return JsonResponse({"ok": False, "error": "already_active_start_date_is_fixed"}, status=409)
+    for row in selected:
+        set_plan(settings.PERSONAL_LINEAGE_SCHEDULE_PATH, row["student_id"], start, due,
+                 row["recognized_unique_count"], request.user.username)
+    return JsonResponse({"ok": True, "updated": len(selected), "start_date": start.isoformat(), "due_date": due.isoformat()})

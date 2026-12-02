@@ -1,0 +1,32 @@
+{
+ "time": "2026-11-01T18:29:27",
+ "mode": "apply",
+ "total": 2,
+ "updated": 2,
+ "failed": 0,
+ "too_long": 0,
+ "items": [
+  {
+   "name": "黄品溢",
+   "before": "黄品溢 26计科",
+   "target": "26级|新华|计科|黄品溢|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|计科|黄品溢|学习平台",
+   "profile": "26级|新华|计科|黄品溢|学习平台",
+   "profile_ok": true,
+   "seconds": 12.9
+  },
+  {
+   "name": "龙静怡",
+   "before": "26电子商务龙静怡/学习平台 广州新华学院",
+   "target": "26级|新华|电商|龙静怡|学习平台",
+   "units": 30,
+   "status": "updated",
+   "editor_value": "26级|新华|电商|龙静怡|学习平台",
+   "profile": "26级|新华|电商|龙静怡|学习平台",
+   "profile_ok": true,
+   "seconds": 10.4
+  }
+ ]
+}

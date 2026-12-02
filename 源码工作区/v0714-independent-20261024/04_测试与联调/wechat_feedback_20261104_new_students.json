@@ -1,0 +1,512 @@
+{
+  "generated_at": "2026-11-04 00:53:21",
+  "targets": [
+    {
+      "target": "青禾",
+      "count": 20,
+      "items": [
+        {
+          "page": 0,
+          "text": "好的",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 289,
+            "right": 1768,
+            "bottom": 345
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期日 01:29",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 345,
+            "right": 1768,
+            "bottom": 386
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "新华26计科洪铭浩，同学备注一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 386,
+            "right": 1768,
+            "bottom": 442
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期日 07:34",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 442,
+            "right": 1768,
+            "bottom": 483
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "佛大26园艺吴金镇",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 483,
+            "right": 1768,
+            "bottom": 539
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期日 14:46",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 539,
+            "right": 1768,
+            "bottom": 580
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "图片",
+          "class": "mmui::ChatImageItemView",
+          "rect": {
+            "left": 1050,
+            "top": 580,
+            "right": 1768,
+            "bottom": 847
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "这个说的是啥",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 847,
+            "right": 1768,
+            "bottom": 903
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "我早上才被拉进群",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 903,
+            "right": 1768,
+            "bottom": 959
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你找他说一下，让他给你处理\n引用 MING· 的消息 : 007",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 959,
+            "right": 1768,
+            "bottom": 1063
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "你加一下我组员的微信，我现在在开发有些忙不过来，她给你安排",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 283,
+            "right": 1768,
+            "bottom": 339
+          },
+          "descendants": []
+        },
+        {
+          "page": 2,
+          "text": "007个人名片",
+          "class": "mmui::ChatPersonalCardItemView",
+          "rect": {
+            "left": 1050,
+            "top": 234,
+            "right": 1768,
+            "bottom": 333
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "你好你好",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 278,
+            "right": 1768,
+            "bottom": 334
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月1日 星期日 01:29",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 545,
+            "right": 1768,
+            "bottom": 586
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月1日 星期日 07:34",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 642,
+            "right": 1768,
+            "bottom": 683
+          },
+          "descendants": []
+        },
+        {
+          "page": 4,
+          "text": "11月1日 星期日 14:46",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 739,
+            "right": 1768,
+            "bottom": 780
+          },
+          "descendants": []
+        },
+        {
+          "page": 5,
+          "text": "你已添加了青禾，以上是打招呼的消息，使用常用打招呼内容介绍自己。",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 295,
+            "right": 1768,
+            "bottom": 328
+          },
+          "descendants": []
+        },
+        {
+          "page": 6,
+          "text": "同学你好，曾老师让我加你微信，把产品经理那个学习任务布置先学习一下",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 289,
+            "right": 1768,
+            "bottom": 345
+          },
+          "descendants": []
+        },
+        {
+          "page": 7,
+          "text": "星期六 21:33",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 298,
+            "right": 1768,
+            "bottom": 339
+          },
+          "descendants": []
+        },
+        {
+          "page": 8,
+          "text": "10月31日 星期六 21:33",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 300,
+            "right": 1768,
+            "bottom": 341
+          },
+          "descendants": []
+        }
+      ]
+    },
+    {
+      "target": "（＞ｙ＜）",
+      "count": 0,
+      "error": "NoSuchFriendError: 好友或群聊备注有误！查无此人！"
+    },
+    {
+      "target": "郑思洁（26新华电子）",
+      "count": 0,
+      "error": "NoSuchFriendError: 好友或群聊备注有误！查无此人！"
+    },
+    {
+      "target": "26新华王楚灵",
+      "count": 0,
+      "error": "NoSuchFriendError: 好友或群聊备注有误！查无此人！"
+    },
+    {
+      "target": "林灿阳|26级|新华",
+      "count": 20,
+      "items": [
+        {
+          "page": 0,
+          "text": "你能看到吗这个视频",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 264,
+            "right": 1768,
+            "bottom": 320
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "10月28日 13:51",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 320,
+            "right": 1768,
+            "bottom": 361
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "语音通话通话时长 00:44",
+          "class": "mmui::ChatBubbleItemView",
+          "rect": {
+            "left": 1050,
+            "top": 361,
+            "right": 1768,
+            "bottom": 415
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "10月28日 18:59",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 415,
+            "right": 1768,
+            "bottom": 456
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "语音通话已在其它设备接听",
+          "class": "mmui::ChatBubbleItemView",
+          "rect": {
+            "left": 1050,
+            "top": 456,
+            "right": 1768,
+            "bottom": 510
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "语音通话通话时长 00:34",
+          "class": "mmui::ChatBubbleItemView",
+          "rect": {
+            "left": 1050,
+            "top": 510,
+            "right": 1768,
+            "bottom": 564
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "星期四 20:42",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 564,
+            "right": 1768,
+            "bottom": 605
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "恭喜发财，大吉大利 已领取 微信红包",
+          "class": "mmui::ChatBubbleItemView",
+          "rect": {
+            "left": 1050,
+            "top": 605,
+            "right": 1768,
+            "bottom": 708
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "你领取了林灿阳的红包",
+          "class": "mmui::ChatSystemInfoItemView",
+          "rect": {
+            "left": 1050,
+            "top": 708,
+            "right": 1768,
+            "bottom": 741
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "00:21",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 741,
+            "right": 1768,
+            "bottom": 782
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "来来来",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 782,
+            "right": 1768,
+            "bottom": 838
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "借你个新号用一用",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 838,
+            "right": 1768,
+            "bottom": 894
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "啥新号",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 894,
+            "right": 1768,
+            "bottom": 950
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "来",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 950,
+            "right": 1768,
+            "bottom": 1006
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "[阴险]",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1006,
+            "right": 1768,
+            "bottom": 1063
+          },
+          "descendants": []
+        },
+        {
+          "page": 0,
+          "text": "验证码",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 1063,
+            "right": 1768,
+            "bottom": 1119
+          },
+          "descendants": []
+        },
+        {
+          "page": 1,
+          "text": "视频 0:15",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 49,
+            "right": 1768,
+            "bottom": 314
+          },
+          "descendants": []
+        },
+        {
+          "page": 7,
+          "text": "动画表情",
+          "class": "mmui::ChatBubbleReferItemView",
+          "rect": {
+            "left": 1050,
+            "top": 156,
+            "right": 1768,
+            "bottom": 308
+          },
+          "descendants": []
+        },
+        {
+          "page": 7,
+          "text": "10月27日 15:29",
+          "class": "mmui::ChatItemView",
+          "rect": {
+            "left": 1050,
+            "top": 308,
+            "right": 1768,
+            "bottom": 349
+          },
+          "descendants": []
+        },
+        {
+          "page": 10,
+          "text": "教室人多",
+          "class": "mmui::ChatTextItemView",
+          "rect": {
+            "left": 1050,
+            "top": 250,
+            "right": 1768,
+            "bottom": 306
+          },
+          "descendants": []
+        }
+      ]
+    }
+  ]
+}

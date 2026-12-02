@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyCheck 学习实验平台</title>
+  <link rel="stylesheet" href="styles.css?v=20261120-v016">
+  <style>.module-dev-banner{position:fixed;z-index:9999;right:16px;bottom:14px;padding:9px 13px;border-radius:999px;background:#172033;color:#fff;font:700 12px/1.2 system-ui;box-shadow:0 8px 24px #0003}.module-dev-banner[hidden]{display:none!important}.module-dev-banner b{color:#7dd3ca}</style>
+</head>
+<body class="layout-v13">
+  <!-- v0.7.10：开发环境标识默认隐藏（它 fixed 悬浮在右下角会遮挡检查状态）；
+       仅在调试模式（?debug=1 或 localStorage.studycheck.devBanner=1）下显示，
+       版本号由前端脚本从 /api/state 读取真实版本，不再写死 v0.5.1。 -->
+  <div class="module-dev-banner" id="moduleDevBanner" hidden><b>LOCAL DEV</b> · <span id="moduleDevVersion">v-</span> · 127.0.0.1</div>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark"><img src="assets/studycheck-logo.png" alt="StudyCheck Logo"></span><div><strong>StudyCheck</strong><small>学习实验平台</small></div></div>
+      <nav aria-label="主导航">
+        <button class="nav-item active" data-view="home"><span>⌂</span>学习总览</button>
+        <button class="nav-item" data-view="tasks"><span>▣</span>课程任务</button>
+        <button class="nav-item" data-view="homework"><span>✎</span>结果反馈</button>
+        <button class="nav-item" data-view="results"><span>✓</span>评分详情</button>
+        <button class="nav-item" data-view="schedule"><span>▤</span>我的课表</button>
+        <button class="nav-item" data-view="plan"><span>◷</span>今日计划</button>        <button class="nav-item" data-view="thesis"><span>📖</span>论文学习</button>
+
+      </nav>
+      <div class="sidebar-folds">
+        <details class="sidebar-fold sidebar-fold-compass" data-fold="compass">
+          <summary class="nav-item"><span aria-hidden="true">◎</span>学习罗盘</summary>
+          <section class="study-compass" aria-label="学习罗盘" title="点击暂停或继续旋转">
+            <div class="compass-stage">
+              <img class="compass-art" src="assets/lunar-compass-premium-v1.png" alt="精密月相学习罗盘">
+              <svg viewBox="0 0 260 260" role="img" aria-label="当前学习进度罗盘">
+                <defs>
+                  <linearGradient id="compassAccent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="#f1a2c0"/></linearGradient>
+                  <radialGradient id="compassGlass"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".72" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".06"/></radialGradient>
+                  <path id="topArc" d="M35,130 A95,95 0 0,1 225,130"/>
+                  <path id="bottomArc" d="M225,130 A95,95 0 0,1 35,130"/>
+                  <filter id="needleGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                </defs>
+                <circle class="compass-glass" cx="130" cy="130" r="112"/>
+                <circle class="compass-ring rim-a" cx="130" cy="130" r="107"/>
+                <circle class="compass-ring rim-b" cx="130" cy="130" r="101"/>
+                <circle class="compass-ring ticks" cx="130" cy="130" r="94"/>
+                <circle class="compass-ring orbit" cx="130" cy="130" r="76"/>
+                <circle class="compass-ring core" cx="130" cy="130" r="51"/>
+                <g class="compass-web"><path d="M130 36V224M36 130H224M63.5 63.5L196.5 196.5M196.5 63.5L63.5 196.5"/><circle cx="130" cy="130" r="63"/><path d="M130 67L193 130L130 193L67 130Z"/></g>
+                <g class="arc-type"><text><textPath href="#topArc" startOffset="50%" text-anchor="middle">STUDY · WITH INTENT · MOVE WITH CLARITY</textPath></text><text><textPath href="#bottomArc" startOffset="50%" text-anchor="middle">EVERY STEP BECOMES YOUR DIRECTION</textPath></text></g>
+                <g class="roman"><text x="130" y="55">XII</text><text x="205" y="134">III</text><text x="130" y="211">VI</text><text x="53" y="134">IX</text><text x="182" y="80">II</text><text x="182" y="186">V</text><text x="78" y="186">VII</text><text x="78" y="80">X</text></g>
+                <g class="moon-nodes"><g transform="translate(130 68)"><circle r="9"/><circle class="shade full" r="7"/></g><g transform="translate(174 86)"><circle r="9"/><path class="shade" d="M0-7A7 7 0 010 7A4 7 0 000-7Z"/></g><g transform="translate(192 130)"><circle r="9"/><path class="shade" d="M0-7A7 7 0 010 7Z"/></g><g transform="translate(174 174)"><circle r="9"/><path class="shade" d="M0-7A4 7 0 010 7A7 7 0 000-7Z"/></g><g transform="translate(130 192)"><circle r="9"/></g><g transform="translate(86 174)"><circle r="9"/><path class="shade" d="M0-7A4 7 0 000 7A7 7 0 010-7Z"/></g><g transform="translate(68 130)"><circle r="9"/><path class="shade" d="M0-7A7 7 0 000 7Z"/></g><g transform="translate(86 86)"><circle r="9"/><path class="shade" d="M0-7A7 7 0 000 7A4 7 0 010-7Z"/></g></g>
+                <g class="clock-hands"><g id="hourHand"><line x1="130" y1="139" x2="130" y2="88"/></g><g id="minuteHand"><line x1="130" y1="144" x2="130" y2="67"/></g><circle class="clock-pin-outer" cx="130" cy="130" r="4.5"/><circle class="clock-pin" cx="130" cy="130" r="1.7"/></g>
+              </svg>
+              <div class="compass-center"><strong id="compassTime">--:--</strong><span>LUNARE · COMPASS</span></div>
+            </div>
+            <div class="compass-caption"><span id="compassStep">等待任务</span><i></i><small>LUNARE · STUDY</small></div>
+          </section>
+
+        </details>
+        <details class="sidebar-fold sidebar-fold-calendar" data-fold="calendar" open>
+          <summary class="nav-item"><span aria-hidden="true">▦</span>学习日历</summary>
+          <section class="study-calendar" aria-label="学习日历">
+            <div class="calendar-summary"><div><small>累计学习</small><strong><span id="studyDayCount">0</span> 天</strong></div><span class="streak-pill">连续 <b id="studyStreak">0</b> 天</span></div>
+            <div class="calendar-head"><button id="calendarPrev" aria-label="上个月">‹</button><strong id="calendarMonth">学习日历</strong><button id="calendarNext" aria-label="下个月">›</button></div>
+            <div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+            <div class="calendar-days" id="calendarDays"></div>
+            <p class="calendar-detail" id="calendarDetail">有学习记录的日期会自动点亮</p>
+          </section>
+
+        </details>
+      </div>
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="themeButton"><span>◐</span>主题设置</button>
+        <button class="profile" id="profileButton" type="button" title="切换学习身份"><div class="avatar">学</div><div><strong id="profileName">学生用户</strong><small id="profileSchool">本地安全模式</small></div></button>
+        <button class="nav-item" id="avatarUploadButton" type="button"><span>◉</span>更换云端头像</button>
+        <input id="avatarUploadInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-lead">
+          <button class="icon-button mobile-menu" id="menuButton" aria-label="菜单">☰</button>
+          <div class="topbar-title"><p class="eyebrow">STUDY WORKSPACE</p><h1>今天，继续稳稳完成学习</h1></div>
+        </div>
+        <div class="top-actions"><span class="sync-pill codex-pill" id="codexPill" data-state="unknown" role="button" tabindex="0" aria-label="本地 Codex 状态" title="本地 Codex（模型兜底修复）的检测结果；点击重新检测"><i></i><span id="codexPillText">Codex 检测中</span></span><span class="sync-pill" id="syncPill" title="最近一次与老师服务同步的时间"><i></i><span id="syncPillText">本地数据已就绪</span></span><button class="secondary small cloud-sync-button" id="cloudSyncButton" title="同步身份、老师任务、提醒、提交状态和待补交记录"><span>↻</span>同步云端</button><div class="feedback-island" id="feedbackIsland" role="button" tabindex="0" aria-expanded="false" aria-controls="feedbackIslandPanel"><span class="feedback-island-pulse"></span><span class="feedback-island-copy"><strong id="feedbackIslandTitle">教师反馈</strong><small id="feedbackIslandSummary">暂无新评价</small></span><span class="feedback-island-score" id="feedbackIslandScore">—</span><span class="feedback-island-chevron" aria-hidden="true">⌄</span><div class="feedback-island-panel" id="feedbackIslandPanel" hidden><div class="feedback-panel-heading"><strong>教师评价</strong><span>逐条查看 · 双击打开评分详情</span></div><div id="feedbackIslandMessages"></div><button type="button" class="feedback-island-link" id="feedbackIslandLink">查看评分详情</button><section class="cat-hint" id="catHint" hidden><p>双击一下消息可以直接跳转到作业反馈哦</p><img src="assets/feedback-cat.png" alt="小猫提示贴图"><div class="cat-hint-actions"><button type="button" data-cat-hint="close">关闭</button><button type="button" data-cat-hint="never">永不提示</button><button type="button" data-cat-hint="thanks">谢谢小猫</button></div></section></div></div><details class="topbar-more"><summary class="secondary small topbar-more-trigger" title="更多：体检修复 · 检查更新 · 切换主题 · 全屏"><span aria-hidden="true">⋯</span>更多</summary><div class="panel topbar-more-menu"><button type="button" class="secondary small health-shortcut" id="topRepairButton" title="打开数据体检，选择重新体检或修复" aria-controls="repairPanel"><span aria-hidden="true">✚</span><span class="health-shortcut-label">体检修复</span></button><button type="button" class="secondary small" id="submitFeedbackButton" title="提交使用反馈；不会附带作答正文、隐藏评分块或凭据"><span aria-hidden="true">✎</span>提交反馈</button><button class="secondary small" id="updateButton">检查更新</button><button class="secondary small" id="contactAdminButton" data-contact-open title="扫码添加管理员微信">联系管理员</button><button class="theme-shortcut" id="topThemeButton"><span>◐</span>切换主题</button><button class="icon-button" id="fullscreenButton" title="全屏">⛶</button></div></details></div>
+        <img class="header-lily" src="assets/lily-flower.png" alt="可拖动的粉色百合装饰" draggable="false" tabindex="0" title="拖动百合装饰">
+      </header>
+
+      <section class="content" id="scrollArea">
+        <div class="workspace-view active" data-page="home">
+        <div class="home-top">
+          <div class="hero">
+            <div><span class="tag">当前任务</span><h2 id="courseTitle">导入老师发布的学习任务</h2><div id="difficultyBadgeHost" data-difficulty="A" aria-live="polite"></div><p id="courseDescription">从任务文件开始，视频、学习记录、作业和提交状态会集中显示在这里。</p>
+              <div class="hero-actions"><button class="primary" id="importTaskButton">选择学习任务</button><input id="taskFileInput" type="file" accept=".md,.markdown,text/markdown" hidden><button class="secondary download-trigger" id="downloadVideosButton">下载缺失内容</button><button class="secondary" id="reparseCourseButton" title="重新解析任务文件里的分天、题面与片长；不会改动已保存的作业">重新解析课程</button><button class="secondary" data-demo="查看使用指南">使用指南</button></div><div class="download-status" id="homeDownloadStatus" role="status" aria-live="polite"></div><div class="data-health" id="dataHealthNotice" role="status" hidden></div>
+              <section class="repair-panel" id="repairPanel" hidden>
+                <div class="repair-head">
+                  <div>
+                    <h3 id="repairTitle">数据体检</h3>
+                    <p id="repairHint" class="repair-hint"></p>
+                  </div>
+                  <div class="repair-actions">
+                    <button class="secondary small" id="repairScanButton">重新体检</button>
+                    <button class="primary small" id="repairRunButton" hidden>一键修复</button>
+                  </div>
+                </div>
+                <ul class="repair-list" id="repairList"></ul>
+              </section>
+            </div>
+            <div class="progress-orbit"><div class="ring"><strong id="progressPercent">0%</strong><span>课程进度</span></div></div>
+          </div>
+
+          <div class="home-top-side">
+            <div class="metric-grid">
+            <article class="metric"><span class="metric-icon purple">▶</span><div><small>课程视频</small><strong id="courseCount">0 / 0</strong><p id="courseCountHint">等待导入任务</p></div></article>
+            <article class="metric"><span class="metric-icon cyan">◷</span><div><small>有效学习</small><strong id="watchTime">0 分钟</strong><p>观看时长自动记录</p></div></article>
+            <article class="metric"><span class="metric-icon green">✓</span><div><small>今日提交</small><strong>未提交</strong><p>完成后可进行自查</p></div></article>
+            </div>
+            <article class="panel home-readiness" id="homeReadiness" aria-labelledby="homeReadinessTitle">
+              <div class="panel-head"><div><p class="eyebrow">BEFORE SUBMIT</p><h2 id="homeReadinessTitle">提交前检查</h2></div><span class="badge" id="homeReadinessBadge">待导入</span></div>
+              <ul class="home-readiness-list" id="homeReadinessList">
+                <li class="waiting"><span class="hr-mark">·</span><span>导入任务后显示三项硬条件<small>有效观看、作业填写、附件齐全，缺一项就交不了。</small></span></li>
+              </ul>
+              <div class="home-readiness-foot"><span id="homeReadinessHint">还没有学习日可检查</span><button type="button" class="secondary small" id="homeReadinessGo" data-go="import">导入任务</button></div>
+            </article>
+          </div>
+        </div>
+
+        <article class="panel focus-studio" aria-labelledby="focusStudioTitle">
+          <div class="focus-studio-head"><div><p class="eyebrow">FOCUS STUDIO</p><h2 id="focusStudioTitle">番茄专注计时器</h2><p>独立于作业限时，帮助安排学习节奏，不影响提交资格。</p></div><div class="focus-live-clock"><small>现在</small><strong id="focusLiveClock">--:--:--</strong></div></div>
+          <div class="focus-layout">
+            <div class="focus-timer-column"><div class="focus-mode-tabs" role="tablist" aria-label="计时模式"><button type="button" data-focus-mode="focus" class="active">专注</button><button type="button" data-focus-mode="short">短休息</button><button type="button" data-focus-mode="long">长休息</button></div><div class="focus-dial" id="focusDial" style="--focus-progress:0deg"><div><strong id="focusTime">25:00</strong><span id="focusModeLabel">准备专注</span></div></div><div class="focus-done-card" id="focusDoneCard" hidden><strong id="focusDoneTitle">这轮学习完成啦，休息一下吧～</strong><p id="focusDoneHint">完成一轮就记一次，休息回来接着做更稳。</p><div class="focus-done-actions"><button type="button" class="primary small" id="focusDonePrimary">开始 5 分钟休息</button><button type="button" class="secondary small" id="focusDoneSecondary">开始下一轮</button></div><small class="focus-done-note" id="focusDoneNote" hidden></small></div><label class="focus-task-label">当前专注事项<input id="focusTask" maxlength="80" placeholder="例如：完成今天的视频学习"></label><div class="focus-controls"><button type="button" class="primary" id="focusStart">开始专注</button><button type="button" class="secondary" id="focusReset">重置</button><button type="button" class="secondary" id="focusSkip">下一阶段</button></div></div>
+            <div class="focus-side"><div class="focus-stats"><div><small>今日完成</small><strong><span id="focusRounds">0</span> 轮</strong></div><div><small>今日专注</small><strong><span id="focusMinutes">0</span> 分钟</strong></div><div><small>连续专注</small><strong><span id="focusStreak">0</span> 天</strong></div></div><div class="focus-cycle"><span>本轮循环</span><div id="focusCycleDots" aria-label="本轮循环进度"><i></i><i></i><i></i><i></i></div></div><details class="focus-settings"><summary>计时与提醒设置</summary><div class="focus-settings-grid"><label>专注<input id="focusDuration" type="number" min="1" max="120" value="25">分钟</label><label>短休息<input id="shortDuration" type="number" min="1" max="60" value="5">分钟</label><label>长休息<input id="longDuration" type="number" min="1" max="60" value="15">分钟</label><label>长休间隔<input id="longInterval" type="number" min="2" max="10" value="4">轮</label></div><label class="toggle-line"><input id="focusAutoStart" type="checkbox"> 自动开始下一阶段</label><label class="toggle-line"><input id="focusSound" type="checkbox" checked> 结束提示音</label><label class="toggle-line"><input id="focusNotify" type="checkbox"> 桌面通知</label></details><div class="focus-history"><div><strong>今日记录</strong><button type="button" class="text-button" id="focusClearHistory">清空</button></div><ol id="focusHistory"><li class="muted">还没有完成专注，开始第一轮吧。</li></ol></div></div>
+          </div>
+        </article>
+
+        <article class="panel smart-task-center"><div class="panel-head"><div><p class="eyebrow">SMART TASK CENTER</p><h2>智能任务中心</h2><p>按优先级和截止时间排列老师发布的任务。</p></div><div class="page-actions"><span class="badge" id="offlineQueueBadge">离线队列 0</span><button class="secondary small" id="flushOfflineQueue">立即补交</button><button class="secondary small" id="syncTaskCenter">同步任务</button></div></div><div class="smart-plan" id="smartPlan">同步老师任务后，这里会生成今天的学习建议。</div><div class="task-center-list" id="taskCenterList"><div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div></div></article>
+
+        <div class="section-heading"><div><p class="eyebrow">LEARNING FLOW</p><h2>学习流程</h2></div><button class="text-button" data-demo="刷新状态">刷新状态 ↻</button></div>
+        <div class="workflow">
+          <article class="step current"><span class="step-number">01</span><div><h3>准备任务</h3><p>导入 Markdown 学习任务并确认个人资料。</p><button class="primary small" data-demo="解析学习任务">解析任务</button></div></article>
+          <article class="step"><span class="step-number">02</span><div><h3>学习与作业</h3><p>下载视频、完整观看并填写对应作业。</p><button class="secondary small" data-demo="查看课程列表">查看课程</button></div></article>
+          <article class="step"><span class="step-number">03</span><div><h3>自查与提交</h3><p id="selfCheckStepDescription">运行本地 AI 自查，通过后提交云端。</p><button class="secondary small" id="selfCheckStepButton" data-demo="开始自查">开始自查</button></div></article>
+        </div>
+
+        <div class="two-column home-columns">
+          <article class="panel"><div class="panel-head"><div><p class="eyebrow">COURSE LIST</p><h2>课程清单</h2></div><div class="page-actions"><button class="secondary small" data-action="evidence">学习证据</button><span class="badge">全部日期</span></div></div>
+            <div class="empty" id="courseList"><div class="empty-art">▤</div><h3>还没有课程内容</h3><p>导入学习任务后，视频与作业进度会显示在这里。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="import">导入学习任务</button><button type="button" class="secondary small" data-empty-action="guide">看使用指南</button></div></div>
+          </article>
+          <div class="home-column-side">
+            <article class="panel"><div class="panel-head"><div><p class="eyebrow">CHECK STATUS</p><h2>三层状态</h2></div></div>
+              <div class="status-list" id="statusOverview"><div><i class="waiting"></i><span><strong>AI 自查</strong><small>尚未开始</small></span></div><div><i class="waiting"></i><span><strong>云端收件</strong><small>等待提交</small></span></div><div><i class="waiting"></i><span><strong>教师确认</strong><small>等待教师处理</small></span></div></div>
+            </article>
+            <article class="panel activity"><div class="panel-head"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>最近动态</h2></div><div class="page-actions"><button class="secondary small" id="reminderButton">刷新今日提醒</button><button class="secondary small" data-action="logs">运行日志</button><button class="secondary small" data-demo="打开记录目录">打开记录目录</button></div></div>
+            <div class="activity-row"><span class="activity-dot"></span><div><strong>新界面性能模式已启动</strong><p>本页使用浏览器原生滚动，不使用 Tk Canvas 重绘。</p></div><time>刚刚</time></div>
+          </article>
+          </div>
+        </div>
+
+
+
+        </div>
+
+        <div class="workspace-view" data-page="tasks">
+          <div class="page-title"><div><p class="eyebrow">COURSE TASKS</p><h2>课程任务</h2><p>导入、下载、观看和作业都连接本地正式业务。</p><div class="download-status" id="tasksDownloadStatus" role="status" aria-live="polite"></div></div><div class="page-actions"><button class="secondary" data-action="requirements">查看任务要求</button><button class="secondary" data-action="source-preview">预览原始任务</button><button class="secondary" data-action="evidence">学习证据</button><button class="secondary" data-action="open-course">打开课程目录</button><button class="primary download-trigger" id="tasksDownloadButton">下载缺失内容</button></div></div>
+          <article class="panel"><div class="panel-head"><div><p class="eyebrow">ACTIVE COURSE</p><h2 id="tasksCourseTitle">尚未导入任务</h2></div><span class="badge" id="tasksProgressBadge">0%</span></div><div id="tasksCourseList" class="empty"><div class="empty-art">▤</div><h3>还没有课程内容</h3><p>请先导入 Markdown 任务，视频和题目会自动拆出来。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="import">导入学习任务</button><button type="button" class="secondary small" data-empty-action="guide">看使用指南</button></div></div></article>
+        </div>
+
+        <div class="workspace-view" data-page="homework">
+          <div class="page-title"><div><p class="eyebrow">RESULT FEEDBACK</p><h2>结果反馈</h2><p>作业提交后的评分、教师意见与改进要求会集中显示在这里。</p></div></div>
+          <div class="two-column functional-grid">
+            <article class="panel"><div class="panel-head"><div><p class="eyebrow">SUBMIT SCOPE</p><h2>选择提交范围</h2></div><span class="badge" id="answerWindowBadge" hidden>视频核验完成后开始 20 分钟作答</span><span class="badge" id="deadlineBadge">未设置截止时间</span></div><label class="field-label">学习日<select id="daySelect"><option value="">请先导入任务</option></select></label><div class="field-label" id="selfCheckScopeField">本次自查的作业卡<div class="selfcheck-cards" id="selfCheckCards" role="group" aria-label="选择本次要自查的作业卡"></div><div class="selfcheck-cards-bar"><span class="selfcheck-cards-count" id="selfCheckCardsCount">已选 0 张</span><button class="text-button" type="button" id="selfCheckSelectAll">全选本日</button><button class="text-button" type="button" id="selfCheckClearAll">清空</button></div><select id="selfCheckVideoSelect" multiple hidden><option value="">请先选择学习日</option></select></div>
+            <div class="readiness" id="readinessPanel" hidden>
+              <div class="readiness-head"><strong>提交前自查条件</strong><span id="readinessSummary">—</span></div>
+              <ul class="readiness-list" id="readinessList"></ul>
+              <details class="readiness-detail"><summary>查看逐视频明细</summary><div id="readinessDetail"></div></details>
+            </div>
+            <div class="action-stack"><button class="primary selfcheck-cta" id="selfCheckButton">自查并提交</button><button class="secondary" id="codexCheckButton">检测 Codex</button><button class="secondary" id="codexRepairButton">修复 Codex</button></div><div class="live-status" id="selfCheckStatus">尚未开始自查。</div></article>
+            <article class="panel"><div class="panel-head"><div><p class="eyebrow">STUDENT PROFILE</p><h2>提交身份</h2></div></div><label class="field-label">姓名<input id="studentNameInput" autocomplete="name" placeholder="请输入真实姓名"></label><label class="field-label">学校<input id="schoolNameInput" placeholder="请输入学校名称"></label><label class="field-label">云端恢复码<input id="recoveryCodeInput" placeholder="首次绑定后自动生成"></label><button class="secondary full" id="saveProfileButton">保存并同步云端档案</button><div style="display:flex;gap:10px;margin-top:10px"><button class="primary" id="importCloudProgressButton" style="flex:1">📥 一键导入云端进度</button><button class="secondary" id="exportCloudProgressButton" style="flex:1">📤 导出本地进度</button></div><p id="cloudImportStatus" role="status" style="margin:8px 0 0;font-size:12px;color:var(--muted);"></p></article>
+          </div>
+          <article class="panel spaced"><div class="panel-head"><div><p class="eyebrow">HOW TO COMPLETE</p><h2>作业入口</h2></div></div><p class="body-copy">在“课程任务”中点击“播放并作业”。播放器会继续执行防跳播、学习时长记录、作业保存和附件管理。无视频任务将直接进入作业处理。</p></article>
+        </div>
+
+        <div class="workspace-view" data-page="results">
+          <div class="page-title"><div><p class="eyebrow">RESULTS</p><h2>结果反馈</h2><p>明确区分 AI 自查、本地记录、云端收件与教师确认。</p></div><button class="secondary" id="refreshResultsButton">刷新本地与云端</button></div>
+          <div class="live-status" id="cloudStatusText">云端状态尚未刷新。</div>
+          <div id="resultList" class="result-grid"><article class="panel empty"><div class="empty-art">✓</div><h3>暂无自查结果</h3><p>完成一次自查后，详细结论会显示在这里。</p></article></div>
+        </div>
+
+        <div class="workspace-view" data-page="schedule">
+          <div class="page-title">
+            <div>
+              <p class="eyebrow">MY SCHEDULE</p>
+              <h2>我的课表</h2>
+              <p>课表只用来算你的空闲时间。原图和草稿留在本机，确认后的结构才会参与排期。<strong>周日默认不排任务</strong>，留给你整块休息；想赶进度可以在「今日计划」里用周日补。</p>
+            </div>
+            <div class="page-actions">
+              <button class="secondary" id="schedulePull">从云端读取</button>
+              <button class="primary" id="schedulePush">上传到云端</button>
+            </div>
+          </div>
+          <div class="two-column functional-grid">
+            <article class="panel">
+              <div class="panel-head"><div><p class="eyebrow">FREE TIME</p><h2>点格子：这时候有课吗？</h2></div><span class="badge" id="scheduleBadge">未确认</span></div>
+              <p class="field-hint">不用写课程名——老师排任务只需要知道你<strong>什么时候没空</strong>。<strong>点一下 = 有课</strong>，再点取消。周日不用标。</p>
+              <div id="scheduleGrid" class="busy-grid" role="grid" aria-label="每周有课格子"></div>
+              <p class="grid-count"><span id="scheduleGridCount">0</span> 个时段有课 · 点击格子切换</p>
+
+              <div class="field-label" style="margin-top:16px;">课表照片（凭证，随课表上传给老师核对）</div>
+              <div id="scheduleDropZone" class="schedule-dropzone">
+                <div class="dropzone-icon">📷</div>
+                <p class="dropzone-title">拖课表照片到这里（选填，最多 3 张）</p>
+                <p class="dropzone-hint">截图、拍照都行 · 也可以点「用照片填格子」自动预填</p>
+                <div id="evidenceThumbs" class="evidence-thumbs"></div>
+                <input type="file" id="schedulePhotoInput" accept="image/*" multiple hidden>
+              </div>
+              <button class="secondary small" id="schedulePrefill" style="margin-top:8px;">✨ 用照片填格子（识别后可手改）</button>
+
+              <div class="dropzone-or"><span>或者粘贴文本</span></div>
+              <label class="field-label">课表文本（选填，要填课程名时用）
+                <textarea id="scheduleText" rows="4" placeholder="周一 08:00-09:40 高等数学 A101&#10;周三 14:00-15:40 大学英语 B203"></textarea>
+              </label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;">
+                <button class="secondary" id="scheduleParse">解析并预览</button>
+                <button class="secondary" id="scheduleDraft">保存草稿</button>
+                <button class="primary" id="scheduleConfirm">确认课表</button>
+              </div>
+              <p id="scheduleStatus" role="status" style="margin:6px 0 0;color:var(--muted);"></p>
+              <ul id="scheduleUnparsed" hidden style="margin:10px 0 0;padding-left:18px;font-size:13px;"></ul>
+              <ul id="scheduleIssues" hidden style="margin:10px 0 0;padding-left:18px;font-size:13px;"></ul>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><div><p class="eyebrow">PREVIEW</p><h2>逐项核对</h2></div><span class="badge" id="scheduleCount">0 节</span></div>
+              <div id="scheduleList" class="empty"><div class="empty-art">▤</div><h3>还没有课表内容</h3><p>先粘贴文本并解析，或者从云端读取已确认的版本。</p></div>
+            </article>
+          </div>
+
+          <article class="panel" style="margin-top:16px;">
+            <div class="panel-head">
+              <div><p class="eyebrow">PREFERENCES</p><h2>学习偏好（选填）</h2></div>
+              <span class="badge" id="schedulePrefSummary">无特别偏好</span>
+            </div>
+            <p class="field-hint">
+              这些是<strong>软偏好</strong>：老师分配任务时会尽量照顾，但不会因此把任务排进你的课里，也不会超过每日上限。
+              全部保持「3 · 都可以」就等于没有偏好。周日无论怎么选都不会被排，只在你自己要求补课时才用。
+            </p>
+            <label class="field-label">用一句话说说你的作息（选填）
+              <textarea id="scheduleNote" rows="2" maxlength="200"
+                        placeholder="例如：晚上效率最高，周末想留一天休息；周三下午有社团，尽量别排"></textarea>
+            </label>
+            <div id="scheduleWeights" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px;">
+              <label class="field-label">上午 05:00–12:00
+                <select data-weight="morning"></select>
+              </label>
+              <label class="field-label">下午 12:00–18:00
+                <select data-weight="afternoon"></select>
+              </label>
+              <label class="field-label">晚上 18:00 以后
+                <select data-weight="evening"></select>
+              </label>
+              <label class="field-label">周六 / 周日
+                <select data-weight="weekend"></select>
+              </label>
+              <label class="field-label">安排的松紧
+                <select data-weight="spread"></select>
+              </label>
+            </div>
+            <p id="schedulePrefHint" role="status" style="margin:8px 0 0;color:#64748b;font-size:13px;">
+              偏好会随课表一起上传，老师排期时能看到；不填也不影响使用。
+            </p>
+          </article>
+        </div>
+
+        <div class="workspace-view" data-page="plan">
+          <div class="page-title">
+            <div>
+              <p class="eyebrow">TODAY PLAN</p>
+              <h2>今日计划</h2>
+              <p>老师按你的课表排好的任务。标成完成或跳过会同步回云端，只影响你自己的记录。</p>
+            </div>
+            <div class="page-actions">
+              <button class="secondary" id="planSync">同步</button>
+            </div>
+          </div>
+          <div class="two-column functional-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <div><p class="eyebrow">TODAY</p><h2 id="planDate">今天</h2></div>
+                <span class="badge" id="planSummary">今天没有安排任务</span>
+              </div>
+              <p id="planNext" style="color:#64748b;font-size:13px;margin:0 0 8px;"></p>
+              <p id="planStatus" role="status" style="margin:0 0 10px;color:#64748b;"></p>
+              <div id="planList" class="empty"><div class="empty-art">◷</div><h3>今天还没有计划</h3><p>老师发布后会自动出现；也可以点右上角「同步」手动拉取。</p></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><div><p class="eyebrow">NEXT 7 DAYS</p><h2>未来一周</h2></div></div>
+              <div id="planWeek"><p style="margin:0;color:#64748b;">切到这一页时会自动读取。</p></div>
+            </article>
+          </div>
+
+          <article class="panel" style="margin-top:16px;">
+            <div class="panel-head">
+              <div><p class="eyebrow">ABSENCE</p><h2>报备与补课</h2></div>
+              <span class="badge" id="absenceBadge">无报备</span>
+            </div>
+            <p class="field-hint">
+              不在校就报备，<strong>不用等老师批准</strong>：系统收到就立刻把当天的任务挪到后面有空的日子。
+              周日默认不排给你留整块休息；想赶进度时可以自己选一个周日补。
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+              <label class="field-label">从哪天起<input type="date" id="absenceDate"></label>
+              <label class="field-label">到哪天（同一天可不填）<input type="date" id="absenceUntil"></label>
+              <label class="field-label" style="flex:1;min-width:180px;">原因（选填）<input id="absenceReason" maxlength="200" placeholder="回家 / 生病 / 比赛"></label>
+              <button class="primary" id="absenceSubmit">报备并重排</button>
+            </div>
+            <p id="absenceStatus" role="status" style="margin:8px 0 0;color:#64748b;font-size:13px;"></p>
+            <ul id="absenceList" hidden style="margin:8px 0 0;padding-left:18px;color:#475569;font-size:13px;"></ul>
+            <div style="border-top:1px dashed #e2e8f0;margin-top:14px;padding-top:12px;">
+              <p class="field-hint">来不及做完？挑一个周日，把没完成的挪过去（已完成的不动）。</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+                <label class="field-label">补课日期<input type="date" id="fillSundayDate"></label>
+                <button class="secondary" id="fillSundaySubmit">用周日补上</button>
+              </div>
+              <p id="fillSundayStatus" role="status" style="margin:8px 0 0;color:#64748b;font-size:13px;"></p>
+            </div>
+          </article>
+        </div>
+
+        <!-- 版本行同时是「找管理员」的入口（2026-11-20）：学生自己搞不定时最容易卡在没人可问。 -->
+        <div class="workspace-view" data-page="thesis">
+          <article class="panel">
+            <div class="panel-head"><div><p class="eyebrow">PAPER</p><h2>论文学习</h2><p>把要读的论文放进来看：让 AI 带你读懂长论文、讲清不懂的公式术语、分析写得好的地方和可借鉴的方法。这里是用来学习别人的论文，不是用来写自己的论文；数据保存在本机，与其他板块隔离。</p></div><button class="secondary small" type="button" id="thesisConfigToggle">评分维度设置</button></div>
+
+            <div class="thesis-stats" id="thesisStats">
+              <div class="thesis-stat"><strong id="statTotal">0</strong><span>论文总数</span></div>
+              <div class="thesis-stat"><strong id="statChapters">0</strong><span>结构已读</span></div>
+              <div class="thesis-stat"><strong id="statPassed">0</strong><span>学习达标</span></div>
+              <div class="thesis-stat"><strong id="statDue">0</strong><span>7天内要看</span></div>
+            </div>
+
+            <div class="thesis-explain-panel" id="thesisExplainPanel">
+              <h3>不懂的公式 / 知识点？选中让 AI 讲给你听</h3>
+              <p class="field-hint">在下面粘贴或输入你不懂的一段内容（公式、定义、一段话都行），点「解释这段」用大白话讲清楚；点「找资料线索」给你该搜什么关键词、去哪找。复制资料时不用编网址，AI 只给线索，你自己搜更靠谱。</p>
+              <textarea id="thesisExplainText" rows="4" placeholder="例如：把这里粘贴你不理解的公式或定义……也可以先复制别处的文字再粘进来"></textarea>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <button class="primary small" type="button" id="thesisExplainBtn">📖 解释这段</button>
+                <button class="secondary small" type="button" id="thesisResourcesBtn">🔍 找资料线索</button>
+                <span id="thesisExplainStatus" role="status" style="font-size:12px;color:var(--muted);"></span>
+              </div>
+              <div id="thesisExplainResult" class="thesis-explain-result" hidden></div>
+            </div>
+
+            <div class="thesis-config-panel" id="thesisConfigPanel" hidden>
+              <p class="field-hint">按老师给的评分维度改名和分值即可自定义，分值合计建议为 100。论文结构一行一个。改完点保存，已有论文会自动补齐新字段。</p>
+              <div id="thesisConfigRubric"></div>
+              <label class="field-label">论文结构清单（每行一个）<textarea id="thesisConfigChapters" rows="5"></textarea></label>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <label class="field-label">达标线（%）<input type="number" id="thesisConfigPass" min="0" max="100" style="width:90px;"></label>
+                <label class="thesis-check"><input type="checkbox" id="thesisConfigAiRequired"><span>要求记录 AI 使用声明</span></label>
+              </div>
+              <p class="field-hint" id="thesisConfigWeightSum"></p>
+              <div style="display:flex;gap:10px;margin-top:8px;">
+                <button class="primary small" type="button" id="thesisConfigSave">保存配置</button>
+                <button class="secondary small" type="button" id="thesisConfigReset">恢复默认</button>
+              </div>
+              <p id="thesisConfigStatus" role="status" style="margin:6px 0 0;font-size:12px;color:var(--muted);"></p>
+            </div>
+
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
+              <label class="field-label">论文题目<input id="thesisNewTitle" maxlength="120" placeholder="例如：论某某问题的研究"></label>
+              <label class="field-label">课程（可选）<input id="thesisNewCourse" maxlength="80" placeholder="例如：模拟电子技术"></label>
+              <label class="field-label">学习日期（可选）<input type="date" id="thesisNewDeadline"></label>
+              <button class="primary" type="button" id="thesisAddBtn">添加论文</button>
+              <button class="secondary" type="button" id="thesisImportBtn" title="从电脑里选一个 Word / txt / md 文件，自动读取标题和正文">📂 从文件导入</button>
+              <input type="file" id="thesisFileInput" accept=".docx,.txt,.md,.markdown" hidden>
+            </div>
+            <p class="field-hint" id="thesisImportHint">也可以直接从文件导入：支持 Word（.docx）、txt、md，自动读出题目和正文，帮你把要读的论文放进来。</p>
+
+            <div class="thesis-layout">
+              <div class="thesis-list-wrap">
+                <h3>我的论文库</h3>
+                <label class="thesis-search">
+                  <span aria-hidden="true">⌕</span>
+                  <input id="thesisSearch" type="search" maxlength="80" autocomplete="off" placeholder="搜题目或课程，论文多了很好用" aria-label="搜索论文">
+                </label>
+                <div id="thesisList" class="thesis-list"></div>
+              </div>
+              <div class="thesis-detail-wrap" id="thesisDetail" hidden>
+                <div class="thesis-detail-head"><h3 id="thesisDetailTitle"></h3><button class="secondary small" type="button" id="thesisDeleteBtn">删除这篇</button></div>
+                <section class="thesis-section"><h4>论文结构（逐段读懂）</h4><div id="thesisChapterList" class="thesis-chapters"></div></section>
+                <section class="thesis-section"><h4>评分维度（学习参考）</h4><div id="thesisRubricList" class="thesis-rubric"></div><p class="thesis-total">合计：<strong id="thesisTotalScore">0 / 0</strong> <span class="badge" id="thesisPassBadge"></span></p></section>
+                <section class="thesis-section"><h4>AI 使用声明（学习记录）</h4>
+                  <label class="thesis-check"><input type="checkbox" id="aiDeclUsed"><span>我借助生成式 AI 来学习这篇论文</span></label>
+                  <label class="field-label">使用的工具（如 WorkBuddy / ChatGPT）<input id="aiDeclTool" maxlength="120" placeholder="没用可留空"></label>
+                  <label class="field-label">我自己读懂的部分（用自己的话写）<textarea id="aiDeclOwnWork" rows="3" placeholder="例如：自己看懂了哪段、核对了哪些资料……"></textarea></label>
+                </section>
+                <section class="thesis-section"><h4>论文正文（导入或粘贴，供 AI 带读分析）</h4>
+                  <p class="field-hint">把要读的论文正文粘进来（至少 30 字）。AI 只根据这段文字帮你读懂、分析哪里好、有哪些方法可借鉴，不会替你写论文；内容存本机业务层。</p>
+                  <textarea id="thesisBody" rows="6" placeholder="把要读的论文正文粘贴到这里……"></textarea>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                    <button class="primary small" type="button" id="thesisGuideBtn" title="论文太长读不懂？让 AI 像学长一样带你读：一句话说清讲什么、逐段大意、术语大白话、阅读顺序">📖 AI 导读（读不懂就用这个）</button>
+                    <button class="secondary small" type="button" id="thesisAnalyzeBtn">让 AI 分析这篇论文</button>
+                    <button class="secondary small" type="button" id="thesisExportBtn">导出报告</button>
+                    <span id="thesisAnalyzeStatus" role="status" style="font-size:12px;color:var(--muted);"></span>
+                  </div>
+                </section>
+                <section class="thesis-section" id="thesisGuideSection" hidden>
+                  <h4>📖 AI 导读（带你读懂这篇论文）</h4>
+                  <p class="field-hint">把长论文拆成能看懂的带读材料：一句话讲清主题、逐部分大意、术语公式大白话、阅读顺序。导读仅供参考，最终要自己读原文。</p>
+                  <div id="thesisGuideResult"></div>
+                </section>
+                <section class="thesis-section" id="thesisAnalysisSection" hidden><h4>AI 分析结果（仅供参考）</h4>
+                  <div id="thesisAnalysisResult"></div>
+                  <h4 style="margin-top:12px;">历史分析记录</h4>
+                  <div id="thesisAnalysisHistory" class="thesis-analysis-history"></div>
+                </section>
+                <section class="thesis-section"><h4>备注</h4><textarea id="thesisNote" rows="2" placeholder="其他要记的事"></textarea></section>
+                <p id="thesisSelfCheckStatus" role="status" class="thesis-check-status"></p>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <footer>
+          <span class="version-line">StudyCheck UI Next · <span id="appVersion">正在连接本地业务层</span></span>
+          <button type="button" class="version-contact" data-contact-open title="有问题先填表备注，方便统一处理"><span aria-hidden="true">✆</span>有问题？填表备注</button>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="identityDialog" class="identity-dialog"><form id="identityForm"><div class="identity-brand"><img src="assets/studycheck-logo.png" alt="StudyCheck Logo"><div><p class="eyebrow">WELCOME TO STUDYCHECK</p><h2>开始学习前，先确认身份</h2></div></div><p class="dialog-copy">姓名和学校会用于同步学习进度、历史提交、教师评分和提醒。换电脑时请输入首次绑定生成的恢复码。</p><label class="identity-field">姓名<input id="identityStudentName" autocomplete="name" maxlength="80" placeholder="请输入真实姓名" required></label><label class="identity-field">学校<input id="identitySchoolName" maxlength="120" placeholder="请输入学校全称" required></label><label class="identity-field">云端恢复码<input id="identityRecoveryCode" maxlength="20" placeholder="首次使用留空；换电脑时填写"></label><p class="identity-error" id="identityError" role="alert"></p><div class="identity-actions"><button class="secondary" id="identityCancelButton" type="button">取消</button><button class="primary" id="identitySubmitButton" type="submit">同步并进入学习平台</button></div></form></dialog>
+  <dialog id="themeDialog"><form method="dialog"><div class="dialog-head"><div><p class="eyebrow">APPEARANCE</p><h2>个性化主题</h2></div><button class="icon-button" value="cancel">×</button></div><p class="dialog-copy">选择完整背景风格，也可以继续调整强调色。设置只保存在当前设备。</p><div class="mode-options"><button type="button" class="mode-card selected" data-theme="lily"><span class="mode-preview light-preview"></span><strong>粉百合</strong><small>百合花影 · 清透粉玻璃</small></button><button type="button" class="mode-card" data-theme="paris"><span class="mode-preview dark-preview"></span><strong>忧郁巴黎</strong><small>巴黎街景 · 银灰玻璃</small></button><button type="button" class="mode-card" data-theme="classic"><span class="mode-preview classic-preview"></span><strong>经典樱花</strong><small>v0.4.8 原版 · 平色清爽</small></button><button type="button" class="mode-card" data-theme="indigo"><span class="mode-preview indigo-preview"></span><strong>经典靛蓝</strong><small>v0.4.8 基础配色</small></button><button type="button" class="mode-card" data-theme="custom1"><span class="mode-preview custom-preview"></span><strong>待定主题1</strong></button><button type="button" class="mode-card" data-theme="custom2"><span class="mode-preview custom-preview"></span><strong>待定主题2</strong></button></div><div id="customThemeEditor" hidden><label>主题名称<input id="customThemeName" maxlength="20" autocomplete="off"></label><label class="theme-upload">导入 / 更换底图<input id="customThemeImage" type="file" accept="image/jpeg,image/png,image/webp"></label><p id="themeImportStatus" role="status"></p><p class="setting-label">按钮颜色</p><div id="glassColorOptions" class="glass-color-options" role="group" aria-label="按钮颜色"></div><label class="glass-setting" for="glassTransparency">自定义透明度<output id="glassTransparencyValue">84%</output><input id="glassTransparency" type="range" min="0" max="100" value="84"></label><label class="glass-setting" for="glassDepth">自定义颜色深浅<output id="glassDepthValue">原色</output><input id="glassDepth" type="range" min="-50" max="50" value="0"></label></div><p class="setting-label">强调色</p><div class="swatches"><button type="button" data-color="#e0d0d8" style="--swatch:#e0d0d8" aria-label="百合粉" title="百合粉"></button><button type="button" data-color="#686868" style="--swatch:#686868" aria-label="巴黎灰" title="巴黎灰"></button><button type="button" data-color="#e66f9e" style="--swatch:#e66f9e" aria-label="玫瑰粉" title="玫瑰粉"></button><button type="button" data-color="#7259e8" style="--swatch:#7259e8" aria-label="星云紫" title="星云紫"></button><button type="button" data-color="#1677ff" style="--swatch:#1677ff" aria-label="晴空蓝" title="晴空蓝"></button><button type="button" data-color="#00a884" style="--swatch:#00a884" aria-label="薄荷绿" title="薄荷绿"></button></div><label>自定义主色<input type="color" id="colorPicker" value="#e66f9e"></label><button class="primary full" value="done">完成</button></form></dialog>
+  <dialog id="infoDialog"><form method="dialog"><div class="dialog-head"><div><p class="eyebrow">STUDYCHECK</p><h2 id="infoDialogTitle">详情</h2></div><button class="icon-button" value="cancel">×</button></div><pre id="infoDialogContent" class="detail-content"></pre><button class="primary full" value="done">关闭</button></form></dialog>
+  <dialog id="homeworkDialog"><form id="homeworkForm"><div class="dialog-head"><div><p class="eyebrow">HOMEWORK</p><h2 id="homeworkDialogTitle">填写作业</h2></div><button class="icon-button" type="button" id="closeHomeworkButton">×</button></div><div id="homeworkFields" class="homework-fields"></div><div class="dialog-actions"><button class="secondary" type="button" id="cancelHomeworkButton">取消</button><button class="primary" type="submit">保存作业</button></div></form></dialog>
+  <dialog id="playerDialog" class="player-dialog"><form method="dialog"><div class="player-dialog-head"><strong>StudyCheck · 学习与作业</strong><span id="playerLoadStatus" role="status">准备加载</span><button class="icon-button" type="button" id="playerFullscreenButton" aria-label="放大视频">⛶</button><button class="icon-button" value="cancel" aria-label="关闭播放器">×</button></div><iframe id="playerFrame" title="视频学习与作业" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></form></dialog>
+  <dialog id="confirmDialog"><form method="dialog"><div class="dialog-head"><div><p class="eyebrow">SUBMIT CHECK</p><h2 id="confirmDialogTitle">提交前检查</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div id="confirmDialogBody" class="detail-content"></div><div class="dialog-actions"><button class="secondary" type="button" id="confirmCancelButton">返回修改</button><button class="primary" type="button" id="confirmOkButton">继续</button></div></form></dialog>
+  <!-- 新版本大提醒（2026-11-20）：不再是原生 confirm 的一行小字，
+       版本号、更新内容、生效方式一眼看全，学生知道点完会发生什么。 -->
+  <dialog id="updateDialog" class="update-dialog"><form method="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">SOFTWARE UPDATE</p><h2 id="updateDialogTitle">发现新版本</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <div class="update-versions"><div><small>当前版本</small><strong id="updateCurrentVersion">v—</strong></div><span class="update-arrow" aria-hidden="true">→</span><div><small>新版本</small><strong id="updateRemoteVersion">v—</strong></div><span class="update-state-pill" id="updateStatePill">可更新</span></div>
+    <div class="update-notes" id="updateNotes"></div>
+    <p class="update-hint" id="updateHint"></p>
+    <div class="dialog-actions"><button class="secondary" type="button" id="updateLaterButton">稍后提醒</button><button class="primary" type="button" id="updateNowButton">立即更新</button></div>
+  </form></dialog>
+  <!-- 遇到困难找管理员（2026-11-20）：二维码内嵌本地资源（3.8 KB 单色 PNG），
+       断网、换电脑、安装包离线运行时同样能扫。版本号从页脚 #appVersion 取，
+       学生截图发问题时版本自然带上。 -->
+  <dialog id="contactDialog" class="contact-dialog"><form method="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">NEED A HAND</p><h2>遇到困难，联系管理员</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <p class="dialog-copy">视频下载不完、点不进去、自查一直不通过、换了电脑数据对不上——这些都不用自己硬扛。有问题请先<b>填表备注</b>，方便统一处理。</p>
+    <div class="contact-form-cta">
+      <div class="contact-form-copy">
+        <p class="contact-form-title">问题备注表 · 统一处理</p>
+        <p class="contact-form-desc">把问题、截图、学号姓名一次写清，管理员按表逐条处理，进度可回查。微信加不上、不方便加好友时，用这个最省事。</p>
+      </div>
+      <a class="contact-form-link" id="contactFormLink" href="https://365.kdocs.cn/l/csBzPcokknSs" target="_blank" rel="noopener noreferrer">填表备注 ↗</a>
+    </div>
+    <div class="contact-card">
+      <img class="contact-qr" src="assets/admin-wechat-qr.png" alt="管理员微信二维码，扫码添加好友" width="480" height="480">
+      <div class="contact-meta">
+        <p class="contact-name">MING <i>管理员</i></p>
+        <p class="contact-region">广东 · 汕头</p>
+        <p class="contact-how">微信扫一扫添加，备注「StudyCheck + 你的姓名」，通过更快。</p>
+        <p class="contact-version">当前版本 <strong id="contactVersion">v—</strong></p>
+      </div>
+    </div>
+    <ul class="contact-tips">
+      <li>先说清<b>卡在哪一步</b>：选择任务 / 下载 / 播放 / 涂卡 / 自查 / 提交。</li>
+      <li>带上<b>截图或报错原文</b>，比口头描述快得多。</li>
+      <li>涉及具体条目就讲<b>第几条</b>，别只说「有个视频不行」。</li>
+      <li>换电脑出问题，请把<b>新旧两台机器的版本号</b>一起发来。</li>
+    </ul>
+    <div class="dialog-actions"><button class="primary" value="done">知道了</button></div>
+  </form></dialog>
+  <!-- 首启引导（2026-11-20）：老版本这一步只是四行静态说明，学生看完还是不知道点哪。
+       这里每一步都带真实状态，主按钮直接跳到「下一件没做的事」，不再让人自己找。 -->
+  <dialog id="onboardDialog" class="onboard-dialog"><form method="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">GET STARTED</p><h2>四步走完，这一轮学习就闭环了</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <p class="dialog-copy">不用一次记全。每一步做完，右侧会自己变成「已完成」，下次打开直接从没做完那步继续。</p>
+    <ol class="onboard-steps" id="onboardSteps">
+      <li data-step="identity"><span class="onboard-index">1</span><div><strong>确认身份</strong><p>填姓名和学校，进度、提交和教师评分才能记到你名下。</p></div><span class="onboard-state">待完成</span></li>
+      <li data-step="task"><span class="onboard-index">2</span><div><strong>导入学习任务</strong><p>选老师发的 .md 任务文件，软件会拆出每天的视频和题目。</p></div><span class="onboard-state">待完成</span></li>
+      <li data-step="study"><span class="onboard-index">3</span><div><strong>看完视频并写作业</strong><p>播放器会记录有效观看时长，作业可以分次保存。</p></div><span class="onboard-state">待完成</span></li>
+      <li data-step="submit"><span class="onboard-index">4</span><div><strong>自查并提交</strong><p>本地 AI 先查一遍，通过后提交云端，老师确认才算完。</p></div><span class="onboard-state">待完成</span></li>
+    </ol>
+    <p class="onboard-hint" id="onboardHint">先确认身份，后面的进度才会记到你名下。</p>
+    <div class="dialog-actions"><button type="button" class="secondary" id="onboardLater">先逛逛</button><button type="button" class="primary" id="onboardNext">确认身份</button></div>
+  </form></dialog>
+
+  <!-- 提交前自评（2026-11-20）：老版本让学生写一句自己的判断，
+       老师看到的不是模型的转述。留空不影响提交，也不会被 AI 的话顶替。 -->
+  <dialog id="selfAssessDialog" class="self-assess-dialog"><form method="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">SELF ASSESSMENT</p><h2>提交前，说一句自己的判断</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <p class="dialog-copy">这轮哪里做得不够、下次想怎么改？选填——留空也能提交，老师会看到「学生未填写自评」，不会拿 AI 的结论顶替。</p>
+    <label class="field-label">学习自评（选填）
+      <textarea id="selfAssessmentInput" rows="3" maxlength="300" placeholder="例如：第二题的例子太笼统，下次先写结论再补证据。"></textarea>
+    </label>
+    <p class="self-assess-meta"><span id="selfAssessmentCount">0 / 300</span><span>会随本次提交一起交给老师</span></p>
+    <div class="dialog-actions"><button type="button" class="secondary" id="selfAssessCancel">取消</button><button type="button" class="primary" id="selfAssessConfirm">开始自查</button></div>
+  </form></dialog>
+  <dialog id="thesisReportDialog" class="thesis-report-dialog"><form method="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">REPORT</p><h2>论文学习报告</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <p class="dialog-copy">报告已保存到本机。下面可以直接查看或复制全文。</p>
+    <pre id="thesisReportContent" class="detail-content"></pre>
+    <p class="field-hint" id="thesisReportPath"></p>
+    <div class="dialog-actions"><button type="button" class="secondary" id="thesisReportCopy">复制全文</button><button class="primary" value="done">关闭</button></div>
+  </form></dialog>
+  <dialog id="feedbackDialog" aria-labelledby="feedbackDialogTitle">
+    <form id="feedbackForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">FEEDBACK</p><h2 id="feedbackDialogTitle">提交反馈</h2></div><button type="button" class="icon-button" id="feedbackCancelButton" value="cancel">×</button></div>
+      <p class="dialog-copy">反馈只带定位信息（版本、任务编号、集号、当前页面），不会附带作答正文、隐藏评分块或凭据。未登录也能提交。</p>
+      <label>反馈分类<select id="feedbackCategory">
+        <option value="video_playback">视频播放</option>
+        <option value="download">下载与文件</option>
+        <option value="ai_check">AI 自查</option>
+        <option value="submission">作业提交</option>
+        <option value="login_sync">登录与同步</option>
+        <option value="ui_display">界面显示</option>
+        <option value="performance">卡顿与性能</option>
+        <option value="other">其他</option>
+      </select></label>
+      <label>问题描述<textarea id="feedbackContent" rows="5" maxlength="2000" placeholder="简单描述你遇到的问题，可留空（只带上下文也算有效反馈）"></textarea></label>
+      <p class="feedback-status" id="feedbackStatus" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="feedbackCancelButtonBottom">取消</button><button type="submit" class="primary" id="feedbackSubmitButton">提交反馈</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="pomodoro.js?v=20261120-v016"></script>
+  <script src="core/task-state.js?v=20261120-v016"></script>
+  <script src="core/diagnosis.js?v=20261120-v016"></script>
+  <script src="core/theme.js?v=20261120-v016"></script>
+  <script src="core/grade.js?v=20261120-v016"></script>
+  <script src="core/score.js?v=20261120-v016"></script>
+  <script src="core/profile.js?v=20261120-v016"></script>
+  <script src="core/review.js?v=20261120-v016"></script>
+  <script src="app.js?v=20261120-v016"></script>  <link rel="stylesheet" href="thesis.css?v=20261120-v016">
+  <script src="core/support.js?v=20261120-v016"></script>
+  <script src="thesis_core.js?v=20261120-v016"></script>
+  <script src="thesis.js?v=20261120-v016"></script>
+
+  <script src="schedule_core.js?v=20261120-v016" data-schedule-core="1"></script>
+  <script src="schedule.js?v=20261120-v016"></script>
+  <script src="plan_core.js?v=20261120-v016" data-plan-core="1"></script>
+  <script src="plan.js?v=20261120-v016"></script>
+  <script src="v06.js?v=20261120-v016"></script>
+  <script src="p1.js?v=20261120-v016"></script>
+  <script src="p2.js?v=20261120-v016"></script>
+  <script>
+  /* 顶栏「更多」抽屉：点抽屉外面、或点了里面某个按钮之后自动收起。
+     纯 UI 行为，不碰业务逻辑，也不需要新 id（class 选择器足够）。 */
+  (function () {
+    var more = document.querySelector('.topbar-more');
+    if (!more) return;
+    document.addEventListener('click', function (event) {
+      if (!more.open) return;
+      if (more.contains(event.target) && !event.target.closest('.topbar-more-menu button')) return;
+      more.open = false;
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && more.open) more.open = false;
+    });
+  })();
+
+  /* 「联系管理员」：页脚版本行和顶栏「更多」两个入口共用一个弹窗。
+     版本号直接读页脚 #appVersion，不额外请求接口，也不碰 app.js 的状态机。 */
+  (function () {
+    var dialog = document.getElementById('contactDialog');
+    if (!dialog) return;
+    function versionText() {
+      var raw = String((document.getElementById('appVersion') || {}).textContent || '').trim();
+      var head = raw.split('·')[0].trim().replace(/^v/, '');
+      return head || '未知';
+    }
+    function openContact() {
+      var target = document.getElementById('contactVersion');
+      if (target) target.textContent = 'v' + versionText();
+      if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    }
+    document.addEventListener('click', function (event) {
+      var trigger = event.target.closest ? event.target.closest('[data-contact-open]') : null;
+      if (!trigger) return;
+      event.preventDefault();
+      openContact();
+    });
+
+    /* 「填表备注」：让主进程用系统默认浏览器打开。
+       窗口是 pywebview/WebView2 时 target="_blank" 不一定开得出来，所以先走
+       本地接口；接口不通（例如直接开了网页版）再退回浏览器原生新窗口。 */
+    var link = document.getElementById('contactFormLink');
+    if (!link) return;
+    var session = new URLSearchParams(window.location.search).get('session') || '';
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      var url = link.getAttribute('href') || '';
+      if (!session) { window.open(url, '_blank', 'noopener'); return; }
+      fetch('/api/open/contact-form', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-StudyCheck-Session': session},
+        body: '{}'
+      }).then(function (response) {
+        return response.ok ? response.json() : null;
+      }).then(function (data) {
+        if (!data || !data.ok || !data.result || data.result.opened !== '1') {
+          window.open(url, '_blank', 'noopener');
+        }
+      }).catch(function () {
+        window.open(url, '_blank', 'noopener');
+      });
+    });
+  })();
+  </script>
+</body>
+</html>

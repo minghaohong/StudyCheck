@@ -1,0 +1,6 @@
+### 2026-11-06 23:41 — 导入作业进度基线并按作业卡接续累计（Codex）
+- 改动：把用户提供的《进度统计.xlsx》62 名学生“作业提交进度”设为冻结基线；在教师端“个人逐集续学进度”新增“作业接续进度”表。截止时间之后，每张新提交作业卡加 1；一次批量提交按其中作业卡数量累计，同一视频重复提交不重复累计。表格空白提交数按 0 起算，小数原样保留，累计不超过视频总数。
+- 原因：铭浩要求后台以该表为基础继续跟踪，后续交一份加一；随后明确一次批量自查提交必须按实际包含的作业份数增加。
+- 文件：新发布 `/srv/studycheck/releases/sc-20261106-067-homework-batch-count`；运行数据 `/srv/studycheck/runtime/data/personal_homework_baseline.json`；新增/修改 `dashboard/homework_baseline.py`、`dashboard/personal_lineage.py`、`templates/dashboard/personal_lineage.html`、`homework_web/settings.py`。部署前线上实际指向 `/srv/studycheck/releases/sc-20261104-065-v0916-align`；中间验证版为 `sc-20261106-066-homework-baseline`。备份记录在 `/srv/studycheck/backups/deployments/20261106-2350-homework-baseline/` 和 `/srv/studycheck/backups/deployments/20261106-2358-homework-batch-count/`。
+- 验证：5 项专项测试全部通过；`manage.py check` 无问题；生产联调读到 62 人、目标 6212、基线 2211.35、导入截止后新增 0、当前 2211.35、总体 35.6%；Django 与 Receiver 健康检查均通过，`studycheck-web.service` 为 active。
+- 回滚：将 `/srv/studycheck/current` 原子切回 `/srv/studycheck/releases/sc-20261104-065-v0916-align` 并重启 `studycheck-web.service`；如需撤销基线文件，按备份目录中的 `personal_homework_baseline.absent` 记录移走新文件。仅回退批量计数规则时切回 `sc-20261106-066-homework-baseline` 并恢复 `20261106-2358-homework-batch-count/personal_homework_baseline.json`。

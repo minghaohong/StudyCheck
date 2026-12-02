@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}页面不存在 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell error-page">
+  <p class="error-code">404</p>
+  <h1>页面不存在</h1>
+  {% if user.is_authenticated and user.is_staff or user.is_authenticated and user.profile.role == 'teacher' %}<a class="btn btn-primary" href="{% url 'teacher-dashboard' %}">返回教师工作台</a>{% elif user.is_authenticated %}<a class="btn btn-primary" href="{% url 'student-dashboard' %}">返回学生工作台</a>{% else %}<a class="btn btn-primary" href="{% url 'login' %}">返回登录</a>{% endif %}
+</div>
+{% endblock %}

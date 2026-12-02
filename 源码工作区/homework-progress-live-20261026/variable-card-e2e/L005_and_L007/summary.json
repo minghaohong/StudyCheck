@@ -1,0 +1,23 @@
+{
+  "case": "L005_and_L007",
+  "expected_cards": [
+    "L005",
+    "L007"
+  ],
+  "self_check_status": "passed",
+  "passed": true,
+  "grade": "A",
+  "summary": "本次第1天提交通过。",
+  "review_evidence": [
+    "正式提交文件列出 L005、L007 两张卡及各自的题1、题2、作业1答案。",
+    "两张卡的 README.md 和 student_work.json 内容与正式提交文件一致。",
+    "索引未记录图片证据或额外评审要求。"
+  ],
+  "sample_files": [
+    "05_submit/Day01_正式提交作业.md"
+  ],
+  "completed_questions": [],
+  "issues": [],
+  "technical_error": null,
+  "duration_seconds": 121.42
+}

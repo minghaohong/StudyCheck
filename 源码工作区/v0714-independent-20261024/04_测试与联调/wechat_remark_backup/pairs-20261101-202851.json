@@ -1,0 +1,42 @@
+{
+ "time": "2026-11-01T20:28:51",
+ "mode": "apply",
+ "total": 3,
+ "updated": 3,
+ "failed": 0,
+ "items": [
+  {
+   "name": "王志丹",
+   "before": "Venn",
+   "target": "26级|新华|电子|王志丹|学习平台",
+   "units": 30,
+   "source": "自报新华26电子；在软件对接群+创新实验室电子群",
+   "status": "updated",
+   "profile": "26级|新华|电子|王志丹|学习平台",
+   "profile_ok": true,
+   "seconds": 26.0
+  },
+  {
+   "name": "王淑彩",
+   "before": "VegetableKing",
+   "target": "26级|广理|自动化|王淑彩|学习平台",
+   "units": 32,
+   "source": "自报广理26自动化；在软件对接群+创新实验室电子群",
+   "status": "updated",
+   "profile": "26级|广理|自动化|王淑彩|学习平台",
+   "profile_ok": true,
+   "seconds": 11.1
+  },
+  {
+   "name": "陈柱睿",
+   "before": "黑少爷",
+   "target": "26级|新华|智能|陈柱睿",
+   "units": 21,
+   "source": "自报26人工创新+群为新华26通知群；不在平台群故无学习平台后缀",
+   "status": "updated",
+   "profile": "26级|新华|智能|陈柱睿",
+   "profile_ok": true,
+   "seconds": 11.7
+  }
+ ]
+}

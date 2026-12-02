@@ -1,0 +1,120 @@
+# StudyCheck CI（M3 / SC-03）——已做好、待上线
+#
+# 验收口径（任务书 M3）：PR 自动跑双端测试；故意提交失败测试 -> PR 红且不可合并；
+# 恢复后绿，日志可见双端通过数；单次 <= 20 分钟；README 加徽章。
+#
+# 待办（本文件不含以下两项，见各步骤内标注）：
+#   - SC-45 依赖锁定：requirements-lock.txt 未交付，安装步骤先用现行
+#     02_后端/homework_web/requirements.txt + pytest 兜底；锁文件一到自动改走锁文件。
+#   - SC-41 / SC-42 MD 体检：skill 已并入主干 skills/video-study-md-builder，
+#     md-check 真跑正向样例 + 固定 fixture 远端核对 + P008/P035 错链负向样例；
+#     缺 skill / 缺 CLI / 负向样例未报红一律红，不再跳过。远端真实网络由
+#     check_episode_md.py --verify-remote 保留，CI 用固定 fixture 避免依赖外网。
+#   - 线上验证待远端：统一库暂无 GitHub org 远端可推，GitHub Actions 未真实跑过；
+#     main 分支保护（必须 PR + 1 人审批 + CI 通过）待组织仓库建好后配置。
+# 本地验证（MING）：CI 里的三个测试任务已在本地实际跑过，见 Muse改动/RUNLOG_M3_20261126.md。
+#
+# 环境说明（M7 改动后必需）：settings.py 默认 DEBUG=False，且缺 DJANGO_SECRET_KEY 时
+# 拒绝启动；后端测试与 04_测试与联调/tests 的收集都会 import settings，因此后端作业
+# 与学生端作业都注入测试专用环境变量。SECRET_KEY 是 CI 测试专用假密钥，绝非生产密钥；
+# 两个库路径指向 runner 临时目录，测试不碰仓库里的真实库文件。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  backend-tests:
+    name: 后端测试（manage.py test dashboard）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DJANGO_SECRET_KEY: "ci-test-only-dummy-secret-key-not-for-production-0123456789abcdef0123456789"
+      DJANGO_DEBUG: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: 安装依赖（待 SC-45：锁文件未到，先用现行 requirements.txt）
+        shell: pwsh
+        run: |
+          if (Test-Path requirements-lock.txt) {
+            python -m pip install -r requirements-lock.txt
+          } else {
+            Write-Host "::warning::requirements-lock.txt 缺失（待 SC-45），本次用 02_后端/homework_web/requirements.txt + pytest 兜底"
+            python -m pip install -r "源码工作区/v0714-independent-20261024/02_后端/homework_web/requirements.txt"
+            python -m pip install pytest
+          }
+      - name: 后端测试
+        working-directory: 源码工作区/v0714-independent-20261024/02_后端/homework_web
+        run: |
+          $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+          $env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"
+          python manage.py test dashboard
+
+  frontend-tests:
+    name: 学生端 + 联调测试（pytest）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DJANGO_SECRET_KEY: "ci-test-only-dummy-secret-key-not-for-production-0123456789abcdef0123456789"
+      DJANGO_DEBUG: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: 安装依赖（待 SC-45：锁文件未到，先用现行 requirements.txt）
+        shell: pwsh
+        run: |
+          if (Test-Path requirements-lock.txt) {
+            python -m pip install -r requirements-lock.txt
+          } else {
+            Write-Host "::warning::requirements-lock.txt 缺失（待 SC-45），本次用 02_后端/homework_web/requirements.txt + pytest 兜底"
+            python -m pip install -r "源码工作区/v0714-independent-20261024/02_后端/homework_web/requirements.txt"
+            python -m pip install pytest
+          }
+      - name: 学生端测试（03_前端/tests）
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: |
+          $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+          $env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"
+          python -m pytest 03_前端/tests -q
+      - name: 联调测试（04_测试与联调/tests）
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: |
+          $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+          $env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"
+          python -m pytest 04_测试与联调/tests -q
+
+  version-consistency:
+    name: 版本一致性（verify_version.py）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: 生成 _build_version.py（与 build_exe.ps1 同格式，生成文件不进 git）
+        shell: pwsh
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: |
+          $version = (Get-Content -LiteralPath "03_前端/VERSION" -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "::error::VERSION 不是 X.Y.Z 形式：$version"; exit 1 }
+          Set-Content -LiteralPath "03_前端/storage/_build_version.py" -Encoding UTF8 -Value @("APP_VERSION = `"$version`"", "APP_CHANNEL = `"stable`"")
+      - name: 版本一致性检查
+        working-directory: 源码工作区/v0714-independent-20261024
+        run: python tools/verify/verify_version.py

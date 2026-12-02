@@ -1,0 +1,69 @@
+# T-E2E3E4 验收原始输出（SC-41）
+日期：2026-12-01　仓库：D:/Dev/StudyCheck　分支：release/0.13.0
+
+## URL 规范化 8 例测试向量（docs/h2_repair_queue_contract.md §3.6.3）
+$ python - <<PY  # normalize_video_url 逐例跑
+OK #1 https://www.bilibili.com/video/BV1xx411c7mD/?p=5 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #2 https://www.bilibili.com/video/BV1xx411c7mD?p=5 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #3 https://www.bilibili.com/video/BV1xx411c7mD/?p=05 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #4 http://www.bilibili.com/video/BV1xx411c7mD/?p=5 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #5 https://m.bilibili.com/video/BV1xx411c7mD/?p=5 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #6 https://www.bilibili.com/video/BV1xx411c7mD/?p=5&t=0 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #7 https://www.bilibili.com/video/BV1xx411c7mD/?vd_source=abc&p=5 -> https://www.bilibili.com/video/BV1xx411c7mD/?p=5
+OK #8 https://space.bilibili.com/123456789/channel/collectiondetail?sid=998877 -> https://space.bilibili.com/123456789/channel/collectiondetail?sid=998877
+PASSED 8 /8
+
+## V4 正向：合规样例 + fixture 远端核对
+$ python tools/verify/check_episode_md.py <正向目录> --verify-remote --remote-fixture docs/evidence/SC-41/remote-fixture.json --strict
+[远端校验] 缓存 D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\tools\verify\.cache；fixture ..\..\docs\evidence\SC-41\remote-fixture.json；模式 fixture
+[通过] 26-E2E-001_SC42正向样例_逐集个人作业.md：10 集，ERROR 0，WARN 0
+
+合计：1 份，ERROR 0，WARN 0
+[出稿校验] 远端校验通过，允许出稿
+EXIT=0
+
+## V4 负向：P008 改成 ?p=35、P035 改成 ?p=36（错链）
+$ python tools/verify/check_episode_md.py docs/evidence/SC-41/negative_wrong_link.md --verify-remote --remote-fixture docs/evidence/SC-41/remote-fixture.json
+[远端校验] 缓存 D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\tools\verify\.cache；fixture ..\..\docs\evidence\SC-41\remote-fixture.json；模式 fixture
+[失败] negative_wrong_link.md：11 集，ERROR 2，WARN 1
+    ✗ P008 远端时长偏差超过 ±2s：本地 953s vs 远端 732s（fixture）
+    ✗ P035 远端时长偏差超过 ±2s：本地 732s vs 远端 262s（fixture）
+    ! BV1tDsgzxECr 集号不连续，缺 11、12、13、14、15、16、17、18、19、20（续学包按已完成集跳号属正常；整本课程包出现则说明漏集）
+
+合计：1 份，ERROR 2，WARN 1
+[出稿拦截] 远端校验未通过 2 项，禁止出稿（EXIT=1）
+EXIT=1
+
+## V4b 负向 + 真实网络（非 fixture）
+$ python tools/verify/check_episode_md.py docs/evidence/SC-41/negative_wrong_link.md --verify-remote
+[远端校验] 缓存 D:\Dev\StudyCheck\源码工作区\v0714-independent-20261024\tools\verify\.cache；fixture 无；模式 联网+24h缓存
+[失败] negative_wrong_link.md：11 集，ERROR 2，WARN 1
+    ✗ P008 远端时长偏差超过 ±2s：本地 953s vs 远端 732s（cache）
+    ✗ P035 远端时长偏差超过 ±2s：本地 732s vs 远端 262s（cache）
+    ! BV1tDsgzxECr 集号不连续，缺 11、12、13、14、15、16、17、18、19、20（续学包按已完成集跳号属正常；整本课程包出现则说明漏集）
+
+合计：1 份，ERROR 2，WARN 1
+[出稿拦截] 远端校验未通过 2 项，禁止出稿（EXIT=1）
+EXIT=1
+
+## 24h 缓存落点
+$ find tools/verify/.cache -type f
+tools/verify/.cache/remote_5cbd094206a2e40f.json
+
+## 离线无缓存/fixture：出稿拦截
+$ python tools/verify/check_episode_md.py <正向目录> --verify-remote --offline --remote-cache-dir tools/verify/.cache/offline-test
+[远端校验] 缓存 tools\verify\.cache\offline-test；fixture 无；模式 离线
+[失败] 26-E2E-001_SC42正向样例_逐集个人作业.md：10 集，ERROR 10，WARN 0
+    ✗ P001 远端校验失败：offline（已禁止联网且无缓存/fixture）（BV=BV1tDsgzxECr）
+    ✗ P002 远端校验失败：offline（已禁止联网且无缓存/fixture）（BV=BV1tDsgzxECr）
+    ✗ P003 远端校验失败：offline（已禁止联网且无缓存/fixture）（BV=BV1tDsgzxECr）
+    ✗ P004 远端校验失败：offline（已禁止联网且无缓存/fixture）（BV=BV1tDsgzxECr）
+    ✗ P005 远端校验失败：offline（已禁止联网且无缓存/fixture）（BV=BV1tDsgzxECr）
+    ✗ P006 远端校验失败：offline（已禁止联网且无缓存/fixture）（BV=BV1tDsgzxECr）
+EXIT=1
+
+## 24h 缓存 TTL 行为
+$ 写入 fetched_at = now - 25h 的缓存到 tools/verify/.cache/ttl-test，再 --offline
+→ ERROR 10，EXIT=1（过期缓存不被使用）
+$ 用 tools/verify/.cache 中 fetched_at = now 的缓存，--offline
+→ ERROR 0，EXIT=0（24h 内缓存命中，不联网）

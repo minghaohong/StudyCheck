@@ -1,0 +1,94 @@
+﻿=== M9 round2 patch re-search 2026-11-26 evening ===
+time: 2026-11-26 18:25:58
+
+--- 1. repo *.patch tracked ---
+(end tracked patch)
+--- 2. repo working tree *.patch (git ls-files --others + tracked, recursive via git) ---
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_darwin_arm64.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_linux_arm64.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_linux_loong64.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_linux_s390x.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_darwin.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_freebsd.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_linux.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_windows.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v3\race_linux.patch
+D:\Dev\StudyCheck\tmp\playback_fix_20261118\StudyCheck_源码修复.patch
+D:\Dev\StudyCheck\tmp\playback_fix_20261118\materials\源码修复.patch
+(end D Dev patch)
+--- 6. K*_MDS_*.zip under D:/Dev ---
+(end repo patch)
+--- 3. collect_patch.py anywhere under D:/Dev/StudyCheck ---
+(end D Dev K zip)
+--- 7. 20261125 taskbook dir listing ---
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\00_分工总表_20261125.md
+2026-11-25 22:44 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\01_洪铭浩_任务书_M1-M9_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\02_廖一涵_任务书_v2_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\03_冯思语_任务书_v2_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\04_黄恩琪_任务书_v2_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\05_黄君御_任务书_v2_20261125.md
+(end taskbook dir)
+--- 8. files modified 2026-11-26 under 文件库 (top-level recursive, last 200) ---
+(end recent files)
+--- 9. Desktop/Downloads/Documents *.patch / K*_MDS_*.zip ---
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement-0.142.4.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement-0.145.0-alpha.18.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement-0.154.0-alpha.6.2.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\cua_node\bin\node_modules\@oai\cua\dist\lib\js\oai_js_browser\dist\skill\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\cua_node\bin\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\plugins\openai-bundled\plugins\browser\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\plugins\openai-bundled\plugins\chrome\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+(end collect_patch)
+--- 4. K*_MDS_*.zip under D:/Dev/StudyCheck ---
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\cua_node\bin\node_modules\@oai\cua\dist\lib\js\oai_js_browser\dist\skill\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\cua_node\bin\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\plugins\openai-bundled\plugins\browser\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\plugins\openai-bundled\plugins\chrome\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+(end user dirs)
+--- 10. any *.zip modified today under D:/Dev/StudyCheck ---
+(end K zip)
+--- 5. *.patch under D:/Dev (whole D Dev tree) ---
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_darwin_arm64.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_linux_arm64.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_linux_loong64.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\race_linux_s390x.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_darwin.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_freebsd.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_linux.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v1\race_windows.patch
+D:\Dev\StudyCheck\.tools\go1.26.10\go\src\runtime\race\internal\amd64v3\race_linux.patch
+D:\Dev\StudyCheck\tmp\playback_fix_20261118\StudyCheck_源码修复.patch
+D:\Dev\StudyCheck\tmp\playback_fix_20261118\materials\源码修复.patch
+(end recent zips)
+=== DONE ===
+(end D Dev patch)
+--- 6. K*_MDS_*.zip under D:/Dev ---
+(end D Dev K zip)
+--- 7. 20261125 taskbook dir listing ---
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\00_分工总表_20261125.md
+2026-11-25 22:44 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\01_洪铭浩_任务书_M1-M9_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\02_廖一涵_任务书_v2_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\03_冯思语_任务书_v2_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\04_黄恩琪_任务书_v2_20261125.md
+2026-11-25 22:43 D:\Dev\StudyCheck\文件库\板块交付\20261125_任务书\05_黄君御_任务书_v2_20261125.md
+(end taskbook dir)
+--- 8. files modified 2026-11-26 under 文件库 (top-level recursive, last 200) ---
+(end recent files)
+--- 9. Desktop/Downloads/Documents *.patch / K*_MDS_*.zip ---
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement-0.142.4.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement-0.145.0-alpha.18.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement-0.154.0-alpha.6.2.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\codex-windows-fast-patch-skill\references\remote-control-native-replacement.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\cua_node\bin\node_modules\@oai\cua\dist\lib\js\oai_js_browser\dist\skill\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\cua_node\bin\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\plugins\openai-bundled\plugins\browser\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun\work-26.1007.9446.0-20261016-110535\package\app\resources\plugins\openai-bundled\plugins\chrome\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\cua_node\bin\node_modules\@oai\cua\dist\lib\js\oai_js_browser\dist\skill\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\cua_node\bin\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\plugins\openai-bundled\plugins\browser\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+C:\Users\hong2\Documents\Codex\2026-10-16\bi\work\remote-control-dryrun-2\work-26.1007.9446.0-20261016-110633\package\app\resources\plugins\openai-bundled\plugins\chrome\node_modules\classic-level\deps\leveldb\patches\001-value-sink.patch
+(end user dirs)
+--- 10. any *.zip modified today under D:/Dev/StudyCheck ---
+(end recent zips)
+=== DONE ===

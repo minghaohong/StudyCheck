@@ -1,0 +1,277 @@
+{
+ "bvid": "BV11X4y1j7si",
+ "title": "铁头山羊stm32 入门教程【新版】",
+ "owner": "铁头山羊",
+ "pages": [
+  {
+   "page": 1,
+   "part": "课程介绍",
+   "duration": 456
+  },
+  {
+   "page": 2,
+   "part": "1.1 [准备]安装开发环境",
+   "duration": 1289
+  },
+  {
+   "page": 3,
+   "part": "1.1 [准备]STM32的基本信息",
+   "duration": 864
+  },
+  {
+   "page": 4,
+   "part": "1.2 [准备]STM32的引脚分布",
+   "duration": 614
+  },
+  {
+   "page": 5,
+   "part": "2.1 [GPIO]4种输出模式",
+   "duration": 1973
+  },
+  {
+   "page": 6,
+   "part": "2.2 [GPIO]IO的最大输出速度",
+   "duration": 625
+  },
+  {
+   "page": 7,
+   "part": "2.3 [GPIO]LED闪灯实验",
+   "duration": 2554
+  },
+  {
+   "page": 8,
+   "part": "2.4 [GPIO]4种输入模式",
+   "duration": 937
+  },
+  {
+   "page": 9,
+   "part": "2.5 [GPIO]按钮实验",
+   "duration": 1233
+  },
+  {
+   "page": 10,
+   "part": "3.1 [串口]通信协议",
+   "duration": 1270
+  },
+  {
+   "page": 11,
+   "part": "3.2 [串口]UART模块的使用方法",
+   "duration": 1344
+  },
+  {
+   "page": 12,
+   "part": "3.3 [串口]为串口初始化IO引脚",
+   "duration": 1521
+  },
+  {
+   "page": 13,
+   "part": "3.4 [串口]发送数据",
+   "duration": 1939
+  },
+  {
+   "page": 14,
+   "part": "3.5 [串口]格式化打印字符串",
+   "duration": 1939
+  },
+  {
+   "page": 15,
+   "part": "3.6 [串口]接收数据",
+   "duration": 1300
+  },
+  {
+   "page": 16,
+   "part": "3.7 [串口]封装常用功能",
+   "duration": 1386
+  },
+  {
+   "page": 17,
+   "part": "4.1 [I2C]基本电路结构",
+   "duration": 1300
+  },
+  {
+   "page": 18,
+   "part": "4.2 [I2C]通信协议",
+   "duration": 919
+  },
+  {
+   "page": 19,
+   "part": "4.3 [I2C]I2C模块的使用方法",
+   "duration": 1545
+  },
+  {
+   "page": 20,
+   "part": "4.4 [I2C]写数据",
+   "duration": 1853
+  },
+  {
+   "page": 21,
+   "part": "4.5 [I2C]读数据",
+   "duration": 2165
+  },
+  {
+   "page": 22,
+   "part": "4.6 [I2C]软I2C",
+   "duration": 2721
+  },
+  {
+   "page": 23,
+   "part": "4.7 [I2C]封装常用功能",
+   "duration": 1050
+  },
+  {
+   "page": 24,
+   "part": "4.8 [I2C]OLED显示器",
+   "duration": 3846
+  },
+  {
+   "page": 25,
+   "part": "5.1 [SPI]电路结构和通信协议",
+   "duration": 853
+  },
+  {
+   "page": 26,
+   "part": "5.2 [番外] 按钮驱动程序编写",
+   "duration": 1295
+  },
+  {
+   "page": 27,
+   "part": "5.3 [番外] 按钮代码的封装",
+   "duration": 1809
+  },
+  {
+   "page": 28,
+   "part": "5.4 [SPI] IO引脚初始化",
+   "duration": 1266
+  },
+  {
+   "page": 29,
+   "part": "5.5 [SPI]SPI模块的初始化",
+   "duration": 2537
+  },
+  {
+   "page": 30,
+   "part": "5.6 [SPI]数据收发",
+   "duration": 1330
+  },
+  {
+   "page": 31,
+   "part": "5.7 [SPI]W25Q64实验(上)",
+   "duration": 2512
+  },
+  {
+   "page": 32,
+   "part": "5.8 [SPI]W25Q64实验(下)",
+   "duration": 959
+  },
+  {
+   "page": 33,
+   "part": "6.1 [中断]中断的概念",
+   "duration": 919
+  },
+  {
+   "page": 34,
+   "part": "6.2 [中断]中断优先级",
+   "duration": 1226
+  },
+  {
+   "page": 35,
+   "part": "6.3 [中断]串口中断编程实验",
+   "duration": 2281
+  },
+  {
+   "page": 36,
+   "part": "7.1 [EXTI]工作原理",
+   "duration": 1030
+  },
+  {
+   "page": 37,
+   "part": "7.2 [EXTI]按钮实验",
+   "duration": 1655
+  },
+  {
+   "page": 38,
+   "part": "8.1 [时钟]时钟树",
+   "duration": 1726
+  },
+  {
+   "page": 39,
+   "part": "8.2 [时钟]时钟树编程",
+   "duration": 2354
+  },
+  {
+   "page": 40,
+   "part": "9.1 [定时器]时基单元",
+   "duration": 1702
+  },
+  {
+   "page": 41,
+   "part": "9.2 [定时器]自制延迟函数",
+   "duration": 1443
+  },
+  {
+   "page": 42,
+   "part": "9.3 [定时器]输出比较",
+   "duration": 1277
+  },
+  {
+   "page": 43,
+   "part": "9.4 [定时器]呼吸灯实验",
+   "duration": 2150
+  },
+  {
+   "page": 44,
+   "part": "9.5 [定时器]输入捕获",
+   "duration": 1006
+  },
+  {
+   "page": 45,
+   "part": "9.6 [定时器]超声波测距实验",
+   "duration": 2976
+  },
+  {
+   "page": 46,
+   "part": "9.7 [定时器]从模式控制器",
+   "duration": 1291
+  },
+  {
+   "page": 47,
+   "part": "9.8 [定时器]PWM参数测量原理",
+   "duration": 1649
+  },
+  {
+   "page": 48,
+   "part": "9.9 [定时器]PWM参数测量实验",
+   "duration": 2865
+  },
+  {
+   "page": 49,
+   "part": "10.1 [ADC] 逐次逼近型ADC",
+   "duration": 1744
+  },
+  {
+   "page": 50,
+   "part": "10.2 [ADC] ADC模块的结构框图",
+   "duration": 1545
+  },
+  {
+   "page": 51,
+   "part": "10.3 [ADC]采样时间和转换时间",
+   "duration": 1691
+  },
+  {
+   "page": 52,
+   "part": "10.4 [ADC]常规单通道转换",
+   "duration": 3101
+  },
+  {
+   "page": 53,
+   "part": "10.5 [ADC]定时器触发",
+   "duration": 2776
+  },
+  {
+   "page": 54,
+   "part": "10.6 [ADC]扫描模式",
+   "duration": 2768
+  }
+ ]
+}

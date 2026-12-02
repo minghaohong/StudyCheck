@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "task_config_json": {
+      "type": "string"
+    }
+  },
+  "required": ["task_config_json"]
+}

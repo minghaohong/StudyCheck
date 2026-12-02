@@ -1,0 +1,80 @@
+{
+  "upload_id": "20260521-093000-demo",
+  "source": "local-reviewer",
+  "schema_version": "1.0",
+  "batch": {
+    "batch_id": "demo-batch-001",
+    "class_name": "高一3班",
+    "school_name": "示例中学",
+    "assignment_name": "Python循环练习",
+    "assignment_id": "python-loop-01",
+    "checked_at": "2026-05-21T09:30:00+08:00",
+    "task_start_date": "2026-05-21",
+    "task_end_date": "2026-06-01"
+  },
+  "results": [
+    {
+      "student_id": "20260103",
+      "student_name": "张三",
+      "score": 86,
+      "max_score": 100,
+      "status": "passed",
+      "summary": "整体完成较好。",
+      "issues": [],
+      "extra": {
+        "submission_id": "demo-batch-001-20260103",
+        "school_name": "示例中学",
+        "file_count": 3,
+        "elapsed_seconds": 86.4,
+        "task_config_hash": "demo-task-config-sha256",
+        "rules_hash": "demo-rules-sha256",
+        "self_check": {
+          "engine": "codex-cli",
+          "passed": true,
+          "duration_seconds": 86.4
+        },
+        "evidence": {
+          "artifact_summary": "提交目录包含 3 个本地作业产出文件，已完成全部题目。",
+          "completed_questions": ["question_1", "question_2", "question_3"],
+          "missing_items": [],
+          "local_report_sha256": "demo-local-report-sha256"
+        }
+      }
+    },
+    {
+      "student_id": "20260104",
+      "student_name": "李四",
+      "score": 62,
+      "max_score": 100,
+      "status": "warning",
+      "summary": "边界条件处理不足。",
+      "issues": [
+        {
+          "type": "logic",
+          "level": "warning",
+          "message": "第 3 题未处理输入为空的情况。",
+          "location": "question_3"
+        }
+      ],
+      "extra": {
+        "submission_id": "demo-batch-001-20260104",
+        "school_name": "示例中学",
+        "file_count": 3,
+        "elapsed_seconds": 94.2,
+        "task_config_hash": "demo-task-config-sha256",
+        "rules_hash": "demo-rules-sha256",
+        "self_check": {
+          "engine": "codex-cli",
+          "passed": true,
+          "duration_seconds": 94.2
+        },
+        "evidence": {
+          "artifact_summary": "提交目录包含 3 个本地作业产出文件，第 3 题边界条件说明不足。",
+          "completed_questions": ["question_1", "question_2", "question_3"],
+          "missing_items": [],
+          "local_report_sha256": "demo-local-report-sha256"
+        }
+      }
+    }
+  ]
+}

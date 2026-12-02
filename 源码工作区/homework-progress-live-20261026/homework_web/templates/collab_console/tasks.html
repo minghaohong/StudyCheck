@@ -1,0 +1,51 @@
+{% extends "collab_console/base.html" %}
+{% block title %}测试任务 - StudyCheck 测试后台{% endblock %}
+{% block content %}
+{% if error %}<div class="alert err">{{ error }}</div>{% endif %}
+<div class="panel">
+  <h2>创建测试任务（固定动作白名单，不接受命令/路径）</h2>
+  <form method="post" action="{% url 'collab:tasks' %}">
+    {% csrf_token %}
+    <div class="form-row">
+      <label>动作（白名单）</label>
+      <select name="action">
+        {% for action in allowed_actions %}<option value="{{ action }}">{{ action }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>提交编号 / 事件 ID</label>
+      <input type="text" name="event_id" placeholder="如 SC-20261004T200000Z-abc12345" required>
+    </div>
+    <div class="form-row">
+      <label>幂等键（可选，留空自动生成）</label>
+      <input type="text" name="idempotency_key" placeholder="同一次操作请使用相同键，避免重复触发">
+    </div>
+    <button class="btn primary" type="submit">创建任务</button>
+    <span class="muted" style="margin-left:8px;">任务由低权限 runner 串行执行；不接受命令、脚本或路径参数。</span>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>任务列表</h2>
+  <table>
+    <tr><th>任务 ID</th><th>动作</th><th>提交</th><th>状态</th><th>结果</th><th>发起人</th><th>创建时间</th></tr>
+    {% for task in tasks %}
+    <tr>
+      <td class="mono">{{ task.task_id }}</td>
+      <td>{{ task.action }}</td>
+      <td class="mono">{{ task.event_id|default:"—" }}</td>
+      <td>
+        {% if task.status == "succeeded" %}<span class="pill ok">{{ task.status }}</span>
+        {% elif task.status == "failed" %}<span class="pill bad">{{ task.status }}</span>
+        {% else %}<span class="pill">{{ task.status }}</span>{% endif %}
+      </td>
+      <td class="muted">{{ task.result_summary|default:"—"|truncatechars:100 }}</td>
+      <td>{{ task.requested_by|default:"—" }}</td>
+      <td class="muted">{{ task.created_at|date:"Y-m-d H:i" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" class="muted">暂无任务</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

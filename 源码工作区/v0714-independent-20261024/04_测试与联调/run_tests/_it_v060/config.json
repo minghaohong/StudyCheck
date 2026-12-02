@@ -1,0 +1,9 @@
+{
+  "host": "127.0.0.1",
+  "port": 59402,
+  "database_path": "C:\\Users\\hong2\\Documents\\ChatGPT\\学习实验平台开发\\work\\v0714-independent-20261024\\04_测试与联调\\run_tests\\_it_v060\\data\\review_results.sqlite3",
+  "api_token": "it-token-v060",
+  "admin_token": "it-token-v060",
+  "auto_close_after_final": false,
+  "teacher_feedback_db_path": "C:\\Users\\hong2\\Documents\\ChatGPT\\学习实验平台开发\\work\\v0714-independent-20261024\\04_测试与联调\\run_tests\\_it_v060\\data\\accounts.sqlite3"
+}

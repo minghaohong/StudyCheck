@@ -1,0 +1,43 @@
+{% extends "collab_console/base.html" %}
+{% block title %}{{ record.submission_id }} - StudyCheck 测试后台{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>提交详情 <span class="muted">{{ record.submission_id }}</span></h2>
+  <table>
+    <tr><th>板块</th><td>{{ record.module_id }}（{{ module_label }}）</td></tr>
+    <tr><th>上传人</th><td>{{ record.author|default:"—" }}</td></tr>
+    <tr><th>原始文件名</th><td>{{ record.original_filename|default:"—" }}</td></tr>
+    <tr><th>SHA-256</th><td class="mono">{{ record.archive_sha256|default:"—" }}</td></tr>
+    <tr><th>大小</th><td>{{ record.size_bytes }} 字节</td></tr>
+    <tr><th>状态</th><td>
+      {% if record.status == "STABLE" %}<span class="pill ok">{{ record.status }}</span>
+      {% elif record.status == "REJECTED" %}<span class="pill bad">{{ record.status }}</span>
+      {% else %}<span class="pill">{{ record.status }}</span>{% endif %}
+    </td></tr>
+    <tr><th>接收时间</th><td class="muted">{{ record.received_at|date:"Y-m-d H:i:s" }}</td></tr>
+    <tr><th>基线版本</th><td>{{ record.base_release|default:"—" }}</td></tr>
+  </table>
+  <p style="margin-top:12px;"><a class="btn" href="{% url 'collab:submissions' %}">返回列表</a></p>
+</div>
+
+<div class="panel">
+  <h2>测试报告（只读）</h2>
+  <table>
+    <tr><th>报告编号</th><th>门禁结果</th><th>摘要</th><th>时间</th></tr>
+    {% for report in reports %}
+    <tr>
+      <td class="mono">{{ report.report_id|default:"—" }}</td>
+      <td>
+        {% if report.gate_result == "PASS" %}<span class="pill ok">PASS</span>
+        {% elif report.gate_result == "FAIL" %}<span class="pill bad">FAIL</span>
+        {% else %}<span class="pill">{{ report.gate_result|default:"—" }}</span>{% endif %}
+      </td>
+      <td>{{ report.summary|default:"—" }}</td>
+      <td class="muted">{{ report.created_at|date:"Y-m-d H:i" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">暂无报告</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

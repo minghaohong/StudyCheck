@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}{{ board.title }} · 今日作业明细{% endblock %}
+
+{% block content %}
+<style>
+  .td-shell { max-width: 1180px; margin: 0 auto; padding: 22px 16px 64px; }
+  .td-back { font-size: 13px; color: var(--app-muted); text-decoration: none; }
+  .td-back:hover { color: var(--app-accent); }
+  .td-head { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-start; margin: 10px 0 18px; }
+  .td-head h1 { margin: 4px 0 8px; font-size: 24px; line-height: 1.3; word-break: break-word; }
+  .td-meta { font-size: 12px; color: var(--app-muted); display: flex; gap: 8px; flex-wrap: wrap; }
+  .td-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .td-metrics { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+  .td-metric { background: #fff; border: 1px solid var(--app-border); border-radius: 12px; padding: 12px 14px; box-shadow: var(--app-shadow); }
+  .td-metric span { display: block; font-size: 12px; color: var(--app-muted); }
+  .td-metric strong { font-size: 24px; }
+  .td-metric--ok strong { color: #1f7a4d; }
+  .td-metric--warn strong { color: #a76513; }
+  .td-metric--info strong { color: #2a5f9e; }
+  .td-metric--bad strong { color: #b3372f; }
+
+  .td-panel { background: #fff; border: 1px solid var(--app-border); border-radius: 14px; box-shadow: var(--app-shadow); margin-bottom: 16px; overflow: hidden; }
+  .td-panel__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--app-border); background: #fbfcfd; }
+  .td-panel__head h2 { margin: 0; font-size: 15px; }
+  .td-panel__head .td-count { font-size: 12px; color: var(--app-muted); }
+  .td-panel__body { padding: 12px 16px 16px; }
+
+  table.td-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.td-table th { text-align: left; font-weight: 600; color: var(--app-muted); font-size: 12px; padding: 8px 8px; border-bottom: 1px solid var(--app-border); white-space: nowrap; }
+  table.td-table td { padding: 9px 8px; border-bottom: 1px solid #f1f3f5; vertical-align: middle; }
+  table.td-table tr:last-child td { border-bottom: none; }
+  table.td-table td.name { font-weight: 600; }
+  .td-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid; }
+  .td-tag--ok { color: #1f7a4d; border-color: #bfe3d1; background: #eef8f2; }
+  .td-tag--late { color: #a76513; border-color: #f0d9a8; background: #fdf6e6; }
+  .td-tag--leave { color: #2a5f9e; border-color: #c9dbf2; background: #eef4fc; }
+  .td-tag--miss { color: #b3372f; border-color: #f0c8c4; background: #fdeeec; }
+  .td-tag--out { color: #6b7280; border-color: #e4e4e7; background: #f7f7f8; }
+  .td-sub { color: var(--app-muted); font-size: 11px; }
+
+  .td-progress { width: 84px; height: 6px; border-radius: 999px; background: #eef1f4; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .td-progress i { display: block; height: 100%; background: #7555d9; }
+
+  .td-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .td-form label { font-size: 12px; color: var(--app-muted); display: block; margin-bottom: 4px; }
+  .td-form input, .td-form select { padding: 7px 10px; border: 1px solid var(--app-border); border-radius: 8px; font-size: 13px; background: #fff; }
+  .td-btn { padding: 8px 13px; border-radius: 8px; border: 1px solid var(--app-border); background: #fff; font-size: 13px; cursor: pointer; color: var(--app-ink); text-decoration: none; display: inline-block; }
+  .td-btn:hover { border-color: var(--app-accent); color: var(--app-accent); }
+  .td-btn--primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+  .td-btn--primary:hover { background: var(--app-accent-hover); color: #fff; }
+  .td-btn--mini { padding: 4px 9px; font-size: 12px; }
+  .td-btn--danger { color: #b3372f; border-color: #f0c8c4; }
+  .td-btn--danger:hover { background: #fdeeec; color: #b3372f; }
+  .td-inline { display: inline; }
+  .td-empty { color: var(--app-muted); font-size: 13px; padding: 10px 0; }
+  .td-hint { font-size: 12px; color: var(--app-muted); margin: 0 0 12px; line-height: 1.7; }
+
+  @media (max-width: 900px) {
+    .td-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    table.td-table { font-size: 12px; }
+  }
+</style>
+
+<div class="td-shell">
+  <a class="td-back" href="{% url 'teacher-today' %}?date={{ reference|date:'Y-m-d' }}">← 回到今日看板</a>
+
+  <div class="td-head">
+    <div>
+      <h1>{{ board.title }}</h1>
+      <div class="td-meta">
+        <span>{{ board.day_label|default:board.day_key|default:"未标学习日" }}</span>
+        <span>·</span>
+        <span>{% if board.is_formal %}正式作业{% else %}测试作业{% endif %}</span>
+        <span>·</span>
+        <span>截止 {{ board.due_label }}</span>
+        <span>·</span>
+        <span>判定日 {{ board.anchor_label }}（迟交、请假都按这一天算）</span>
+        <span>·</span>
+        <span>名单口径：{% if board.roster_source == 'roster' %}教师维护名单{% else %}云端学习档案{% endif %}</span>
+        {% if board.schools %}<span>·</span><span>{{ board.schools|join:"、" }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="td-actions">
+      <a class="td-btn" href="{% url 'teacher-today-board-pack' board.board_id %}?date={{ reference|date:'Y-m-d' }}">导出这份 .md</a>
+      {% if board.is_formal %}
+        <form method="post" action="{% url 'teacher-today-kind' %}" class="td-inline">
+          {% csrf_token %}
+          <input type="hidden" name="board_id" value="{{ board.board_id }}">
+          <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+          <input type="hidden" name="action" value="test">
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="td-btn td-btn--danger" type="submit">标为测试并归档</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if fallback %}
+    <div class="td-hint">今天没有作业活动，当前显示 {{ reference|date:"Y-m-d" }} 的记录。</div>
+  {% endif %}
+
+  <section class="td-metrics">
+    <article class="td-metric"><span>应交</span><strong>{{ board.total }}</strong></article>
+    <article class="td-metric td-metric--ok"><span>实交</span><strong>{{ board.submitted }}</strong></article>
+    <article class="td-metric td-metric--warn"><span>迟交</span><strong>{{ board.late }}</strong></article>
+    <article class="td-metric td-metric--info"><span>请假</span><strong>{{ board.leave }}</strong></article>
+    <article class="td-metric td-metric--bad"><span>未交</span><strong>{{ board.missing }}</strong></article>
+  </section>
+
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>截止时间</h2>
+      <span class="td-count">{% if board.due_is_default %}未设置，按判定日 {{ board.anchor_label }} 22:00 兜底{% else %}已自定义{% endif %}</span>
+    </div>
+    <div class="td-panel__body">
+      <form class="td-form" method="post" action="{% url 'teacher-today-deadline' %}">
+        {% csrf_token %}
+        <input type="hidden" name="board_id" value="{{ board.board_id }}">
+        <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div>
+          <label for="due-at">截止时间</label>
+          <input id="due-at" type="datetime-local" name="due_at" value="{{ board.due_time_value }}">
+        </div>
+        <button class="td-btn td-btn--primary" type="submit">保存截止时间</button>
+        <button class="td-btn" type="submit" name="due_at" value="clear">取消截止（不计迟交）</button>
+      </form>
+      <p class="td-hint" style="margin-top:10px;">
+        超过截止时间才交的，在下方「迟交」里单列。没设置截止时间时按「判定日
+        {{ board.anchor_label }} 22:00」兜底——判定日固定在这份作业自己的那一天，
+        不会因为隔天再打开页面就把昨天的迟交改成按时。
+      </p>
+    </div>
+  </section>
+
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>已提交（按时）</h2>
+      <span class="td-count">{{ submitted_rows|length }} 人</span>
+    </div>
+    <div class="td-panel__body">
+      {% if submitted_rows %}
+        <table class="td-table">
+          <thead><tr><th>学生</th><th>学校</th><th>提交时间</th><th>次数</th><th>评分</th><th>评审结论</th><th>学习进度</th><th></th></tr></thead>
+          <tbody>
+          {% for item in submitted_rows %}
+            <tr>
+              <td class="name">{{ item.name }}</td>
+              <td>{{ item.school|default:"—" }}</td>
+              <td>{{ item.submitted_label }}</td>
+              <td>{{ item.attempts }}</td>
+              <td>{{ item.score_label }}</td>
+              <td>{{ item.review_status_label }}</td>
+              <td>
+                {% if item.progress_percent != None %}
+                  <span class="td-progress"><i style="width: {{ item.progress_percent }}%"></i></span>
+                  <span class="td-sub">{{ item.progress_label }}</span>
+                {% else %}<span class="td-sub">无档案</span>{% endif %}
+              </td>
+              <td><div style="display:flex;gap:6px;">{% if item.record_id %}<a class="td-btn td-btn--mini" href="{% url 'submission-detail' item.record_id %}">看提交</a>{% elif item.row_id %}<span class="td-sub">待生成评审记录</span>{% endif %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a></div></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% else %}<p class="td-empty">还没有人按时提交。</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>迟交</h2>
+      <span class="td-count">{{ late_rows|length }} 人</span>
+    </div>
+    <div class="td-panel__body">
+      {% if late_rows %}
+        <table class="td-table">
+          <thead><tr><th>学生</th><th>学校</th><th>提交时间</th><th>迟到</th><th>评分</th><th>学习进度</th><th></th></tr></thead>
+          <tbody>
+          {% for item in late_rows %}
+            <tr>
+              <td class="name">{{ item.name }} <span class="td-tag td-tag--late">迟交</span></td>
+              <td>{{ item.school|default:"—" }}</td>
+              <td>{{ item.submitted_label }}</td>
+              <td>{{ item.late_label }}</td>
+              <td>{{ item.score_label }}</td>
+              <td>
+                {% if item.progress_percent != None %}
+                  <span class="td-progress"><i style="width: {{ item.progress_percent }}%"></i></span>
+                  <span class="td-sub">{{ item.progress_label }}</span>
+                {% else %}<span class="td-sub">无档案</span>{% endif %}
+              </td>
+              <td><div style="display:flex;gap:6px;">{% if item.record_id %}<a class="td-btn td-btn--mini" href="{% url 'submission-detail' item.record_id %}">看提交</a>{% elif item.row_id %}<span class="td-sub">待生成评审记录</span>{% endif %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a></div></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% else %}<p class="td-empty">没有人迟交。</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>请假</h2>
+      <span class="td-count">{{ leave_rows|length }} 人</span>
+    </div>
+    <div class="td-panel__body">
+      {% if leave_rows %}
+        <table class="td-table">
+          <thead><tr><th>学生</th><th>学校</th><th>类型</th><th>说明</th><th>学习进度</th><th></th></tr></thead>
+          <tbody>
+          {% for item in leave_rows %}
+            <tr>
+              <td class="name">{{ item.name }} <span class="td-tag td-tag--leave">请假</span></td>
+              <td>{{ item.school|default:"—" }}</td>
+              <td>{{ item.leave_label|default:"请假" }}</td>
+              <td class="td-sub">{{ item.leave_reason|default:"—" }}</td>
+              <td>
+                {% if item.progress_percent != None %}
+                  <span class="td-progress"><i style="width: {{ item.progress_percent }}%"></i></span>
+                  <span class="td-sub">{{ item.progress_label }}</span>
+                {% else %}<span class="td-sub">无档案</span>{% endif %}
+              </td>
+              <td>
+                {% if item.leave %}
+                  <form method="post" action="{% url 'teacher-today-leave-remove' %}" class="td-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="leave_id" value="{{ item.leave.pk }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="td-btn td-btn--mini" type="submit">取消请假</button>
+                  </form>
+                {% endif %}
+                <a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% else %}<p class="td-empty">判定日 {{ board.anchor_label }} 没有请假登记。</p>{% endif %}
+
+      <form class="td-form" method="post" action="{% url 'teacher-today-leave-add' %}" style="margin-top:14px;">
+        {% csrf_token %}
+        <input type="hidden" name="board_id" value="{{ board.board_id }}">
+        <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div>
+          <label for="leave-name">学生姓名（可多个，空格或逗号分隔）</label>
+          <input id="leave-name" name="student_name" placeholder="如：吕雨书" required>
+        </div>
+        <div>
+          <label for="leave-date">日期</label>
+          <input id="leave-date" type="date" name="leave_date" value="{{ board.anchor_value }}">
+        </div>
+        <div>
+          <label for="leave-kind">类型</label>
+          <select id="leave-kind" name="kind">
+            {% for value, label in leave_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="leave-reason">说明</label>
+          <input id="leave-reason" name="reason" placeholder="国护 / 病假条 / 家里有事">
+        </div>
+        <button class="td-btn td-btn--primary" type="submit">登记请假</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>未提交</h2>
+      <span class="td-count">{{ missing_rows|length }} 人</span>
+    </div>
+    <div class="td-panel__body">
+      {% if missing_rows %}
+        <table class="td-table">
+          <thead><tr><th>学生</th><th>学校</th><th>学习进度</th><th>最近同步</th><th>操作</th></tr></thead>
+          <tbody>
+          {% for item in missing_rows %}
+            <tr>
+              <td class="name">{{ item.name }} <span class="td-tag td-tag--miss">未交</span></td>
+              <td>{{ item.school|default:"—" }}</td>
+              <td>
+                {% if item.progress_percent != None %}
+                  <span class="td-progress"><i style="width: {{ item.progress_percent }}%"></i></span>
+                  <span class="td-sub">{{ item.progress_label }}</span>
+                  {% if item.progress_percent > 0 %}<div class="td-sub">有学习进度但没有提交</div>{% endif %}
+                {% else %}<span class="td-sub">完全没有学习记录</span>{% endif %}
+              </td>
+              <td class="td-sub">{% if item.last_sync %}{{ item.last_sync|date:"m-d H:i" }}{% else %}—{% endif %}</td>
+              <td>
+                <div style="display:flex;gap:6px;">
+                  <form method="post" action="{% url 'teacher-today-leave-add' %}" class="td-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="board_id" value="{{ board.board_id }}">
+                    <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+                    <input type="hidden" name="student_name" value="{{ item.name }}">
+                    <input type="hidden" name="leave_date" value="{{ board.anchor_value }}">
+                    <input type="hidden" name="kind" value="personal">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="td-btn td-btn--mini" type="submit">登记请假</button>
+                  </form>
+                  <form method="post" action="{% url 'teacher-today-roster-remove' %}" class="td-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="board_id" value="{{ board.board_id }}">
+                    <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+                    <input type="hidden" name="student_name" value="{{ item.name }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="td-btn td-btn--mini" type="submit">移出名单</button>
+                  </form>
+                  <a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% else %}<p class="td-empty">名单内所有人都已提交或已请假。</p>{% endif %}
+    </div>
+  </section>
+
+  {% if out_rows %}
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>名单外提交</h2>
+      <span class="td-count">{{ out_rows|length }} 人 · 服务端收到了，但不在应交名单里</span>
+    </div>
+    <div class="td-panel__body">
+      <table class="td-table">
+        <thead><tr><th>学生</th><th>学校</th><th>提交时间</th><th>评分</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for item in out_rows %}
+          <tr>
+            <td class="name">{{ item.name }} <span class="td-tag td-tag--out">名单外</span></td>
+            <td>{{ item.school|default:"—" }}</td>
+            <td>{{ item.submitted_label }}</td>
+            <td>{{ item.score_label }}</td>
+            <td>
+              <form method="post" action="{% url 'teacher-today-roster-add' %}" class="td-inline">
+                {% csrf_token %}
+                <input type="hidden" name="board_id" value="{{ board.board_id }}">
+                <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+                <input type="hidden" name="student_name" value="{{ item.name }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="td-btn td-btn--mini" type="submit">加入名单</button>
+              </form>
+              <a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="td-panel">
+    <div class="td-panel__head">
+      <h2>名单管理</h2>
+      <span class="td-count">当前应交 {{ roster_size }} 人</span>
+    </div>
+    <div class="td-panel__body">
+      <p class="td-hint">
+        「应交」按这份名单算。名单为空时退化为「云端学习档案里领了这份作业的人」，
+        宁可少算也不会把没参加的人算成未交。
+      </p>
+      <form class="td-form" method="post" action="{% url 'teacher-today-roster-add' %}">
+        {% csrf_token %}
+        <input type="hidden" name="board_id" value="{{ board.board_id }}">
+        <input type="hidden" name="date" value="{{ reference|date:'Y-m-d' }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div>
+          <label for="roster-name">加入名单（可多个）</label>
+          <input id="roster-name" name="student_name" placeholder="如：黄君御" required>
+        </div>
+        <button class="td-btn td-btn--primary" type="submit">加入名单</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

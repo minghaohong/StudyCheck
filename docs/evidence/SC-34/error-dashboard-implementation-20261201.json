@@ -1,0 +1,65 @@
+{
+  "card": "SC-34",
+  "evidence_kind": "implementation",
+  "date": "2026-12-01",
+  "branch": "release/0.13.0",
+  "git_writes": false,
+  "red_level_files_modified": [],
+  "fixture_used": false,
+  "data_source": "telemetry.ClientEvent",
+  "files_added": [
+    "源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/error_analytics.py",
+    "源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/error_dashboard.py",
+    "源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/tests_error_dashboard.py",
+    "docs/evidence/SC-34/error-dashboard-implementation-20261201.md",
+    "docs/evidence/SC-34/error-dashboard-implementation-20261201.json"
+  ],
+  "endpoint": {
+    "route": "/teacher/api/error-dashboard",
+    "method": "GET",
+    "auth": "roles_required(teacher, admin)",
+    "params": ["from_version", "to_version", "version", "days", "limit", "bucket"],
+    "defaults": { "days": 30, "limit": 10, "bucket": "day" },
+    "schema": "studycheck.error_dashboard.v1"
+  },
+  "error_rate_definition": "该版本 error/crash/video_error 事件数 / 该版本全部 telemetry 事件数 * 100；分母 0 -> None；不编造用户数/时长",
+  "sanitization": "payload 白名单键 + 160 字符截断 + 堆栈 [stack elided]；student_name 等白名单外键整键不出现",
+  "tests": {
+    "command": "DJANGO_DEBUG=true python manage.py test dashboard.tests_error_dashboard",
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "regression_smoke": "dashboard.tests_sc33_config + dashboard.tests_repair_queue = 11 tests OK"
+  },
+  "coverage": [
+    "version_rates 错误率（0.12.0: 2 log + 1 crash = 33.33）",
+    "分母 0 -> None",
+    "app_version 空不计入版本口径",
+    "top_fingerprints Top10 截断与降序",
+    "version 过滤 / limit<=0 空列表",
+    "payload 样本脱敏（无 student_name / traceback）",
+    "trend day/hour 桶 + log 不计入 + 非法 bucket ValueError",
+    "affected_students 去重、空白不计",
+    "compare_versions delta/direction（up）",
+    "compare 任一侧无事件 -> delta/direction None",
+    "未登录 302 / 学生 403 / 教师 200 / 管理员 200 / POST 405",
+    "非法 bucket/days/limit -> 400",
+    "days 窗口过滤旧事件"
+  ],
+  "conclusion": {
+    "implementation_layer": "PASS",
+    "sc34_verify_row5": "FAIL（灰度真实数据缺、默认版本配对未做）",
+    "teacher_gui": "BLOCKED（JSON 端点已实现，浏览器页面/冒烟未做）"
+  },
+  "req": {
+    "id": "REQ-SC34-ROUTE",
+    "target_file": "dashboard/urls.py",
+    "change": "imports 加 error_dashboard；urlpatterns 追加 path(\"teacher/api/error-dashboard\", error_dashboard.error_dashboard, name=\"teacher-api-error-dashboard\")"
+  },
+  "remaining_actions": [
+    "主控落 REQ-SC34-ROUTE",
+    "测试服/生产灰度真实数据 + 真链路计时（Gate 5）",
+    "from_version/to_version 默认配对",
+    "教师浏览器 GUI 页面与截图冒烟"
+  ]
+}

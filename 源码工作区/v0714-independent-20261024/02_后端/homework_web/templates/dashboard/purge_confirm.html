@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}开除并清除数据 · {{ student_name }}{% endblock %}
+
+{% block content %}
+<style>
+  .pg-shell { max-width: 820px; margin: 0 auto; padding: 24px 16px 64px; }
+  .pg-back { font-size: 13px; color: var(--app-muted); text-decoration: none; }
+  .pg-card { background: #fff; border: 1px solid var(--app-border); border-radius: 14px; box-shadow: var(--app-shadow); padding: 22px; margin-top: 12px; }
+  .pg-danger { border: 1px solid #f0c8c4; background: #fdeeec; border-radius: 12px; padding: 16px 18px; margin-bottom: 18px; }
+  .pg-danger h1 { margin: 0 0 8px; font-size: 20px; color: #b3372f; }
+  .pg-danger p { margin: 0; color: #7c2b25; font-size: 13px; line-height: 1.8; }
+  .pg-danger strong { font-weight: 700; }
+  table.pg-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0 18px; }
+  table.pg-table th { text-align: left; font-size: 12px; color: var(--app-muted); font-weight: 600; padding: 7px 8px; border-bottom: 1px solid var(--app-border); }
+  table.pg-table td { padding: 8px; border-bottom: 1px solid #f1f3f5; }
+  table.pg-table td.num { font-variant-numeric: tabular-nums; }
+  .pg-hint { font-size: 12px; color: var(--app-muted); line-height: 1.7; }
+  .pg-field { margin-bottom: 14px; }
+  .pg-field label { display: block; font-size: 12px; color: var(--app-muted); margin-bottom: 6px; }
+  .pg-field input { width: 100%; padding: 9px 11px; border: 1px solid var(--app-border); border-radius: 8px; font-size: 14px; }
+  .pg-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .pg-btn { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--app-border); background: #fff; font-size: 13px; cursor: pointer; text-decoration: none; color: var(--app-ink); }
+  .pg-btn--danger { background: #b3372f; border-color: #b3372f; color: #fff; }
+  .pg-btn--danger:hover { background: #982b24; color: #fff; }
+  .pg-warn { font-size: 12px; color: #a76513; background: #fdf6e6; border: 1px solid #f0d9a8; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+</style>
+
+<div class="pg-shell">
+  <a class="pg-back" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">← 回到作业明细</a>
+
+  <div class="pg-card">
+    <div class="pg-danger">
+      <h1>开除 {{ student_name }}{% if school %}（{{ school }}）{% endif %}</h1>
+      <p>
+        <strong>⚠️ 此操作不可撤销：会清空这名学生的全部个人数据。</strong><br>
+        提交记录、评审成绩、学习档案、错题标记、补做次数、通知、请假、名单项都会被删除；
+        账号会被停用（不删除，管理员可恢复）。
+      </p>
+    </div>
+
+    <h2 style="font-size: 15px; margin: 0 0 6px;">将被清除的数据</h2>
+    {% if plan.total %}
+      <table class="pg-table">
+        <thead><tr><th>数据表</th><th>含义</th><th style="text-align:right;">行数</th></tr></thead>
+        <tbody>
+          {% for table, count in plan.counts.items %}
+            <tr>
+              <td>{{ table }}</td>
+              <td>
+                {% if table == 'review_results' %}评审成绩与结论
+                {% elif table == 'submissions' %}提交台账
+                {% elif table == 'student_cloud_profiles' %}云端学习档案（学习进度）
+                {% elif table == 'answer_window_requests' %}补做答题窗口申请
+                {% elif table == 'review_attachments' %}提交附件
+                {% elif table == 'accounts_profile' %}学生账号档案
+                {% elif table == 'dashboard_teacherfeedback' %}教师评分/退回记录
+                {% elif table == 'dashboard_masteredissue' %}错题已掌握标记
+                {% elif table == 'dashboard_redoattempt' %}补做占用次数
+                {% elif table == 'dashboard_studentnotification' %}提醒通知
+                {% elif table == 'dashboard_studentleave' %}请假登记
+                {% elif table == 'dashboard_boardstudent' %}看板名单
+                {% else %}{{ table }}{% endif %}
+              </td>
+              <td class="num" style="text-align:right;">{{ count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="pg-hint">合计 {{ plan.total }} 行。删除前会把上面每一行原样导出成 JSON 备份，路径会写在审计记录里。</p>
+    {% else %}
+      <p class="pg-hint">没有找到这名学生的个人数据。可能姓名或学校写法不一致，先回明细页核对再操作。</p>
+    {% endif %}
+
+    {% for warning in plan.warnings %}
+      <div class="pg-warn">{{ warning }}</div>
+    {% endfor %}
+
+    {% if plan.total %}
+      <form method="post" style="margin-top: 10px;">
+        {% csrf_token %}
+        <div class="pg-field">
+          <label for="confirm">请输入学生姓名确认：<strong>{{ student_name }}</strong></label>
+          <input id="confirm" name="confirm" autocomplete="off" placeholder="{{ student_name }}">
+        </div>
+        <div class="pg-field">
+          <label for="reason">开除原因（会写进审计记录）</label>
+          <input id="reason" name="reason" placeholder="如：退课 / 长期不交 / 重复账号">
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn--danger" type="submit">确认开除并清除数据</button>
+          <a class="pg-btn" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">取消</a>
+        </div>
+      </form>
+    {% else %}
+      <div class="pg-actions">
+        <a class="pg-btn" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">返回明细</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if recent %}
+    <div class="pg-card">
+      <h2 style="font-size: 15px; margin: 0 0 10px;">最近的开除记录</h2>
+      <table class="pg-table">
+        <thead><tr><th>学生</th><th>学校</th><th>行数</th><th>原因</th><th>时间</th></tr></thead>
+        <tbody>
+          {% for item in recent %}
+            <tr>
+              <td>{{ item.student_name }}</td>
+              <td>{{ item.school_name|default:"—" }}</td>
+              <td class="num">{{ item.counts|length }} 张表</td>
+              <td>{{ item.reason|default:"—" }}</td>
+              <td>{{ item.created_at|date:"m-d H:i" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="pg-hint">备份文件在服务器的 <code>runtime/data/purge_backups/</code> 下，按时间命名。</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

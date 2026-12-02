@@ -1,0 +1,5 @@
+interface:
+  display_name: "StudyCheck 微信操作"
+  short_description: "读取会话、查看聊天、发信和诊断微信4.x"
+  default_prompt: "使用微信UIA链路完成请求；默认只读，写入前核对目标和内容。"
+

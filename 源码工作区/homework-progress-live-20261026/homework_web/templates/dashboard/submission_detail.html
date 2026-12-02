@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}提交详情 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">{% if record %}{{ record.school_name }} · {{ record.student_name }}{% else %}评审结果{% endif %}</p>
+      <h1>提交详情</h1>
+    </div>
+    {% if user.is_staff or user.profile.role == 'teacher' %}
+      <a class="btn btn-outline-secondary" href="{% url 'teacher-dashboard' %}">返回教师工作台</a>
+    {% else %}
+      <a class="btn btn-outline-secondary" href="{% url 'student-dashboard' %}">返回学生工作台</a>
+    {% endif %}
+  </header>
+
+  {% if data_error %}
+    <div class="empty-state-panel empty-state-panel--error">
+      <div>
+        <strong>评审数据暂时不可用</strong>
+        <p>请稍后返回并重试。</p>
+      </div>
+    </div>
+  {% else %}
+    <section class="detail-overview" aria-label="提交信息">
+      <dl class="detail-metadata">
+        <div><dt>学校</dt><dd>{{ record.school_name }}</dd></div>
+        <div><dt>学生</dt><dd>{{ record.student_name }}</dd></div>
+        <div><dt>作业</dt><dd>{{ record.assignment_name|default:"未命名作业" }}</dd></div>
+        <div><dt>学习日</dt><dd>{{ record.learning_day_label }}</dd></div>
+        <div><dt>提交时间</dt><dd>{{ record.checked_at_display }}</dd></div>
+        <div><dt>得分</dt><dd>{{ record.score|floatformat:"-2" }} / {{ record.max_score|floatformat:"-2" }}</dd></div>
+        <div>
+          <dt>AI 初评状态</dt>
+          <dd><span class="review-status{% if record.status == 'passed' %} review-status--passed{% elif record.status == 'warning' %} review-status--warning{% elif record.status == 'failed' %} review-status--failed{% else %} review-status--error{% endif %}">{{ record.status_label }}</span></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="detail-band" aria-labelledby="submission-photos-title">
+      <div><p class="section-kicker">提交内容</p><h2 id="submission-photos-title">作业照片</h2></div>
+      {% if record.attachments %}
+        <div class="submission-photo-grid">
+          {% for attachment in record.attachments %}
+            <a class="submission-photo" href="{% url 'submission-attachment' record.id attachment.id %}" target="_blank" rel="noopener">
+              <img src="{% url 'submission-attachment' record.id attachment.id %}" alt="作业照片 {{ forloop.counter }}" loading="lazy">
+              <span>{{ attachment.original_name }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted-state">本次提交没有上传照片</p>
+      {% endif %}
+    </section>
+
+    <section class="detail-band" aria-labelledby="initial-review-title">
+      <div><p class="section-kicker">自动检查</p><h2 id="initial-review-title">Codex 初评</h2></div>
+      <div class="review-content">
+        <p class="review-summary">{{ record.summary|default:"暂无评审摘要"|linebreaksbr }}</p>
+      </div>
+    </section>
+
+    <section class="detail-band" aria-labelledby="review-issues-title">
+      <div><p class="section-kicker">检查明细</p><h2 id="review-issues-title">发现的问题</h2></div>
+      {% if record.issues %}
+        <ol class="issue-list">
+          {% for issue in record.issues %}
+            <li class="issue-item">
+              <div class="issue-item__heading">
+                <strong>{{ issue.message|default:"未提供问题说明" }}</strong>
+                {% if issue.level %}<span>{{ issue.level }}</span>{% endif %}
+              </div>
+              {% if issue.location %}<p>位置：{{ issue.location }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted-state">本次初评未列出具体问题</p>
+      {% endif %}
+    </section>
+
+    <section class="detail-band" aria-labelledby="submission-versions-title">
+      <div><p class="section-kicker">云端台账</p><h2 id="submission-versions-title">提交版本</h2></div>
+      {% if versions %}
+        <ol class="feedback-history">
+          {% for version in versions reversed %}
+            <li>
+              <strong>第 {{ version.version }} 版 · {{ version.status_label }}</strong>
+              <span> · {{ version.received_at }}</span>
+              <p>提交编号：{{ version.submission_id }}{% if version.parent_submission_id %}<br>上一版本：{{ version.parent_submission_id }}{% endif %}</p>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted-state">这是兼容旧版的提交，尚无云端版本台账。</p>
+      {% endif %}
+    </section>
+
+    <section class="detail-band" aria-labelledby="teacher-feedback-title">
+      <div><p class="section-kicker">正式复核</p><h2 id="teacher-feedback-title">教师结论</h2></div>
+      <div class="review-content">
+        {% with latest_feedback=feedback_history.0 %}
+          {% if latest_feedback %}
+            <div class="teacher-decision teacher-decision--{{ latest_feedback.decision }}" role="status">
+              <span>当前正式结论</span>
+              <strong>{{ latest_feedback.get_decision_display }}</strong>
+              <small>{{ latest_feedback.reviewer.get_full_name|default:latest_feedback.reviewer.username }} · {{ latest_feedback.created_at|date:"Y-m-d H:i" }}</small>
+              {% if latest_feedback.final_score != None %}<p><strong>复合最终成绩：{{ latest_feedback.final_score|floatformat:1 }} 分</strong><br>AI初评 {{ record.score|floatformat:1 }} 分 × {{ latest_feedback.ai_weight_percent }}% + 教师评分 {{ latest_feedback.teacher_score|floatformat:1 }} 分 × {{ latest_feedback.teacher_weight_percent }}%</p>{% endif %}
+              {% if latest_feedback.comment %}<p>{{ latest_feedback.comment|linebreaksbr }}</p>{% endif %}
+            </div>
+          {% else %}
+            <div class="teacher-decision teacher-decision--pending" role="status"><span>当前正式结论</span><strong>待教师处理</strong><small>学生端会在云端状态刷新后显示最新结论。</small></div>
+          {% endif %}
+        {% endwith %}
+        {% if feedback_form %}
+          <form method="post" action="{% url 'submission-feedback' record.id %}" class="stack-form teacher-feedback-form" id="teacherFeedbackForm">
+            {% csrf_token %}
+            {{ feedback_form.as_p }}
+            <div class="score-weight-panel" data-ai-score="{{ record.score|default_if_none:'' }}">
+              <strong>AI 评分参考比例</strong>
+              <div class="score-weight-presets" role="group" aria-label="AI评分参考比例快捷设置">
+                <button type="button" data-weight="0">完全教师评分</button>
+                <button type="button" data-weight="20">教师主导 20%</button>
+                <button type="button" data-weight="40">综合评分 40%</button>
+                <button type="button" data-weight="50">各占一半</button>
+                <button type="button" data-weight="70">AI主导 70%</button>
+              </div>
+              <p class="score-preview" id="teacherScorePreview" aria-live="polite"></p>
+            </div>
+            <p class="form-guidance" id="teacherDecisionGuidance">选择“退回修改”时必须写明具体原因；“仅备注”不会将作业判定为通过。</p>
+            <button class="btn btn-primary" id="teacherFeedbackSubmit" type="submit">保存教师结论</button>
+          </form>
+        {% endif %}
+        {% if feedback_history %}
+          <ol class="feedback-history">
+            {% for feedback in feedback_history %}
+              <li><strong>{{ feedback.get_decision_display }}</strong> · {{ feedback.reviewer.get_full_name|default:feedback.reviewer.username }} · {{ feedback.created_at|date:"Y-m-d H:i" }}{% if feedback.final_score != None %} · 最终 {{ feedback.final_score|floatformat:1 }} 分{% endif %}{% if feedback.comment %}<p>{{ feedback.comment|linebreaksbr }}</p>{% endif %}</li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="muted-state">尚无教师正式结论</p>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+<script>
+(() => {
+  const form = document.getElementById('teacherFeedbackForm');
+  if (!form) return;
+  const decision = form.querySelector('[name="decision"]');
+  const comment = form.querySelector('[name="comment"]');
+  const submit = document.getElementById('teacherFeedbackSubmit');
+  const guidance = document.getElementById('teacherDecisionGuidance');
+  const teacherScore = form.querySelector('[name="teacher_score"]');
+  const aiWeight = form.querySelector('[name="ai_weight_percent"]');
+  const weightPanel = form.querySelector('.score-weight-panel');
+  const preview = document.getElementById('teacherScorePreview');
+  const presets = [...form.querySelectorAll('[data-weight]')];
+  const aiScore = Number(weightPanel?.dataset.aiScore);
+  const refreshScore = () => {
+    const weight = Number(aiWeight?.value || 0);
+    const score = Number(teacherScore?.value);
+    presets.forEach(button => button.classList.toggle('is-active', Number(button.dataset.weight) === weight));
+    if (!preview) return;
+    if (weight === 0) {
+      preview.textContent = Number.isFinite(score) ? `最终成绩 ${score.toFixed(1)} 分：完全由教师评分，不参考 AI 初评。` : '完全由教师评分，不参考 AI 初评。';
+    } else if (Number.isFinite(score) && Number.isFinite(aiScore)) {
+      const finalScore = aiScore * weight / 100 + score * (100 - weight) / 100;
+      preview.textContent = `预计最终成绩 ${finalScore.toFixed(1)} 分（AI ${weight}% + 教师 ${100 - weight}%）`;
+    } else {
+      preview.textContent = `AI ${weight}% + 教师 ${100 - weight}%；填写教师评分后显示预计最终成绩。`;
+    }
+  };
+  presets.forEach(button => button.addEventListener('click', () => {
+    if (aiWeight) aiWeight.value = button.dataset.weight;
+    refreshScore();
+  }));
+  if (teacherScore) teacherScore.addEventListener('input', refreshScore);
+  if (aiWeight) aiWeight.addEventListener('input', refreshScore);
+  const refresh = () => {
+    const returned = decision && decision.value === 'returned';
+    if (comment) comment.required = returned;
+    if (guidance) guidance.textContent = returned
+      ? '退回修改必须填写具体原因，学生端将原样显示该反馈。'
+      : '确认通过会成为正式结论；仅备注不会改变通过状态。';
+  };
+  if (decision) decision.addEventListener('change', refresh);
+  form.addEventListener('submit', event => {
+    refresh();
+    if (!form.reportValidity()) { event.preventDefault(); return; }
+    submit.disabled = true;
+    submit.textContent = '正在保存……';
+  });
+  refresh();
+  refreshScore();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,90 @@
+{
+  "upload_id": "variable-only_L007-57e8f0d67c",
+  "source": "local-codex-reviewer",
+  "schema_version": "1.0",
+  "batch": {
+    "batch_id": "隔离测试学校-V11_第1周_自由安排",
+    "class_name": "",
+    "school_name": "隔离测试学校",
+    "assignment_name": "V11 第1周 自由安排",
+    "assignment_id": "5ebebaf311",
+    "learning_day_key": "day01",
+    "learning_day_label": "第1天",
+    "learning_day_index": 1,
+    "learning_total_days": 1,
+    "learning_days": [
+      {
+        "day_key": "day01",
+        "day_label": "第 1 天",
+        "video_count": 0
+      }
+    ],
+    "is_final_learning_day": false,
+    "has_explicit_submit_date": false,
+    "checked_at": "2026-10-26T18:16:06+08:00"
+  },
+  "results": [
+    {
+      "student_id": "variable-only_L007",
+      "student_name": "变量测试_only_L007",
+      "score": 0.0,
+      "max_score": 100,
+      "status": "failed",
+      "grade": "D",
+      "grade_reason": "正式提交文件声明本次提交1条L007视频作业，但索引显示没有视频媒体文件，无法核对该视频及其对应作业。",
+      "summary": "L007的文字答案已提交，且三个文件中的内容一致；缺少正式提交所声明的视频。",
+      "issues": [
+        {
+          "type": "self_check",
+          "level": "error",
+          "message": "补交L007视频文件，以便按本次视频审核口径核对。",
+          "location": "self_check"
+        }
+      ],
+      "extra": {
+        "submission_id": "variable-only_L007",
+        "submission_version": 0,
+        "parent_submission_id": "",
+        "school_name": "隔离测试学校",
+        "grade": "D",
+        "grade_reason": "正式提交文件声明本次提交1条L007视频作业，但索引显示没有视频媒体文件，无法核对该视频及其对应作业。",
+        "file_count": 3,
+        "content_sha256": "1527a14381ef74309dd8ea6df7621d1a630687e1c5a9df6ee845b935adfa6ad1",
+        "task_config_hash": "",
+        "rules_hash": "992312648b659cd8314b0a7fe318e843f159d6dd3611604b3c57a6e2ce24c0ac",
+        "self_check": {
+          "engine": "codex",
+          "passed": false,
+          "duration_seconds": 124.81,
+          "return_code": 0,
+          "attempt_id": "",
+          "submission_version": 0,
+          "content_sha256": "",
+          "rule_version": "99231264",
+          "input_snapshot_id": "f060c2ce380a508c",
+          "binding_status": ""
+        },
+        "evidence": {
+          "artifact_summary": "本地作业产出共 3 个文件，约 1.7 KB。文件类型：.json:1, .md:2。",
+          "sample_files": [
+            "05_submit/Day01_正式提交作业.md"
+          ],
+          "completed_questions": [],
+          "missing_items": [
+            "补交L007视频文件，以便按本次视频审核口径核对。"
+          ],
+          "warnings": [],
+          "suggestions": [
+            "补交视频后，确认正式提交文件中的视频数量与实际文件一致。"
+          ],
+          "review_evidence": [
+            "正式提交文件列出L007，并注明“本次提交视频数量：1”。",
+            "文件概览显示视频媒体文件为0个。",
+            "正式提交文件、README.md和student_work.json中的L007文字答案一致。"
+          ],
+          "local_report_sha256": ""
+        }
+      }
+    }
+  ]
+}

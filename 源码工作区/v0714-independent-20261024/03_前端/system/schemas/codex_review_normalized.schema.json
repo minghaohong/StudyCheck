@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StudyCheck normalized Codex review result",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "passed": {"type": "boolean"},
+    "status": {
+      "enum": ["passed", "failed", "warning", "error", "needs_manual_review"]
+    },
+    "summary": {"type": "string"},
+    "issues": {"type": "array", "items": {"type": "string"}},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "suggestions": {"type": "array", "items": {"type": "string"}},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "score": {"type": "number", "minimum": 0},
+    "max_score": {"type": "number", "exclusiveMinimum": 0},
+    "technical_error": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["code", "message", "retryable"],
+          "properties": {
+            "code": {"type": "string"},
+            "message": {"type": "string"},
+            "retryable": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "retryable": {"type": "boolean"},
+    "rule_version": {"type": "string"},
+    "input_snapshot_id": {"type": "string", "pattern": "^[0-9a-f]{16}$|^$"},
+    "attempt_id": {"type": "string"},
+    "submission_version": {"type": "integer", "minimum": 0},
+    "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$|^$"},
+    "binding_status": {"enum": ["", "current", "stale"]}
+  },
+  "required": [
+    "schema_version", "passed", "status", "summary", "issues", "warnings",
+    "suggestions", "evidence", "score", "max_score", "technical_error",
+    "retryable", "rule_version", "input_snapshot_id"
+  ]
+}

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}课表汇总 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1320px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">SCHEDULE</p>
+      <h1>课表汇总</h1>
+      <p>学生确认过的课表才会出现在这里。草稿和原图留在学生本机，不会上传。上传率按在册名单计算，同一学生出现在多个看板只算一次。</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <a class="btn" href="?format=csv">导出 CSV</a>
+      <form method="get" style="display:flex;gap:8px;align-items:center;">
+        <label for="week">第几周</label>
+        <input id="week" name="week" type="number" min="1" max="60" value="{{ week }}" style="width:90px;padding:8px;">
+        <button class="btn" type="submit">查看</button>
+      </form>
+    </div>
+  </header>
+
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+    <article class="card" style="padding:18px;">
+      <p style="margin:0;color:#64748b;">在册名单</p>
+      <p style="margin:6px 0 0;font-size:30px;font-weight:700;">{{ overview.total }}</p>
+    </article>
+    <article class="card" style="padding:18px;">
+      <p style="margin:0;color:#64748b;">已确认课表</p>
+      <p style="margin:6px 0 0;font-size:30px;font-weight:700;color:#15803d;">{{ overview.uploaded }}</p>
+    </article>
+    <article class="card" style="padding:18px;">
+      <p style="margin:0;color:#64748b;">上传率</p>
+      <p style="margin:6px 0 0;font-size:30px;font-weight:700;">{{ overview.rate }}%</p>
+    </article>
+    <article class="card" style="padding:18px;">
+      <p style="margin:0;color:#64748b;">未确认</p>
+      <p style="margin:6px 0 0;font-size:30px;font-weight:700;color:#b45309;">{{ overview.unconfirmed|length }}</p>
+    </article>
+  </section>
+
+  <section class="card" style="padding:20px;">
+    <h2 style="font-size:18px;margin:0 0 12px;">空闲时间矩阵 · 第 {{ overview.week }} 周</h2>
+    <p style="margin:0 0 12px;color:#64748b;font-size:13px;">格子里是「这个时段在上一门课」的人数（基于已确认课表）。数字越大越不适合排任务；空白表示所有人都空。</p>
+    {% if overview.uploaded %}
+      <div style="overflow-x:auto;">
+        <table style="border-collapse:collapse;font-size:12px;min-width:100%;">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:6px 8px;position:sticky;left:0;background:#fff;">星期</th>
+              {% for hour in overview.matrix.0.hours %}
+                <th style="padding:6px 4px;color:#64748b;font-weight:500;">{{ hour.label }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in overview.matrix %}
+              <tr>
+                <th style="text-align:left;padding:6px 8px;position:sticky;left:0;background:#fff;font-weight:600;">{{ row.label }}</th>
+                {% for hour in row.hours %}
+                  <td title="{{ hour.busy_names|join:'、' }}"
+                      style="text-align:center;padding:6px 4px;border:1px solid #eef2f7;
+                             {% if hour.busy == 0 %}background:#f8fafc;color:#cbd5e1;
+                             {% elif hour.ratio >= 0.6 %}background:#fecaca;color:#7f1d1d;
+                             {% elif hour.ratio >= 0.3 %}background:#fed7aa;color:#7c2d12;
+                             {% else %}background:#fef3c7;color:#78350f;{% endif %}">{{ hour.busy }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state-panel"><strong>还没有人上传课表</strong><p>学生在客户端「我的课表」里导入并确认后，这里才会出现空闲时间。</p></div>
+    {% endif %}
+  </section>
+
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
+    <article class="card" style="padding:20px;">
+      <h2 style="font-size:17px;margin:0 0 10px;">未确认名单（{{ overview.unconfirmed|length }}）</h2>
+      {% if overview.unconfirmed %}
+        <ul style="margin:0;padding-left:18px;line-height:1.9;">
+          {% for item in overview.unconfirmed %}
+            <li>
+              {{ item.school_name|default:"未填学校" }} · {{ item.student_name }}{% if item.board_count > 1 %}<small style="color:#94a3b8;">（{{ item.board_count }} 个看板）</small>{% endif %}
+              {% if item.absences %}
+                <span class="badge" style="background:#fef3c7;color:#92400e;">报备 {{ item.absences|length }} 天</span>
+                <small style="color:#92400e;">{{ item.absences.0.date }}{% if item.absences.0.reason %}（{{ item.absences.0.reason }}）{% endif %}</small>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p style="margin:0;color:#15803d;">全部在册学生都已确认课表。</p>
+      {% endif %}
+    </article>
+
+    <article class="card" style="padding:20px;">
+      <h2 style="font-size:17px;margin:0 0 10px;">已确认（{{ overview.confirmed|length }}）</h2>
+      {% if overview.confirmed %}
+        <ul style="margin:0;padding-left:18px;line-height:1.9;">
+          {% for item in overview.confirmed %}
+            <li>
+              <a href="?week={{ week }}&student={{ item.student_name|urlencode }}">{{ item.school_name|default:"未填学校" }} · {{ item.student_name }}</a>
+              <small style="color:#94a3b8;">第 {{ item.revision }} 版 · {{ item.entry_count }} 门 · {{ item.weekly_minutes }} 分钟/周</small>
+              {% if item.preference.has_preference %}
+                <div style="font-size:12px;color:#475569;margin:2px 0 0;">
+                  {% if item.preference.note %}<span title="学生自己填的描述">「{{ item.preference.note }}」</span>{% endif %}
+                  <span style="color:#64748b;">{{ item.preference.hint }}</span>
+                </div>
+              {% endif %}
+              {% if item.absences %}
+                <div style="font-size:12px;color:#92400e;margin:2px 0 0;">
+                  已报备（学生自助，无需审批）：
+                  {% for absence in item.absences|slice:":5" %}{{ absence.date }}{% if absence.reason %}（{{ absence.reason }}）{% endif %}{% if not forloop.last %}、{% endif %}{% endfor %}
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p style="margin:0;color:#64748b;">暂无已确认课表。</p>
+      {% endif %}
+      {% if overview.extras %}
+        <h3 style="font-size:15px;margin:16px 0 8px;">不在名单但已上传（{{ overview.extras|length }}）</h3>
+        <ul style="margin:0;padding-left:18px;line-height:1.8;color:#475569;">
+          {% for item in overview.extras %}
+            <li>{{ item.school_name|default:"未填学校" }} · {{ item.student_name }}<small style="color:#94a3b8;"> · 第 {{ item.revision }} 版</small></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </article>
+  </section>
+
+  {% if detail %}
+    <section class="card" style="padding:20px;">
+      <h2 style="font-size:18px;margin:0 0 6px;">{{ detail.school_name }} · {{ detail.student_name }}</h2>
+      <p style="margin:0 0 12px;color:#64748b;font-size:13px;">
+        第 {{ detail.revision }} 版 · 确认于 {{ detail.confirmed_at }} ·
+        {{ detail.semester.name|default:"未填学期" }} ·
+        {{ detail.semester.weeks|default:"?" }} 周 ·
+        每周 {{ detail.entry_count }} 个上课时段
+      </p>
+      <table style="border-collapse:collapse;width:100%;font-size:13px;">
+        <thead>
+          <tr style="text-align:left;color:#64748b;">
+            <th style="padding:6px 8px;">星期</th><th style="padding:6px 8px;">时间</th>
+            <th style="padding:6px 8px;">课程</th><th style="padding:6px 8px;">周次</th>
+            <th style="padding:6px 8px;">地点</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in detail.entries %}
+            <tr style="border-top:1px solid #eef2f7;">
+              <td style="padding:6px 8px;">{{ entry.weekday_label }}</td>
+              <td style="padding:6px 8px;">{{ entry.start }}–{{ entry.end }}</td>
+              <td style="padding:6px 8px;">{{ entry.course|default:"（未命名）" }}</td>
+              <td style="padding:6px 8px;">第 {{ entry.weeks.from }}–{{ entry.weeks.to }} 周{% if entry.weeks.parity == 'odd' %} 单周{% elif entry.weeks.parity == 'even' %} 双周{% endif %}</td>
+              <td style="padding:6px 8px;">{{ entry.location|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if detail.unavailable %}
+        <p style="margin:14px 0 0;color:#64748b;font-size:13px;">
+          额外不可用：
+          {% for block in detail.unavailable %}
+            {{ block.weekday }}·{{ block.start }}–{{ block.end }}{% if block.reason %}（{{ block.reason }}）{% endif %}{% if not forloop.last %}；{% endif %}
+          {% endfor %}
+        </p>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
