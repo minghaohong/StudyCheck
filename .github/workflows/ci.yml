@@ -31,6 +31,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+
 jobs:
   backend-tests:
     name: 后端测试（manage.py test dashboard）
