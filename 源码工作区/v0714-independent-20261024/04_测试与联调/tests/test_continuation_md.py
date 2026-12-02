@@ -9,6 +9,8 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE))
@@ -16,7 +18,12 @@ from build_continuation_md import (SOURCE_ZIP, course_labels, explicit_selection
                                    parse_old_md, reorder_courses, render_continuation, video_key)
 
 
+_SKIP_NO_ZIP = "个人作业 MD 汇总 zip 不在：真实学生作业数据，仅本机有；CI 跳过，本地有数据时照常跑"
+
+
 def source_student(name: str):
+    if not SOURCE_ZIP.exists():
+        pytest.skip(_SKIP_NO_ZIP)
     with zipfile.ZipFile(SOURCE_ZIP) as archive:
         path = next(path for path in archive.namelist() if name in path)
         text = archive.read(path).decode("utf-8-sig")
@@ -190,6 +197,8 @@ class CourseOverrideTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        if not SOURCE_ZIP.exists():
+            pytest.skip(_SKIP_NO_ZIP)
         from build_continuation_md import COURSE_OVERRIDES, synth_override_md
         cls.override = COURSE_OVERRIDES["26-GH-009"]
         with zipfile.ZipFile(SOURCE_ZIP) as archive:
@@ -276,6 +285,8 @@ class TwoCourseRebuildTest(unittest.TestCase):
     """麦冰莹 26-GH-020：微信报备换课，按同方向同学模板双课重建。"""
 
     def _synth(self):
+        if not SOURCE_ZIP.exists():
+            pytest.skip(_SKIP_NO_ZIP)
         import build_continuation_md as B
         rule = B.TWO_COURSE_REBUILDS["26-GH-020"]
         with zipfile.ZipFile(SOURCE_ZIP) as archive:

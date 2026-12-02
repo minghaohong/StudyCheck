@@ -1,6 +1,7 @@
 """Regression for the real V10 four-week course-book import."""
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -21,10 +22,26 @@ from workflows import task_config_generate  # noqa: E402
 from workflows.task_config_generate import generate_catalog_config  # noqa: E402
 import workflows.course_view as course_view  # noqa: E402
 
-V10_PATH = Path(r"D:\微信\xwechat_files\wxid_goxd63pe66mv32_3c00\msg\file\2026-10\Codex课程完整实施手册_V10_4周64小时_2026-10-23(1).md")
+_V10_LEGACY_PATH = Path(r"D:\微信\xwechat_files\wxid_goxd63pe66mv32_3c00\msg\file\2026-10\Codex课程完整实施手册_V10_4周64小时_2026-10-23(1).md")
 
 
-@pytest.mark.skipif(not V10_PATH.exists(), reason="V10 handoff document not present")
+def _resolve_v10_path() -> Path | None:
+    """V10 手册解析：环境变量 > 仓库内 fixture > 微信本机原路径；都没有返回 None（用例跳过）。"""
+    env = os.environ.get("STUDYCHECK_V10_MANUAL")
+    if env and Path(env).exists():
+        return Path(env)
+    fixture = Path(__file__).resolve().parent / "fixtures" / "20261023_Codex课程实施手册_4周64小时.md"
+    if fixture.exists():
+        return fixture
+    if _V10_LEGACY_PATH.exists():
+        return _V10_LEGACY_PATH
+    return None
+
+
+V10_PATH = _resolve_v10_path()
+
+
+@pytest.mark.skipif(V10_PATH is None, reason="V10 handoff document not present")
 def test_v10_import_keeps_only_scheduled_required_cards() -> None:
     config = generate_catalog_config(V10_PATH, analysis=md_parser.analyze_markdown_structure(V10_PATH))
     tasks = config["video_tasks"]
@@ -104,6 +121,7 @@ def _v10_copy(user_data: Path) -> Path:
     return target
 
 
+@pytest.mark.skipif(V10_PATH is None, reason="V10 handoff document not present")
 def test_v10_download_scope_uses_task_config_not_raw_markdown() -> None:
     """P0：下载范围必须是 task_config.video_tasks（180），不能按原文重扫。
 
@@ -127,6 +145,7 @@ def test_v10_download_scope_uses_task_config_not_raw_markdown() -> None:
     assert raw_urls <= config_urls, f"裸解析多出 {len(raw_urls - config_urls)} 个不在下载范围里的 url"
 
 
+@pytest.mark.skipif(V10_PATH is None, reason="V10 handoff document not present")
 def test_v10_download_engine_receives_only_required_cards(monkeypatch: pytest.MonkeyPatch) -> None:
     """下载引擎入口拿到的条目必须是 180 条；首日只下 25 条。"""
     config = generate_catalog_config(V10_PATH, analysis=md_parser.analyze_markdown_structure(V10_PATH))
@@ -156,6 +175,7 @@ def test_v10_download_engine_receives_only_required_cards(monkeypatch: pytest.Mo
     assert all("bilibili.com" in str(item["url"]) or "douyin.com" in str(item["url"]) for item in items)
 
 
+@pytest.mark.skipif(V10_PATH is None, reason="V10 handoff document not present")
 def test_v10_homepage_course_view_shows_180_required_cards(isolated_runtime: Path) -> None:
     """首页/播放页看到的课程目录同样只包含 180 张必学卡，候选卡不得激活。"""
     md_path = _v10_copy(isolated_runtime)
@@ -176,6 +196,7 @@ def test_v10_homepage_course_view_shows_180_required_cards(isolated_runtime: Pat
 
 
 
+@pytest.mark.skipif(V10_PATH is None, reason="V10 handoff document not present")
 def test_v10_titles_have_no_control_characters() -> None:
     """V10 原文件里 L024 标题带 \\x00（PDF 转换残留），不能跟进任务名/文件夹名。"""
     config = generate_catalog_config(V10_PATH, analysis=md_parser.analyze_markdown_structure(V10_PATH))
@@ -195,6 +216,7 @@ REALISTIC_DOWNLOAD_ROOT = Path(
 )
 
 
+@pytest.mark.skipif(V10_PATH is None, reason="V10 handoff document not present")
 def test_v10_download_paths_fit_windows_limit() -> None:
     """整册 180 张卡在真实安装目录下，最深的文件路径必须留有余量。"""
     config = generate_catalog_config(V10_PATH, analysis=md_parser.analyze_markdown_structure(V10_PATH))
