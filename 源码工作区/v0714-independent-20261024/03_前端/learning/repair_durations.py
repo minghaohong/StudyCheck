@@ -43,6 +43,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -346,17 +347,127 @@ def repair_progress(
     return report
 
 
+def _replace_with_retry(tmp_path: Path, target: Path, *, attempts: int = 5) -> None:
+    """把临时文件原子替换为目标文件；WinError 5（占用）时退避重试。
+
+    Windows 的 ``Path.replace`` 在目标文件被其他进程/杀软短暂占用时会报
+    PermissionError（WinError 5）；多数占用在 1 秒内释放，重试即可。重试
+    全部失败才抛错，让调用方按既有降级路径处理（记日志、defer，不静默丢数据）。
+    非权限类 OSError（如目标目录消失）重试没有意义，直接抛。
+    """
+    delay = 0.1
+    last_exc: PermissionError | None = None
+    for attempt in range(attempts):
+        try:
+            tmp_path.replace(target)
+            return
+        except PermissionError as exc:
+            last_exc = exc
+            if attempt + 1 >= attempts:
+                break
+            time.sleep(delay)
+            delay = min(delay * 2, 0.8)
+        except OSError:
+            raise
+    assert last_exc is not None
+    raise last_exc
+
+
+# 自愈/补录审计日志（P2，2026-11-29 播放卡顿修复）：每次回写磁盘都要留一条
+# 可审计记录（操作人、来源、前后值、依据），避免补录值与播放会话对不上时
+# 无据可查。只追加、不阻塞主流程；写日志失败一律吞掉。
+AUDIT_LOG_NAME = "duration_repair_audit.log"
+
+
+def _audit_operator() -> str:
+    """操作人：优先取当前学生名，取不到按 local（本机自愈）。"""
+    try:
+        from storage import path_context
+
+        raw = json.loads(Path(path_context.UI_STATE_PATH).read_text(encoding="utf-8"))
+        name = str(raw.get("student_name") or "").strip()
+        if name:
+            return name
+    except Exception:
+        pass
+    return "local"
+
+
+def _audit_repair_events(
+    *,
+    source: str,
+    course_key: str,
+    changes: list[dict[str, Any]],
+    progress_path: Path,
+) -> None:
+    """把一次回写的每条会话变更记成审计日志（JSON Lines，一行一条）。
+
+    每条含：时间、操作人、来源、课程、视频、会话、字段、前后值、依据
+    （声明时长）。日志写失败不抛错、不影响主流程。
+    """
+    try:
+        from storage import path_context
+
+        log_path = Path(path_context.LOGS_DIR) / AUDIT_LOG_NAME
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        operator = _audit_operator()
+        stamp = datetime.now().isoformat(timespec="seconds")
+        lines: list[str] = []
+        for change in changes or []:
+            video_id = str(change.get("video_id") or "")
+            title = str(change.get("title") or "")
+            declared = change.get("declared_seconds")
+            for plan in change.get("sessions") or []:
+                before = plan.get("before") or {}
+                after = plan.get("after") or {}
+                for key in ("duration_seconds", "max_position_seconds", "last_position_seconds"):
+                    if before.get(key) == after.get(key):
+                        continue
+                    lines.append(json.dumps({
+                        "ts": stamp,
+                        "operator": operator,
+                        "source": source,
+                        "progress": str(progress_path),
+                        "course_key": str(course_key),
+                        "video_id": video_id,
+                        "title": title,
+                        "session_id": str(plan.get("session_id") or ""),
+                        "supervision_mode": str(plan.get("supervision_mode") or ""),
+                        "field": key,
+                        "before": before.get(key),
+                        "after": after.get(key),
+                        "basis": {"declared_seconds": declared},
+                    }, ensure_ascii=False))
+        if not lines:
+            return
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+    except Exception:
+        pass
+
+
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    """原子写 JSON：先写同目录临时文件再 replace。
+
+    2026-11-29 播放卡顿修复（WinError 5）：
+    - 临时文件用唯一名（pid + 纳秒时间戳），避免上一次残留的固定名
+      ``.repair.tmp`` 被占用时反复撞上同一个文件；
+    - replace 带退避重试，扛住杀软扫描/另一进程短暂占用；
+    - 清理临时文件失败不掩盖真正的写盘结果（残留 tmp 由下次唯一名绕开）。
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f"{path.name}.repair.tmp")
+    tmp_path = path.with_name(f"{path.name}.{os.getpid()}.{time.time_ns()}.repair.tmp")
     try:
         with tmp_path.open("w", encoding="utf-8") as stream:
             json.dump(payload, stream, ensure_ascii=False, indent=2)
             stream.flush()
             os.fsync(stream.fileno())
-        tmp_path.replace(path)
+        _replace_with_retry(tmp_path, path)
     finally:
-        tmp_path.unlink(missing_ok=True)
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _default_state_path() -> Path:
@@ -469,6 +580,14 @@ def patch_progress_file(progress_path: Path, report: dict[str, Any], *, dry_run:
             except OSError:
                 pass
             _write_json_atomic(progress_path, payload)
+            # P2：落盘成功后记审计日志（操作人、来源、前后值、依据）。
+            for course_report in report.get("courses") or []:
+                _audit_repair_events(
+                    source="repair_durations.patch_progress_file",
+                    course_key=str(course_report.get("course_key") or ""),
+                    changes=list(course_report.get("changes") or []),
+                    progress_path=progress_path,
+                )
     return {"ok": True, "patched_items": patched}
 
 
@@ -570,6 +689,14 @@ def repair_progress_file(
             return {"ok": False, "reason": "backup_failed", "error": str(exc), **report}
         report["backup"] = str(backup)
         _write_json_atomic(progress_path, progress)
+        # P2：落盘成功后记审计日志（操作人、来源、前后值、依据）。
+        for course_report in report.get("courses") or []:
+            _audit_repair_events(
+                source="repair_durations.repair_progress_file",
+                course_key=str(course_report.get("course_key") or ""),
+                changes=list(course_report.get("changes") or []),
+                progress_path=progress_path,
+            )
 
     for course_report in report["courses"]:
         if course_report.get("items_matched"):

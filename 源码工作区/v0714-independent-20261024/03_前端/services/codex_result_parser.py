@@ -306,6 +306,7 @@ def normalize_review_result_v2(
     input_snapshot_id: str = "",
     technical_error: dict[str, Any] | None = None,
     retryable: bool = False,
+    eval_total: float | None = None,
 ) -> dict[str, Any]:
     """Normalize a Codex review result into the unified D-module structure.
 
@@ -316,15 +317,25 @@ def normalize_review_result_v2(
 
     ``technical_error`` must be a dict like ``{"code": ..., "message": ..., "retryable": ...}``
     produced by :func:`classify_failure`, or ``None`` for a genuine review outcome.
+
+    ``eval_total`` 是调用方从老师规则/评分块里取到的本题满分（如 Python 172 集
+    每卡 total=30）。Codex 回了 ``max_score`` 就以 Codex 为准；没回才用
+    ``eval_total`` 兜底；都没有才默认 100.0。没有这一层兜底时，30 分制的 24 分
+    会以 max_score=100 入库，后端 percent_of 会显示成 24.0 而不是 80.0。
     """
     normalized = normalize_review_result(parsed)
 
     raw_max_score = parsed.get("max_score")
     try:
-        max_score = float(raw_max_score) if raw_max_score not in (None, "") else 100.0
+        max_score = float(raw_max_score) if raw_max_score not in (None, "") else None
     except (TypeError, ValueError):
-        max_score = 100.0
-    if max_score <= 0:
+        max_score = None
+    if max_score is None or max_score <= 0:
+        try:
+            max_score = float(eval_total) if eval_total not in (None, "") else None
+        except (TypeError, ValueError):
+            max_score = None
+    if max_score is None or max_score <= 0:
         max_score = 100.0
 
     raw_score = normalized.get("score")

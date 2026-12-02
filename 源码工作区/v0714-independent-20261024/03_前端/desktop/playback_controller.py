@@ -145,6 +145,9 @@ class PlaybackController:
         # 「打开抖音官方页」外链（旧行为会把外链观看误记成学习进度）。
         source_url = str(item.get("url") or "").strip()
         local_file = Path(str(video_path)) if video_path is not None else None
+        # P1（2026-11-29 播放卡顿修复）：本地文件缺失要显性标记，解析出在线流
+        # 也不清掉——播放页据此提示「先下载」，而不是静默回退到在线流。
+        record["local_file_missing"] = video_path is None or local_file is None or not local_file.is_file()
         if video_path is None or local_file is None or not local_file.is_file():
             record["needs_download"] = True
             if source_url and video_service.is_douyin_url(source_url):
@@ -235,12 +238,24 @@ class PlaybackController:
         if stored is None:
             return  # 播放页已过期/关闭，本次解析结果不再有人消费
         if isinstance(resolved, dict) and resolved.get("ok") and resolved.get("stream_url"):
-            stored["online_stream_url"] = str(resolved["stream_url"])
-            stored["online_mode"] = False
-            stored["needs_download"] = False
-            stored["stream_source"] = str(resolved.get("source") or "resolved_stream")
-            stored["stream_resolving"] = False
-            self.run_on_ui(self.log_callback, "抖音已切换为本地流式监控模式。")
+            stream_url = str(resolved["stream_url"])
+            # P0-1：刚解析到的直链也可能已过期（缓存/慢解析），过期不入库，
+            # 否则播放页一打开就拿到一条死链；local_file_missing 保持 True，
+            # 播放页继续提示先下载。
+            if douyin_online.is_stream_url_expired(stream_url):
+                stored["stream_resolving"] = False
+                stored["stream_source"] = "missing_local_file"
+                self.run_on_ui(
+                    self.log_callback,
+                    "解析到的在线直链已过期，请重新打开播放页重试，或先在软件里下载本条视频。",
+                )
+            else:
+                stored["online_stream_url"] = stream_url
+                stored["online_mode"] = False
+                stored["needs_download"] = False
+                stored["stream_source"] = str(resolved.get("source") or "resolved_stream")
+                stored["stream_resolving"] = False
+                self.run_on_ui(self.log_callback, "抖音已切换为本地流式监控模式。")
         else:
             stored["stream_resolving"] = False
             stored["stream_source"] = "missing_local_file"
@@ -547,6 +562,8 @@ class PlaybackController:
             request_resubmit=self.request_resubmit,
             resubmit_status=self.resubmit_status,
             activate_resubmit=self.activate_resubmit,
+            # P0-1：/video 播放前校验 dy_q、过期重解析后把新直链写回会话并落盘。
+            save_sessions=lambda: self.sessions.write_sessions(),
         )
         # 单卡删除 / 重新下载（用户要求：视频卡住时降级本地播放也没用，要能单独
         # 删掉重下）。绑定真实实现；删除只动媒体文件、软删进 _trash，作业不动。

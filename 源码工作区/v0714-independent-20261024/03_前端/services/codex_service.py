@@ -244,6 +244,7 @@ def normalize_review_result_v2(
     input_snapshot_id: str = "",
     technical_error: dict[str, Any] | None = None,
     retryable: bool = False,
+    eval_total: float | None = None,
 ) -> dict[str, Any]:
     return codex_result_parser.normalize_review_result_v2(
         parsed,
@@ -251,7 +252,32 @@ def normalize_review_result_v2(
         input_snapshot_id=input_snapshot_id,
         technical_error=technical_error,
         retryable=retryable,
+        eval_total=eval_total,
     )
+
+
+def _eval_total_from_rules(rules_path: Path) -> float | None:
+    """从老师规则文本抠本题满分（只认“每单元 N 分”/“满分 N 分”，抠不到返回 None）。
+
+    老师规则（review_requirements.md / task_config.grading_rules）里本来就写着
+    “每单元 30 分每题 10 分”；这里只把它读出来传给 normalize 做 max_score 兜底，
+    不改任何规则内容。抠不到、非法值一律返回 None（调用方行为与改前一致）。
+    """
+    try:
+        text = rules_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for pattern in (r"每单元\s*(\d+(?:\.\d+)?)\s*分", r"满分\s*(\d+(?:\.\d+)?)\s*分"):
+        match = re.search(pattern, text)
+        if match:
+            try:
+                total = float(match.group(1))
+            except ValueError:
+                return None
+            if 0 < total <= 1000:
+                return total
+            return None
+    return None
 
 
 def _rules_version(rules_path: Path) -> str:
@@ -516,13 +542,13 @@ def call_codex(
 {input_index.get("text", "")}
 
 只输出一个 JSON 对象，不要 Markdown，不要解释。字段必须包含：
-passed:boolean; grade:string; score:number; grade_reason:string; summary:string; issues:string[]; warnings:string[]; suggestions:string[]; evidence:string[]。
+passed:boolean; grade:string; score:number; max_score:number; grade_reason:string; summary:string; issues:string[]; warnings:string[]; suggestions:string[]; evidence:string[]。
 
 判定要求：
 1. 优先按索引中的老师规则、学习任务要求和正式提交文件内容判断。
 2. 如果提供了图片，必须按“图片证据与题目映射”逐张检查实际内容，并核对学生答案附件、所属题目、文字答案及教师参考图片。图片错误、无关、无法证明答案或与文字/参考图矛盾时必须扣分且不得给满分；关键答案矛盾应判不通过。不得仅凭文字答案正确而忽略错误图片。
 3. issues 只放会导致不通过或必须修改的问题；轻微说明放 warnings。
-4. 没有分数规则时，通过填 score=100，不通过填 score=0。
+4. 索引中的老师规则若给出满分（如每单元 30 分），score 按该满分打，并同时返回 max_score=该满分；没有分数规则时才按百分制，通过填 score=100，不通过填 score=0，此时 max_score=100。
 5. 没有等级规则时，通过填 grade="A"，不通过按严重程度填 C/D/E。
 6. 不要因为统一提交文件名不含姓名、学号而判不通过；需要说明时放 warnings。
 """
@@ -683,6 +709,7 @@ def _call_codex_once(
             rule_version=_rules_version(rules_path),
             input_snapshot_id=_input_snapshot_id(input_index),
             technical_error=None,
+            eval_total=_eval_total_from_rules(rules_path),
         )
     except json.JSONDecodeError:
         parsed = failure_result(raw, completed.returncode, time.time() - started, command, output_file)

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -42,6 +43,19 @@ KIND_MANUAL = "manual"
 
 # 一轮最多交给 Codex 处理几门课程：单门要几十秒，串行太久学生只会以为卡死。
 CODEX_BATCH = 8
+
+# ---- 片长修复（Codex 兜底）的分批与超时口径（2026-11-29，体检事故复盘）----
+# 报告原话：单次修复批量过大触发 180 秒固定超时；一条链接变慢就拖住整批。
+# 改成按平台分批、每批最多 10 条；超时按「单条 / 单批 / 总任务」三档算，
+# 超时后 run_codex_process 负责杀掉整棵进程树（见 services/codex_cli_runtime）。
+DURATION_REPAIR_BATCH_SIZE = 10
+DURATION_REPAIR_PER_ITEM_SECONDS = 30
+DURATION_REPAIR_BATCH_TIMEOUT_MIN = 60
+DURATION_REPAIR_BATCH_TIMEOUT_MAX = 300
+DURATION_REPAIR_TOTAL_TIMEOUT_SECONDS = 900
+# Codex 兜底的工作目录：主程序预先创建，解析器要写的缓存也落在这里，
+# 不要让只读沙箱里的 Codex 任务自己建目录（2026-11-22 现场 WinError 5 的根因）。
+DURATION_REPAIR_WORK_DIR_NAME = "duration-repair"
 
 # Codex 状态检测要跑一次 ``codex --version``，缓存起来避免体检多探一遍。
 _CODEX_STATUS_CACHE: dict[str, Any] = {}
@@ -240,6 +254,10 @@ def _check_durations(courses: dict[str, Any]) -> dict[str, Any]:
                 continue
             if not str(item.get("url") or "").strip():
                 continue  # 没有链接就没有片长可言，计进缺失会误导
+            # 图文链接没有片长这个概念：2026-11-22 体检里 16 条图文异常
+            # 就是这么被算进「片长缺失」的。标记过的跳过，没标记过的按 URL 认。
+            if item.get("duration_not_applicable") or duration_backfill.is_graphic_url(item.get("url")):
+                continue
             unique = f"{course_key}:{video_id}"
             if unique in seen:
                 continue
@@ -294,6 +312,8 @@ def _check_duration_mismatch(courses: dict[str, Any]) -> dict[str, Any]:
             url = str(item.get("url") or "").strip()
             if not url:
                 continue  # 没有链接就没有可比的声明
+            if item.get("duration_not_applicable") or duration_backfill.is_graphic_url(url):
+                continue
             unique = f"{course_key}:{video_id}"
             if unique in seen:
                 continue
@@ -677,6 +697,93 @@ def _real_duration(item: dict[str, Any], declared_by_url: dict[str, float]) -> f
     return 0.0
 
 
+def _sync_config_durations_to_cards(course: dict[str, Any], declared_by_url: dict[str, float]) -> int:
+    """把课程配置里的片长声明同步回卡片（只补空值），返回同步了几张。
+
+    md/平台补片长是写 task_config 的，卡片上的值还是 0；不同步回卡，
+    体检的 ``_known_duration`` 虽然认配置值，但卡片缓存仍是旧的，
+    下次体检还会把同一批报出来。只补空值，已有正数片长的卡一律不动。
+    """
+    from learning import repair_durations
+
+    synced = 0
+    for _video_id, card in _iter_item_pairs(course):
+        if not _item_is_video(card) or card.get("active") is False:
+            continue
+        url = str(card.get("url") or "").strip()
+        if not url:
+            continue
+        if card.get("duration_not_applicable") or duration_backfill.is_graphic_url(url):
+            continue
+        if _as_float(card.get("video_duration_seconds")) > 0:
+            continue
+        seconds = repair_durations.declared_seconds_for_url(declared_by_url, url)
+        if seconds <= 0:
+            continue
+        card["video_duration_seconds"] = (
+            int(seconds) if float(seconds) == int(seconds) else round(float(seconds), 2)
+        )
+        synced += 1
+    return synced
+
+
+def _fill_config_from_deterministic_sources(
+    markdown: Path,
+    course: dict[str, Any],
+    *,
+    progress_callback: ProgressCallback = None,
+) -> tuple[int, int]:
+    """对一门课的 task_config 走「md 明示 → 平台接口」两档确定性补片长。
+
+    只抄录原文写明的时长、只调 B 站公开接口，都不猜；取不到留 0。
+    写回配置后把声明同步回卡片。返回 ``(md 补了几条, 平台补了几条)``。
+    任何一步失败都返回已补的数量，不抛错（调用方按总数记账）。
+    """
+    config_path = duration_backfill.resolve_task_config_path(markdown)
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return 0, 0
+    tasks = config.get("video_tasks")
+    if not isinstance(tasks, list) or not tasks:
+        return 0, 0
+    try:
+        md_text = markdown.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        md_text = ""
+    try:
+        md_stats = duration_backfill.fill_missing_durations_from_markdown(tasks, md_text)
+    except Exception:  # noqa: BLE001 - md 补失败不影响平台档
+        md_stats = {"filled": 0}
+    try:
+        platform_stats = duration_backfill.fill_missing_durations_from_platform(tasks)
+    except Exception:  # noqa: BLE001 - 平台补失败不影响已补的 md 档
+        platform_stats = {"filled": 0}
+    md_filled = int(md_stats.get("filled") or 0)
+    platform_filled = int(platform_stats.get("filled") or 0)
+    if md_filled + platform_filled:
+        try:
+            runtime_utils.write_json_if_changed(config_path, config)
+        except OSError:
+            return 0, 0
+        try:
+            declared = _config_declared_by_url(course)
+            _sync_config_durations_to_cards(course, declared)
+        except Exception:  # noqa: BLE001 - 同步卡片失败不影响配置落盘
+            pass
+    return md_filled, platform_filled
+
+
+def _platform_of_url(url: str) -> str:
+    """按链接分平台：Codex 兜底按平台分批，B 站与抖音不混在一批里。"""
+    text = str(url or "").lower()
+    if "bilibili.com" in text or "b23.tv" in text:
+        return "bilibili"
+    if "douyin.com" in text:
+        return "douyin"
+    return "other"
+
+
 def _as_float(value: Any) -> float:
     try:
         return float(value or 0)
@@ -906,15 +1013,19 @@ def repair(
     scan_result: dict[str, Any] | None = None,
     use_codex: bool = True,
     only: list[str] | None = None,
+    course_keys: list[str] | None = None,
     progress_callback: ProgressCallback = None,
 ) -> dict[str, Any]:
     """按体检结论逐项修复。每项独立 try，失败只记账不中断。
 
     ``only`` 给了就只跑这几项（界面上的「只修这一项」按钮），
     避免学生点一次就把 94 门课程全部重解析一遍。
+    ``course_keys`` 给了就只修这几门课（「仅修复当前课程」兜底），
+    不给则修全部在用课程。
     """
     result = scan_result or scan(progress_callback)
     wanted = {str(item) for item in only} if only else None
+    wanted_courses = {str(key) for key in course_keys} if course_keys else None
     steps: list[dict[str, Any]] = []
     touched_progress = False
     progress, courses = _load_courses()
@@ -929,7 +1040,7 @@ def repair(
         for item in result.get("items") or []
         if item.get("needs_repair")
     }
-    after_counts: dict[str, int] = {}
+    after_counts: dict[str, int] | None = None
 
     def run(step_id: str, title: str, worker: Callable[[dict[str, Any]], str]) -> None:
         nonlocal touched_progress
@@ -1047,7 +1158,7 @@ def repair(
                     except Exception:
                         if use_codex and _codex_status()["available"]:
                             _emit(progress_callback, f"本地解析失败，改用本地 Codex：{markdown.stem[:20]}…")
-                            if codex_repair_course(markdown, progress_callback=progress_callback):
+                            if codex_repair_course(markdown, progress_callback=progress_callback).get("ok"):
                                 fixed += 1
                                 continue
                         failed.append(markdown.stem[:20])
@@ -1065,15 +1176,25 @@ def repair(
 
         elif item_id == "duration_gap":
             def fix_durations(step: dict[str, Any]) -> str:
+                # 片长获取顺序（2026-11-29，体检事故复盘后定死）：
+                #   课程配置声明 → 本地媒体 ffprobe → md 明示时长 → 平台接口
+                #   → Codex 仅作最后辅助（第三档兜底，不在这里调）。
+                # 每一档只补空值；图文链接先标 duration_not_applicable 再跳过。
                 probed_filled = 0
                 probed = 0
                 no_media = 0
+                md_filled = 0
+                platform_filled = 0
+                graphic_marked = 0
                 hit_round_cap = False
                 for _key, course in _active_courses(courses):
+                    if wanted_courses is not None and _key not in wanted_courses:
+                        continue
                     markdown = _course_markdown(course)
                     if markdown is None or not markdown.is_file():
                         continue
                     _emit(progress_callback, f"正在补片长：{markdown.stem[:26]}…")
+                    graphic_marked += duration_backfill.mark_graphic_items(course)
                     # 必须改 ``repair`` 手上这份 progress 里的 course 对象：
                     # 老实现调的是 ``backfill_course_progress``，它自己再 load 一份
                     # 进度存盘，然后 ``repair`` 收尾那次整份保存又把旧快照写回去，
@@ -1110,18 +1231,38 @@ def repair(
                             )
                         except Exception:  # noqa: BLE001 - 写配置失败不影响进度回填
                             pass
-                step["fixed"] = probed_filled
-                if not probed_filled:
+                    # 再走 md 明示与平台接口两档：只抄录原文写明的时长、
+                    # 只调 B 站公开接口，都不猜；取不到留 0，等第三档 Codex。
+                    md_n, platform_n = _fill_config_from_deterministic_sources(
+                        markdown, course, progress_callback=progress_callback,
+                    )
+                    md_filled += md_n
+                    platform_filled += platform_n
+                total_filled = probed_filled + md_filled + platform_filled
+                step["fixed"] = total_filled
+                remaining = int(_check_durations(courses).get("count") or 0)
+                parts = [f"已补回 {total_filled} 个视频的片长"]
+                breakdown = []
+                if probed_filled:
+                    breakdown.append(f"本地媒体探测 {probed_filled} 个")
+                if md_filled:
+                    breakdown.append(f"任务文件明示 {md_filled} 个")
+                if platform_filled:
+                    breakdown.append(f"平台接口 {platform_filled} 个")
+                if breakdown:
+                    parts.append(f"（{'、'.join(breakdown)}）")
+                if graphic_marked:
+                    parts.append(f"；{graphic_marked} 个图文链接已标为不适用，不再计入缺失")
+                if remaining:
+                    parts.append(f"；仍有 {remaining} 个缺片长（需先下载视频，或等 Codex 兜底）")
+                if hit_round_cap:
+                    parts.append("；已达单次修复 10 轮上限，仍有未补完的片长，再点一次可继续")
+                if not total_filled and not graphic_marked:
                     return (
                         "没补上任何片长：课程配置里没有声明，本地也还没有视频文件"
                         f"（{no_media} 个视频没有本地文件）。先下载视频再体检一次即可补上。"
                     )
-                if probed:
-                    message = f"已补回 {probed_filled} 个视频的片长（探测了 {probed} 个本地文件）。"
-                    if hit_round_cap:
-                        message += "已达单次修复 10 轮上限，仍有未补完的片长，再点一次可继续。"
-                    return message
-                return f"已补回 {probed_filled} 个视频的片长。"
+                return "。".join(parts) + "。" if parts else f"已补回 {total_filled} 个视频的片长。"
 
             run(item_id, "补齐视频片长", fix_durations)
 
@@ -1367,11 +1508,15 @@ def repair(
             _emit(progress_callback, "程序修复后仍有未解决项，正在调用本地 Codex…")
             repaired = 0
             tried = 0
+            codex_patched = 0
+            codex_failure_reasons: list[str] = []
             # 硬上限：一门课一次 Codex 调用要几十秒，94 门课串下去就是几小时。
             # 学生坐在那里等不到结果只会以为软件卡死，所以每轮最多处理 CODEX_BATCH 门，
             # 剩下的明说「再点一次继续」，把长任务切成可中断的小步。
             wanted_ids = {item["id"] for item in left}
             for _key, course in _active_courses(courses):
+                if wanted_courses is not None and _key not in wanted_courses:
+                    continue
                 if tried >= CODEX_BATCH:
                     break
                 markdown = _course_markdown(course)
@@ -1380,10 +1525,27 @@ def repair(
                 if "duration_gap" not in wanted_ids:
                     break
                 tried += 1
-                if codex_repair_course(markdown, progress_callback=progress_callback):
+                # 结构化结果：ok 才算修成；失败要带具体原因，界面不能只显示「正在修复」。
+                # 单门课抛错也不能拖垮整轮兜底，记账后继续下一门。
+                try:
+                    codex_result = codex_repair_course(markdown, progress_callback=progress_callback)
+                except Exception as exc:  # noqa: BLE001 - 单门失败记账，不中断兜底
+                    codex_result = {"ok": False, "patched": 0, "reason": f"exception:{type(exc).__name__}"}
+                codex_patched += int(codex_result.get("patched") or 0)
+                if codex_result.get("ok"):
                     repaired += 1
+                else:
+                    reason = str(codex_result.get("reason") or "unknown")
+                    if reason not in codex_failure_reasons:
+                        codex_failure_reasons.append(reason)
             step["fixed"] = repaired
             remaining = sum(int(i["count"]) for i in left)
+            # 兜底成败以复检为准：跑完 Codex 必须重数 duration_gap，数字没降
+            # 就算失败，不许只按「调了 Codex」报成功（2026-11-22 事故复盘）。
+            gap_after_codex = int(_check_durations(courses).get("count") or 0)
+            gap_before_codex = int(
+                next((int(item.get("count") or 0) for item in left if item.get("id") == "duration_gap"), 0)
+            )
             if tried and repaired == 0:
                 # 交给 Codex 了但一门都没修成：绝不能显示「修复完成」，
                 # 否则学生以为好了、实际数据没变（9.21 标准：失败即显式失败）。
@@ -1392,6 +1554,7 @@ def repair(
                     f"程序修复后仍有 {remaining} 处未解决；本轮交给本地 Codex 处理 {tried} 门课程，"
                     "全部未成功。Codex 命令本身是通的（状态：Codex 可用），失败出在模型调用这一层："
                     "请检查是否已登录、额度是否用尽、配置的模型是否可用，然后重试。"
+                    + (f"（失败原因：{'、'.join(codex_failure_reasons[:3])}）" if codex_failure_reasons else "")
                 )
             elif not tried:
                 step["status"] = "manual"
@@ -1400,11 +1563,20 @@ def repair(
                     f"程序修复后仍有 {remaining} 处未解决，但没有找到可交给 Codex 处理的课程文件，"
                     "需要重新导入对应课程。"
                 )
+            elif gap_after_codex >= gap_before_codex and gap_before_codex > 0:
+                # 调了 Codex 也报了成功门数，但复检数字没降：按失败算。
+                step["status"] = "failed"
+                step["message"] = (
+                    f"Codex 兜底处理 {tried} 门课程、补回 {codex_patched} 个片长，"
+                    f"但复检片长缺失仍为 {gap_after_codex} 个（修复前 {gap_before_codex} 个），"
+                    "数字没有下降，视为未修好。请重试或手动在任务文件里补上时长。"
+                )
             else:
                 step["status"] = "done"
                 step["message"] = (
                     f"程序修复后仍有 {remaining} 处未解决；本轮交给本地 Codex 处理 {tried} 门课程，"
-                    f"成功 {repaired} 门。"
+                    f"成功 {repaired} 门，补回 {codex_patched} 个片长；"
+                    f"复检片长缺失 {gap_before_codex} → {gap_after_codex} 个。"
                     + ("剩下的可以再点一次「一键修复」继续。" if tried >= CODEX_BATCH else "")
                 )
         elif left and not codex_available:
@@ -1422,7 +1594,11 @@ def repair(
 
     fixed_total = sum(int(step.get("fixed") or 0) for step in steps)
     failed = [step for step in steps if step["status"] == "failed"]
-    if touched_progress:
+    # 收尾复检：只要跑过任何修复步骤都要重数一遍，不能只在「动了进度」时才数——
+    # Codex 兜底只写 task_config、不动进度，旧条件会跳过复检，界面就看不到
+    # 数字到底降没降（2026-11-22 事故：修完问题还在，却显示修复完成）。
+    # 成功标准就是异常数是否下降，复检的数字以这里为准。
+    if steps:
         try:
             after_counts = {
                 str(item.get("id")): int(item.get("count") or 0)
@@ -1430,11 +1606,14 @@ def repair(
                 if item.get("needs_repair")
             }
         except Exception:  # noqa: BLE001 - 复检失败不影响已经修好的结果
-            after_counts = {}
+            after_counts = None
+    # 没跑任何步骤（或复检抛错）就等于没复检：after 按修前数报，绝不能写 0
+    # 冒充修好了——否则界面会显示「1 → 0」，实际一个字没动。
+    after_for_report = after_counts if after_counts is not None else dict(before_counts)
     dropped = [
-        f"{labels.get(key, key)} {count} → {after_counts.get(key, 0)}"
+        f"{labels.get(key, key)} {count} → {after_for_report.get(key, 0)}"
         for key, count in before_counts.items()
-        if after_counts.get(key, 0) < count
+        if after_for_report.get(key, 0) < count
     ]
     return {
         "ok": not failed,
@@ -1445,7 +1624,12 @@ def repair(
             "failed": len(failed),
             "manual": len([s for s in steps if s["status"] == "manual"]),
             "before": before_counts,
-            "after": after_counts,
+            "after": after_for_report,
+            # 片长缺失是本次修复的核心指标：成功与否以它是否下降为准。
+            "duration_gap": {
+                "before": before_counts.get("duration_gap", 0),
+                "after": after_for_report.get("duration_gap", 0),
+            },
         },
         "message": (
             f"修复完成：处理 {fixed_total} 项"
@@ -1461,131 +1645,305 @@ def _exe_path() -> str:
     return sys.executable
 
 
-def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallback = None) -> bool:
-    """用**本地 Codex CLI** 兜底补课程片长。
+def codex_repair_course(markdown_path: Path, *, progress_callback: ProgressCallback = None) -> dict[str, Any]:
+    """用**本地 Codex CLI** 兜底补课程片长（最后手段）。
 
-    只做一件很小的事：把 md 里分集卡片那几行交给 Codex，要求它输出
-    ``[{"index": 1, "duration_seconds": 41}, …]``，校验通过后交给
-    ``duration_backfill.patch_task_config_durations`` 写入 —— 那个函数本身就
-    「只在原值 ≤0 时写」，所以即使 Codex 给出离谱数字也覆盖不了已有片长。
+    流程（2026-11-29，体检事故复盘后重定）：
 
-    任何一步不放心就直接返回 False（调用方会保留原配置并给出人工指引），
-    绝不让 LLM 的输出无条件落到学生数据上。
+    1. 只处理 task_config 里仍缺片长、且不是图文链接的任务；
+    2. 按平台（bilibili / douyin / other）分批，每批最多 10 条；
+    3. 每批先在 ``user_data/runtime/duration-repair/<task-id>/`` 下建好工作
+       目录（主程序预先创建，不让沙箱里的 Codex 自己建目录），再调 Codex；
+    4. Codex 以 ``--sandbox workspace-write`` + ``cwd=工作目录`` 运行，
+       解析器要写的缓存只能落在工作目录里；``--output-last-message`` 把
+       结果写进独立 JSON，不从可能被截断的控制台尾部提取；
+    5. 每批结果用 ``validate_duration_seconds`` 校验：``<= 0`` 一律算失败、
+       不写盘、记原因；通过的立即写回 task_config（断点续修：下一批
+       失败也不丢已补的）；
+    6. 全部跑完重读配置核对缺失数是否下降，下降才算成功。
+
+    返回结构化结果（绝不抛错，调用方按 ``ok`` 记账、按 ``reason`` 给界面看）：
+
+    ``{"ok", "patched", "batches", "failed_batches", "remaining_missing",
+    "marked_not_applicable", "reason", "work_dir", "result_files"}``
     """
+    import uuid
+
     from services import codex_service
+    from storage import path_context
+
+    failure: dict[str, Any] = {
+        "ok": False, "patched": 0, "batches": 0, "failed_batches": 0,
+        "remaining_missing": 0, "marked_not_applicable": 0,
+        "reason": "", "work_dir": "", "result_files": [],
+    }
+
+    def fail(reason: str, **extra: Any) -> dict[str, Any]:
+        failure["reason"] = reason
+        failure.update(extra)
+        return failure
 
     command = codex_service.find_codex_command()
     if not command:
-        return False
+        return fail("codex_unavailable")
     markdown = Path(markdown_path)
     if not markdown.is_file():
-        return False
-    try:
-        text = markdown.read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return False
-    # 取链接前后文而非只给一行 URL。旧实现把片长所在的相邻元信息丢掉，
-    # Codex 即使命令执行成功也只能返回 0，形成「修复跑了但修不好」。
-    source_lines = text.splitlines()
-    blocks: list[str] = []
-    for position, line in enumerate(source_lines):
-        if "bilibili.com" not in line and "douyin.com" not in line:
-            continue
-        start = max(0, position - 2)
-        end = min(len(source_lines), position + 3)
-        blocks.append("\n".join(source_lines[start:end]))
-        if len(blocks) >= 200:
-            break
-    if not blocks:
-        return False
-    excerpt = "\n---\n".join(blocks)
-    prompt = (
-        "下面是一份学习任务文件里的视频分集行。请只输出一个 JSON 数组，不要 Markdown、不要解释。\n"
-        '每个元素形如 {"url": "原链接", "duration_seconds": 41}。'
-        "只能抄录原文明确标注的片长并换算为秒；看不出来就填 0，禁止猜测。\n\n"
-        + excerpt
-    )
-    _emit(progress_callback, "正在调用本地 Codex 补齐片长…")
-    try:
-        completed = codex_service.run_codex_process(
-            command + ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-"],
-            cwd=markdown.parent,
-            timeout=180,
-            input_text=prompt,
-        )
-    except Exception as exc:
-        _emit(progress_callback, f"调用本地 Codex 失败：{type(exc).__name__}: {exc}")
-        return False
-    # 只看 stdout 不看退出码是假成功的高发点：CLI 报错/被杀但残留一段 JSON
-    # 也会被当成结果写盘。9.21 标准要求「退出码 + 输出」都过才算成功。
-    returncode = getattr(completed, "returncode", 0)
-    if returncode not in (0, None):
-        stderr = (getattr(completed, "stderr", "") or "").strip()
-        _emit(
-            progress_callback,
-            f"本地 Codex 退出码 {returncode}，补齐片长未执行。"
-            + (f"错误输出：{stderr[:200]}" if stderr else ""),
-        )
-        return False
-    raw = (completed.stdout or "").strip()
-    if not raw:
-        return False
-    try:
-        start = raw.index("[")
-        end = raw.rindex("]") + 1
-        payload = json.loads(raw[start:end])
-    except (ValueError, json.JSONDecodeError):
-        return False
-    if not isinstance(payload, list) or not payload:
-        return False
+        return fail("markdown_missing")
     try:
         config_path = runtime_context.task_config_path_for_markdown(markdown)
-        config = json.loads(config_path.read_text(encoding="utf-8"))
+        config = json.loads(config_path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return False
+        return fail("config_unreadable")
     tasks = config.get("video_tasks")
-    if not isinstance(tasks, list):
-        return False
-    by_url: dict[str, int] = {}
-    for row in payload:
-        if not isinstance(row, dict):
-            continue
-        try:
-            seconds = int(row.get("duration_seconds") or 0)
-        except (TypeError, ValueError):
-            continue
-        url = str(row.get("url") or "").strip()
-        if url and 0 < seconds <= 4 * 3600:
-            by_url[url] = seconds
-    if not by_url:
-        return False
-    missing_before = sum(
-        1 for task in tasks
-        if isinstance(task, dict) and int(task.get("video_duration_seconds") or 0) <= 0
-    )
-    patched = 0
+    if not isinstance(tasks, list) or not tasks:
+        return fail("config_without_tasks")
+
+    # 缺片长的任务：只要原值 <= 0、有链接、不是图文。图文没有片长可言，
+    # 标成不适用后不再送 Codex（送了也只能返回 0，还占一批次）。
+    missing: list[dict[str, Any]] = []
+    marked = 0
     for task in tasks:
         if not isinstance(task, dict):
             continue
-        seconds = by_url.get(str(task.get("url") or "").strip())
-        if not seconds:
-            continue
         if int(task.get("video_duration_seconds") or 0) > 0:
             continue
-        task["video_duration_seconds"] = seconds
-        patched += 1
-    if not patched:
-        return False
+        url = str(task.get("url") or "").strip()
+        if not url:
+            continue
+        if task.get("duration_not_applicable") or duration_backfill.is_graphic_url(url):
+            if not task.get("duration_not_applicable"):
+                task["duration_not_applicable"] = True
+                marked += 1
+            continue
+        missing.append(task)
+    if marked:
+        try:
+            runtime_utils.write_json_if_changed(config_path, config)
+        except OSError:
+            pass
+    if not missing:
+        return fail(
+            "no_missing_durations" if not marked else "only_graphic_links",
+            marked_not_applicable=marked,
+        )
+
     try:
-        runtime_utils.write_json_if_changed(config_path, config)
+        text = markdown.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return fail("markdown_unreadable", marked_not_applicable=marked)
+    # 取链接前后文而非只给一行 URL。旧实现把片长所在的相邻元信息丢掉，
+    # Codex 即使命令执行成功也只能返回 0，形成「修复跑了但修不好」。
+    source_lines = text.splitlines()
+    blocks_by_url: dict[str, str] = {}
+    for position, line in enumerate(source_lines):
+        if "bilibili.com" not in line and "douyin.com" not in line:
+            continue
+        for url in re.findall(r"https?://\S+", line):
+            url = url.rstrip(")]}>,\"'")
+            if url not in blocks_by_url:
+                start = max(0, position - 2)
+                end = min(len(source_lines), position + 3)
+                blocks_by_url[url] = "\n".join(source_lines[start:end])
+    # 分组：先按平台分，再每批最多 10 条。B 站与抖音不混在一批里，
+    # 一条链接变慢也只拖住自己那批。
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for task in missing:
+        grouped.setdefault(_platform_of_url(str(task.get("url") or "")), []).append(task)
+    batches: list[tuple[str, list[dict[str, Any]]]] = []
+    for platform in ("bilibili", "douyin", "other"):
+        group = grouped.get(platform) or []
+        for index in range(0, len(group), DURATION_REPAIR_BATCH_SIZE):
+            batches.append((platform, group[index:index + DURATION_REPAIR_BATCH_SIZE]))
+    if not batches:
+        return fail("no_batches", marked_not_applicable=marked)
+
+    # 工作目录由主程序预先创建：Codex 任务只负责在里面读写，不负责建目录。
+    # 抖音解析工具要写的 imports/douyin-results 也一并预建，免得沙箱里的
+    # 进程因「目录不存在」报 WinError 5（2026-11-22 现场根因）。
+    task_id = f"{markdown.stem[:24]}-{uuid.uuid4().hex[:8]}"
+    work_dir = path_context.USER_RUNTIME_DIR / DURATION_REPAIR_WORK_DIR_NAME / task_id
+    try:
+        work_dir.mkdir(parents=True, exist_ok=True)
+        (path_context.IMPORTS_DIR / "douyin-results").mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return fail("work_dir_unwritable", marked_not_applicable=marked)
+
+    missing_before = len(missing)
+    patched_total = 0
+    failed_batches = 0
+    batch_reasons: list[str] = []
+    result_files: list[str] = []
+    started_all = time.time()
+
+    for batch_index, (platform, batch) in enumerate(batches):
+        if time.time() - started_all > DURATION_REPAIR_TOTAL_TIMEOUT_SECONDS:
+            batch_reasons.append("total_timeout")
+            break
+        # 这批的 md 上下文：只要这批链接所在的行，绝不把整门课 200 行塞进去。
+        batch_urls = [str(task.get("url") or "").strip() for task in batch]
+        blocks = [blocks_by_url[url] for url in batch_urls if url in blocks_by_url]
+        if not blocks:
+            failed_batches += 1
+            batch_reasons.append("no_md_context")
+            continue
+        excerpt = "\n---\n".join(blocks)
+        prompt = (
+            "下面是一份学习任务文件里的视频分集行。请只输出一个 JSON 数组，不要 Markdown、不要解释。\n"
+            '每个元素形如 {"url": "原链接", "duration_seconds": 41}。'
+            "只能抄录原文明确标注的片长并换算为秒；看不出来就填 0，禁止猜测。\n"
+            "不要调用任何下载/解析工具去联网查询片长，只抄录原文。\n\n"
+            + excerpt
+        )
+        # 单批超时按条数算：每条 30 秒打底，整批 60 秒起、300 秒封顶。
+        batch_timeout = max(
+            DURATION_REPAIR_BATCH_TIMEOUT_MIN,
+            min(DURATION_REPAIR_BATCH_TIMEOUT_MAX, DURATION_REPAIR_PER_ITEM_SECONDS * len(batch)),
+        )
+        result_file = work_dir / f"result-{platform}-{batch_index}.json"
+        exec_command = command + [
+            "exec", "--skip-git-repo-check", "--sandbox", "workspace-write",
+            "--output-last-message", str(result_file), "-",
+        ]
+        _emit(progress_callback, f"正在调用本地 Codex 补齐片长（{platform}，第 {batch_index + 1}/{len(batches)} 批，{len(batch)} 条）…")
+        try:
+            completed = codex_service.run_codex_process(
+                exec_command,
+                cwd=work_dir,
+                timeout=batch_timeout,
+                input_text=prompt,
+            )
+        except subprocess.TimeoutExpired:
+            failed_batches += 1
+            batch_reasons.append(f"batch_timeout:{platform}")
+            _emit(progress_callback, f"本地 Codex 第 {batch_index + 1} 批超时（{batch_timeout} 秒），已停止该批，之前补好的不受影响。")
+            continue
+        except Exception as exc:  # noqa: BLE001 - 单批失败记账，不中断后续批次
+            failed_batches += 1
+            batch_reasons.append(f"codex_call_failed:{type(exc).__name__}")
+            _emit(progress_callback, f"调用本地 Codex 失败：{type(exc).__name__}: {exc}")
+            continue
+        returncode = getattr(completed, "returncode", 0)
+        if returncode not in (0, None):
+            failed_batches += 1
+            stderr = (getattr(completed, "stderr", "") or "").strip()
+            batch_reasons.append(f"codex_exit_{returncode}")
+            _emit(
+                progress_callback,
+                f"本地 Codex 退出码 {returncode}，第 {batch_index + 1} 批未执行。"
+                + (f"错误输出：{stderr[:200]}" if stderr else ""),
+            )
+            continue
+        raw = ""
+        if result_file.exists():
+            try:
+                raw = result_file.read_text(encoding="utf-8", errors="replace").strip()
+            except OSError:
+                raw = ""
+        if not raw:
+            # 结果文件没落盘才回退到控制台输出；控制台尾部可能被截断，
+            # 解析失败按失败记，不猜。
+            raw = (getattr(completed, "stdout", "") or "").strip()
+        try:
+            start = raw.index("[")
+            end = raw.rindex("]") + 1
+            payload = json.loads(raw[start:end])
+        except (ValueError, json.JSONDecodeError):
+            failed_batches += 1
+            batch_reasons.append("result_unparseable")
+            continue
+        if not isinstance(payload, list) or not payload:
+            failed_batches += 1
+            batch_reasons.append("result_empty")
+            continue
+        # 逐条校验：<= 0 一律算失败、不写盘；URL 必须属于本批；超 4 小时不要。
+        by_url: dict[str, int] = {}
+        invalid: list[dict[str, Any]] = []
+        for row in payload:
+            if not isinstance(row, dict):
+                invalid.append({"row": str(row)[:80], "reason": "not_an_object"})
+                continue
+            url = str(row.get("url") or "").strip()
+            ok, seconds, reason = duration_backfill.validate_duration_seconds(row.get("duration_seconds"))
+            if url not in batch_urls:
+                invalid.append({"url": url[:80], "reason": "url_not_in_batch"})
+                continue
+            if not ok:
+                invalid.append({"url": url[:80], "reason": reason})
+                continue
+            by_url[url] = seconds
+        # 本批立即落盘：写 task_config，失败的批次不影响已补好的。
+        patched = 0
+        if by_url:
+            try:
+                live = json.loads(config_path.read_text(encoding="utf-8-sig"))
+                live_tasks = live.get("video_tasks")
+                if isinstance(live_tasks, list):
+                    for task in live_tasks:
+                        if not isinstance(task, dict):
+                            continue
+                        url = str(task.get("url") or "").strip()
+                        seconds = by_url.get(url)
+                        if not seconds:
+                            continue
+                        if int(task.get("video_duration_seconds") or 0) > 0:
+                            continue
+                        task["video_duration_seconds"] = seconds
+                        patched += 1
+                    if patched:
+                        runtime_utils.write_json_if_changed(config_path, live)
+            except (OSError, ValueError):
+                patched = 0
+        # 每批的独立结果文件：成功/失败、补了几条、为什么失败，全留档。
+        batch_result = {
+            "batch": batch_index,
+            "platform": platform,
+            "urls": batch_urls,
+            "patched": patched,
+            "invalid": invalid,
+            "return_code": returncode,
+        }
+        batch_result_path = work_dir / f"batch-{platform}-{batch_index}.json"
+        try:
+            batch_result_path.write_text(json.dumps(batch_result, ensure_ascii=False, indent=2), encoding="utf-8")
+            result_files.append(str(batch_result_path))
+        except OSError:
+            pass
+        if patched:
+            patched_total += patched
+        else:
+            failed_batches += 1
+            batch_reasons.append("no_valid_durations" if by_url else "all_rows_invalid")
+        if patched:
+            _emit(progress_callback, f"本地 Codex 第 {batch_index + 1} 批补回 {patched} 个片长。")
+
+    try:
         verified = runtime_context.load_task_config(markdown)
         missing_after = sum(
             1 for task in (verified.get("video_tasks") or [])
             if isinstance(task, dict) and int(task.get("video_duration_seconds") or 0) <= 0
+            and str(task.get("url") or "").strip()
+            and not task.get("duration_not_applicable")
+            and not duration_backfill.is_graphic_url(str(task.get("url") or ""))
         )
     except (OSError, ValueError):
-        return False
-    if missing_after >= missing_before:
-        return False
-    _emit(progress_callback, f"本地 Codex 补回 {patched} 个片长。")
-    return True
+        missing_after = missing_before
+    ok = patched_total > 0 and missing_after < missing_before
+    if ok:
+        reason = "success"
+    elif patched_total > 0:
+        reason = "partial_success"
+    elif batch_reasons:
+        reason = batch_reasons[0]
+    else:
+        reason = "no_valid_durations"
+    return {
+        "ok": ok,
+        "patched": patched_total,
+        "batches": len(batches),
+        "failed_batches": failed_batches,
+        "remaining_missing": missing_after,
+        "marked_not_applicable": marked,
+        "reason": reason,
+        "work_dir": str(work_dir),
+        "result_files": result_files,
+    }

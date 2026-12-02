@@ -359,6 +359,49 @@ def _spec_extra_problems(spec: dict[str, Any], cards: list[dict[str, Any]]) -> l
     return problems
 
 
+_EVAL_SUBQUESTION_SPLIT_RE = re.compile(r"（[2-9]）")
+
+
+def _visible_subquestions(text: str) -> list[str]:
+    """把可见题面按（1）（2）（3）…拆成逐题文本，与评分块 questions 逐题对。
+
+    逐集行形态下题面是一整行“（1）…（2）…（3）…”；卡片形态下 questions 已是
+    逐题条目（无分题标记，拆分是 no-op）。题面正文里若含有“（2）”会被误拆，
+    属于本检查的已知局限——误报时以人工复核为准，不静默放过。
+    """
+    parts = _EVAL_SUBQUESTION_SPLIT_RE.split(str(text or ""))
+    out: list[str] = []
+    for part in parts:
+        part = re.sub(r"^（1）", "", part.strip())
+        if part:
+            out.append(part)
+    return out
+
+
+def _eval_question_drift(visible_questions: list[str], payload: dict[str, Any]) -> list[str]:
+    """比对可见题面与评分块 questions 的题面文本，返回漂移描述（空 = 一致）。
+
+    只比题面文本，不比 rubric 分值/参考答案（那是 A5 同步改动的另一半，
+    由人工复核 + 评分块 total 校验覆盖）。评分块无 questions 时返回 []，
+    不把“没写评分块”重复记成漂移（缺评分块已有 WARN）。
+    """
+    eval_questions = payload.get("questions") or []
+    if not isinstance(eval_questions, list) or not eval_questions:
+        return []
+    eval_texts = [str(item.get("question") or "").strip()
+                  for item in eval_questions if isinstance(item, dict)]
+    visible_parts: list[str] = []
+    for entry in visible_questions:
+        visible_parts.extend(_visible_subquestions(entry))
+    if len(visible_parts) != len(eval_texts):
+        return [f"题数不一致：可见 {len(visible_parts)} 题，评分块 {len(eval_texts)} 题"]
+    problems: list[str] = []
+    for index, (seen, expected) in enumerate(zip(visible_parts, eval_texts), start=1):
+        if seen != expected:
+            problems.append(f"第{index}题题面不一致：可见「{seen[:40]}」≠ 评分块「{expected[:40]}」")
+    return problems
+
+
 def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dict[str, Any]:
     """体检一份 md，返回结构化结果。``remote`` 非空时同时做远端分 P 校验。"""
     errors: list[str] = []
@@ -456,6 +499,9 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
         else:
             if required and duration and required != duration:
                 errors.append(f"{label} 评分块门槛 {required}s ≠ 真实时长 {duration}s")
+            # A5：可见题目与评分块不同步——只改可见题目时 Codex 自查仍按旧题判分。
+            for problem in _eval_question_drift(questions, payload):
+                errors.append(f"{label} 可见题目与评分块不同步：{problem}")
 
         # 远端分 P 校验：链接合法性 + 时长偏差 ±2 秒；命中即 ERROR 并出稿拦截。
         if remote is not None and url:

@@ -350,13 +350,16 @@ def test_repair_single_failure_does_not_stop_others(
 
 
 def test_codex_repair_returns_false_without_codex(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """没装 Codex 时如实返回 False，不抛异常、不写盘。"""
+    """没装 Codex 时如实返回失败结构，不抛异常、不写盘。"""
     monkeypatch.setattr(
         "services.codex_service.find_codex_command", lambda *a, **k: None
     )
     md = tmp_path / "c.md"
     md.write_text("https://www.bilibili.com/video/BV1xx", encoding="utf-8")
-    assert self_repair.codex_repair_course(md) is False
+    result = self_repair.codex_repair_course(md)
+    assert result["ok"] is False
+    assert result["reason"] == "codex_unavailable"
+    assert result["patched"] == 0
 
 
 # --------------------------------------------------------------------------- #

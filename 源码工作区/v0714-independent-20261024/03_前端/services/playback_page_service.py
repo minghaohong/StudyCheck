@@ -14,6 +14,8 @@ def render_player_page(page: dict[str, Any]) -> str:
     # 旧调用方/测试可能没带 needs_download；缺省按「本地文件可用」渲染，避免 KeyError。
     page = {**page}
     page.setdefault("needs_download", "false")
+    # P1（2026-11-29 播放卡顿修复）：本地文件缺失标记，旧调用方缺省按「本地文件在」渲染。
+    page.setdefault("local_file_missing", "false")
     # 小猫跑动雪碧图（12 帧横排，base64）与帧数，供页面里的 background-position 切帧使用
     cat_sheet_uri = MARKER_CAT_SHEET_URI
     cat_frame_count = MARKER_CAT_FRAME_COUNT
@@ -52,6 +54,10 @@ def render_player_page(page: dict[str, Any]) -> str:
     online_mode = page.get("online_mode", "false")
     # D4：needs_download=true ⇒ 页面只提示「先拉取视频」，不暴露外部链接。
     needs_download = page.get("needs_download", "false")
+    # P1（2026-11-29 播放卡顿修复）：本地文件缺失的显性标记。解析出在线流后
+    # needs_download 会变 False，但这个标记一直保留，页面据此在在线播放时
+    # 仍提示「先下载」，而不是静默回退到在线流。
+    local_file_missing = page.get("local_file_missing", "false")
     online_url = page.get("online_url", '""')
     # P1-2：直链解析状态供页面脚本用（后台解析完成前页面靠重试拿新直链）。
     stream_resolving = page.get("stream_resolving", "false")
@@ -904,6 +910,9 @@ def render_player_page(page: dict[str, Any]) -> str:
           </div>
           <div class="status-card">
             <p id="status">{online_initial_status}</p>
+            <!-- P1（2026-11-29 播放卡顿修复）：本地视频未下载时在线播放的显性提示。
+                 在线流解析出后 needs_download 会变 False，这个横幅仍保留，引导先下载。 -->
+            <p class="warn" id="localMissingBanner" hidden>本地视频未下载，当前为在线播放，直链可能过期导致卡顿；建议回到软件里下载本条后再看，下载后播放更稳定。</p>
             <p id="learningSession" class="warn" role="timer" aria-live="off" style="font-size:1.3rem;font-weight:800;letter-spacing:.02em;padding:14px 18px;border-radius:14px;border:2px solid currentColor;" hidden></p>
             <p class="script-error" id="scriptError" hidden></p>
             <div class="watch-meter-wrap">
@@ -1024,6 +1033,8 @@ def render_player_page(page: dict[str, Any]) -> str:
     const initialCompleted = {initial_completed};
     const onlineMode = {online_mode};
     const needsDownload = {needs_download};
+    // P1（2026-11-29 播放卡顿修复）：本地文件缺失的显性标记，在线流解析出后仍保留。
+    const localFileMissing = {local_file_missing};
     const onlineUrl = {online_url};
     // P1-2：直链解析状态（后台解析完成前页面靠重试拿新直链）。
     let streamResolving = {stream_resolving};
@@ -2185,6 +2196,22 @@ def render_player_page(page: dict[str, Any]) -> str:
     const STREAM_RETRY_MAX = 6;
     let streamLoadedHandled = false;
     let autoStallRetried = false;
+    // P0-2（2026-11-29 播放卡顿修复）：在线流硬失败（error 事件）的自动重试计数，
+    // 每回合最多 3 次，恢复后重置；额度用完才显示帮助，不再让用户手动退出重进。
+    let errorRetryCount = 0;
+    const ERROR_RETRY_MAX = 3;
+    // P1（2026-11-29 播放卡顿修复）：本地缺失横幅。本地无文件但视频已在播
+    // （在线流）时显示，引导先下载；还在「先拉取视频」阻塞态（视频隐藏）时
+    // 不显示，主提示已够。用 video.hidden 判断，不用 needsDownload 常量
+    // （它是渲染时快照，流解析完成后不会变）。
+    function updateLocalMissingBanner() {{
+      // Node 复现（vm 沙箱）里没有 document：先判 typeof，避免初始化即抛错。
+      if (typeof document === 'undefined') return;
+      const banner = document.getElementById('localMissingBanner');
+      if (!banner) return;
+      banner.hidden = !(localFileMissing && !video.hidden);
+    }}
+    updateLocalMissingBanner();
     // 直链解析完成、视频真正加载出来后：取消隐藏、恢复正常文案。
     function onStreamLoaded() {{
       if (streamLoadedHandled) return;
@@ -2193,6 +2220,8 @@ def render_player_page(page: dict[str, Any]) -> str:
       streamResolving = false;
       hasOnlineStream = true;
       if (video.hidden) video.hidden = false;
+      // P1：流解析完成、视频已在播，本地无文件时亮起「先下载」横幅。
+      updateLocalMissingBanner();
       const completeButton = document.getElementById('completeOnlineButton');
       if (completeButton) completeButton.hidden = false;
       if (!sent && !completeError) {{
@@ -2247,6 +2276,8 @@ def render_player_page(page: dict[str, Any]) -> str:
         // 画面恢复即重置自动重试额度：不能只在 stallHelpVisible 时重置，
         // 自动重试本身会先把 stallHelpVisible 清掉，那样额度永远回不来。
         autoStallRetried = false;
+        // P0-2：error 自动重试额度同样在恢复后重置，下一回合重新算 3 次。
+        errorRetryCount = 0;
         if (stallHelpVisible) {{
           stallHelpVisible = false;
           stallCount = 0;
@@ -2395,6 +2426,19 @@ def render_player_page(page: dict[str, Any]) -> str:
         setTimeout(() => {{
           try {{ video.load(); }} catch (error) {{ /* 下个 error 事件会继续重试 */ }}
         }}, 3000);
+        return;
+      }}
+      // P0-2（2026-11-29 播放卡顿修复）：在线流硬失败时自动换链重试，替代用户
+      // 手动退出重进。retryVideoPlayback 会重新 load，再请求 /video 代理；
+      // 服务端播放前先校验 dy_q、过期就重解析，所以每次重试拿到的都是新直链。
+      // 每回合最多 3 次，额度用完才显示帮助；纯本地文件失败不自动重试。
+      if ((onlineMode || hasOnlineStream || (needsDownload && hasOnlineSource)) && errorRetryCount < ERROR_RETRY_MAX) {{
+        errorRetryCount += 1;
+        statusBox.className = '';
+        statusBox.textContent = '在线视频播放失败，正在自动重试（第 ' + errorRetryCount + ' 次）…';
+        setTimeout(() => {{
+          try {{ retryVideoPlayback(); }} catch (error) {{ /* 下个 error 事件会继续重试 */ }}
+        }}, 2000);
         return;
       }}
       statusBox.className = 'warn';

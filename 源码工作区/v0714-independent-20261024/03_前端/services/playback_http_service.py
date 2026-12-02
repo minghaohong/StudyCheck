@@ -35,6 +35,9 @@ class PlaybackCallbacks:
     # 补时（"开始补时"）同样默认 None：9.21 的教训是「靠动态挂属性」会漏绑定，
     # 漏了以后表现成 500「暂不可用」，把"没接上线"伪装成"服务出错"。
     activate_resubmit: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # P0-1：直链过期重解析后，把新直链写回会话记录并落盘；未绑定时只更新内存
+    # （下次请求会再次校验，不会拿过期链接去播）。
+    save_sessions: Callable[[], None] | None = None
 
 
 def _send_json(handler: BaseHTTPRequestHandler, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
@@ -126,6 +129,30 @@ def create_handler(callbacks: PlaybackCallbacks) -> type[BaseHTTPRequestHandler]
                 try:
                     online_url = str(record.get("online_stream_url") or "").strip()
                     if online_url:
+                        # P0-1：播放前校验 dy_q 是否过期；过期强制重解析，禁止复用
+                        # 缓存直链（2026-11-21 实证：195/199 会话创建时链接已过期）。
+                        # 重解析成功则用新直链并写回记录；失败不拿过期链接去播。
+                        if douyin_online.is_stream_url_expired(online_url):
+                            fresh_url = douyin_online.resolve_fresh_stream_url(
+                                str(record.get("source_url") or ""), online_url
+                            )
+                            if fresh_url:
+                                online_url = fresh_url
+                                record["online_stream_url"] = fresh_url
+                                record["stream_source"] = "refreshed_stream"
+                                try:
+                                    if callbacks.save_sessions is not None:
+                                        callbacks.save_sessions()
+                                except Exception:
+                                    pass
+                                callbacks.log("在线直链已过期，已重新解析拿到新直链。")
+                            else:
+                                _send_json(
+                                    self,
+                                    {"ok": False, "error": "在线视频源已过期且重新解析失败，请重新打开播放页重试。"},
+                                    HTTPStatus.BAD_GATEWAY,
+                                )
+                                return
                         # G 板块：抖音在线播放（套壳监控），本地壳远程代理，不落盘
                         douyin_online.stream_remote_video(self, online_url, source_url=str(record.get("source_url") or ""))
                         return

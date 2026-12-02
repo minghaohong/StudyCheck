@@ -1,9 +1,11 @@
 """Read-only, opt-in homework submission progress for teacher API."""
 
 from collections import defaultdict
+import hashlib
 import json
 import re
 import statistics
+from urllib.parse import parse_qs, urlparse
 from datetime import datetime, timedelta, timezone
 
 from django.conf import settings
@@ -1867,6 +1869,73 @@ def _grade_group_block(group_name, members):
     }
 
 
+def _grade_episode_key(url):
+    """视频 URL -> 谱系集 key（BV + 分 P），与 course_lineage.episode_key 同口径。"""
+    parsed = urlparse(str(url or "").strip())
+    if parsed.hostname not in {"bilibili.com", "www.bilibili.com", "m.bilibili.com"}:
+        return None
+    match = re.search(r"/video/(BV[A-Za-z0-9]+)", parsed.path, re.I)
+    page = parse_qs(parsed.query).get("p", ["1"])[0]
+    if not match or not page.isdigit():
+        return None
+    return f"{match.group(1).upper()}:P{int(page)}"
+
+
+def _grade_video_id(url):
+    """视频 URL -> 10 位短 ID（sha1(url)[:10]），与 course_lineage 同口径。"""
+    return hashlib.sha1(str(url or "").strip().encode("utf-8", errors="ignore")).hexdigest()[:10]
+
+
+def _grade_extra_json(row):
+    try:
+        return row["extra_json"]
+    except (IndexError, KeyError, TypeError):
+        return None
+
+
+def _grade_evidence_keys(extra_json, video_to_episode):
+    """从一行 review_results 的 extra_json 提视频证据，返回命中的谱系集 key 集合。
+
+    与 course_lineage.summarize_student_lineage 同口径：
+    - answer_window_evidence 里 video_id == sha1(video_url)[:10] 的直连 URL 才认；
+    - answers 的值 / progress_marker.video_id 走 video_to_episode 映射，
+      仅当一个 video_id 唯一对应一集时才认（防跨课串集）。
+    坏 JSON / 无证据返回空集，不抛异常（调用方回落到名字 LIKE 门）。
+    """
+    try:
+        extra = json.loads(str(extra_json or "{}"))
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(extra, dict):
+        return set()
+    keys = set()
+    evidence = extra.get("answer_window_evidence") or []
+    for item in evidence:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("video_url") or "").strip()
+        video_id = str(item.get("video_id") or "").strip()
+        if url and video_id and video_id == _grade_video_id(url):
+            key = _grade_episode_key(url)
+            if key:
+                keys.add(key)
+    video_ids = set()
+    for item in evidence:
+        if isinstance(item, dict) and item.get("video_id"):
+            video_ids.add(str(item["video_id"]).strip())
+    answers = extra.get("answers")
+    if isinstance(answers, dict):
+        video_ids.update(str(value).strip() for value in answers if str(value).strip())
+    marker = extra.get("progress_marker")
+    if isinstance(marker, dict) and marker.get("video_id"):
+        video_ids.add(str(marker["video_id"]).strip())
+    for video_id in video_ids:
+        candidates = video_to_episode.get(video_id, set())
+        if len(candidates) == 1:
+            keys.update(candidates)
+    return keys
+
+
 def _grade_tracking_data(review_path, visible_schools, owner=None):
     students = _grade_load_manifest()
     if students is None:
@@ -1880,6 +1949,7 @@ def _grade_tracking_data(review_path, visible_schools, owner=None):
                 if name:
                     allowed_names.add(name)
     persons = {}
+    episode_maps: dict[str, tuple[set[str], dict[str, set[str]]]] = {}
     for student in students:
         name = str(student.get("name") or "").strip()
         school = str(student.get("school") or "").strip()
@@ -1897,11 +1967,30 @@ def _grade_tracking_data(review_path, visible_schools, owner=None):
             "student_name": name, "school_name": school, "group": group,
             "target": target, "baseline": baseline, "old_submissions": [], "new_submissions": [],
         }
+        # 本人谱系集：manifest students[].episodes（key/url）。没有 episodes 的
+        # 学生没有映射，该学生仍走老名字 LIKE 门（行为不变）。
+        valid_keys: set[str] = set()
+        video_to_episode: dict[str, set[str]] = {}
+        for episode in (student.get("episodes") or []):
+            if not isinstance(episode, dict):
+                continue
+            episode_key = str(episode.get("key") or "").strip()
+            episode_url = str(episode.get("url") or "").strip()
+            if not episode_key or not episode_url:
+                continue
+            valid_keys.add(episode_key)
+            if _grade_episode_key(episode_url) == episode_key:
+                video_to_episode.setdefault(_grade_video_id(episode_url), set()).add(episode_key)
+        episode_maps[name] = (valid_keys, video_to_episode)
     with _readonly_connection(review_path) as connection:
+        # 不再用 assignment_name LIKE 门：走共享课程 MD（Codex 课、光学路线 B、
+        # 电子方向作业）提交的作业名不含“逐集个人作业”，全被旧 SQL 滤掉（杨开心
+        # 154 次提交显示 0/121；117 人里 28 人同病）。改取全量，在 Python 里按
+        # “老名字 LIKE 或视频证据唯一落到本人谱系”过门（见下）。全表约千行，扫全表无压力。
         rows = connection.execute(
-            "SELECT student_name, school_name, learning_day_key, learning_day_label, created_at "
-            "FROM review_results WHERE assignment_name LIKE '%逐集个人作业%' "
-            "ORDER BY created_at").fetchall()
+            "SELECT student_name, school_name, assignment_name, learning_day_key, "
+            "learning_day_label, created_at, extra_json "
+            "FROM review_results ORDER BY created_at").fetchall()
         for row in rows:
             school = str(row["school_name"] or "").strip()
             name = str(row["student_name"] or "").strip()
@@ -1914,9 +2003,19 @@ def _grade_tracking_data(review_path, visible_schools, owner=None):
                 person = {"student_name": name, "school_name": school, "group": "",
                           "target": 0, "baseline": 0, "old_submissions": [], "new_submissions": []}
                 persons[name] = person
+            assignment_name = str(row["assignment_name"] or "")
+            valid_keys, video_to_episode = episode_maps.get(name, (set(), {}))
+            matched_keys = set()
+            if valid_keys:
+                matched_keys = _grade_evidence_keys(_grade_extra_json(row), video_to_episode) & valid_keys
+            # 门：个人 MD 老名字照旧认；共享课程 MD 名字对不上时，必须有唯一落到
+            # 本人谱系的视频证据才认（防跨课串集）；既无老名字又无证据的行丢弃。
+            if not matched_keys and "逐集个人作业" not in assignment_name:
+                continue
             entry = {
                 "time": str(row["created_at"] or "")[:16],
                 "day_label": _grade_day_label(row["learning_day_label"], row["learning_day_key"]),
+                "episode_keys": sorted(matched_keys),
             }
             if str(row["created_at"] or "") >= GRADE_STACK_SINCE:
                 person["new_submissions"].append(entry)

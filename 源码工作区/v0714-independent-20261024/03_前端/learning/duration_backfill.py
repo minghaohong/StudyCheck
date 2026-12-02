@@ -78,6 +78,59 @@ def _as_int(value: Any) -> int:
     return number if number > 0 else 0
 
 
+# 片长合法上限：单集超过 4 小时一律视为解析错误，不写盘。
+DURATION_MAX_SECONDS = 4 * 3600
+
+# 图文（非视频）链接的特征：抖音图文笔记没有视频片长这个概念，
+# 2026-11-22 体检里 16 条「AI 技能视频与图文学习任务」异常就是这类链接。
+# video_service.non_retryable_video_failure_reason 用同一口径
+# （"unsupported url" + "douyin.com/note" → non_video_direct_link）。
+GRAPHIC_URL_MARKERS: tuple[str, ...] = ("douyin.com/note/",)
+
+
+def is_graphic_url(url: Any) -> bool:
+    """这条链接是不是图文（非视频）内容：是则没有片长可言。"""
+    text = str(url or "").lower()
+    return any(marker in text for marker in GRAPHIC_URL_MARKERS)
+
+
+def validate_duration_seconds(value: Any, *, max_seconds: int = DURATION_MAX_SECONDS) -> tuple[bool, int, str]:
+    """校验一个片长值：必须是正整数秒。
+
+    ``duration_seconds <= 0`` 一律判定为**失败**，绝不能当成功结果写盘——
+    2026-11-22 体检事故就是 Codex/解析器返回 0 还被当成成功，导致
+    「修复跑了但修不好」。返回 ``(ok, seconds, reason)``，reason 是
+    ``not_a_number`` / ``zero_or_negative`` / ``exceeds_max`` 之一，
+    供调用方把具体失败原因报给界面。
+    """
+    try:
+        seconds = int(float(value))
+    except (TypeError, ValueError):
+        return False, 0, "not_a_number"
+    if seconds <= 0:
+        return False, 0, "zero_or_negative"
+    if seconds > max_seconds:
+        return False, 0, "exceeds_max"
+    return True, seconds, ""
+
+
+def mark_graphic_items(course: dict[str, Any]) -> int:
+    """把课程里图文链接的卡标成 ``duration_not_applicable``，返回标了几张。
+
+    只打标记不动片长：标记后体检不再把它们算进「片长缺失」，回填与
+    Codex 兜底也会跳过它们。已经标过的不重复计。
+    """
+    marked = 0
+    for item in _iter_raw_items(course):
+        if item.get("duration_not_applicable"):
+            continue
+        if not is_graphic_url(item.get("url")):
+            continue
+        item["duration_not_applicable"] = True
+        marked += 1
+    return marked
+
+
 def _cached_duration(item: dict[str, Any], path: Path) -> int:
     """命中 ``video_quality`` 缓存就直接返回，避免重复跑 ffprobe。"""
     cached = item.get("video_quality")
@@ -208,6 +261,7 @@ def fill_missing_durations_from_platform(
     """
     stats: dict[str, Any] = {
         "checked": 0, "filled": 0, "failed": 0, "bvids_queried": 0,
+        "not_applicable": 0,
         "filled_by_url": {},
     }
     if not isinstance(video_tasks, list):
@@ -221,6 +275,9 @@ def fill_missing_durations_from_platform(
             continue
         url = str(task.get("url") or "").strip()
         if not url:
+            continue
+        if task.get("duration_not_applicable") or is_graphic_url(url):
+            stats["not_applicable"] += 1
             continue
         bvid, page = _parse_bilibili_reference(url)
         if not bvid:
@@ -240,6 +297,59 @@ def fill_missing_durations_from_platform(
         task["video_duration_seconds"] = seconds
         if _as_int(task.get("watch_required_seconds")) <= 0:
             task["watch_required_seconds"] = seconds
+        stats["filled"] += 1
+        stats["filled_by_url"][url] = seconds
+    return stats
+
+
+def fill_missing_durations_from_markdown(
+    video_tasks: list[dict[str, Any]],
+    markdown_text: str,
+) -> dict[str, Any]:
+    """确定性 md 补片长：只抄录 md 原文明确写出的时长，绝不猜。
+
+    扫描 md 每一行：行里既有链接、又有 ``30:09`` / ``（时长 23:06）`` 这类
+    时长写法时，用 ``md_parser.parse_duration_text``（与导入期同一口径）
+    换算成秒。只给 ``video_duration_seconds <= 0`` 的任务写；图文链接
+    跳过（没有片长可言）；取不到留 0。只写 ``video_duration_seconds``
+    一个字段，不动 ``watch_required_seconds``。
+    """
+    from learning import md_parser
+
+    stats: dict[str, Any] = {
+        "checked": 0, "filled": 0, "failed": 0, "not_applicable": 0,
+        "filled_by_url": {},
+    }
+    if not isinstance(video_tasks, list) or not markdown_text:
+        return stats
+    declared_by_url: dict[str, int] = {}
+    for line in str(markdown_text).splitlines():
+        if "http://" not in line and "https://" not in line:
+            continue
+        seconds = md_parser.parse_duration_text(line)
+        if seconds <= 0:
+            continue
+        for url in re.findall(r"https?://\S+", line):
+            url = url.rstrip(")]}>,\"'")
+            if url and url not in declared_by_url:
+                declared_by_url[url] = seconds
+    for task in video_tasks:
+        if not isinstance(task, dict):
+            continue
+        if _as_int(task.get("video_duration_seconds")):
+            continue
+        url = str(task.get("url") or "").strip()
+        if not url:
+            continue
+        if task.get("duration_not_applicable") or is_graphic_url(url):
+            stats["not_applicable"] += 1
+            continue
+        stats["checked"] += 1
+        seconds = _as_int(declared_by_url.get(url) or declared_by_url.get(url.rstrip("/")))
+        if seconds <= 0:
+            stats["failed"] += 1
+            continue
+        task["video_duration_seconds"] = seconds
         stats["filled"] += 1
         stats["filled_by_url"][url] = seconds
     return stats
@@ -276,11 +386,16 @@ def backfill_course_from_media(
     stats = {
         "candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0,
         "unknown_budget_exhausted": 0, "unknown_probe_failed": 0,
+        "not_applicable": 0,
     }
     filled_by_url: dict[str, int] = {}
     budget = max(0, int(max_probes))
     for item in _iter_raw_items(course):
         if item.get("active") is False or bool(item.get("no_video")):
+            continue
+        # 图文链接没有片长这个概念：不探、不计入缺失、不写 0。
+        if item.get("duration_not_applicable") or is_graphic_url(item.get("url")):
+            stats["not_applicable"] += 1
             continue
         if _as_int(item.get("video_duration_seconds")):
             continue
@@ -378,8 +493,10 @@ def declared_duration_gaps(course: dict[str, Any], task_config: dict[str, Any] |
             continue
         if item.get("active") is False or bool(item.get("no_video")):
             continue
-        total += 1
         url = str(item.get("url") or "").strip()
+        if item.get("duration_not_applicable") or is_graphic_url(url):
+            continue
+        total += 1
         if _as_int(declared.get(url)) or _as_int(item.get("video_duration_seconds")):
             continue
         missing_ids.append(str(item_id))
@@ -403,6 +520,8 @@ def _count_missing_durations(course: dict[str, Any]) -> int:
     count = 0
     for item in _iter_raw_items(course):
         if item.get("active") is False or bool(item.get("no_video")):
+            continue
+        if item.get("duration_not_applicable") or is_graphic_url(item.get("url")):
             continue
         if _as_int(item.get("video_duration_seconds")):
             continue
@@ -431,6 +550,7 @@ def backfill_course_progress(
     total: dict[str, Any] = {
         "candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0,
         "unknown_budget_exhausted": 0, "unknown_probe_failed": 0,
+        "not_applicable": 0,
         "task_config_updated": 0, "rounds": 0, "remaining_missing": 0,
     }
     progress_path = progress_store.LEARNING_PROGRESS_PATH
@@ -462,7 +582,7 @@ def backfill_course_progress(
         stats = backfill_course_from_media(course, progress_callback=progress_callback)
         for key in (
             "candidates", "filled", "probed", "no_media", "unknown",
-            "unknown_budget_exhausted", "unknown_probe_failed",
+            "unknown_budget_exhausted", "unknown_probe_failed", "not_applicable",
         ):
             total[key] += int(stats.get(key) or 0)
         filled_by_url.update(stats.get("filled_by_url") or {})
@@ -504,6 +624,8 @@ def media_only_items_count(course: dict[str, Any]) -> int:
     count = 0
     for item in _iter_raw_items(course):
         if item.get("active") is False or bool(item.get("no_video")):
+            continue
+        if item.get("duration_not_applicable") or is_graphic_url(item.get("url")):
             continue
         if _as_int(item.get("video_duration_seconds")):
             continue
@@ -555,6 +677,8 @@ def ensure_item_duration(
         return 0
     item = items.get(str(video_id))
     if not isinstance(item, dict):
+        return 0
+    if item.get("duration_not_applicable") or is_graphic_url(item.get("url")):
         return 0
     declared = _as_int(item.get("video_duration_seconds"))
     if declared:

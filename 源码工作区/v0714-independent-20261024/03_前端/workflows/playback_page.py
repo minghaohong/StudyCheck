@@ -112,6 +112,10 @@ def build_page_context(token: str, record: dict[str, Any]) -> dict[str, Any]:
         "online_mode": json.dumps(bool(record.get("online_mode"))),
         # D4：本地无可用文件时页面只提示「先拉取视频」，不显示外部链接/在线播放。
         "needs_download": json.dumps(bool(record.get("needs_download"))),
+        # P1（2026-11-29 播放卡顿修复）：本地文件缺失的显性标记。解析出在线流
+        # 后 needs_download 会变 False，但这个标记一直保留，播放页据此在在线
+        # 播放时仍提示「先下载」，而不是静默回退到在线流。
+        "local_file_missing": json.dumps(bool(record.get("local_file_missing"))),
         "online_url": json.dumps(str(record.get("source_url") or record.get("url") or "")),
         "learning_session_expires_at": json.dumps(record.get("learning_session_expires_at")),
         "learning_session_duration_seconds": json.dumps(record.get("learning_session_duration_seconds") or 0),

@@ -20,6 +20,7 @@ import json
 import queue
 import re
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -188,6 +189,74 @@ def _extract_stream_url_from_html(page_html: str) -> str:
         if ".m3u8" not in value.lower():
             return value
     return uniq[0] if uniq else ""
+
+
+# ---------------------------------------------------------------------------
+# 直链过期校验（dy_q，P0-1：2026-11-29 播放卡顿修复）
+# ---------------------------------------------------------------------------
+# 抖音直链带 dy_q=Unix 时间戳（鉴权过期时刻）。播放会话实证：265 个会话里
+# 195 个创建时链接已过期、单条链接最多复用 15 次——根因就是缓存的直链过期后
+# 仍被拿去播放。播放前必须先校验，过期就强制重解析，禁止复用。
+# 安全余量 5 分钟：直链在 5 分钟内过期也算过期，避免播到一半断掉。
+STREAM_URL_EXPIRY_SAFETY_MARGIN_SECONDS = 300.0
+
+
+def stream_url_expiry(url: str) -> float | None:
+    """从直链里取 dy_q 过期时间戳（Unix 秒）；没有 dy_q 或解析失败返回 None。"""
+    try:
+        parsed = urllib.parse.urlparse(str(url or ""))
+        query = urllib.parse.parse_qs(parsed.query)
+        values = query.get("dy_q") or []
+        for raw in values:
+            try:
+                stamp = float(str(raw).strip())
+            except (TypeError, ValueError):
+                continue
+            if stamp > 0:
+                return stamp
+    except Exception:
+        return None
+    return None
+
+
+def is_stream_url_expired(
+    url: str,
+    *,
+    safety_margin_seconds: float = STREAM_URL_EXPIRY_SAFETY_MARGIN_SECONDS,
+    now: float | None = None,
+) -> bool:
+    """直链是否已过期（或即将在安全余量内过期）。
+
+    没有 dy_q 的链接无法判断有效期，按「未过期」处理——不误杀不带 dy_q 的
+    非抖音 CDN 链接（yt-dlp 等来源）。
+    """
+    expiry = stream_url_expiry(url)
+    if expiry is None:
+        return False
+    current = time.time() if now is None else float(now)
+    return expiry - current <= float(safety_margin_seconds)
+
+
+def resolve_fresh_stream_url(source_url: str, current_url: str = "") -> str:
+    """用原始链接重解析，返回一条新鲜且未过期的直链；拿不到返回 ""。
+
+    满足任一条件即算失败：解析失败、新直链为空、与旧直链相同、新直链已过期
+    （含安全余量）。调用方拿到 "" 时不要再拿旧直链去播。
+    """
+    if not str(source_url or "").strip():
+        return ""
+    try:
+        resolved = resolve_online_stream(source_url)
+    except Exception:
+        return ""
+    if not isinstance(resolved, dict) or not resolved.get("ok"):
+        return ""
+    new_url = str(resolved.get("stream_url") or "").strip()
+    if not new_url or new_url == str(current_url or "").strip():
+        return ""
+    if is_stream_url_expired(new_url):
+        return ""
+    return new_url
 
 
 def _resolve_via_yt_dlp(url: str, timeout: float = DEFAULT_TIMEOUT) -> str:
@@ -403,7 +472,8 @@ def _send_upstream_error(handler: Any, message: str) -> None:
 def _try_refresh_stream_url(source_url: str, failed_url: str) -> str:
     """直链过期时用记录里的原始链接重新解析一次，拿到新直链返回，失败返回 ""。
 
-    只调一次 resolve_online_stream；新直链与旧的相同也算失败，避免原地死循环。
+    只调一次 resolve_online_stream；新直链与旧的相同、或新直链已过期
+    （含安全余量），也算失败，避免原地死循环 / 拿一条刚解析就过期的链接再播。
     """
     if not source_url:
         return ""
@@ -415,6 +485,8 @@ def _try_refresh_stream_url(source_url: str, failed_url: str) -> str:
         return ""
     new_url = str(resolved.get("stream_url") or "").strip()
     if not new_url or new_url == failed_url:
+        return ""
+    if is_stream_url_expired(new_url):
         return ""
     return new_url
 
