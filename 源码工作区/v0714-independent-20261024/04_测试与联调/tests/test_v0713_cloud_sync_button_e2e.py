@@ -63,6 +63,17 @@ SYNC_ENDPOINTS = (
 
 SYNC_POST_SET = frozenset(SYNC_ENDPOINTS)
 
+# FakeBackend 向页面报告的应用版本号。版本号只写在这里一处：
+# state_payload 里的 "app.version" 与下方 BrowserEnv 的 localStorage 预置脚本
+# 都引用本常量，三处同源。预置脚本把同一版本写进 localStorage 的
+# studycheckRepairScanVersion（见 app.js 的 REPAIR_SCAN_KEY），使页面加载后
+# 2.5 秒的 autoScanAfterUpdate 提前返回、不再发出 POST /api/repair/scan——
+# 否则该一次性自动体检会与 C3 的 reset_log→断言窗口竞态，导致间歇性失败
+# （2026-12-02 调查与本修复证据：docs/evidence/SC-03/c3-fix-a-20261203.md）。
+# 代价：E2E 不再覆盖“版本首次打开自动体检”这一触发，该触发另有覆盖：
+# 源码工作区/v0714-independent-20261024/03_前端/tools/e2e_http_probe.py STEP 8b。
+FAKE_APP_VERSION = "0.7.13"
+
 pw_sync = pytest.importorskip(
     "playwright.sync_api",
     reason="需要 playwright；本机 py314-test 与系统 Python 3.14 已安装",
@@ -260,7 +271,7 @@ class FakeBackend:
             "results": store["results"],
             "assignments": store["assignments"],
             "sync_queue": store["sync_queue"],
-            "app": {"version": "0.7.13"},
+            "app": {"version": FAKE_APP_VERSION},
             "study_activity": {"days": [], "total_days": 0, "streak_days": 0},
             "task_config": {},
         }
@@ -378,6 +389,14 @@ class BrowserEnv:
             headless=True, executable_path=str(_edge_path())
         )
         self.page = self.browser.new_page(viewport={"width": 1440, "height": 1000})
+        # 修复 A：导航前预置 localStorage。add_init_script 在 app.js 执行前运行，
+        # 且对本页每次导航都生效；2.5 秒后 autoScanAfterUpdate 读到已见版本即返回。
+        # 注意：脚本必须用立即执行函数（或裸语句）——裸箭头函数只会被求值、不会
+        # 被调用，预置不生效（2026-12-03 MING 实测：三种形式逐一验证）。
+        self.page.add_init_script(
+            "(function () { try { localStorage.setItem('studycheckRepairScanVersion', '%s'); }"
+            " catch (e) {} })();" % FAKE_APP_VERSION
+        )
         self.page.on("pageerror", lambda exc: self.page_errors.append(str(exc)))
         self.page.goto(
             f"http://127.0.0.1:{self.server.server_port}/index.html?session=e2e",
