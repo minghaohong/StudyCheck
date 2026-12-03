@@ -496,11 +496,20 @@ def claim_extend(request, claim_id: str):
     reason = str(body.get("reason") or "").strip()[:500]
     now = timezone_now()
     if claim.extended_times == 0:
-        # 首次延期自动批 7 天。
-        claim.deadline_at = claim.deadline_at + timedelta(days=AUTO_EXTEND_DAYS)
-        claim.extended_times = 1
-        claim.status = ClaimRecord.Status.EXTENDED
-        claim.save(update_fields=["deadline_at", "extended_times", "status"])
+        # 首次延期自动批 7 天。认领建的 Assignment 截止同步顺延（与
+        # ClaimRecord 同一 transaction 内；学生任务列表按
+        # Assignment.deadline_at 判开放，不同步则原截止一过任务就消失）。
+        # assignment 为空的待确认认领无事可做（沿用退回那路的写法）。
+        new_deadline = claim.deadline_at + timedelta(days=AUTO_EXTEND_DAYS)
+        with transaction.atomic():
+            claim.deadline_at = new_deadline
+            claim.extended_times = 1
+            claim.status = ClaimRecord.Status.EXTENDED
+            claim.save(update_fields=["deadline_at", "extended_times", "status"])
+            assignment = claim.assignment
+            if assignment is not None and assignment.status != Assignment.Status.CLOSED:
+                assignment.deadline_at = new_deadline
+                assignment.save(update_fields=["deadline_at"])
         data = _claim_dict(claim)
         data.update({"extended": True, "message": "首次延期已自动批准 7 天。"})
         return _api_json(data)

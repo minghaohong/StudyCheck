@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from django.contrib import messages
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
@@ -25,7 +25,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import Profile
 from .access import roles_required
 from .library_claims import AUTO_EXTEND_DAYS, CLAIM_DAY_CHOICES, next_library_item_id
-from .models import ClaimRecord, LibraryItem, MarkdownLibraryItem
+from .models import Assignment, ClaimRecord, LibraryItem, MarkdownLibraryItem
 from .views.common import timezone_now
 
 TEMPLATE = "dashboard/teacher_library.html"
@@ -205,5 +205,14 @@ def extend_decide(request, claim_id: str):
     snapshot.pop("pending_extend_request", None)
     snapshot["extend_history"] = history[-20:]
     claim.progress_snapshot = snapshot
-    claim.save(update_fields=["deadline_at", "extended_times", "status", "progress_snapshot"])
+    # 审批通过同步认领建的 Assignment 截止（与 ClaimRecord 同一
+    # transaction 内；驳回则原截止不变、Assignment 也不动）。
+    # assignment 为空的待确认认领无事可做（沿用退回那路的写法）。
+    with transaction.atomic():
+        claim.save(update_fields=["deadline_at", "extended_times", "status", "progress_snapshot"])
+        if decision == "approved":
+            assignment = claim.assignment
+            if assignment is not None and assignment.status != Assignment.Status.CLOSED:
+                assignment.deadline_at = claim.deadline_at
+                assignment.save(update_fields=["deadline_at"])
     return redirect("teacher-library-extend-requests")

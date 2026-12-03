@@ -10,6 +10,7 @@
 """
 import json
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -451,6 +452,18 @@ class ExtendTests(TemporaryReviewDatabaseMixin, LibraryTestBase):
         old = timezone.datetime.fromisoformat(old_deadline)
         new = timezone.datetime.fromisoformat(data["deadline_at"])
         self.assertEqual(new - old, timedelta(days=7))
+        # 延期同步认领建的 Assignment：截止与认领一致；原截止过后任务
+        # 仍在学生任务列表里（只改 ClaimRecord 就会在原截止后消失）。
+        assignment = Assignment.objects.get(assignment_id=payload["assignment_id"])
+        self.assertEqual(assignment.deadline_at, new)
+        visible = self.client.get(reverse("api-assignment-list"), self._read_params()).json()["assignments"]
+        self.assertIn(payload["assignment_id"], [item["assignment_id"] for item in visible])
+        with mock.patch(
+            "dashboard.views.api.timezone_now",
+            return_value=old + timedelta(days=1),
+        ):
+            visible = self.client.get(reverse("api-assignment-list"), self._read_params()).json()["assignments"]
+        self.assertIn(payload["assignment_id"], [item["assignment_id"] for item in visible])
 
     def test_extend_second_goes_to_approval_queue(self):
         payload = self._claim(days=14).json()
@@ -619,6 +632,9 @@ class AdminTests(LibraryTestBase):
         self.assertNotIn(
             "pending_extend_request", claim.progress_snapshot or {},
         )
+        # 审批通过同步认领建的 Assignment 截止。
+        assignment = Assignment.objects.get(pk=claim.assignment_id)
+        self.assertEqual(assignment.deadline_at, claim.deadline_at)
 
     def test_teacher_rejects_second_extend(self):
         claim_id = self._pending_second_extend()
