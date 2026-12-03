@@ -1771,7 +1771,13 @@ def download_learning_videos(
         )
     else:
         pending_items = pending_download_items(markdown_path, course, selected_items, normalized_day)
-    has_non_douyin_links = any(not is_douyin_url(str(item["url"])) for item in pending_items)
+    # 注意：下载池跑的是 selected_items，而 pending_items 会排除已耗尽
+    # （失败满 3 次）与已有本地文件的条目；只按 pending 判断时，一批里
+    # 仅剩耗尽的非抖音条目会让 yt_dlp 不被导入，逐条分支误报
+    # “视频下载组件没有准备好。”（2026-12-03 陈钰莹 39 集 6 失败复现）。
+    # pending_items 的计算保留：老测试把 pending_download_items 这一层
+    # monkeypatch 成 4 位置参数的 lambda。
+    has_non_douyin_links = any(not is_douyin_url(str(item["url"])) for item in selected_items)
     yt_dlp = None
     if has_non_douyin_links:
         downloader_status = check_downloader_available()
