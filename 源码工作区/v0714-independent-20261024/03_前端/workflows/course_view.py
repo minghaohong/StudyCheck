@@ -1182,11 +1182,29 @@ def _build_course_view(markdown_path: Path, course: dict[str, Any], course_key: 
 
 def get_learning_course(markdown_path: Path, *, sync: bool = True) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
+    if not markdown_path.is_file():
+        # G1（P11）：与 load_task_config 同一口径。记录里的路径指向旧用户
+        # 目录时，先归一化到真实文件，后面的 content_key 认领、
+        # _ensure_content_matches 才能按真实文件算；找不到时保持原路径。
+        markdown_path = path_context.locate_markdown(markdown_path)
+    markdown_migrated = False
     try:
         progress, course, course_key = _course_from_progress(markdown_path)
     except KeyError:
         task_config = runtime_context.load_task_config(markdown_path)
         progress, course, course_key = _ensure_course_progress(markdown_path, task_config)
+    # G1（P11）：记录里的 markdown_path 若仍指向旧机器/旧用户目录，但定位
+    # 到的真实文件正文摘要与课程 content_key 一致，说明是同一份 md 换了
+    # 位置：只改路径字段，items/completed 一行不动。必须放在
+    # _ensure_content_matches 之前，否则它会因路径不一致直接判「需要重新
+    # 同步」。摘要对不上时绝不迁移（同名不同内容的文件不能认错）。
+    recorded = str(course.get("markdown_path") or "")
+    if recorded and recorded != str(markdown_path):
+        expected = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
+        if str(course.get("content_key") or "") == expected:
+            course["markdown_path"] = str(markdown_path)
+            course["updated_at"] = runtime_utils.now_text()
+            markdown_migrated = True
     try:
         task_config = runtime_context.load_task_config(markdown_path)
         _ensure_content_matches(markdown_path, course)
@@ -1218,7 +1236,9 @@ def get_learning_course(markdown_path: Path, *, sync: bool = True) -> dict[str, 
     view, changed = _build_course_view(markdown_path, course, course_key, task_config)
     if cleanup_errors:
         view["local_data_cleanup_errors"] = cleanup_errors
-    if changed or protected_changed:
+    # G1（P11）：播放页走 sync=False，不进上面的保存分支；路径迁移后必须
+    # 在这里落盘，否则下次打开还是旧路径。
+    if changed or protected_changed or markdown_migrated:
         try:
             progress_io.save_progress(LEARNING_PROGRESS_PATH, progress)
         except Exception as exc:

@@ -228,6 +228,12 @@ def _restore_task_config_from_backup(markdown_path: Path) -> dict[str, Any] | No
 
 def load_task_config(markdown_path: Path) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
+    if not markdown_path.is_file():
+        # G1（P11）：进度里存的 markdown_path 可能指向旧机器/旧用户目录
+        # （如 D:\Users\牧馬\...），文件已不在该处。直接按原路径算 key
+        # 找不到配置。用共用口径 locate_markdown 归一化到真实文件；
+        # 找不到时保持原路径，让调用方如实报「源文件缺失」。
+        markdown_path = path_context.locate_markdown(markdown_path)
     ctx = task_store_context()
     for candidate_path in (
         task_store.task_config_path_for_markdown(ctx, markdown_path),

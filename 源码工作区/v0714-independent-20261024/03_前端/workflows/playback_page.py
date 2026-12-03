@@ -7,12 +7,23 @@ from pathlib import Path
 from typing import Any
 
 from learning import homework_field_scope, progress_store
-from storage import runtime_utils
+from storage import path_context, runtime_utils
 from workflows import course_view, learning_progress, runtime_context
 
 
 def build_page_context(token: str, record: dict[str, Any]) -> dict[str, Any]:
     markdown_path = Path(str(record["markdown_path"]))
+    if not markdown_path.is_file():
+        # G1（P11）第三个 choke point：播放页把记录里的 markdown_path
+        # 原样传给 load_task_config / homework_output_files；旧用户目录
+        # 路径会让 progress_store._load_task_config（作业保存链路的自愈
+        # 加载器）按旧路径算摘要、文件不存在必然 FileNotFoundError。
+        # 入口处用同一口径 locate_markdown 归一化一次，后面三处调用
+        # （load_video_homework、get_learning_course、load_task_config、
+        # homework_output_files）就都拿到真实路径；找不到时保持原路径。
+        # 不改 _load_task_config 本身：它是作业保存链路的自愈加载器，
+        # 改它影响面比入口归一化大。
+        markdown_path = path_context.locate_markdown(markdown_path)
     video_id = str(record["video_id"])
     try:
         existing_homework = learning_progress.load_video_homework(markdown_path, video_id)
