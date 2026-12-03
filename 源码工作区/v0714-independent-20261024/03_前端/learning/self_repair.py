@@ -1364,19 +1364,51 @@ def repair(
 
         elif item_id == "download_dir_drift":
             def fix_download_dir(step: dict[str, Any]) -> str:
-                from workflows import course_view
+                from workflows import course_view, task_config_generate
 
                 healed = 0
+                reparsed = 0
+                failed: list[str] = []
                 for _key, course in _active_courses(courses):
                     markdown = _course_markdown(course)
                     if markdown is None or not markdown.is_file():
                         continue
                     _emit(progress_callback, f"正在归位下载目录：{markdown.stem[:24]}…")
-                    view = course_view.get_learning_course(markdown, sync=True)
+                    try:
+                        view = course_view.get_learning_course(markdown, sync=True)
+                    except ValueError as exc:
+                        # Z2（P09）：配置还在，但是旧解析器版本——load_task_config
+                        # 在版本门禁那步直接抛「课程册解析器已升级，请重新导入
+                        # md」，归位根本走不到重算 download_dir 的
+                        # _sync_course_structure。旧配置不能直接复用：整本重解析
+                        # （课程册走本地确定性拆卡，不走 Codex、不动学习记录），
+                        # 再用重解析返回的视图归位。
+                        if "重新导入 md" not in str(exc):
+                            raise
+                        try:
+                            view = task_config_generate.initialize_course(markdown)
+                        except Exception as exc2:
+                            failed.append(f"{markdown.stem[:20]}（重解析失败：{type(exc2).__name__}）")
+                            continue
+                        reparsed += 1
                     if view.get("download_dir"):
+                        # Z2 补环：get_learning_course(sync=True) /
+                        # initialize_course 已把修好的 download_dir 写盘，
+                        # 但 repair() 收尾 save_progress 用的是开始时读入
+                        # 内存的旧 progress；progress_io 合并课程级字段
+                        # 用 setdefault，内存旧值会把盘上新值盖回去。
+                        # 先把视图里的新值写回内存课程，再由收尾 save 落盘。
+                        course["download_dir"] = str(view["download_dir"])
                         healed += 1
                 step["fixed"] = healed
-                return f"已重新归位 {healed} 门课程的下载目录。"
+                if failed and not healed:
+                    raise ValueError("下载目录归位失败：" + "；".join(failed[:3]))
+                message = f"已重新归位 {healed} 门课程的下载目录。"
+                if reparsed:
+                    message += f"其中 {reparsed} 门的任务配置是旧解析器版本，已重新解析后再归位。"
+                if failed:
+                    message += f"{len(failed)} 门仍未归位：{'、'.join(failed[:3])}。"
+                return message
 
             run(item_id, "归位下载目录", fix_download_dir)
 
