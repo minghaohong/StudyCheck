@@ -534,12 +534,21 @@ def patch_progress_file(progress_path: Path, report: dict[str, Any], *, dry_run:
     **不能换成 ``progress_io.save_progress``**：那边合并时对度量键取 ``max()``，
     磁盘里的旧值（1200）会把刚修好的 41 抬回去。这里只按 ``video_id`` +
     ``session_id`` 精确改那几个键，其余字段一个都不碰。
+
+    ``summary_overrides``（P10，2026-12-03）：无会话的卡没有会话可改，
+    只能直接改 ``watch_summary``。同一次锁内写盘里顺带改掉，调用方不要
+    另起一把锁去写同一份文件——``flock`` 下同一进程两次加锁会自己卡死
+    自己（10 秒超时）。格式：``{"course_key": ..., "summary_overrides":
+    [{"video_id": ..., "summary": {...}}]}``。
     """
     progress_path = Path(progress_path)
     if not report.get("courses") or not progress_path.exists():
         return {"ok": True, "patched_items": 0}
     if dry_run:
-        return {"ok": True, "dry_run": True, "patched_items": sum(len(c.get("changes") or []) for c in report["courses"])}
+        return {"ok": True, "dry_run": True, "patched_items": sum(
+            len(c.get("changes") or []) + len(c.get("summary_overrides") or [])
+            for c in report["courses"]
+        )}
 
     patched = 0
     with exclusive_file_lock(progress_path):
@@ -573,6 +582,17 @@ def patch_progress_file(progress_path: Path, report: dict[str, Any], *, dry_run:
                 if touched:
                     item["watch_summary"] = progress_io.compute_watch_summary(item)
                     patched += 1
+            # 无会话卡的 summary 单改（P10）：只在调用方确认会话里没有更大脏值
+            # 时才传进来；这里只写点名的 summary，不重算（没有会话可算）。
+            for override in course_report.get("summary_overrides") or []:
+                item = items.get(override.get("video_id"))
+                if not isinstance(item, dict):
+                    continue
+                summary = override.get("summary")
+                if not isinstance(summary, dict):
+                    continue
+                item["watch_summary"] = dict(summary)
+                patched += 1
         if patched:
             proxy = progress_path.with_name(f"{progress_path.name}.pre-repair-v{DATA_REPAIR_REVISION}.bak")
             try:

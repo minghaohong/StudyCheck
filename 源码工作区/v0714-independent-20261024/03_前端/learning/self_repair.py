@@ -1008,6 +1008,50 @@ def _step(step_id: str, title: str) -> dict[str, Any]:
     return {"id": step_id, "title": title, "status": "running", "message": "", "fixed": 0, "skipped": False}
 
 
+def _persist_dirty_watch_corrections(
+    progress_path: Path,
+    session_changes_by_course: dict[str, list[dict[str, Any]]],
+    summary_overrides: list[dict[str, Any]],
+) -> tuple[int, str | None]:
+    """把 dirty_watch 的改正绕开 save_progress 写盘（Z3，P10）。
+
+    ``save_progress`` 的合并对度量键取 max()，磁盘上的 1200 会把内存里
+    修好的值抬回去；所以会话变更走 ``repair_durations.patch_progress_file``
+   （只按 video_id + session_id 精确改那几个键），无会话卡的 summary
+    单改走下面的锁内写盘。返回 (改动卡数, 失败原因或 None)。
+    """
+    from learning import repair_durations
+
+    # 会话变更与 summary 单改走同一次锁内写盘：不要拆成两次各拿一把锁，
+    # 也不要在锁内再调会自己加锁的写盘函数——flock 下同一进程两次加锁
+    # 会自己卡死自己（实测 10 秒超时）。
+    by_course: dict[str, dict[str, Any]] = {}
+    for course_key, changes in session_changes_by_course.items():
+        by_course.setdefault(course_key, {"course_key": course_key, "changes": []})
+        by_course[course_key]["changes"] = list(changes)
+    for override in summary_overrides:
+        entry = by_course.setdefault(
+            str(override.get("course_key") or ""), {"course_key": str(override.get("course_key") or ""), "changes": []}
+        )
+        entry.setdefault("summary_overrides", []).append({
+            "video_id": override.get("video_id"),
+            "summary": override.get("summary"),
+        })
+    if not by_course:
+        return 0, None
+    report = {
+        "revision": repair_durations.DATA_REPAIR_REVISION,
+        "courses": list(by_course.values()),
+    }
+    try:
+        result = repair_durations.patch_progress_file(progress_path, report)
+    except Exception as exc:  # noqa: BLE001 - 写盘失败要如实报给调用方
+        return 0, f"{type(exc).__name__}: {exc}"
+    if not result.get("ok"):
+        return 0, str(result.get("reason") or result.get("error") or "patch_progress_file 失败")
+    return int(result.get("patched_items") or 0), None
+
+
 def repair(
     *,
     scan_result: dict[str, Any] | None = None,
@@ -1028,6 +1072,12 @@ def repair(
     wanted_courses = {str(key) for key in course_keys} if course_keys else None
     steps: list[dict[str, Any]] = []
     touched_progress = False
+    # Z3（P10）：dirty_watch 的会话变更与 summary 单改记在这里。收尾的
+    # save_progress 会把磁盘 1200 按 max() 合并回来，所以必须在它之后
+    # 再直接写盘（见 _persist_dirty_watch_corrections）。
+    dirty_watch_session_changes: dict[str, list[dict[str, Any]]] = {}
+    dirty_watch_summary_overrides: list[dict[str, Any]] = []
+    progress_saved = False
     progress, courses = _load_courses()
     # 修复前后的异常数：学生要能一眼看出「点了这一下，数字真的降了」。
     # 只有数字不降时才最容易被当成「修复无效」——现场 281 条就是这么来的。
@@ -1300,17 +1350,103 @@ def repair(
 
         elif item_id == "dirty_watch":
             def fix_dirty_watch(step: dict[str, Any]) -> str:
+                # Z3（P10，2026-12-03 郑仰博报告）：旧实现只改内存里
+                # ``watch_summary`` 的字段，从不动 ``watch_sessions[]``；
+                # 而 repair() 收尾的 ``save_progress`` 会把磁盘值按 max()
+                # 合并回来（有会话时按会话重算 summary，无会话时只认更新的
+                # last_event_at），于是接口报完成、盘上还是 1200，独立复检
+                # 必然还报同一批异常。这里改三处：
+                # ① 逐卡先修会话（``repair_durations``，含受保护字段指纹），
+                #    再重算 summary；② 只有会话里确实没有脏值的卡才走
+                #    summary 单改（否则下一次重算又会把 summary 抬回去）；
+                # ③ 会话变更与 summary 单改都记下来，由 repair() 收尾在
+                #    save_progress 之后直接写盘（见 _persist_dirty_watch_…）。
+                from learning import repair_durations
+
                 corrected = 0
                 clamped = 0
-                for _key, course in _active_courses(courses):
+                failed_cards: list[str] = []
+                for course_key, course in _active_courses(courses):
                     declared = _declared_by_url(course)
-                    for card in _iter_items(course):
+                    for video_id, card in _iter_item_pairs(course):
                         summary = card.get("watch_summary")
                         if not isinstance(summary, dict):
                             continue
                         duration = _as_float(summary.get("duration_seconds"))
                         position = _as_float(summary.get("max_position_seconds"))
                         real = _real_duration(card, declared)
+                        session_changes: list[dict[str, Any]] = []
+                        if real > 0:
+                            try:
+                                session_changes = repair_durations.repair_item_watch_durations(
+                                    card, int(real), video_id=video_id
+                                )
+                            except Exception:  # noqa: BLE001 - 单卡修失败走 summary 兜底，不连累其它卡
+                                failed_cards.append(str(card.get("title") or video_id)[:16])
+                                session_changes = []
+                        if session_changes:
+                            dirty_watch_session_changes.setdefault(course_key, []).extend(session_changes)
+                            for change in session_changes:
+                                for plan in change.get("sessions") or []:
+                                    before = plan.get("before") or {}
+                                    after = plan.get("after") or {}
+                                    if _as_float(after.get("duration_seconds")) != _as_float(before.get("duration_seconds")):
+                                        corrected += 1
+                                        break
+                                else:
+                                    clamped += 1
+                            continue
+                        sessions = card.get("watch_sessions")
+                        sessions = sessions if isinstance(sessions, dict) else {}
+                        # 容差内的 1200 兜底值（例如声明 1199 的卡）：会话修复
+                        # 按 5%/30 秒容差会跳过，但 1200 是兜底脏值、不是探针
+                        # 误差，必须强制改成分母真实值，否则复检永远报这一条。
+                        exact_fallback = [
+                            session for session in sessions.values()
+                            if isinstance(session, dict)
+                            and abs(_as_float(session.get("duration_seconds")) - LEGACY_FALLBACK_SECONDS) < 0.5
+                        ]
+                        if exact_fallback and real > 0 and abs(real - LEGACY_FALLBACK_SECONDS) >= 0.5:
+                            plans: list[dict[str, Any]] = []
+                            for session in exact_fallback:
+                                session_id = str(session.get("session_id") or "")
+                                before = {
+                                    "duration_seconds": session.get("duration_seconds"),
+                                    "max_position_seconds": session.get("max_position_seconds"),
+                                    "last_position_seconds": session.get("last_position_seconds"),
+                                }
+                                session["duration_seconds"] = round(real, 2)
+                                for key in ("max_position_seconds", "last_position_seconds"):
+                                    if _as_float(session.get(key)) > real:
+                                        session[key] = round(real, 2)
+                                plans.append({
+                                    "session_id": session_id,
+                                    "before": before,
+                                    "after": {
+                                        "duration_seconds": round(real, 2),
+                                        "max_position_seconds": session.get("max_position_seconds"),
+                                        "last_position_seconds": session.get("last_position_seconds"),
+                                    },
+                                })
+                            card["watch_summary"] = progress_io.compute_watch_summary(card)
+                            dirty_watch_session_changes.setdefault(course_key, []).append({
+                                "video_id": video_id,
+                                "title": str(card.get("title") or ""),
+                                "url": str(card.get("url") or ""),
+                                "declared_seconds": int(real),
+                                "sessions": plans,
+                            })
+                            corrected += 1
+                            continue
+                        # summary 单改：只在会话里没有更大的脏值时才记盘，
+                        # 否则下一次按会话重算 summary 又会把脏值抬回去。
+                        max_session_duration = max(
+                            (_as_float(session.get("duration_seconds")) for session in sessions.values()
+                             if isinstance(session, dict)),
+                            default=0.0,
+                        )
+                        if real > 0 and max_session_duration > real + 0.5:
+                            continue
                         changed = False
                         if duration and abs(duration - LEGACY_FALLBACK_SECONDS) < 0.5 and real > 0:
                             summary["duration_seconds"] = round(real, 2)
@@ -1328,13 +1464,21 @@ def repair(
                             watched = _as_float(summary.get("watched_seconds"))
                             summary["effective_watch_ratio"] = round(min(1.0, watched / duration), 4) if watched else summary.get("effective_watch_ratio", 0)
                             summary["max_position_ratio"] = round(min(1.0, position / duration), 4)
+                            dirty_watch_summary_overrides.append({
+                                "course_key": course_key,
+                                "video_id": video_id,
+                                "summary": dict(summary),
+                            })
                 step["fixed"] = corrected + clamped
                 if not corrected and not clamped:
                     return "没有可改正的观看数据。"
-                return (
+                message = (
                     f"改正了 {corrected} 张卡的分母（1200 秒 → 真实片长），"
                     f"钳制了 {clamped} 张卡的播放位置。相关卡片的完成比例已按真实片长重算。"
                 )
+                if failed_cards:
+                    message += f"（{len(failed_cards)} 张卡会话修复失败，已只改 summary：{'、'.join(failed_cards[:3])}）"
+                return message
 
             run(item_id, "改正观看数据错误值", fix_dirty_watch)
 
@@ -1504,6 +1648,7 @@ def repair(
     if touched_progress:
         try:
             progress_io.save_progress(progress_store.LEARNING_PROGRESS_PATH, progress)
+            progress_saved = True
         except Exception as exc:  # noqa: BLE001
             _emit(progress_callback, f"保存进度失败：{exc}")
             for step in steps:
@@ -1513,6 +1658,24 @@ def repair(
                 }:
                     step["status"] = "failed"
                     step["message"] = f"进度保存失败，修改未确认落盘：{exc}"
+                    step["fixed"] = 0
+
+    # Z3（P10）：dirty_watch 的磁盘补丁。save_progress 的合并（磁盘值按
+    # max() 抬回）已经跑完，这里再按 (course_key, video_id, session_id)
+    # 精确改那几个度量键 —— 这正是 repair_durations.patch_progress_file
+    # 存在的理由（它的文档明确写了「不能走 save_progress 落盘」）。
+    # 补丁落在最终复检之前，after_counts 读到的就是修好的盘。
+    if progress_saved and (dirty_watch_session_changes or dirty_watch_summary_overrides):
+        _patched, patch_error = _persist_dirty_watch_corrections(
+            progress_store.LEARNING_PROGRESS_PATH,
+            dirty_watch_session_changes,
+            dirty_watch_summary_overrides,
+        )
+        if patch_error:
+            for step in steps:
+                if step.get("id") == "dirty_watch" and step.get("fixed"):
+                    step["status"] = "failed"
+                    step["message"] = f"观看数据已在内存中改正，但写回磁盘失败：{patch_error}"
                     step["fixed"] = 0
 
     # ---- 第三档：程序修完仍不达标的，交给本地 Codex 兜底 -------------------
