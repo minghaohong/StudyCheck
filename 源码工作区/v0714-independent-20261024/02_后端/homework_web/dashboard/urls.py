@@ -166,3 +166,27 @@ urlpatterns = [
         name="submission-attachment",
     ),
 ]
+
+# ==== 0.14.0 学习库 begin ====
+# 学习库 7 个学生接口 + 教师端 3 个页面：只在文件末尾追加，不动现有任何一行。
+# 顺序坑：api/library/my-claims/ 与 api/library/claims/... 必须排在
+# api/library/<library_item_id>/ 之前，否则 my-claims 会被当成条目 id 吃掉
+# （与 api/assignments/insights/ 必须排在详情路由之前的教训完全相同）。
+from .views import library_api as _library_api
+from . import library_admin as _library_admin
+
+urlpatterns += [
+    path("api/library/my-claims/", _library_api.my_claims, name="api-library-my-claims"),
+    path("api/library/claims/<str:claim_id>/", _library_api.claim_detail, name="api-library-claim-detail"),
+    path("api/library/claims/<str:claim_id>/withdraw", _library_api.claim_withdraw, name="api-library-claim-withdraw"),
+    path("api/library/claims/<str:claim_id>/extend", _library_api.claim_extend, name="api-library-claim-extend"),
+    path("api/library/", _library_api.library_list, name="api-library-list"),
+    path("api/library/<str:library_item_id>/", _library_api.library_detail, name="api-library-detail"),
+    path("api/library/<str:library_item_id>/claim", _library_api.library_claim, name="api-library-claim"),
+    path("teacher/library/", _library_admin.library_manage, name="teacher-library"),
+    path("teacher/library/claims/", _library_admin.library_claims, name="teacher-library-claims"),
+    path("teacher/library/extend-requests/", _library_admin.extend_requests, name="teacher-library-extend-requests"),
+    path("teacher/library/extend-requests/<str:claim_id>/decide/", _library_admin.extend_decide, name="teacher-library-extend-decide"),
+]
+# ==== 0.14.0 学习库 end ====
+

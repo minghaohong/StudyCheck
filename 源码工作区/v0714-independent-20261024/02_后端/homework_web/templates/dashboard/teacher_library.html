@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}学习库管理 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1180px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">LIBRARY</p>
+      <h1>学习库管理</h1>
+      <p>上架是放进库里等学生自己来领，与定向下发的“发布”是两条记录，不互相覆盖。下架后不再可领，已领的不受影响。</p>
+    </div>
+  </header>
+  <nav style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;" aria-label="学习库管理">
+    <a class="btn {% if page == 'manage' %}btn-primary{% endif %}" href="{% url 'teacher-library' %}">上架管理</a>
+    <a class="btn {% if page == 'claims' %}btn-primary{% endif %}" href="{% url 'teacher-library-claims' %}">认领清单</a>
+    <a class="btn {% if page == 'extend-requests' %}btn-primary{% endif %}" href="{% url 'teacher-library-extend-requests' %}">二次延期审批</a>
+  </nav>
+
+  {% if page == 'manage' %}
+  <section class="card" style="padding:20px;margin-bottom:18px;">
+    <h2 style="font-size:19px;margin:0 0 12px;">上架新条目</h2>
+    <form method="post" action="{% url 'teacher-library' %}" style="display:grid;gap:12px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create">
+      <label>来源 MD（仅显示已核验可下发的条目）<br>
+        <select class="form-control" name="source_md_id" required>
+          <option value="">— 请选择 —</option>
+          {% for md in md_items %}
+          <option value="{{ md.pk }}">{{ md.title }}（{{ md.source_filename }}）</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>展示标题<input class="form-control" name="title" maxlength="160" required></label>
+      <label>课程包标识（course_key，同一包禁重复建条目，如 laser-oct-276）<input class="form-control" name="course_key" maxlength="120" required></label>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <label style="flex:1 1 140px;">集数/卡数<input class="form-control" name="episode_count" type="number" min="0" value="0"></label>
+        <label style="flex:1 1 140px;">预计时长（小时）<input class="form-control" name="estimated_hours" type="number" step="0.5" min="0" value="0"></label>
+        <label style="flex:1 1 140px;">难度
+          <select class="form-control" name="difficulty">
+            <option value="未分档">未分档</option>
+            <option value="A">A 档</option>
+            <option value="B">B 档</option>
+            <option value="C">C 档</option>
+          </select>
+        </label>
+        <label style="flex:1 1 140px;">默认期限（天）
+          <select class="form-control" name="default_days">
+            {% for days in day_choices %}
+            <option value="{{ days }}" {% if days == 14 %}selected{% endif %}>{{ days }} 天</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label style="flex:1 1 140px;">同时可领上限<input class="form-control" name="max_active_claims" type="number" min="1" value="3"></label>
+      </div>
+      <label>适用人群<textarea class="form-control" name="audience_text" rows="2"></textarea></label>
+      <label>答辩说明<textarea class="form-control" name="defense_note" rows="2"></textarea></label>
+      <label>固定截止（可选，填了优先于相对期限，留空则按开始 + 期限档算）<input class="form-control" name="fixed_deadline" type="datetime-local"></label>
+      <label>可见学校（可选，留空不限学校）<input class="form-control" name="visibility_school" maxlength="120"></label>
+      <label>可见分组（可选，多个分组用逗号分隔，留空不限分组）<input class="form-control" name="visibility_groups" maxlength="240"></label>
+      <div><button class="btn btn-primary" type="submit">上架到学习库</button></div>
+    </form>
+  </section>
+  <section>
+    <h2 style="font-size:19px;margin:0 0 12px;">已上架条目</h2>
+    {% if items %}
+    <div style="display:grid;gap:14px;">
+      {% for item in items %}
+      <article class="card" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:18px;margin:0 0 8px;">{{ item.title }}</h3>
+            <p style="margin:0;">{{ item.library_item_id }} · {{ item.course_key }} · {{ item.episode_count }} 集 · {{ item.difficulty }} · 默认 {{ item.default_days }} 天</p>
+            <p style="margin:8px 0 0;">{{ item.audience_text|default:"适用人群未填" }}</p>
+            {% if item.fixed_deadline %}<p style="margin:8px 0 0;">固定截止：{{ item.fixed_deadline }}</p>{% endif %}
+          </div>
+          <div>
+            <strong>{{ item.get_status_display }}</strong>
+            <br><small>上架人：{{ item.published_by|default:"—" }}</small>
+            <form method="post" action="{% url 'teacher-library' %}" style="margin-top:10px;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle">
+              <input type="hidden" name="item_id" value="{{ item.pk }}">
+              <button class="btn" type="submit">{% if item.status == 'listed' %}下架{% else %}重新上架{% endif %}</button>
+            </form>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>学习库还是空的</strong><p>先在 MD 库里把课程 MD 入库并标记可下发，再回来上架。</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if page == 'claims' %}
+  <section>
+    <form method="get" action="{% url 'teacher-library-claims' %}" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+      <select class="form-control" name="status" style="max-width:180px;">
+        <option value="">全部状态</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>进行中</option>
+        <option value="extended" {% if status_filter == 'extended' %}selected{% endif %}>已延期</option>
+        <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>已完成</option>
+        <option value="overdue" {% if status_filter == 'overdue' %}selected{% endif %}>已逾期</option>
+        <option value="withdrawn" {% if status_filter == 'withdrawn' %}selected{% endif %}>已退回</option>
+        <option value="abandoned" {% if status_filter == 'abandoned' %}selected{% endif %}>已放弃</option>
+      </select>
+      <input class="form-control" name="q" value="{{ keyword }}" placeholder="按学生或课程标题搜索" style="flex:1 1 220px;">
+      <button class="btn btn-primary" type="submit">筛选</button>
+    </form>
+    {% if claims %}
+    <div style="display:grid;gap:14px;">
+      {% for claim in claims %}
+      <article class="card" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:18px;margin:0 0 8px;">{{ claim.student_id }} · {{ claim.school_name }}</h3>
+            <p style="margin:0;">{{ claim.library_item.title }}（{{ claim.claim_id }}）{% if claim.assignment %} · 作业 {{ claim.assignment.assignment_id }}{% else %} · 待确认身份，未建作业{% endif %}</p>
+            <p style="margin:8px 0 0;">{{ claim.start_at }} → {{ claim.deadline_at }}{% if claim.defense_partner %} · 答辩同学：{{ claim.defense_partner }}{% endif %}</p>
+            {% if claim.withdraw_reason %}<p style="margin:8px 0 0;">退回原因：{{ claim.withdraw_reason }}</p>{% endif %}
+          </div>
+          <div>
+            <strong>{{ claim.get_status_display }}</strong>
+            <br><small>认领于 {{ claim.claimed_at }}</small>
+            <br><small>延期 {{ claim.extended_times }} 次</small>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>当前没有符合条件的认领记录</strong><p>学生从学习库认领后会出现在这里。</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if page == 'extend-requests' %}
+  <section>
+    {% if pending %}
+    <div style="display:grid;gap:14px;">
+      {% for claim, req in pending %}
+      <article class="card" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:18px;margin:0 0 8px;">{{ claim.student_id }} · {{ claim.school_name }}</h3>
+            <p style="margin:0;">{{ claim.library_item.title }}（{{ claim.claim_id }}）· 申请延期 {{ req.days }} 天</p>
+            <p style="margin:8px 0 0;">申请于 {{ req.requested_at }}{% if req.reason %} · 原因：{{ req.reason }}{% endif %}</p>
+            <p style="margin:8px 0 0;">当前截止：{{ claim.deadline_at }} · 已延期 {{ claim.extended_times }} 次</p>
+          </div>
+        </div>
+        <form method="post" action="{% url 'teacher-library-extend-decide' claim.claim_id %}" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px;">
+          {% csrf_token %}
+          <label style="flex:1 1 280px;">给学生的说明<input class="form-control" name="teacher_note" maxlength="500" placeholder="可选：说明批准或拒绝理由"></label>
+          <button class="btn btn-primary" name="decision" value="approved" type="submit">批准延期</button>
+          <button class="btn" name="decision" value="rejected" type="submit">拒绝</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>当前没有待审批的二次延期申请</strong><p>学生第一次延期自动批 7 天，第二次起才会进这里等审批。</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

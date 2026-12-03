@@ -340,6 +340,110 @@ class AssignmentVersion(models.Model):
 # ==== doubao assignment_delivery end ====
 
 
+# ==== 0.14.0 学习库 begin ====
+class LibraryItem(models.Model):
+    """学习库条目：一个条目 = 一个可认领的课程包（0.14.0 Phase 1 新增）。
+
+    字段按设计 §4.1 一字不改；Django 字段名不带 _id 后缀，落库列名
+    即设计里的 source_md_id。course_key 唯一：同一包禁重复建条目。
+    default_days 只接受 7/14/21/28（save() 里校验，非法直接拒掉）。
+    status 默认下架（fail closed：必须显式上架才可认领）。
+    """
+
+    class Status(models.TextChoices):
+        LISTED = "listed", "上架"
+        DELISTED = "delisted", "下架"
+
+    class Difficulty(models.TextChoices):
+        A = "A", "A 档"
+        B = "B", "B 档"
+        C = "C", "C 档"
+        UNGRADED = "未分档", "未分档"
+
+    DAY_CHOICES = ((7, "7 天"), (14, "14 天"), (21, "21 天"), (28, "28 天"))
+
+    library_item_id = models.CharField("条目编码", max_length=32, unique=True)
+    source_md = models.ForeignKey(MarkdownLibraryItem, on_delete=models.PROTECT, related_name="library_items", verbose_name="来源 MD")
+    title = models.CharField("展示标题", max_length=160)
+    course_key = models.CharField("课程包标识", max_length=120, unique=True)
+    episode_count = models.PositiveIntegerField("集数/卡数", default=0)
+    estimated_hours = models.FloatField("预计时长（小时）", default=0)
+    difficulty = models.CharField("难度", max_length=8, choices=Difficulty.choices, default=Difficulty.UNGRADED)
+    audience_text = models.TextField("适用人群", blank=True)
+    defense_note = models.TextField("答辩说明", blank=True)
+    default_days = models.PositiveSmallIntegerField("默认期限（天）", choices=DAY_CHOICES, default=14)
+    fixed_deadline = models.DateTimeField("固定截止", null=True, blank=True)
+    max_active_claims = models.PositiveSmallIntegerField("同时可领上限", default=3)
+    visibility_school = models.CharField("可见学校", max_length=120, blank=True)
+    visibility_groups = models.CharField("可见分组", max_length=240, blank=True)
+    status = models.CharField("状态", max_length=16, choices=Status.choices, default=Status.DELISTED)
+    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="published_library_items", null=True, blank=True, verbose_name="上架人")
+    published_at = models.DateTimeField("上架时间", null=True, blank=True)
+
+    class Meta:
+        ordering = ("course_key",)
+        verbose_name = "学习库条目"
+        verbose_name_plural = "学习库条目"
+
+    def save(self, *args, **kwargs):
+        if self.default_days not in {7, 14, 21, 28}:
+            raise ValueError("default_days 只接受 7/14/21/28 天。")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.library_item_id} · {self.title}"
+
+
+class ClaimRecord(models.Model):
+    """认领记录：一条记录 = 一个学生领了一门课（0.14.0 Phase 1 新增）。
+
+    字段按设计 §4.2 一字不改；Django 字段名不带 _id 后缀，落库列名
+    即设计里的 library_item_id / assignment_id。
+    状态说明：extended（已延期）= 已获得延期、仍在进行中，同样占
+    3 门上限名额、同样参与逾期扫描；active + extended 一起算“进行中”。
+    二次延期申请存在 progress_snapshot 的 pending_extend_request 键里
+    （不另建表、不改字段）；审批通过后记 extend_history。
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "进行中"
+        COMPLETED = "completed", "已完成"
+        OVERDUE = "overdue", "已逾期"
+        WITHDRAWN = "withdrawn", "已退回"
+        ABANDONED = "abandoned", "已放弃"
+        EXTENDED = "extended", "已延期"
+
+    claim_id = models.CharField("认领编码", max_length=32, unique=True)
+    student_id = models.CharField("学生标识", max_length=128)
+    school_name = models.CharField("学校", max_length=120)
+    library_item = models.ForeignKey(LibraryItem, on_delete=models.PROTECT, related_name="claims", verbose_name="认领条目")
+    assignment = models.ForeignKey(Assignment, on_delete=models.SET_NULL, null=True, blank=True, related_name="claims", verbose_name="认领建的作业")
+    status = models.CharField("状态", max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    start_at = models.DateTimeField("开始时间")
+    deadline_at = models.DateTimeField("截止时间")
+    claimed_at = models.DateTimeField("认领时刻", auto_now_add=True)
+    defense_partner = models.CharField("答辩同学", max_length=80, blank=True)
+    withdrawn_at = models.DateTimeField("退回时刻", null=True, blank=True)
+    withdraw_reason = models.TextField("退回原因", blank=True)
+    extended_times = models.PositiveSmallIntegerField("延期次数", default=0)
+    progress_snapshot = models.JSONField("进度快照", null=True, blank=True)
+
+    class Meta:
+        ordering = ("-claimed_at", "-id")
+        verbose_name = "认领记录"
+        verbose_name_plural = "认领记录"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("student_id", "school_name", "library_item"),
+                condition=models.Q(status__in=["active", "extended"]),
+                name="unique_active_claim_per_student_item",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.claim_id} · {self.student_id} · {self.get_status_display()}"
+# ==== 0.14.0 学习库 end ====
+
 # ==== v0.7.0 退回与补交流程 begin ====
 class RedoAttempt(models.Model):
     """一次补做占用记录。
