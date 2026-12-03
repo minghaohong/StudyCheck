@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
+from app_logging import log
 from learning import md_parser, task_requirements, task_store
 from services import video_service
 from storage import config_store, path_context, report_store, runtime_utils, submission_store
@@ -102,6 +105,127 @@ def load_valid_task_config_cache(markdown_path: Path, config_path: Path) -> dict
     return raw
 
 
+def _restore_task_config_from_backup(markdown_path: Path) -> dict[str, Any] | None:
+    """正式配置缺失时，从最新的匹配自动备份恢复（P08，2026-12-03 连梓浩 STM32）。
+
+    背景：重新解析流程（``web_desktop/actions.py`` 的 ``_task_config_backup``）
+    会先把旧配置改名成 ``*.bak-时间戳`` 再写新配置；新配置一旦没落下来，
+    正式文件就没了、只剩备份。播放页走 ``load_task_config``，它只查正式文件与
+    sidecar、没有自愈，于是直接报「缺少当前 md 对应的有效 task_config.json」。
+    另一条加载器（``learning/progress_store._load_task_config``）早有同款恢复，
+    但只服务作业保存链路，播放页走不到。
+
+    安全条件（缺一不可，不满足就跳过该备份、试更旧的；一个都没有就返回 None，
+    调用方保持原报错）：
+    1. 备份可解析为有效 JSON 对象；
+    2. ``source_policy`` 为当前策略、``generated_by`` 不是 local-md-parser；
+    3. ``source_content_key`` 与当前 md 的内容标识全串一致（文件名 + 正文摘要）；
+    4. ``video_tasks`` 为非空列表（零任务的备份恢复了也没用）；
+    5. 解析器版本闸门与正常加载一致（archive 生成的旧版备份不恢复）；
+    6. 备份里若记了 ``source_markdown_path``、且该文件还在，其内容须与当前 md
+       一致（md 挪了位置但正文相同仍可恢复；同名不同内容的不行）；
+    7. 原备份只复制不改名、不删除；恢复后校验 SHA-256、重读解析与任务数；
+    8. 成功、跳过、无匹配都记日志。
+
+    只在正式文件与 sidecar 都不存在时由 ``load_task_config`` 调用；
+    正式文件存在但损坏/不匹配时不走这里（保持现有报错，不扩大范围）。
+    另外只扫规范目录下的 ``*.bak-*``（与 ``progress_store`` 的恢复同口径），
+    sidecar 目录与 ``write_json_if_changed`` 的无时间戳 ``.bak`` 不在此列。
+    """
+    config_path = task_config_path_for_markdown(markdown_path)
+    parent = config_path.parent
+    if not parent.is_dir():
+        return None
+    expected_content_key = runtime_utils.learning_course_content_key(
+        markdown_path, submission_store.file_sha256
+    )
+    try:
+        candidates = sorted(parent.glob(config_path.name + ".bak-*"), reverse=True)
+    except OSError:
+        return None
+    for backup_path in candidates:
+        try:
+            backup_bytes = backup_path.read_bytes()
+        except OSError:
+            continue
+        backup_sha = hashlib.sha256(backup_bytes).hexdigest()
+        try:
+            raw = json.loads(backup_bytes.decode("utf-8-sig"))
+        except (ValueError, UnicodeError):
+            log.info("task_config 备份跳过：%s 解析失败", backup_path.name)
+            continue
+        if not isinstance(raw, dict):
+            log.info("task_config 备份跳过：%s 不是 JSON 对象", backup_path.name)
+            continue
+        if raw.get("source_policy") != LEARNING_TASK_CONFIG_SOURCE_POLICY:
+            log.info("task_config 备份跳过：%s source_policy 不匹配", backup_path.name)
+            continue
+        if str(raw.get("generated_by") or "") == "local-md-parser":
+            log.info("task_config 备份跳过：%s 不是 Codex 解析结果", backup_path.name)
+            continue
+        if str(raw.get("source_content_key") or "") != expected_content_key:
+            log.info("task_config 备份跳过：%s 内容标识与当前 md 不一致", backup_path.name)
+            continue
+        video_tasks = raw.get("video_tasks")
+        if not isinstance(video_tasks, list) or not video_tasks:
+            log.info("task_config 备份跳过：%s 没有视频任务", backup_path.name)
+            continue
+        try:
+            archive_version = int(raw.get("archive_parser_version") or 0)
+        except (TypeError, ValueError):
+            archive_version = 0
+        if (
+            "archive" in str(raw.get("generated_by") or "")
+            and archive_version < md_parser.MD_PARSER_VERSION
+        ):
+            log.info("task_config 备份跳过：%s 解析器版本过旧", backup_path.name)
+            continue
+        recorded_md = str(raw.get("source_markdown_path") or "").strip()
+        if recorded_md:
+            try:
+                recorded_path = Path(recorded_md)
+                if recorded_path.is_file() and submission_store.file_sha256(
+                    recorded_path
+                ) != submission_store.file_sha256(markdown_path):
+                    log.info("task_config 备份跳过：%s 记录的 md 与当前 md 内容不同", backup_path.name)
+                    continue
+            except OSError:
+                log.info("task_config 备份跳过：%s 记录的 md 无法读取", backup_path.name)
+                continue
+        # 全部条件通过：复制恢复（原备份保留），再按正常入口重读校验。
+        try:
+            shutil.copy2(backup_path, config_path)
+        except OSError as exc:
+            log.warning("task_config 备份恢复失败：%s 复制失败：%s", backup_path.name, exc)
+            return None
+        try:
+            restored_bytes = config_path.read_bytes()
+            if hashlib.sha256(restored_bytes).hexdigest() != backup_sha:
+                raise ValueError("恢复后文件 SHA-256 与备份不一致")
+            config = load_valid_task_config_cache(markdown_path, config_path)
+            if config is None or len(config.get("video_tasks") or []) != len(video_tasks):
+                raise ValueError("恢复后重读校验失败")
+        except (OSError, ValueError) as exc:
+            # 校验没过的恢复文件是本函数刚写的，删掉它、恢复调用前状态；
+            # 绝不留一份正常入口会拒绝的文件在规范位置上。
+            try:
+                config_path.unlink()
+            except OSError:
+                pass
+            log.warning("task_config 备份恢复失败：%s 校验未通过：%s", backup_path.name, exc)
+            continue
+        log.info(
+            "task_config 已从自动备份恢复：%s -> %s（%d 个视频任务，SHA-256 %s…）",
+            backup_path.name,
+            config_path.name,
+            len(video_tasks),
+            backup_sha[:12],
+        )
+        return config
+    log.info("task_config 缺失且无匹配自动备份：%s", config_path.name)
+    return None
+
+
 def load_task_config(markdown_path: Path) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
     ctx = task_store_context()
@@ -112,6 +236,14 @@ def load_task_config(markdown_path: Path) -> dict[str, Any]:
         config = load_valid_task_config_cache(markdown_path, candidate_path)
         if config:
             return config
+    # 正式文件与 sidecar 都不存在：试试自动备份自愈（P08）。自愈本身绝不能
+    # 把原来的报错变成别的异常；任何意外都落回原 FileNotFoundError。
+    try:
+        restored = _restore_task_config_from_backup(markdown_path)
+    except Exception:
+        restored = None
+    if restored is not None:
+        return restored
     raise FileNotFoundError("缺少当前 md 对应的有效 task_config.json，请重新导入 md。")
 
 
