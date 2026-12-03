@@ -1299,7 +1299,7 @@ function renderTaskCenter(assignments = [], queue = {}) {
   }).sort((a,b)=> (a._state === 'open' ? 0 : a._state === 'upcoming' ? 1 : 2) - (b._state === 'open' ? 0 : b._state === 'upcoming' ? 1 : 2) || priorityRank(b.priority)-priorityRank(a.priority) || (a._deadline||Infinity)-(b._deadline||Infinity));
   const active=rows.filter(item=>item._state==='open'); const next=active[0];
   plan.textContent=next?`今日建议：优先完成“${next.title}”${next.deadline_at?`，${next._deadline<now?'已截止':`截止 ${new Date(next.deadline_at).toLocaleString('zh-CN')}`}`:''}${next.estimated_minutes?`，预计 ${next.estimated_minutes} 分钟`:''}。`:'当前没有进行中的老师任务，可以查看待开放任务或复习弱项。';
-  list.innerHTML=rows.length?rows.map(item=>{const priority=priorityRank(item.priority);const level=priority>=80?'high':priority>=60?'medium':'normal';const label=priority>=80?'紧急':priority>=60?'重要':'普通';const stateLabel=item._state==='closed'?'已截止':item._state==='upcoming'?'未开放':'进行中';const stateClass=item._state;const deadlineText=item._state==='upcoming'&&Number.isFinite(item._opensAt)?`开放于 ${escapeHtml(new Date(item.opens_at).toLocaleString('zh-CN'))}`:item.deadline_at?`${item._state==='closed'?'已截止':'截止'} ${escapeHtml(new Date(item.deadline_at).toLocaleString('zh-CN'))}`:'未设置截止时间';return `<div class="task-center-row ${stateClass}"><span class="task-priority ${level}">${label}</span><div><strong>${escapeHtml(item.title)}</strong><small>版本 v${escapeHtml(item.task_version||1)} · ${stateLabel}${item.estimated_minutes?` · 预计 ${escapeHtml(item.estimated_minutes)} 分钟`:''}</small></div><time class="task-deadline ${item._state==='closed'?'overdue':''}">${deadlineText}</time><button class="task-focus-button" data-focus-assignment="${escapeHtml(item.title)}">加入番茄钟</button>${item.local_path&&item._state==='open'?`<button class="primary small" data-start-assignment="${escapeHtml(item.local_path)}" data-assignment-id="${escapeHtml(item.assignment_id)}">开始作业</button>`:''}</div>`}).join(''):'<div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div>';
+  list.innerHTML=(rows.length?rows.map(item=>{const claim=libraryClaimFor(item);const priority=priorityRank(item.priority);const level=priority>=80?'high':priority>=60?'medium':'normal';const label=priority>=80?'紧急':priority>=60?'重要':'普通';const stateLabel=item._state==='closed'?'已截止':item._state==='upcoming'?'未开放':'进行中';const stateClass=item._state;const deadlineText=item._state==='upcoming'&&Number.isFinite(item._opensAt)?`开放于 ${escapeHtml(new Date(item.opens_at).toLocaleString('zh-CN'))}`:item.deadline_at?`${item._state==='closed'?'已截止':'截止'} ${escapeHtml(new Date(item.deadline_at).toLocaleString('zh-CN'))}`:'未设置截止时间';return `<div class="task-center-row ${stateClass}"><span class="task-priority ${level}">${label}</span>${claim?`<span class="badge self-pick-badge">自选${claimRemainText(claim)?` · ${claimRemainText(claim)}`:''}</span>`:''}<div><strong>${escapeHtml(item.title)}</strong><small>版本 v${escapeHtml(item.task_version||1)} · ${stateLabel}${item.estimated_minutes?` · 预计 ${escapeHtml(item.estimated_minutes)} 分钟`:''}</small></div><time class="task-deadline ${(item._state==='closed'||(claim&&claim.status==='overdue'))?'overdue':''}">${deadlineText}</time><button class="task-focus-button" data-focus-assignment="${escapeHtml(item.title)}">加入番茄钟</button>${item.local_path&&item._state==='open'?`<button class="primary small" data-start-assignment="${escapeHtml(item.local_path)}" data-assignment-id="${escapeHtml(item.assignment_id)}">开始作业</button>`:''}</div>`}).join(''):'<div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div>')+libraryWithdrawnRowsHtml(rows);
 }
 
 function updateClockHands() {
@@ -3425,3 +3425,371 @@ function initDifficultySelector() {
 }
 window.setDifficultyLevel = setDifficultyLevel;
 initDifficultySelector();
+
+/* ==== 0.14.0 Phase 1 学习库 begin ====
+ * 学生端学习库（只新增，不改现有逻辑）：
+ * - 列表/筛选/排序/详情弹窗/认领，全部走本地 8765 的 /api/library/* 代理；
+ * - 认领成功后沿用现有链路：sync -> activate -> 提交/出分，一点不动；
+ * - renderTaskCenter 里的自选分支（徽章/剩余天数/退回行）调用本节的三个
+ *   函数：libraryClaimFor / claimRemainText / libraryWithdrawnRowsHtml。
+ * - 上限 3 门 = 进行中认领数（服务端 my-claims）+ 本地进行中的下发任务数。
+ */
+let libraryState = {items: [], myClaims: [], activeCount: 0, online: true, fetchedAt: '', error: ''};
+let libraryFilter = {difficulty: '', school: '', episodes: '', keyword: ''};
+let librarySort = 'recommend';
+let libraryLoaded = false;
+
+const LIBRARY_MAX_ACTIVE = 3;
+const LIBRARY_DAYS_OPTIONS = [7, 14, 21, 28];
+
+function libraryItemById(libraryItemId) {
+  return (libraryState.items || []).find(item => String(item.library_item_id || item.id || '') === String(libraryItemId || '')) || null;
+}
+
+function libraryClaimFor(item) {
+  const assignmentId = String((item && (item.assignment_id || item.id)) || '');
+  if (!assignmentId) return null;
+  const found = (libraryState.myClaims || []).find(claim => String(claim.assignment_id || '') === assignmentId);
+  return found || null;
+}
+
+function claimRemainText(claim) {
+  if (!claim) return '';
+  // 服务端认领状态是英文码（active/extended/overdue/...），中文只在 status_label 里。
+  if (String(claim.status || '') === 'overdue') return '已逾期';
+  const deadline = Date.parse(claim.deadline_at || '');
+  if (!Number.isFinite(deadline)) return '';
+  const days = Math.ceil((deadline - Date.now()) / 86400000);
+  if (days > 0) return '剩余 ' + days + ' 天';
+  if (days === 0) return '今天截止';
+  return '已逾期 ' + (-days) + ' 天';
+}
+
+function libraryWithdrawnRowsHtml(rows) {
+  const known = new Set((rows || []).map(item => String(item.assignment_id || '')));
+  const withdrawn = (libraryState.myClaims || []).filter(claim =>
+    (claim.status === 'withdrawn' || claim.status === 'abandoned') &&
+    String(claim.assignment_id || '') && !known.has(String(claim.assignment_id || '')));
+  if (!withdrawn.length) return '';
+  return withdrawn.map(claim => {
+    const item = libraryItemById(claim.library_item_id);
+    const title = (item && item.title) || claim.title || claim.library_item_id || '自选任务';
+    return '<div class="task-center-row library-withdrawn"><span class="task-priority normal">自选</span><div><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(claim.status_label || claim.status) + ' · 可再领一次</small></div><button class="secondary small" data-library-reclaim="' + escapeHtml(claim.library_item_id || '') + '">再领一次</button></div>';
+  }).join('');
+}
+
+function libraryOpenAssignedCount() {
+  const assignments = (currentData && currentData.assignments) || [];
+  const now = Date.now();
+  return assignments.filter(item => {
+    const status = String(item.status || 'published').toLowerCase();
+    if (status === 'archived' || status === 'closed') return false;
+    const opensAt = Date.parse(item.opens_at);
+    if (Number.isFinite(opensAt) && opensAt > now) return false;
+    const deadline = Date.parse(item.deadline_at);
+    if (Number.isFinite(deadline) && deadline < now) return false;
+    return true;
+  }).length;
+}
+
+function libraryLimitReached() {
+  return (Number(libraryState.activeCount || 0) + libraryOpenAssignedCount()) >= LIBRARY_MAX_ACTIVE;
+}
+
+function libraryOffline() {
+  return navigator.onLine === false || libraryState.online === false;
+}
+
+function libraryClaimBlockReason(item) {
+  const id = String(item.library_item_id || item.id || '');
+  const claimed = (libraryState.myClaims || []).find(claim => String(claim.library_item_id || '') === id && (claim.status === 'active' || claim.status === 'extended'));
+  if (claimed) return '已认领进行中';
+  if (libraryLimitReached()) return '已同时进行 3 门，先完成或退回一门再领';
+  if (libraryOffline()) return '离线时不能认领，请联网后再领';
+  return '';
+}
+
+async function loadLibraryState() {
+  try {
+    const payload = await api('/api/library/state');
+    const result = payload.result || {};
+    libraryState = {
+      items: Array.isArray(result.items) ? result.items : [],
+      myClaims: Array.isArray(result.my_claims) ? result.my_claims : [],
+      activeCount: Number(result.active_count || 0),
+      online: result.online !== false,
+      fetchedAt: String(result.fetched_at || ''),
+      error: String(result.error || '')
+    };
+    libraryLoaded = true;
+    syncLibrarySchoolOptions();
+    renderLibraryList();
+    renderLibraryClaims();
+    if (currentData) renderTaskCenter(currentData.assignments || [], currentData.sync_queue || {});
+  } catch (error) {
+    libraryState.error = (error && error.message) || '学习库加载失败。';
+    renderLibraryList();
+  }
+}
+
+function syncLibrarySchoolOptions() {
+  const select = document.querySelector('#libraryFilterSchool');
+  if (!select) return;
+  const current = select.value;
+  const schools = [...new Set((libraryState.items || []).map(item => String(item.visibility_school || item.school || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  select.innerHTML = '<option value="">全部</option>' + schools.map(school => '<option value="' + escapeHtml(school) + '">' + escapeHtml(school) + '</option>').join('');
+  if (schools.includes(current)) select.value = current;
+  else { select.value = ''; libraryFilter.school = ''; }
+}
+
+function libraryFilteredItems() {
+  const keyword = String(libraryFilter.keyword || '').trim().toLowerCase();
+  const items = (libraryState.items || []).filter(item => {
+    if (String(item.status || '') === 'delisted') return false;
+    const difficulty = String(item.difficulty || '未分档');
+    if (libraryFilter.difficulty && difficulty !== libraryFilter.difficulty) return false;
+    if (libraryFilter.school) {
+      const school = String(item.visibility_school || item.school || '').trim();
+      if (school && school !== libraryFilter.school) return false;
+    }
+    const episodes = Number(item.episode_count || 0);
+    if (libraryFilter.episodes === 'lt50' && episodes >= 50) return false;
+    if (libraryFilter.episodes === '50-150' && (episodes < 50 || episodes > 150)) return false;
+    if (libraryFilter.episodes === 'gt150' && episodes <= 150) return false;
+    if (keyword) {
+      const hay = ((item.title || '') + ' ' + (item.course_key || '') + ' ' + (item.audience_text || '')).toLowerCase();
+      if (!hay.includes(keyword)) return false;
+    }
+    return true;
+  });
+  const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN');
+  if (librarySort === 'episodes') items.sort((a, b) => Number(b.episode_count || 0) - Number(a.episode_count || 0) || byTitle(a, b));
+  else if (librarySort === 'title') items.sort(byTitle);
+  else items.sort((a, b) => (Number(b.recommended || 0) - Number(a.recommended || 0)) || (Number(b.episode_count || 0) - Number(a.episode_count || 0)) || byTitle(a, b));
+  return items;
+}
+
+function renderLibraryList() {
+  const list = document.querySelector('#libraryList');
+  if (!list) return;
+  const badge = document.querySelector('#libraryCountBadge');
+  if (badge) badge.textContent = libraryLoaded ? ('共 ' + libraryState.items.length + ' 个课程包 · 进行中 ' + libraryState.activeCount + ' 门') : '未加载';
+  if (!libraryLoaded) {
+    list.innerHTML = '<div class="empty"><div class="empty-art">▣</div><h3>学习库还没加载</h3><p>' + escapeHtml(libraryState.error || '点“刷新学习库”拉取可认领的课程包。') + '</p></div>';
+    return;
+  }
+  const items = libraryFilteredItems();
+  if (!items.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-art">▣</div><h3>没有符合条件的课程包</h3><p>换个筛选条件试试。</p></div>';
+    return;
+  }
+  list.innerHTML = items.map(item => {
+    const id = String(item.library_item_id || item.id || '');
+    const difficulty = String(item.difficulty || '未分档');
+    const reason = libraryClaimBlockReason(item);
+    const claimable = !reason;
+    const hours = Number(item.estimated_hours || 0);
+    return '<div class="task-center-row library-row"><span class="task-priority normal">' + escapeHtml(item.course_key || '课程包') + '</span><div><strong>' + escapeHtml(item.title || '未命名课程包') + '</strong><small>' + escapeHtml(item.episode_count || 0) + ' 集' + (hours ? ' · 预计 ' + hours + ' 小时' : '') + ' · 默认 ' + escapeHtml(item.default_days || 14) + ' 天</small><small>' + escapeHtml(item.audience_text || '') + '</small><span data-difficulty="' + escapeHtml(difficulty === '未分档' ? '' : difficulty) + '"></span>' + (difficulty === '未分档' ? '<span class="badge">未分档</span>' : '') + '</div><button class="secondary small" data-library-detail="' + escapeHtml(id) + '">查看详情</button><button class="primary small" data-library-claim="' + escapeHtml(id) + '"' + (claimable ? '' : ' disabled title="' + escapeHtml(reason) + '"') + '>' + (reason === '已认领进行中' ? '已认领进行中' : '认领') + '</button>' + (reason && reason !== '已认领进行中' ? '<small>' + escapeHtml(reason) + '</small>' : '') + '</div>';
+  }).join('');
+  renderDifficultyBadge();
+}
+
+function renderLibraryClaims() {
+  const badge = document.querySelector('#libraryClaimsBadge');
+  const list = document.querySelector('#libraryClaimsList');
+  if (!list) return;
+  const claims = libraryState.myClaims || [];
+  const active = claims.filter(claim => claim.status === 'active' || claim.status === 'extended').length;
+  if (badge) badge.textContent = active + ' 门进行中';
+  if (!claims.length) {
+    list.innerHTML = '<p class="muted">还没有认领记录。</p>';
+    return;
+  }
+  list.innerHTML = claims.map(claim => {
+    const item = libraryItemById(claim.library_item_id);
+    const title = (item && item.title) || claim.title || claim.library_item_id || '自选任务';
+    const remain = claimRemainText(claim);
+    const statusLabel = claim.status_label || claim.status || '';
+    const actions = [];
+    if (claim.status === 'active' || claim.status === 'extended') {
+      actions.push('<button class="secondary small" data-library-withdraw="' + escapeHtml(claim.claim_id || '') + '">退回</button>');
+      actions.push('<button class="secondary small" data-library-extend="' + escapeHtml(claim.claim_id || '') + '">延期 7 天</button>');
+    }
+    if (claim.status === 'withdrawn' || claim.status === 'abandoned') {
+      actions.push('<button class="secondary small" data-library-reclaim="' + escapeHtml(claim.library_item_id || '') + '">再领一次</button>');
+    }
+    return '<div class="task-center-row"><span class="task-priority normal">自选</span><div><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(statusLabel) + (remain ? ' · ' + escapeHtml(remain) : '') + '</small></div>' + actions.join('') + '</div>';
+  }).join('');
+}
+
+async function openLibraryDetail(libraryItemId) {
+  try {
+    const payload = await api('/api/library/' + encodeURIComponent(libraryItemId) + '/');
+    const item = payload.result || {};
+    const id = String(item.library_item_id || libraryItemId);
+    const reason = libraryClaimBlockReason(item);
+    // 服务端详情不下发 episodes/rubric_text 数组：分集清单用 source_markdown
+    //（学生版正文）+ cards（卡数）兜底；rubric_text 缺省时不显示评分规则行。
+    const episodes = Array.isArray(item.episodes) ? item.episodes : (Array.isArray(item.episode_list) ? item.episode_list : []);
+    const shown = episodes.slice(0, 200);
+    const sourceMarkdown = String(item.source_markdown || '');
+    const cardCount = Number(item.cards || item.episode_count || episodes.length || 0);
+    const daysOptionsRaw = (Array.isArray(item.days_choices) && item.days_choices.length ? item.days_choices : LIBRARY_DAYS_OPTIONS).map(value => Number(value)).filter(value => LIBRARY_DAYS_OPTIONS.includes(value));
+    const daysOptions = daysOptionsRaw.length ? daysOptionsRaw : LIBRARY_DAYS_OPTIONS;
+    const days = daysOptions.map(value => '<label><input type="radio" name="library-days" value="' + value + '"' + (Number(item.default_days || 14) === value ? ' checked' : '') + '> ' + value + ' 天</label>').join(' ');
+    const episodeBlock = shown.length
+      ? '<details><summary>分集清单（' + episodes.length + ' 集）</summary><ol>' + shown.map(episode => '<li>' + escapeHtml(typeof episode === 'string' ? episode : (episode.title || episode.name || '')) + '</li>').join('') + '</ol>' + (episodes.length > 200 ? '<p>仅显示前 200 集。</p>' : '') + '</details>'
+      : (sourceMarkdown ? '<details><summary>分集内容（' + cardCount + ' 集）</summary><pre style="white-space:pre-wrap;word-break:break-word">' + escapeHtml(sourceMarkdown.slice(0, 20000)) + '</pre>' + (sourceMarkdown.length > 20000 ? '<p>内容较长，仅显示前 20000 字。</p>' : '') + '</details>' : '');
+    const html = '<div>'
+      + '<p>' + escapeHtml(item.description || item.audience_text || '') + '</p>'
+      + '<p>集数 ' + escapeHtml(item.episode_count || cardCount || 0) + ' · 预计 ' + escapeHtml(item.estimated_hours || '') + ' 小时 · 难度 ' + escapeHtml(item.difficulty || '未分档') + '</p>'
+      + (item.defense_note ? '<p>答辩：' + escapeHtml(item.defense_note) + '</p>' : '<p>答辩：无答辩要求（答辩同学选填，领后可在“我的任务”里补选）。</p>')
+      + (item.rubric_text ? '<p>评分规则：' + escapeHtml(item.rubric_text) + '</p>' : '')
+      + episodeBlock
+      + '<p>期限：' + days + '</p>'
+      + '<p>开始时间：<label><input type="radio" name="library-start" value="now" checked> 立即开始</label> <label><input type="radio" name="library-start" value="scheduled"> 预约</label> <input type="date" id="libraryStartDate"></p>'
+      + (reason ? '<p>' + escapeHtml(reason) + '</p>' : '')
+      + '<p><button type="button" class="primary" data-library-claim="' + escapeHtml(id) + '"' + (reason ? ' disabled' : '') + '>认领</button></p>'
+      + '</div>';
+    showInfo(item.title || '课程详情', '', html);
+    const dateInput = document.querySelector('#libraryStartDate');
+    if (dateInput) {
+      const today = new Date();
+      const max = new Date(Date.now() + 7 * 86400000);
+      dateInput.min = today.toISOString().slice(0, 10);
+      dateInput.max = max.toISOString().slice(0, 10);
+      dateInput.value = today.toISOString().slice(0, 10);
+    }
+  } catch (error) {
+    showToast((error && error.message) || '课程详情加载失败。');
+  }
+}
+
+async function claimLibraryItem(libraryItemId, days, startAt) {
+  if (navigator.onLine === false) { showToast('请联网后再领。'); return; }
+  try {
+    const payload = await api('/api/library/claim', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({library_item_id: libraryItemId, days: days || 14, start_at: startAt || ''})
+    });
+    const result = payload.result || {};
+    showToast('认领成功，已加入我的任务。');
+    const dialog = document.querySelector('#infoDialog');
+    if (dialog && dialog.open) dialog.close();
+    await loadLibraryState();
+    await syncTeacherAssignments({silent: true});
+    await loadLocalState();
+    jumpToTaskCenter(String(result.assignment_id || ''));
+  } catch (error) {
+    showInfo('认领失败', (error && error.message) || '认领失败，请稍后重试。');
+  }
+}
+
+function jumpToTaskCenter(assignmentId) {
+  const homeButton = document.querySelector('.nav-item[data-view="home"]');
+  if (homeButton) homeButton.click();
+  requestAnimationFrame(() => {
+    const center = document.querySelector('.smart-task-center');
+    if (center) center.scrollIntoView({behavior: 'smooth', block: 'start'});
+    if (!assignmentId) return;
+    const button = document.querySelector('[data-assignment-id="' + String(assignmentId).replace(/"/g, '') + '"]');
+    const card = button ? button.closest('.task-center-row') : null;
+    if (card) {
+      card.style.outline = '2px solid var(--accent, #e66f9e)';
+      setTimeout(() => { card.style.outline = ''; }, 5000);
+      card.scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
+  });
+}
+
+async function libraryWithdrawClaim(claimId) {
+  if (!window.confirm('确定退回这门自选任务吗？领后 24 小时内退回不计逾期。')) return;
+  try {
+    await api('/api/library/claims/' + encodeURIComponent(claimId) + '/withdraw', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    showToast('已退回。');
+    await loadLibraryState();
+    await loadLocalState();
+  } catch (error) {
+    showToast((error && error.message) || '退回失败。');
+  }
+}
+
+async function libraryExtendClaim(claimId) {
+  if (!window.confirm('首次延期自动批 7 天，第二次起须教师审批。确定申请延期吗？')) return;
+  try {
+    await api('/api/library/claims/' + encodeURIComponent(claimId) + '/extend', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    showToast('延期申请已提交。');
+    await loadLibraryState();
+    await loadLocalState();
+  } catch (error) {
+    showToast((error && error.message) || '延期失败。');
+  }
+}
+
+function initLibraryPanel() {
+  const openButton = document.querySelector('#libraryOpenButton');
+  if (openButton) openButton.addEventListener('click', () => {
+    const panel = document.querySelector('#libraryPanel');
+    if (panel) panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+    loadLibraryState();
+  });
+  const refreshButton = document.querySelector('#libraryRefreshButton');
+  if (refreshButton) refreshButton.addEventListener('click', () => loadLibraryState());
+  const difficulty = document.querySelector('#libraryFilterDifficulty');
+  if (difficulty) difficulty.addEventListener('change', () => { libraryFilter.difficulty = difficulty.value; renderLibraryList(); });
+  const school = document.querySelector('#libraryFilterSchool');
+  if (school) school.addEventListener('change', () => { libraryFilter.school = school.value; renderLibraryList(); });
+  const episodes = document.querySelector('#libraryFilterEpisodes');
+  if (episodes) episodes.addEventListener('change', () => { libraryFilter.episodes = episodes.value; renderLibraryList(); });
+  const sort = document.querySelector('#librarySort');
+  if (sort) sort.addEventListener('change', () => { librarySort = sort.value; renderLibraryList(); });
+  const keyword = document.querySelector('#libraryFilterKeyword');
+  if (keyword) keyword.addEventListener('input', () => { libraryFilter.keyword = keyword.value; renderLibraryList(); });
+  const list = document.querySelector('#libraryList');
+  if (list) list.addEventListener('click', event => {
+    const detail = event.target.closest('[data-library-detail]');
+    if (detail) { openLibraryDetail(detail.dataset.libraryDetail); return; }
+    const claim = event.target.closest('[data-library-claim]');
+    if (claim && !claim.disabled) claimLibraryItem(claim.dataset.libraryClaim, 14, '');
+  });
+  const claims = document.querySelector('#libraryClaimsList');
+  if (claims) claims.addEventListener('click', event => {
+    const reclaim = event.target.closest('[data-library-reclaim]');
+    if (reclaim) { openLibraryDetail(reclaim.dataset.libraryReclaim); return; }
+    const withdraw = event.target.closest('[data-library-withdraw]');
+    if (withdraw) { libraryWithdrawClaim(withdraw.dataset.libraryWithdraw); return; }
+    const extend = event.target.closest('[data-library-extend]');
+    if (extend) libraryExtendClaim(extend.dataset.libraryExtend);
+  });
+  const taskCenter = document.querySelector('#taskCenterList');
+  if (taskCenter) taskCenter.addEventListener('click', event => {
+    const reclaim = event.target.closest('[data-library-reclaim]');
+    if (reclaim) openLibraryDetail(reclaim.dataset.libraryReclaim);
+  });
+  const infoContent = document.querySelector('#infoDialogContent');
+  if (infoContent) infoContent.addEventListener('click', event => {
+    const claim = event.target.closest('[data-library-claim]');
+    if (!claim || claim.disabled) return;
+    const daysNode = document.querySelector('#infoDialogContent input[name="library-days"]:checked');
+    const startNode = document.querySelector('#infoDialogContent input[name="library-start"]:checked');
+    const days = daysNode ? Number(daysNode.value) : 14;
+    let startAt = '';
+    if (startNode && startNode.value === 'scheduled') {
+      const dateInput = document.querySelector('#libraryStartDate');
+      startAt = dateInput ? String(dateInput.value || '') : '';
+      if (!startAt) { showToast('请先选一个开始日期。'); return; }
+      // 服务端 parse_datetime 不接受裸日期，补成完整 ISO 时间（本地午夜 +08:00）。
+      startAt = startAt + 'T00:00:00+08:00';
+      const picked = Date.parse(startAt);
+      if (!Number.isFinite(picked) || picked < Date.now() - 86400000 || picked > Date.now() + 7 * 86400000) {
+        showToast('预约开始只能选未来 7 天内。');
+        return;
+      }
+    }
+    claimLibraryItem(claim.dataset.libraryClaim, days, startAt);
+  });
+}
+initLibraryPanel();
+loadLibraryState();
+/* ==== 0.14.0 Phase 1 学习库 end ==== */

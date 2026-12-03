@@ -589,6 +589,196 @@ def build_device_reactivation(payload: dict[str, object]) -> dict[str, object]:
     return {"ok": True, "device_id": device_id}
 
 
+# ==== 0.14.0 Phase 1 学习库本地代理 begin ====
+# 只新增：LibraryClient 的本地构造、库快照聚合、认领/退回/延期代理。
+# 不改 /api/state 输出，不写本地任务缓存，认领成功后由调用方走现有 sync。
+def _library_cache_path() -> Path | None:
+    try:
+        from workflows import runtime_context
+
+        return Path(runtime_context.DATA_DIR) / "library_cache.json"
+    except Exception:
+        return None
+
+
+def _count_active_claims(claims: object) -> int:
+    # 服务端认领状态是英文码（active/extended/completed/overdue/withdrawn/
+    # abandoned），进行中 = active + extended；中文是 status_label，只做展示。
+    if not isinstance(claims, list):
+        return 0
+    return sum(1 for claim in claims if isinstance(claim, dict) and str(claim.get("status") or "") in ("active", "extended"))
+
+
+def _read_device_token() -> str:
+    """读本地 client_settings.json 里的 device_token（设备重新激活流程写回
+    的同一位置）。没有令牌返回空串，写接口由服务端报 401，不在这里编造。"""
+    try:
+        config_path = Path(path_context.CLIENT_CONFIG_PATH)
+        if not config_path.is_file():
+            return ""
+        raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(raw, dict):
+            return ""
+        return str(raw.get("device_token") or "").strip()
+    except (OSError, ValueError, json.JSONDecodeError):
+        return ""
+
+
+def _read_library_cache_raw() -> dict:
+    path = _library_cache_path()
+    if path is None or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _library_client() -> tuple[object | None, dict[str, str], str]:
+    """按现有口径构造 LibraryClient。
+
+    base_url 取 workflows.assignment_sync.default_base_url()（与作业同步同一
+    个后端地址）；身份取 _identity_from_snapshot(state.snapshot())，student_id
+    为空时回落到 student_name（与 build_profile_export 同一回落口径）。
+    构造失败时返回 (None, identity, 中文原因)，调用方按离线/未配置处理。
+    """
+    from workflows import assignment_sync
+
+    try:
+        snapshot = state.snapshot()
+    except Exception:
+        snapshot = {}
+    identity = _identity_from_snapshot(snapshot if isinstance(snapshot, dict) else {})
+    student_id = str(identity.get("student_id") or "").strip() or str(identity.get("student_name") or "").strip()
+    school_name = str(identity.get("school_name") or "").strip()
+    flat = {"student_id": student_id, "school_name": school_name, "student_name": str(identity.get("student_name") or "")}
+    base_url = str(assignment_sync.default_base_url() or "").strip()
+    if not base_url or not student_id:
+        return None, flat, "未配置作业服务地址或学生身份，请先确认身份并同步一次老师任务。"
+    from learning.library_client import LibraryClient
+
+    return LibraryClient(base_url, student_id, cache_path=_library_cache_path(), school_name=school_name, device_token=_read_device_token()), flat, ""
+
+
+def _library_state_payload() -> dict[str, object]:
+    """GET /api/library/state 的聚合快照：在线拉取，失败读本地缓存。"""
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        cached = _read_library_cache_raw()
+        claims = cached.get("my_claims") or []
+        return {
+            "items": cached.get("items") or [],
+            "my_claims": claims,
+            "active_count": _count_active_claims(claims),
+            "online": False,
+            "fetched_at": cached.get("fetched_at"),
+            "error": error,
+        }
+    try:
+        items = client.fetch_library()
+        claims = client.fetch_my_claims()
+        payload = client.refresh_library_cache(items, claims)
+        return {
+            "items": items,
+            "my_claims": claims,
+            "active_count": _count_active_claims(claims),
+            "online": True,
+            "fetched_at": payload.get("fetched_at"),
+        }
+    except LibraryClientError as exc:
+        cached = _read_library_cache_raw()
+        claims = cached.get("my_claims") or []
+        return {
+            "items": cached.get("items") or [],
+            "my_claims": claims,
+            "active_count": _count_active_claims(claims),
+            "online": False,
+            "fetched_at": cached.get("fetched_at"),
+            "error": exc.message or "学习库暂时不可用。",
+        }
+
+
+def _library_item_payload(library_item_id: str) -> dict:
+    """GET /api/library/<id>/ 的只读详情代理，不写缓存。"""
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        raise ValueError(error or "请联网后再试。")
+    try:
+        return client.fetch_item(library_item_id)
+    except LibraryClientError as exc:
+        raise ValueError(exc.message or "读取课程详情失败。") from exc
+
+
+def _run_library_claim_sync() -> None:
+    """认领成功后的现有 sync：复用 actions.sync_teacher_assignments，不新写同步逻辑。"""
+    try:
+        actions.sync_teacher_assignments()
+    except Exception:
+        pass
+
+
+def _library_error_response(exc_message: str, code: str, status: int) -> tuple[dict[str, object], int]:
+    return {"ok": False, "error": {"code": code, "message": exc_message}}, status
+
+
+def _library_claim_proxy(payload: dict[str, object]) -> tuple[dict[str, object], int]:
+    """POST /api/library/claim 本地代理：校验在线 -> 调服务端认领 -> 成功后调现有 sync。
+
+    服务端错误码与中文提示原样透传；离线/未配置时报 503「请联网后再领」，不进队列。
+    """
+    from learning.library_client import LibraryClientError
+
+    library_item_id = str(payload.get("library_item_id") or "").strip()
+    if not library_item_id:
+        return _library_error_response("请选择要认领的课程包。", "MISSING_ITEM", 400)
+    try:
+        days = int(payload.get("days") or 14)
+    except (TypeError, ValueError):
+        days = 14
+    if days not in (7, 14, 21, 28):
+        return _library_error_response("期限只能选 7、14、21 或 28 天。", "INVALID_DAYS", 400)
+    start_at = str(payload.get("start_at") or "").strip()
+    client, _identity, error = _library_client()
+    if client is None:
+        return _library_error_response("请联网后再领。", "OFFLINE", 503)
+    try:
+        result = client.claim(library_item_id, days=days, start_at=start_at or None)
+    except LibraryClientError as exc:
+        status = int(exc.status or (503 if exc.code == "network" else 400))
+        message = "请联网后再领。" if exc.code == "network" else (exc.message or "认领失败。")
+        return _library_error_response(message, exc.code or "CLAIM_FAILED", status)
+    threading.Thread(target=_run_library_claim_sync, daemon=True).start()
+    return {"ok": True, "result": result, "sync_started": True}, 200
+
+
+def _library_claim_action_proxy(route: str, payload: dict[str, object]) -> tuple[dict[str, object], int]:
+    """POST /api/library/claims/<claim_id>/withdraw|extend 本地代理。"""
+    from learning.library_client import LibraryClientError
+
+    parts = [part for part in str(route or "").split("/") if part]
+    # parts: ["api", "library", "claims", "<claim_id>", "withdraw"|"extend"]
+    if len(parts) != 5 or parts[3] == "":
+        return _library_error_response("认领记录地址不正确。", "BAD_ROUTE", 404)
+    claim_id = parts[3]
+    action = parts[4]
+    if action not in ("withdraw", "extend"):
+        return _library_error_response("不支持的操作。", "BAD_ROUTE", 404)
+    client, _identity, error = _library_client()
+    if client is None:
+        return _library_error_response("请联网后再操作。", "OFFLINE", 503)
+    try:
+        result = client.withdraw(claim_id) if action == "withdraw" else client.extend(claim_id)
+    except LibraryClientError as exc:
+        status = int(exc.status or (503 if exc.code == "network" else 400))
+        message = "请联网后再操作。" if exc.code == "network" else (exc.message or "操作失败。")
+        return _library_error_response(message, exc.code or "ACTION_FAILED", status)
+    return {"ok": True, "result": result}, 200
+# ==== 0.14.0 Phase 1 学习库本地代理 end ====
 def build_snapshot_list() -> dict[str, object]:
     """列出可恢复的 user_data 快照（SC-08 设置页“从快照恢复”入口用）。"""
     from services import user_data_snapshot
@@ -1056,6 +1246,31 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             else:
                 self._json({"ok": True, "job": job})
             return
+        # ==== 0.14.0 Phase 1 学习库 begin ====
+        if route == "/api/library/state":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": _library_state_payload()})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取学习库失败：{exc}"}, 500)
+            return
+        if route.startswith("/api/library/"):
+            # GET /api/library/<library_item_id>/ 详情代理（只读，不写缓存）。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            library_item_id = route[len("/api/library/"):].strip("/")
+            if not library_item_id or "/" in library_item_id:
+                self._json({"ok": False, "error": "学习库条目地址不正确。"}, 404)
+                return
+            try:
+                self._json({"ok": True, "result": _library_item_payload(library_item_id)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取课程详情失败。"}, 400)
+            return
+        # ==== 0.14.0 Phase 1 学习库 end ====
         super().do_GET()
 
     def do_POST(self) -> None:
@@ -1641,6 +1856,20 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
             return
+        # ==== 0.14.0 Phase 1 学习库 begin ====
+        if route == "/api/library/claim" or route.startswith("/api/library/claims/"):
+            try:
+                payload = self._payload()
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+                return
+            if route == "/api/library/claim":
+                body, status = _library_claim_proxy(payload)
+            else:
+                body, status = _library_claim_action_proxy(route, payload)
+            self._json(body, status)
+            return
+        # ==== 0.14.0 Phase 1 学习库 end ====
         if route != "/api/task/import":
             self._json({"ok": False, "error": "不支持的操作。"}, 404)
             return

@@ -133,8 +133,20 @@
           </div>
         </article>
 
-        <article class="panel smart-task-center"><div class="panel-head"><div><p class="eyebrow">SMART TASK CENTER</p><h2>智能任务中心</h2><p>按优先级和截止时间排列老师发布的任务。</p></div><div class="page-actions"><span class="badge" id="offlineQueueBadge">离线队列 0</span><button class="secondary small" id="flushOfflineQueue">立即补交</button><button class="secondary small" id="syncTaskCenter">同步任务</button></div></div><div class="smart-plan" id="smartPlan">同步老师任务后，这里会生成今天的学习建议。</div><div class="task-center-list" id="taskCenterList"><div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div></div></article>
+        <article class="panel smart-task-center"><div class="panel-head"><div><p class="eyebrow">SMART TASK CENTER</p><h2>智能任务中心</h2><p>按优先级和截止时间排列老师发布的任务。</p></div><div class="page-actions"><span class="badge" id="offlineQueueBadge">离线队列 0</span><button class="secondary small" id="flushOfflineQueue">立即补交</button><button class="secondary small" id="syncTaskCenter">同步任务</button> <button class="secondary small" id="libraryOpenButton">学习库</button></div></div><div class="smart-plan" id="smartPlan">同步老师任务后，这里会生成今天的学习建议。</div><div class="task-center-list" id="taskCenterList"><div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div></div></article>
 
+        <article class="panel library-panel" id="libraryPanel">
+          <div class="panel-head"><div><p class="eyebrow">LEARNING LIBRARY</p><h2>学习库</h2><p>自选课程包认领，认领后进“我的任务”，沿用同一套提交与出分。</p></div><div class="page-actions"><span class="badge" id="libraryCountBadge">未加载</span><button class="secondary small" id="libraryRefreshButton">刷新学习库</button></div></div>
+          <div class="library-filters" id="libraryFilters">
+            <label class="field-label">难度<select id="libraryFilterDifficulty"><option value="">全部难度</option><option value="A">A 档</option><option value="B">B 档</option><option value="C">C 档</option><option value="未分档">未分档</option></select></label>
+            <label class="field-label">学校/方向<select id="libraryFilterSchool"><option value="">全部</option></select></label>
+            <label class="field-label">集数<select id="libraryFilterEpisodes"><option value="">全部集数</option><option value="lt50">50 集以下</option><option value="50-150">50–150 集</option><option value="gt150">150 集以上</option></select></label>
+            <label class="field-label">排序<select id="librarySort"><option value="recommend">推荐优先</option><option value="episodes">集数</option><option value="title">标题</option></select></label>
+            <label class="field-label">关键词<input id="libraryFilterKeyword" type="search" maxlength="80" placeholder="搜标题、课程包、适用人群"></label>
+          </div>
+          <div class="library-list" id="libraryList"><div class="empty"><div class="empty-art">▣</div><h3>学习库还没加载</h3><p>点“刷新学习库”拉取可认领的课程包。</p></div></div>
+          <div class="library-claims" id="libraryClaims"><div class="panel-head"><div><p class="eyebrow">MY CLAIMS</p><h2>我的认领</h2></div><span class="badge" id="libraryClaimsBadge">0 门进行中</span></div><div id="libraryClaimsList"><p class="muted">还没有认领记录。</p></div></div>
+        </article>
         <div class="section-heading"><div><p class="eyebrow">LEARNING FLOW</p><h2>学习流程</h2></div><button class="text-button" data-demo="刷新状态">刷新状态 ↻</button></div>
         <div class="workflow">
           <article class="step current"><span class="step-number">01</span><div><h3>准备任务</h3><p>导入 Markdown 学习任务并确认个人资料。</p><button class="primary small" data-demo="解析学习任务">解析任务</button></div></article>
