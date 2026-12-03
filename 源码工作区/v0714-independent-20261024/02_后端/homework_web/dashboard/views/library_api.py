@@ -24,6 +24,7 @@ from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.dateparse import parse_datetime
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import Profile
@@ -309,6 +310,7 @@ def library_detail(request, library_item_id: str):
 # 3. POST /api/library/<library_item_id>/claim — 认领
 # ---------------------------------------------------------------------------
 
+@csrf_exempt
 @require_POST
 def library_claim(request, library_item_id: str):
     user, profile, student_id, school_name, error = _token_identity(request)
@@ -438,6 +440,7 @@ def my_claims(request):
 # 5. POST /api/library/claims/<claim_id>/withdraw — 退回
 # ---------------------------------------------------------------------------
 
+@csrf_exempt
 @require_POST
 def claim_withdraw(request, claim_id: str):
     _user, _profile, student_id, school_name, error = _token_identity(request)
@@ -482,6 +485,7 @@ def claim_withdraw(request, claim_id: str):
 # 6. POST /api/library/claims/<claim_id>/extend — 延期
 # ---------------------------------------------------------------------------
 
+@csrf_exempt
 @require_POST
 def claim_extend(request, claim_id: str):
     _user, _profile, student_id, school_name, error = _token_identity(request)

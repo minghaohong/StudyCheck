@@ -15,7 +15,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import IntegrityError
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -498,6 +498,44 @@ class ExtendTests(TemporaryReviewDatabaseMixin, LibraryTestBase):
         )
         response = self._extend(payload["claim_id"])
         self.assertEqual(response.status_code, 409)
+
+
+class CsrfEnforcedTests(TemporaryReviewDatabaseMixin, LibraryTestBase):
+    """真实 HTTP 客户端会走 CsrfViewMiddleware；Django 测试客户端默认不校验
+    CSRF，所以这里用 enforce_csrf_checks=True 的客户端回归：三个写接口必须
+    @csrf_exempt（与 device_token_views 等既有令牌接口同一口径），否则真机
+    认领/退回/延期一律 403。退回要读评审库，同样挂临时评审库。"""
+
+    def setUp(self):
+        super().setUp()
+        self.review_settings = self.settings(REVIEW_DATABASE_PATH=self.review_database_path)
+        self.review_settings.enable()
+        self.addCleanup(self.review_settings.disable)
+
+    def test_write_endpoints_work_without_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(
+            self.claim_url,
+            data=json.dumps({"days": 14}),
+            content_type="application/json",
+            **_auth(self.raw_a),
+        )
+        self.assertEqual(response.status_code, 201)
+        claim_id = response.json()["claim_id"]
+        response = client.post(
+            reverse("api-library-claim-extend", kwargs={"claim_id": claim_id}),
+            data=json.dumps({}),
+            content_type="application/json",
+            **_auth(self.raw_a),
+        )
+        self.assertEqual(response.status_code, 200)
+        response = client.post(
+            reverse("api-library-claim-withdraw", kwargs={"claim_id": claim_id}),
+            data=json.dumps({}),
+            content_type="application/json",
+            **_auth(self.raw_a),
+        )
+        self.assertEqual(response.status_code, 200)
 
 
 class SweepTests(LibraryTestBase):
