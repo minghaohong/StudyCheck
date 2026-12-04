@@ -118,6 +118,21 @@ UI_STATE_PATH = CONFIG_DIR / "ui_state.json"
 STARTUP_STATE_PATH = CONFIG_DIR / "startup_state.json"
 
 
+def update_runtime_dir(base: str | Path) -> Path:
+    """Runtime dir for the update supervisor under a given install base.
+
+    ``update/startup_supervisor.py`` keeps ``launch.lock`` and
+    ``recovery_result.json`` here. Startup state is user runtime state,
+    so this mirrors ``USER_RUNTIME_DIR`` (``user_data/runtime``) and
+    ``update/version_manager.Layout.user_data_dir`` (``base/user_data``):
+    it is the supervised base's own user-data runtime dir, not the
+    system runtime dir and not the current process's ``USER_RUNTIME_DIR``
+    (the supervisor may run from another install than the base it
+    supervises, and tests use throwaway bases).
+    """
+    return Path(base) / "user_data" / "runtime"
+
+
 def app_root() -> Path:
     return PACKAGE_DIR
 
