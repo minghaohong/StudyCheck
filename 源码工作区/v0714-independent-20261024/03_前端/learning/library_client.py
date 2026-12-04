@@ -178,6 +178,13 @@ class LibraryClient:
         if not isinstance(badges, list):
             raise LibraryClientError("bad_json", "学习库服务返回缺少徽章列表。")
         return [badge for badge in badges if isinstance(badge, dict)]
+    def fetch_calendar(self) -> dict:
+        """GET /api/student/calendar/：只读聚合，只返回该学生自己的截止。"""
+        data = self._get("/api/student/calendar/")
+        if not isinstance(data.get("days"), list):
+            raise LibraryClientError("bad_json", "学习库服务返回缺少日历数据。")
+        return data
+
 
     # --------------------------------------------------------------- writing
     # Writes require network: offline raises "network" and nothing is queued.
@@ -252,6 +259,41 @@ class LibraryClient:
         if self.school_name and str(data.get("school_name") or "").strip() != self.school_name:
             raise LibraryCacheMissing("本地学习库缓存属于其他学校，请重新同步。")
         return data
+
+    def cache_calendar(self, payload: dict) -> dict:
+        """把日历快照并进学习库缓存（新增 "calendar" 一个键，旧键不动）。"""
+        try:
+            cached = self.read_library_cache()
+        except LibraryCacheMissing:
+            cached = {
+                "fetched_at": _now_iso(),
+                "base_url": self.base_url,
+                "student_id": self.student_id,
+                "school_name": self.school_name,
+                "items": [],
+                "my_claims": [],
+            }
+        cached["calendar"] = payload
+        cached["calendar_fetched_at"] = _now_iso()
+        self._write_cache(cached)
+        return cached
+
+    def read_calendar_cache(self) -> dict | None:
+        """读缓存里的日历快照；没有、损坏或属于别人时返回 None（不抛错）。"""
+        if not self.cache_path or not self.cache_path.exists():
+            return None
+        try:
+            data = json.loads(self.cache_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        if self.student_id and str(data.get("student_id") or "").strip() != self.student_id:
+            return None
+        if self.school_name and str(data.get("school_name") or "").strip() != self.school_name:
+            return None
+        calendar = data.get("calendar")
+        return calendar if isinstance(calendar, dict) else None
 
     def _write_cache(self, payload: dict) -> None:
         if not self.cache_path:

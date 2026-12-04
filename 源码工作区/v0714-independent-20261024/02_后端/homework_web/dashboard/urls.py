@@ -205,3 +205,13 @@ urlpatterns += [
     path("api/student/badges/", _badges_api.student_badges, name="api-student-badges"),
 ]
 # ==== 0.15.0 O2 徽章 end ====
+
+# ==== 0.15.0 学习日历 begin ====
+# 学习日历 2 个只读聚合接口：只在文件末尾追加，不动现有任何一行。
+from .views import calendar_api as _calendar_api
+
+urlpatterns += [
+    path("api/student/calendar/", _calendar_api.student_calendar, name="api-student-calendar"),
+    path("api/teacher/calendar/", _calendar_api.teacher_calendar, name="api-teacher-calendar"),
+]
+# ==== 0.15.0 学习日历 end ====

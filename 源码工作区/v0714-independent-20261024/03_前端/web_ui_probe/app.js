@@ -3946,3 +3946,130 @@ async function loadStudentBadges() {
 loadStudentBadges();
 /* ==== 0.15.0 O2 徽章 end ==== */
 
+
+/* ==== 0.15.0 第一批 O4 学习日历 begin ====
+ * 截止日历 / 截止总览（只读视图）：
+ * - 数据走本地 8765 的 /api/student/calendar 代理（服务端聚合接口
+ *   GET /api/student/calendar/，只返回该学生自己的截止）；
+ * - 月网格复用学习日历（renderStudyCalendar）的形态：上月/下月、点某天
+ *   展开当天清单；临近 3 天与已逾期由服务端算好（is_soon / is_overdue），
+ *   前端只按 flag 上红，不自己算日期口径；
+ * - 离线时用上次缓存（代理返回 online:false + 缓存 days），没缓存就提示联网。
+ */
+let deadlineCalendarState = {days: [], today: '', total: 0, online: true, fetchedAt: '', error: ''};
+let deadlineCalendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let deadlineCalendarSelected = '';
+
+function deadlineCalendarDayMap() {
+  return new Map((deadlineCalendarState.days || []).map(day => [day.date, day]));
+}
+
+function deadlineCalendarEntryFlagText(entry) {
+  if (entry.is_overdue) return '已逾期 ' + (-Number(entry.days_until || 0)) + ' 天';
+  if (Number(entry.days_until) === 0) return '今天截止';
+  if (entry.is_soon) return '临近 · 剩余 ' + Number(entry.days_until) + ' 天';
+  return '剩余 ' + Number(entry.days_until) + ' 天';
+}
+
+function deadlineCalendarEntriesHtml(day) {
+  if (!day || !(day.entries || []).length) return '<p class="muted">当天没有要交的任务。</p>';
+  return day.entries.map(entry => {
+    const flag = deadlineCalendarEntryFlagText(entry);
+    const kind = entry.source === 'claim' ? '自选' : '下发';
+    const stateClass = entry.is_overdue ? 'overdue' : (entry.is_soon ? 'due-soon' : '');
+    const deadlineText = entry.deadline_at ? new Date(entry.deadline_at).toLocaleString('zh-CN') : '';
+    const defense = entry.defense_note ? `<small>答辩说明：${escapeHtml(entry.defense_note)}</small>` : '';
+    return `<div class="deadline-calendar-entry ${stateClass}"><span class="task-priority ${entry.is_overdue || entry.is_soon ? 'high' : 'normal'}">${escapeHtml(kind)}</span><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(entry.status_label || entry.status || '')} · ${escapeHtml(flag)}${deadlineText ? ` · 截止 ${escapeHtml(deadlineText)}` : ''}</small>${defense}</div></div>`;
+  }).join('');
+}
+
+function renderDeadlineCalendar() {
+  const grid = document.querySelector('#deadlineCalendarDays');
+  const monthLabel = document.querySelector('#deadlineCalendarMonth');
+  const detail = document.querySelector('#deadlineCalendarDetail');
+  const badge = document.querySelector('#deadlineCalendarBadge');
+  if (!grid || !monthLabel || !detail) return;
+  const year = deadlineCalendarCursor.getFullYear();
+  const month = deadlineCalendarCursor.getMonth();
+  monthLabel.textContent = `${year} 年 ${month + 1} 月`;
+  const byDate = deadlineCalendarDayMap();
+  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const count = new Date(year, month + 1, 0).getDate();
+  const today = new Date().toISOString().slice(0, 10);
+  const cells = Array.from({length: firstOffset}, () => '<span class="blank"></span>');
+  for (let day = 1; day <= count; day += 1) {
+    const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const row = byDate.get(key);
+    const dueCount = row ? Number(row.count || 0) : 0;
+    const soon = row ? Number(row.soon_count || 0) > 0 : false;
+    const over = row ? Number(row.overdue_count || 0) > 0 : false;
+    const classes = ['calendar-day', 'deadline-cal-day'];
+    if (dueCount) classes.push('has-due');
+    if (soon) classes.push('due-soon');
+    if (over) classes.push('overdue');
+    if (key === today) classes.push('today');
+    if (key === deadlineCalendarSelected) classes.push('selected');
+    cells.push(`<button class="${classes.join(' ')}" data-deadline-date="${key}" title="${dueCount ? dueCount + ' 个截止' : '当天没有截止'}"><span>${day}</span>${dueCount ? `<b>${dueCount}</b>` : ''}</button>`);
+  }
+  grid.innerHTML = cells.join('');
+  const hasDays = (deadlineCalendarState.days || []).length > 0;
+  if (badge) badge.textContent = deadlineCalendarState.error && !hasDays ? '加载失败' : (deadlineCalendarState.online === false ? `离线缓存 · 共 ${deadlineCalendarState.total || 0} 个截止` : `共 ${deadlineCalendarState.total || 0} 个截止`);
+  if (!deadlineCalendarSelected) {
+    const todayRow = byDate.get(deadlineCalendarState.today || today);
+    if (todayRow) deadlineCalendarSelected = todayRow.date;
+    else {
+      const upcoming = (deadlineCalendarState.days || []).find(day => !(day.entries || []).every(entry => entry.is_overdue));
+      if (upcoming) deadlineCalendarSelected = upcoming.date;
+    }
+  }
+  const selected = byDate.get(deadlineCalendarSelected);
+  detail.innerHTML = (deadlineCalendarState.error && !hasDays)
+    ? `<p class="muted">${escapeHtml(deadlineCalendarState.error)}</p>`
+    : (selected
+      ? `<h3>${escapeHtml(deadlineCalendarSelected)} · ${selected.entries.length} 个截止</h3>` + deadlineCalendarEntriesHtml(selected)
+      : '<p class="muted">这个月没有截止日；点有数字的日期查看当天要交什么。</p>');
+}
+
+async function loadDeadlineCalendar() {
+  try {
+    const payload = await api('/api/student/calendar');
+    const result = payload.result || {};
+    deadlineCalendarState = {
+      days: Array.isArray(result.days) ? result.days : [],
+      today: String(result.today || ''),
+      total: Number(result.total || 0),
+      online: result.online !== false,
+      fetchedAt: String(result.fetched_at || ''),
+      error: String(result.error || '')
+    };
+    renderDeadlineCalendar();
+  } catch (error) {
+    deadlineCalendarState.error = (error && error.message) || '截止日历加载失败。';
+    renderDeadlineCalendar();
+  }
+}
+
+function initDeadlineCalendarPanel() {
+  const openButton = document.querySelector('#deadlineCalendarOpenButton');
+  if (openButton) openButton.addEventListener('click', () => {
+    const panel = document.querySelector('#deadlineCalendarPanel');
+    if (panel) panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+    loadDeadlineCalendar();
+  });
+  const refreshButton = document.querySelector('#deadlineCalendarRefreshButton');
+  if (refreshButton) refreshButton.addEventListener('click', () => loadDeadlineCalendar());
+  const prev = document.querySelector('#deadlineCalendarPrev');
+  if (prev) prev.addEventListener('click', () => { deadlineCalendarCursor = new Date(deadlineCalendarCursor.getFullYear(), deadlineCalendarCursor.getMonth() - 1, 1); renderDeadlineCalendar(); });
+  const next = document.querySelector('#deadlineCalendarNext');
+  if (next) next.addEventListener('click', () => { deadlineCalendarCursor = new Date(deadlineCalendarCursor.getFullYear(), deadlineCalendarCursor.getMonth() + 1, 1); renderDeadlineCalendar(); });
+  const grid = document.querySelector('#deadlineCalendarDays');
+  if (grid) grid.addEventListener('click', event => {
+    const button = event.target.closest('[data-deadline-date]');
+    if (!button) return;
+    deadlineCalendarSelected = button.dataset.deadlineDate || '';
+    renderDeadlineCalendar();
+  });
+}
+initDeadlineCalendarPanel();
+loadDeadlineCalendar();
+/* ==== 0.15.0 第一批 O4 学习日历 end ==== */

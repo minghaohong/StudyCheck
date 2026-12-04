@@ -1393,3 +1393,21 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .feedback-status[data-state="success"]{color:#159568}
 .feedback-status[data-state="error"]{color:#d14343}
 .feedback-status[data-state="info"]{color:var(--muted)}
+
+/* ==== 0.15.0 O4 截止日历 begin ==== */
+/* 只新增，不改现有规则：月网格沿用 .calendar-days / .calendar-day 的排版，
+   临近与逾期只在本节的选择器上加红（服务端 is_soon / is_overdue 算好，
+   前端只按 flag 上 class，不自己算日期口径）。 */
+.deadline-calendar-days .deadline-cal-day { position: relative; }
+.deadline-calendar-days .deadline-cal-day b { position: absolute; top: 2px; right: 4px; font-size: 10px; line-height: 1; color: #666; }
+.deadline-calendar-days .deadline-cal-day.has-due b { color: #b00; font-weight: 700; }
+.deadline-calendar-days .deadline-cal-day.due-soon { border-color: #d43d3d; color: #b00; }
+.deadline-calendar-days .deadline-cal-day.overdue { border-color: #d43d3d; background: #fdecec; color: #b00; }
+.deadline-calendar-days .deadline-cal-day.selected { outline: 2px solid #0e7c7b; outline-offset: 1px; }
+.deadline-calendar-detail h3 { margin: 10px 0 6px; font-size: 14px; }
+.deadline-calendar-entry { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #e5e5e5; }
+.deadline-calendar-entry:first-child { border-top: none; }
+.deadline-calendar-entry.overdue { border-left: 3px solid #d43d3d; padding-left: 8px; background: #fdecec; }
+.deadline-calendar-entry.due-soon { border-left: 3px solid #d43d3d; padding-left: 8px; }
+.deadline-calendar-entry small { display: block; color: #666; margin-top: 2px; }
+/* ==== 0.15.0 O4 截止日历 end ==== */

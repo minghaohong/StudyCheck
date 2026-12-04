@@ -741,6 +741,36 @@ def _badges_payload() -> dict[str, object]:
     except LibraryClientError as exc:
         return {"badges": [], "online": False, "error": exc.message or "读取徽章失败。"}
 
+def _calendar_payload() -> dict[str, object]:
+    """GET /api/student/calendar 的只读代理：在线拉取并缓存，失败读缓存。"""
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        cached = _read_library_cache_raw().get("calendar")
+        if isinstance(cached, dict):
+            result = dict(cached)
+            result["online"] = False
+            result["error"] = error
+            return result
+        raise ValueError(error or "请联网后查看截止日历。")
+    try:
+        data = client.fetch_calendar()
+        client.cache_calendar(data)
+        result = dict(data)
+        result["online"] = True
+        return result
+    except LibraryClientError as exc:
+        cached = client.read_calendar_cache()
+        if isinstance(cached, dict):
+            result = dict(cached)
+            result["online"] = False
+            result["error"] = exc.message or "截止日历暂时不可用。"
+            return result
+        raise ValueError(exc.message or "读取截止日历失败。") from exc
+
+
+
 
 def _run_library_claim_sync() -> None:
     """认领成功后的现有 sync：复用 actions.sync_teacher_assignments，不新写同步逻辑。"""
@@ -1297,6 +1327,15 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 self._json({"ok": True, "result": _library_unlocks_payload(library_item_id)})
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc) or "读取闯关进度失败。"}, 400)
+            return
+        if route == "/api/student/calendar":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": _calendar_payload()})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取截止日历失败：{exc}"}, 500)
             return
         if route.startswith("/api/library/"):
             # GET /api/library/<library_item_id>/ 详情代理（只读，不写缓存）。
