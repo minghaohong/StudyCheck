@@ -446,6 +446,73 @@ class ClaimRecord(models.Model):
         return f"{self.claim_id} · {self.student_id} · {self.get_status_display()}"
 # ==== 0.14.0 学习库 end ====
 
+# ==== 0.15.0 O2 徽章 begin ====
+class BadgeDefinition(models.Model):
+    """徽章定义：一枚徽章 = 一个名字 + 一条颁发条件（0.15.0 第一批 O2 新增）。
+
+    只有展示与激励作用，不挂钩成绩、不发证。定义本身不含颁发逻辑；
+    条件写在 ``dashboard/badges.py``（课程完成复用 SC-31 口径，
+    满分里程碑读评审库）。借鉴来源见 BORROW.md：Moodle 徽章与 Chamilo
+    技能徽章都只借了“定义表 + 获奖记录表 + 按条件自动颁发”的设计，
+    实现是自己写的，没有抄 GPL 代码。
+    """
+
+    class Kind(models.TextChoices):
+        COURSE = "course", "课程完成"
+        MILESTONE = "milestone", "里程碑"
+
+    code = models.CharField("徽章编码", max_length=40, unique=True)
+    name = models.CharField("徽章名", max_length=40)
+    description = models.CharField("徽章文案", max_length=200, blank=True)
+    icon = models.CharField("图标", max_length=16, blank=True)
+    kind = models.CharField("类型", max_length=16, choices=Kind.choices, default=Kind.COURSE)
+    is_active = models.BooleanField("启用", default=True)
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("code",)
+        verbose_name = "徽章定义"
+        verbose_name_plural = "徽章定义"
+
+    def __str__(self):
+        return f"{self.code} · {self.name}"
+
+
+class StudentBadge(models.Model):
+    """学生获奖记录：一条记录 = 一个学生得了一枚徽章（0.15.0 第一批 O2 新增）。
+
+    ``scope_key`` 是颁发幂等键：课程徽章取 ``library_item.course_key``，
+    满分里程碑取固定值 ``perfect-score``（每人最多一枚，详情里记最早的
+    那次满分作业）。``library_item`` 为空表示不关联课程（里程碑）。
+    ``source`` 只有两种值：``sweep``（日常颁发）与 ``backfill``（历史补发）；
+    补发只插记录，不改任何旧数据。
+    """
+
+    badge = models.ForeignKey(BadgeDefinition, on_delete=models.PROTECT, related_name="awards", verbose_name="徽章")
+    student_id = models.CharField("学生标识", max_length=128)
+    school_name = models.CharField("学校", max_length=120)
+    library_item = models.ForeignKey(LibraryItem, on_delete=models.SET_NULL, null=True, blank=True, related_name="badge_awards", verbose_name="关联课程")
+    scope_key = models.CharField("颁发范围键", max_length=120)
+    detail = models.JSONField("获奖详情", default=dict, blank=True)
+    awarded_at = models.DateTimeField("获得时间", auto_now_add=True)
+    source = models.CharField("来源", max_length=16, default="sweep")
+
+    class Meta:
+        ordering = ("-awarded_at", "-id")
+        verbose_name = "学生获奖记录"
+        verbose_name_plural = "学生获奖记录"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("student_id", "school_name", "badge", "scope_key"),
+                name="unique_student_badge_scope",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student_id} · {self.badge.code} · {self.scope_key}"
+# ==== 0.15.0 O2 徽章 end ====
+
+
 # ==== v0.7.0 退回与补交流程 begin ====
 class RedoAttempt(models.Model):
     """一次补做占用记录。

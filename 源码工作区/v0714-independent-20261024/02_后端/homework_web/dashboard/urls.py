@@ -197,4 +197,11 @@ urlpatterns += [
     path("teacher/library/extend-requests/<str:claim_id>/decide/", _library_admin.extend_decide, name="teacher-library-extend-decide"),
 ]
 # ==== 0.14.0 学习库 end ====
+# ==== 0.15.0 O2 徽章 begin ====
+# 学生徽章只读接口：只在文件末尾追加，不动现有任何一行。
+from .views import badges_api as _badges_api
 
+urlpatterns += [
+    path("api/student/badges/", _badges_api.student_badges, name="api-student-badges"),
+]
+# ==== 0.15.0 O2 徽章 end ====

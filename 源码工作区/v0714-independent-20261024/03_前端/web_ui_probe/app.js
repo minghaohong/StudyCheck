@@ -3911,3 +3911,38 @@ function initLibraryPanel() {
 initLibraryPanel();
 loadLibraryState();
 /* ==== 0.14.0 Phase 1 学习库 end ==== */
+/* ==== 0.15.0 O2 徽章 begin ==== */
+let studentBadgesLoaded = false;
+let studentBadges = [];
+
+function renderStudentBadges() {
+  const list = document.querySelector('#studentBadgesList');
+  const count = document.querySelector('#studentBadgesCount');
+  if (!list) return;
+  if (count) count.textContent = studentBadges.length + ' 枚';
+  if (!studentBadges.length) {
+    list.innerHTML = '<p class="muted">' + (studentBadgesLoaded ? '还没有徽章。完成一门课程或满分通过某集测验后，徽章会出现在这里。' : '徽章还没加载，同步一次云端后再看。') + '</p>';
+    return;
+  }
+  list.innerHTML = studentBadges.map(badge => {
+    const title = badge.course_title || badge.description || '';
+    return '<div class="task-center-row"><span class="task-priority normal">' + escapeHtml(badge.icon || '🏅') + '</span><div><strong>' + escapeHtml(badge.name || '徽章') + '</strong><small>' + escapeHtml(title) + '</small></div></div>';
+  }).join('');
+}
+
+async function loadStudentBadges() {
+  try {
+    const payload = await api('/api/student/badges');
+    const result = payload.result || {};
+    studentBadges = Array.isArray(result.badges) ? result.badges : [];
+    studentBadgesLoaded = true;
+  } catch (error) {
+    studentBadges = [];
+    studentBadgesLoaded = false;
+  }
+  renderStudentBadges();
+}
+
+loadStudentBadges();
+/* ==== 0.15.0 O2 徽章 end ==== */
+

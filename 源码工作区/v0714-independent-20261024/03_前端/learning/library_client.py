@@ -172,6 +172,13 @@ class LibraryClient:
             raise LibraryClientError("bad_json", "学习库服务返回缺少认领列表。")
         return [claim for claim in claims if isinstance(claim, dict)]
 
+    def fetch_badges(self) -> list[dict]:
+        data = self._get("/api/student/badges/")
+        badges = data.get("badges")
+        if not isinstance(badges, list):
+            raise LibraryClientError("bad_json", "学习库服务返回缺少徽章列表。")
+        return [badge for badge in badges if isinstance(badge, dict)]
+
     # --------------------------------------------------------------- writing
     # Writes require network: offline raises "network" and nothing is queued.
     def claim(self, library_item_id: str, days: int = 14, start_at: str | None = None) -> dict:

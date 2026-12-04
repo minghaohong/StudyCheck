@@ -727,6 +727,21 @@ def _library_unlocks_payload(library_item_id: str) -> dict:
         raise ValueError(exc.message or "读取闯关进度失败。") from exc
 
 
+
+
+def _badges_payload() -> dict[str, object]:
+    """GET /api/student/badges 的只读代理：在线拉取，离线返回空列表。"""
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        return {"badges": [], "online": False, "error": error or "请联网后再试。"}
+    try:
+        return {"badges": client.fetch_badges(), "online": True}
+    except LibraryClientError as exc:
+        return {"badges": [], "online": False, "error": exc.message or "读取徽章失败。"}
+
+
 def _run_library_claim_sync() -> None:
     """认领成功后的现有 sync：复用 actions.sync_teacher_assignments，不新写同步逻辑。"""
     try:
@@ -1297,6 +1312,18 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc) or "读取课程详情失败。"}, 400)
             return
+        # ==== 0.15.0 O2 徽章 begin ====
+        if route == "/api/student/badges":
+            # GET /api/student/badges 只读徽章代理：在线拉取，离线返回空列表。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": _badges_payload()})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取徽章失败。"}, 400)
+            return
+        # ==== 0.15.0 O2 徽章 end ====
         # ==== 0.14.0 Phase 1 学习库 end ====
         super().do_GET()
 
