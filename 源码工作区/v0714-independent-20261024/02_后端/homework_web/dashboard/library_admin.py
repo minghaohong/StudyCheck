@@ -70,6 +70,12 @@ def library_manage(request):
                 item.save(update_fields=["status"])
             messages.success(request, "《%s》已%s。" % (item.title, item.get_status_display()))
             return redirect("teacher-library")
+        if action == "toggle_unlock":
+            item = get_object_or_404(LibraryItem, pk=_parse_int(request.POST.get("item_id"), default=0))
+            item.sequential_unlock = not item.sequential_unlock
+            item.save(update_fields=["sequential_unlock"])
+            messages.success(request, "《%s》闯关模式已%s。" % (item.title, "开启" if item.sequential_unlock else "关闭"))
+            return redirect("teacher-library")
         if action == "create":
             md_item = MarkdownLibraryItem.objects.filter(
                 pk=_parse_int(request.POST.get("source_md_id"), default=0)
@@ -114,6 +120,7 @@ def library_manage(request):
                         max_active_claims=_parse_int(request.POST.get("max_active_claims"), default=3) or 3,
                         visibility_school=str(request.POST.get("visibility_school") or "").strip()[:120],
                         visibility_groups=str(request.POST.get("visibility_groups") or "").strip()[:240],
+                        sequential_unlock=str(request.POST.get("sequential_unlock") or "").strip().lower() in {"on", "true", "1"},
                         status=LibraryItem.Status.LISTED,
                         published_by=request.user,
                         published_at=timezone_now(),

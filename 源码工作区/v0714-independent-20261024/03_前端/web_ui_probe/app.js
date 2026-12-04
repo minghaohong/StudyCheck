@@ -1380,6 +1380,7 @@ async function loadLocalState() {
     }
     renderCourseItems(course.items || []);
     renderDownloadSummary(course.download_summary || null);
+    applyCourseUnlockLocks(course);
     renderDataHealth(course);
     renderDays(course.days || [], course.items || [], course, data.profile || {});
     renderSelfCheckVideos(String(document.querySelector('#daySelect')?.value || ''));
@@ -3461,6 +3462,7 @@ let libraryState = {items: [], myClaims: [], activeCount: 0, online: true, fetch
 let libraryFilter = {difficulty: '', school: '', episodes: '', keyword: ''};
 let librarySort = 'recommend';
 let libraryLoaded = false;
+let libraryUnlocksCache = {};
 
 const LIBRARY_MAX_ACTIVE = 3;
 const LIBRARY_DAYS_OPTIONS = [7, 14, 21, 28];
@@ -3548,6 +3550,8 @@ async function loadLibraryState() {
     syncLibrarySchoolOptions();
     renderLibraryList();
     renderLibraryClaims();
+    refreshLibraryUnlockBadges();
+    applyCourseUnlockLocks();
     if (currentData) renderTaskCenter(currentData.assignments || [], currentData.sync_queue || {});
   } catch (error) {
     libraryState.error = (error && error.message) || '学习库加载失败。';
@@ -3641,8 +3645,96 @@ function renderLibraryClaims() {
     if (claim.status === 'withdrawn' || claim.status === 'abandoned') {
       actions.push('<button class="secondary small" data-library-reclaim="' + escapeHtml(claim.library_item_id || '') + '">再领一次</button>');
     }
-    return '<div class="task-center-row"><span class="task-priority normal">自选</span><div><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(statusLabel) + (remain ? ' · ' + escapeHtml(remain) : '') + '</small></div>' + actions.join('') + '</div>';
+    return '<div class="task-center-row"><span class="task-priority normal">自选</span><div><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(statusLabel) + (remain ? ' · ' + escapeHtml(remain) : '') + '</small><span data-library-unlock-badge="' + escapeHtml(claim.claim_id || '') + '"></span></div>' + actions.join('') + '</div>';
   }).join('');
+}
+
+
+async function loadLibraryUnlocks(libraryItemId) {
+  const id = String(libraryItemId || '');
+  if (!id) return null;
+  if (libraryUnlocksCache[id]) return libraryUnlocksCache[id];
+  try {
+    const payload = await api('/api/library/' + encodeURIComponent(id) + '/unlocks/');
+    const result = payload.result || null;
+    if (result) libraryUnlocksCache[id] = result;
+    return result;
+  } catch (error) {
+    return null;
+  }
+}
+
+function libraryUnlocksHtml(unlocks) {
+  if (!unlocks) return '';
+  const episodes = Array.isArray(unlocks.episodes) ? unlocks.episodes : [];
+  if (!unlocks.sequential_unlock) {
+    return '<p>本课程未开启闯关模式，可按任意顺序学习。</p>';
+  }
+  if (!episodes.length) {
+    return '<p>闯关模式已开启，但暂无分集信息（课程 MD 未解析出视频卡）。</p>';
+  }
+  const shown = episodes.slice(0, 200);
+  const rows = shown.map(episode => {
+    const num = Number(episode.episode_number || 0);
+    const state = episode.locked ? '🔒 ' + (episode.unlock_reason || '未解锁') : (episode.completed ? '✓ 已完成' : '▶ 可学习');
+    const title = episode.title || ('第 ' + num + ' 集');
+    return '<li>' + escapeHtml(title) + ' <span>' + escapeHtml(state) + '</span></li>';
+  }).join('');
+  const note = unlocks.progress_available ? '' : '<p>学习进度暂不可用（服务端谱系/评审数据未就绪），暂不锁定；同步进度后刷新即可。</p>';
+  return '<details open><summary>闯关进度（已解锁 ' + escapeHtml(unlocks.unlocked_count || 0) + ' / ' + episodes.length + ' 集）</summary><ol>' + rows + '</ol>' + (episodes.length > 200 ? '<p>仅显示前 200 集。</p>' : '') + '</details>' + note;
+}
+
+async function refreshLibraryUnlockBadges() {
+  const claims = (libraryState.myClaims || []).filter(claim => claim.status === 'active' || claim.status === 'extended');
+  for (const claim of claims) {
+    const unlocks = await loadLibraryUnlocks(claim.library_item_id);
+    const badge = document.querySelector('[data-library-unlock-badge="' + String(claim.claim_id || '').replace(/"/g, '') + '"]');
+    if (!badge || !unlocks || !unlocks.sequential_unlock) continue;
+    badge.textContent = ' · 闯关模式 · 已解锁 ' + (unlocks.unlocked_count || 0) + '/' + (unlocks.episode_count || 0) + ' 集';
+  }
+}
+
+async function applyCourseUnlockLocks(course) {
+  const notice = document.querySelector('#courseUnlockNotice');
+  try {
+    const current = course || (currentData && currentData.course) || {};
+    const items = current.items || [];
+    if (!items.length || !libraryLoaded) { if (notice) notice.hidden = true; return; }
+    const firstId = String(items[0].id || '');
+    if (!firstId) { if (notice) notice.hidden = true; return; }
+    const claims = (libraryState.myClaims || []).filter(claim => claim.status === 'active' || claim.status === 'extended');
+    for (const claim of claims) {
+      const unlocks = await loadLibraryUnlocks(claim.library_item_id);
+      if (!unlocks || !Array.isArray(unlocks.episodes) || !unlocks.episodes.length) continue;
+      // 课程页没有 library_item_id：用首集 video_id 锚定（认领建的作业与本地课程同出一份 MD，首集视频身份一致）。
+      if (String(unlocks.episodes[0].video_id || '') !== firstId) continue;
+      if (!unlocks.sequential_unlock) {
+        if (notice) { notice.hidden = false; notice.textContent = '本课程未开启闯关模式，可按任意顺序学习。'; }
+        return;
+      }
+      const lockedByNumber = {};
+      unlocks.episodes.forEach(episode => { lockedByNumber[Number(episode.episode_number)] = episode; });
+      ['#courseList', '#tasksCourseList'].forEach(selector => {
+        const rows = document.querySelectorAll(selector + ' .course-row');
+        rows.forEach((row, index) => {
+          const item = items[index] || {};
+          const episodeNumber = Number(item.position || item.index || index + 1);
+          const episode = lockedByNumber[episodeNumber];
+          if (!episode || !episode.locked) return;
+          const button = row.querySelector('[data-play-item]');
+          if (button) { button.disabled = true; button.textContent = '🔒 ' + (episode.unlock_reason || '未解锁'); button.title = episode.unlock_reason || '未解锁'; }
+        });
+      });
+      if (notice) {
+        notice.hidden = false;
+        notice.textContent = '闯关模式：完成上一集才能解锁下一集（已解锁 ' + (unlocks.unlocked_count || 0) + '/' + (unlocks.episode_count || 0) + ' 集）。进度以服务端为准，刚看完一集请先同步任务再刷新。';
+      }
+      return;
+    }
+    if (notice) notice.hidden = true;
+  } catch (error) {
+    if (notice) notice.hidden = true;
+  }
 }
 
 async function openLibraryDetail(libraryItemId) {
@@ -3663,12 +3755,15 @@ async function openLibraryDetail(libraryItemId) {
     const episodeBlock = shown.length
       ? '<details><summary>分集清单（' + episodes.length + ' 集）</summary><ol>' + shown.map(episode => '<li>' + escapeHtml(typeof episode === 'string' ? episode : (episode.title || episode.name || '')) + '</li>').join('') + '</ol>' + (episodes.length > 200 ? '<p>仅显示前 200 集。</p>' : '') + '</details>'
       : (sourceMarkdown ? '<details><summary>分集内容（' + cardCount + ' 集）</summary><pre style="white-space:pre-wrap;word-break:break-word">' + escapeHtml(sourceMarkdown.slice(0, 20000)) + '</pre>' + (sourceMarkdown.length > 20000 ? '<p>内容较长，仅显示前 20000 字。</p>' : '') + '</details>' : '');
+    const unlocks = await loadLibraryUnlocks(id);
+    const unlockBlock = libraryUnlocksHtml(unlocks);
     const html = '<div>'
       + '<p>' + escapeHtml(item.description || item.audience_text || '') + '</p>'
       + '<p>集数 ' + escapeHtml(item.episode_count || cardCount || 0) + ' · 预计 ' + escapeHtml(item.estimated_hours || '') + ' 小时 · 难度 ' + escapeHtml(item.difficulty || '未分档') + '</p>'
       + (item.defense_note ? '<p>答辩：' + escapeHtml(item.defense_note) + '</p>' : '<p>答辩：无答辩要求（答辩同学选填，领后可在“我的任务”里补选）。</p>')
       + (item.rubric_text ? '<p>评分规则：' + escapeHtml(item.rubric_text) + '</p>' : '')
       + episodeBlock
+      + unlockBlock
       + '<p>期限：' + days + '</p>'
       + '<p>开始时间：<label><input type="radio" name="library-start" value="now" checked> 立即开始</label> <label><input type="radio" name="library-start" value="scheduled"> 预约</label> <input type="date" id="libraryStartDate"></p>'
       + (reason ? '<p>' + escapeHtml(reason) + '</p>' : '')

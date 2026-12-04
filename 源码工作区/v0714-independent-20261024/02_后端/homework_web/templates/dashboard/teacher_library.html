@@ -56,6 +56,7 @@
       <label>固定截止（可选，填了优先于相对期限，留空则按开始 + 期限档算）<input class="form-control" name="fixed_deadline" type="datetime-local"></label>
       <label>可见学校（可选，留空不限学校）<input class="form-control" name="visibility_school" maxlength="120"></label>
       <label>可见分组（可选，多个分组用逗号分隔，留空不限分组）<input class="form-control" name="visibility_groups" maxlength="240"></label>
+      <label><input type="checkbox" name="sequential_unlock"> 闯关模式：完成上一集才能解锁下一集（默认关闭；只对教师开启的包生效，已在学的进度不受影响）</label>
       <div><button class="btn btn-primary" type="submit">上架到学习库</button></div>
     </form>
   </section>
@@ -68,7 +69,7 @@
         <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
           <div>
             <h3 style="font-size:18px;margin:0 0 8px;">{{ item.title }}</h3>
-            <p style="margin:0;">{{ item.library_item_id }} · {{ item.course_key }} · {{ item.episode_count }} 集 · {{ item.difficulty }} · 默认 {{ item.default_days }} 天</p>
+            <p style="margin:0;">{{ item.library_item_id }} · {{ item.course_key }} · {{ item.episode_count }} 集 · {{ item.difficulty }} · 默认 {{ item.default_days }} 天 · 闯关模式：{% if item.sequential_unlock %}开{% else %}关{% endif %}</p>
             <p style="margin:8px 0 0;">{{ item.audience_text|default:"适用人群未填" }}</p>
             {% if item.fixed_deadline %}<p style="margin:8px 0 0;">固定截止：{{ item.fixed_deadline }}</p>{% endif %}
           </div>
@@ -80,6 +81,12 @@
               <input type="hidden" name="action" value="toggle">
               <input type="hidden" name="item_id" value="{{ item.pk }}">
               <button class="btn" type="submit">{% if item.status == 'listed' %}下架{% else %}重新上架{% endif %}</button>
+            </form>
+            <form method="post" action="{% url 'teacher-library' %}" style="margin-top:10px;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_unlock">
+              <input type="hidden" name="item_id" value="{{ item.pk }}">
+              <button class="btn" type="submit">{% if item.sequential_unlock %}关闭闯关{% else %}开启闯关{% endif %}</button>
             </form>
           </div>
         </div>

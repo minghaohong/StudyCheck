@@ -348,6 +348,7 @@ class LibraryItem(models.Model):
     即设计里的 source_md_id。course_key 唯一：同一包禁重复建条目。
     default_days 只接受 7/14/21/28（save() 里校验，非法直接拒掉）。
     status 默认下架（fail closed：必须显式上架才可认领）。
+    sequential_unlock（0.15.0 L2）：闯关模式开关，默认关闭；教师上架时勾选开启。
     """
 
     class Status(models.TextChoices):
@@ -377,6 +378,7 @@ class LibraryItem(models.Model):
     visibility_school = models.CharField("可见学校", max_length=120, blank=True)
     visibility_groups = models.CharField("可见分组", max_length=240, blank=True)
     status = models.CharField("状态", max_length=16, choices=Status.choices, default=Status.DELISTED)
+    sequential_unlock = models.BooleanField("闯关模式", default=False)
     published_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="published_library_items", null=True, blank=True, verbose_name="上架人")
     published_at = models.DateTimeField("上架时间", null=True, blank=True)
 

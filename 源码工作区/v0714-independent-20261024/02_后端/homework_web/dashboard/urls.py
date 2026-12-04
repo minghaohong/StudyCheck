@@ -187,6 +187,7 @@ urlpatterns += [
     path("api/library/claims/<str:claim_id>/", _library_api.claim_detail, name="api-library-claim-detail"),
     path("api/library/claims/<str:claim_id>/withdraw", _library_api.claim_withdraw, name="api-library-claim-withdraw"),
     path("api/library/claims/<str:claim_id>/extend", _library_api.claim_extend, name="api-library-claim-extend"),
+    path("api/library/<str:library_item_id>/unlocks/", _library_api.library_unlocks, name="api-library-unlocks"),
     path("api/library/", _library_api.library_list, name="api-library-list"),
     path("api/library/<str:library_item_id>/", _library_api.library_detail, name="api-library-detail"),
     path("api/library/<str:library_item_id>/claim", _library_api.library_claim, name="api-library-claim"),

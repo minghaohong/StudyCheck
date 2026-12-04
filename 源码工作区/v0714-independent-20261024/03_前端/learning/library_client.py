@@ -156,6 +156,13 @@ class LibraryClient:
             return item
         return data
 
+    def fetch_unlocks(self, library_item_id: str) -> dict:
+        """GET /api/library/<id>/unlocks/：每集锁定/解锁态（只读，不写缓存）。"""
+        data = self._get(f"/api/library/{urllib.parse.quote(str(library_item_id))}/unlocks/")
+        if not isinstance(data, dict):
+            raise LibraryClientError("bad_json", "学习库服务返回的不是合法 JSON 对象。")
+        return data
+
     def fetch_my_claims(self) -> list[dict]:
         data = self._get("/api/library/my-claims/")
         claims = data.get("claims")

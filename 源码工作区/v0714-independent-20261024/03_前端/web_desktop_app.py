@@ -714,6 +714,19 @@ def _library_item_payload(library_item_id: str) -> dict:
         raise ValueError(exc.message or "读取课程详情失败。") from exc
 
 
+def _library_unlocks_payload(library_item_id: str) -> dict:
+    """GET /api/library/<id>/unlocks/ 的只读代理，不写缓存。"""
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        raise ValueError(error or "请联网后再试。")
+    try:
+        return client.fetch_unlocks(library_item_id)
+    except LibraryClientError as exc:
+        raise ValueError(exc.message or "读取闯关进度失败。") from exc
+
+
 def _run_library_claim_sync() -> None:
     """认领成功后的现有 sync：复用 actions.sync_teacher_assignments，不新写同步逻辑。"""
     try:
@@ -1255,6 +1268,20 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 self._json({"ok": True, "result": _library_state_payload()})
             except Exception as exc:
                 self._json({"ok": False, "error": f"读取学习库失败：{exc}"}, 500)
+            return
+        if route.startswith("/api/library/") and route.endswith("/unlocks/"):
+            # GET /api/library/<library_item_id>/unlocks/ 只读代理（L2 新分支；通用详情分支不动）。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            library_item_id = route[len("/api/library/"):-len("/unlocks/")].strip("/")
+            if not library_item_id or "/" in library_item_id:
+                self._json({"ok": False, "error": "学习库条目地址不正确。"}, 404)
+                return
+            try:
+                self._json({"ok": True, "result": _library_unlocks_payload(library_item_id)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取闯关进度失败。"}, 400)
             return
         if route.startswith("/api/library/"):
             # GET /api/library/<library_item_id>/ 详情代理（只读，不写缓存）。

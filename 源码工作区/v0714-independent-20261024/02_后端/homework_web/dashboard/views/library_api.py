@@ -39,6 +39,7 @@ from ..library_claims import (
     count_active_claims,
     next_claim_id,
 )
+from ..library_unlocks import compute_unlocks
 from ..models import Assignment, ClaimRecord, LibraryItem
 from ..review_repository import ReviewDataError
 from .api import (
@@ -550,3 +551,27 @@ def claim_detail(request, claim_id: str):
     if claim is None or claim.student_id != student_id or claim.school_name != school_name:
         return _api_error("claim_not_found", "认领记录不存在。", 404)
     return _api_json(_claim_dict(claim))
+
+# ---------------------------------------------------------------------------
+# 8. GET /api/library/<library_item_id>/unlocks/ — 每集锁定/解锁态（只读）
+# ---------------------------------------------------------------------------
+
+@require_GET
+def library_unlocks(request, library_item_id: str):
+    """闯关解锁态：只读，不写任何进度。
+
+    与列表/详情同款学生口径（``student_id`` + ``school_name``，无令牌）。
+    开关关闭或进度不可读时全部解锁（后者同时报 ``progress_available=False``，
+    界面据此提示“进度暂不可用”，不把学生锁在课程外）。
+    """
+    scope, error = _read_scope(request)
+    if error is not None:
+        return error
+    student_id, school_name, _class_name = scope
+    profile = _read_profile(student_id, school_name) if school_name else None
+    item = LibraryItem.objects.filter(library_item_id=library_item_id).select_related("source_md").first()
+    if item is None or item.status != LibraryItem.Status.LISTED:
+        return _api_error("library_item_not_found", "该条目不存在或已下架。", 404)
+    if not _item_visible_to_student(item, school_name=school_name, profile=profile):
+        return _api_error("library_item_not_found", "该条目不存在或已下架。", 404)
+    return _api_json(compute_unlocks(item=item, student_id=student_id, school_name=school_name))
