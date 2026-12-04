@@ -222,3 +222,35 @@ df739c37d44d2b60206372a9c8b9305e565ebd99:源码工作区/v0714-independent-20261
 ad15edaf3aac7caadfeff5844d781150323b66bd:源码工作区/v0714-independent-20261024/03_前端/tests/test_user_data_snapshot.py:generic-api-key:252
 1ccfc35b09ffe505b567f595f5d320e57e6ce991:AI_TAKEOVER_HANDOVER.md:generic-api-key:2852
 1ccfc35b09ffe505b567f595f5d320e57e6ce991:AI_TAKEOVER_HANDOVER.md:generic-api-key:3027
+# 2026-12-04 基线追加：全历史重扫新增 30 条分流结果（gitleaks v8.30.1），见 GITLEAKS-TRIAGE-20261204.md；29 条可扩基线 + SC-05:49 行。
+# SC-05:49 行说明：该真设备令牌所属临时库行已撤销，2026-12-04 复核仍为已撤销（只记布尔结果，未写凭证值）。
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:24
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:253
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:281
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:309
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:337
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:365
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:393
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:421
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:449
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:477
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:505
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:533
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:561
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:589
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:617
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:645
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:673
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:701
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:729
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:757
+50a01471f1e83eb652fe2828af4bb0cb301018c5:源码工作区/v0714-independent-20261024/02_后端/homework_web/dashboard/library_seed_manifest.json:generic-api-key:785
+890c514064e36a856773212d413013d4de58c82d:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:108
+890c514064e36a856773212d413013d4de58c82d:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:276
+890c514064e36a856773212d413013d4de58c82d:源码工作区/v0714-independent-20261024/03_前端/tests/test_duration_repair_flow.py:generic-api-key:308
+958b5959eb9298e68249b1a468d6396c7cf44b48:docs/evidence/SC-04/local-backend-curl-negatives-20261201.md:curl-auth-header:37
+958b5959eb9298e68249b1a468d6396c7cf44b48:docs/evidence/SC-04/local-backend-curl-negatives-20261201.md:curl-auth-header:105
+958b5959eb9298e68249b1a468d6396c7cf44b48:docs/evidence/SC-04/local-backend-curl-negatives-20261201.md:curl-auth-header:139
+958b5959eb9298e68249b1a468d6396c7cf44b48:docs/evidence/SC-05/local-backend-eval-20261201.md:generic-api-key:15
+958b5959eb9298e68249b1a468d6396c7cf44b48:docs/evidence/SC-21/smoke-m1m2-real-machine-20261201.md:generic-api-key:106
+958b5959eb9298e68249b1a468d6396c7cf44b48:docs/evidence/SC-05/local-backend-eval-20261201.md:generic-api-key:49
