@@ -6,7 +6,7 @@
 #   在主文件的 on.push 加 paths 会连带门禁其余 3 作业，作业级 if: 也不用。
 # 触发条件：push / pull_request 到 main 且改动含 md 或 docs 路径（含本文件自身），
 #   加 workflow_dispatch 手动触发；其他改动不触发本 workflow。
-# 状态：SC-41-4 仍 BLOCKED；remote 真跑验证等 GitHub Actions 首跑（属提交令的项）。
+# 状态：SC-41-4 已于 2026-12-04 按 V1/V2/V3 改判 PASS（见 plans/SC-03-verify.md）。
 
 name: MD Check
 

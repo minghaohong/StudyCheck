@@ -1,0 +1,4 @@
+﻿学生端 + 联调测试（pytest）	fail	1m7s	https://github.com/minghaohong/StudyCheck/actions/runs/47167707993/job/144472250468	
+后端测试（manage.py test dashboard）	pass	8m10s	https://github.com/minghaohong/StudyCheck/actions/runs/47167707993/job/144472250925	
+版本一致性（verify_version.py）	pass	17s	https://github.com/minghaohong/StudyCheck/actions/runs/47167707993/job/144472251098	
+

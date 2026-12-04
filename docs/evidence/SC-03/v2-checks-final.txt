@@ -1,0 +1,5 @@
+﻿MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	pass	19s	https://github.com/minghaohong/StudyCheck/actions/runs/47163155162/job/144455913261	
+鍚庣娴嬭瘯锛坢anage.py test dashboard锛?pass	7m10s	https://github.com/minghaohong/StudyCheck/actions/runs/47163155114/job/144455913982	
+瀛︾敓绔?+ 鑱旇皟娴嬭瘯锛坧ytest锛?pass	5m49s	https://github.com/minghaohong/StudyCheck/actions/runs/47163155114/job/144455914578	
+鐗堟湰涓€鑷存€э紙verify_version.py锛?pass	19s	https://github.com/minghaohong/StudyCheck/actions/runs/47163155114/job/144455914926	
+

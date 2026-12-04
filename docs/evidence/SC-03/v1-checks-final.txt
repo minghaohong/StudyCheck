@@ -1,0 +1,4 @@
+﻿鍚庣娴嬭瘯锛坢anage.py test dashboard锛?pass	6m18s	https://github.com/minghaohong/StudyCheck/actions/runs/47160489430/job/144446263396	
+瀛︾敓绔?+ 鑱旇皟娴嬭瘯锛坧ytest锛?pass	7m12s	https://github.com/minghaohong/StudyCheck/actions/runs/47160489430/job/144446263766	
+鐗堟湰涓€鑷存€э紙verify_version.py锛?pass	16s	https://github.com/minghaohong/StudyCheck/actions/runs/47160489430/job/144446263994	
+

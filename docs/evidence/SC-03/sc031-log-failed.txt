@@ -1,0 +1,36 @@
+﻿学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	﻿2026-12-03T17:55:12.1206490Z ##[group]Run $env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1206884Z ^[[36;1m$env:DJANGO_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_accounts.sqlite3"^[[0m
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1207168Z ^[[36;1m$env:REVIEW_DATABASE_PATH = "$env:RUNNER_TEMP\m3_ci_review_results.sqlite3"^[[0m
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1207411Z ^[[36;1mpython -m pytest 03_前端/tests -q^[[0m
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1255526Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1255733Z env:
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1255852Z   PYTHONUTF8: 1
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1256111Z   DJANGO_SECRET_KEY: ci-test-only-dummy-secret-key-not-for-production-0123456789abcdef0123456789
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1256401Z   DJANGO_DEBUG: false
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1256575Z   pythonLocation: C:\hostedtoolcache\windows\Python\3.14.10\x64
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1256832Z   PKG_CONFIG_PATH: C:\hostedtoolcache\windows\Python\3.14.10\x64/lib/pkgconfig
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1257092Z   Python_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.14.10\x64
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1257354Z   Python2_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.14.10\x64
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1257586Z   Python3_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.14.10\x64
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:12.1257766Z ##[endgroup]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:18.3280650Z ........................................................................ [ 17%]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:19.5625761Z ........................................................................ [ 34%]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:20.8413783Z ........................................................................ [ 52%]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:22.0796589Z ....................................F................................... [ 69%]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:25.4741027Z ........................................................................ [ 86%]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4882978Z ......................................................                   [100%]
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4883353Z ================================== FAILURES ===================================
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4883640Z _______________________ test_sc03_1_intentional_failure _______________________
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4883795Z 
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4883873Z     def test_sc03_1_intentional_failure():
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4884102Z >       assert False, "SC-03-1 intentional failure probe (delete with branch)"
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4884382Z E       AssertionError: SC-03-1 intentional failure probe (delete with branch)
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4884599Z E       assert False
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4884683Z 
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4885091Z 03_前端\tests\test_sc03_1_intentional_failure.py:8: AssertionError
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4885341Z =========================== short test summary info ===========================
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4885952Z FAILED 03_前端/tests/test_sc03_1_intentional_failure.py::test_sc03_1_intentional_failure - AssertionError: SC-03-1 intentional failure probe (delete with branch)
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4886320Z assert False
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.4886455Z 1 failed, 413 passed in 16.20s
+学生端 + 联调测试（pytest）	学生端测试（03_前端/tests）	2026-12-03T17:55:29.6585590Z ##[error]Process completed with exit code 1.
+

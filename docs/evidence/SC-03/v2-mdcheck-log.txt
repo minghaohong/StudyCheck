@@ -1,0 +1,217 @@
+﻿MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	锘?026-12-03T17:30:29.9396216Z Current runner version: '2.338.2'
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9429108Z ##[group]Runner Image Provisioner
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9429854Z Hosted Compute Agent
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9430335Z Version: 20261111.635
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9430850Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9431465Z Build Date: 2026-11-11T01:49:01Z
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9432033Z Worker ID: {0649fd6e-9f11-48ab-aa29-892dc456b423}
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9432664Z Region: eastus
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9433101Z Cloud: Azure
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9433531Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9434696Z ##[group]Operating System
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9435227Z Microsoft Windows Server 2025
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9435776Z 10.0.26100
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9436194Z Datacenter
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9436608Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9437083Z ##[group]Runner Image
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9437614Z Image: windows-2025-vs2026
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9438159Z Version: 20261129.326.1
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9439577Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261129.326/images/windows/Windows2025-VS2026-Readme.md
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9440975Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261129.326
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9441860Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9443233Z ##[group]GITHUB_TOKEN Permissions
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9445306Z Contents: read
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9445821Z Metadata: read
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9446268Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9448200Z Secret source: Actions
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9448984Z Cache mode: write
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9449572Z Prepare workflow directory
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9744133Z Prepare all required actions
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:29.9812493Z Getting action download info
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.2351986Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.4094922Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.6553817Z Complete job name: MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7862370Z ##[group]Run actions/checkout@v4
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7863333Z with:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7863700Z   repository: minghaohong/StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7867690Z   token: ***
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7868053Z   ssh-strict: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7868578Z   ssh-user: git
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7868941Z   persist-credentials: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7869343Z   clean: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7869704Z   sparse-checkout-cone-mode: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7870131Z   fetch-depth: 1
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7870492Z   fetch-tags: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7870838Z   show-progress: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7871204Z   lfs: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7871529Z   submodules: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7871879Z   set-safe-directory: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7872284Z   allow-unsafe-pr-checkout: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.7872921Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.9232631Z Syncing repository: minghaohong/StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.9234311Z ##[group]Getting Git version info
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.9234893Z Working directory is 'D:\a\StudyCheck\StudyCheck'
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:30.9961634Z [command]"C:\Program Files\Git\bin\git.exe" version
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.2457862Z git version 2.56.1.windows.1
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.2503479Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.2522511Z Temporarily overriding HOME='D:\a\_temp\30142924-6a6f-41a6-9439-940463a48991' before making global git config changes
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.2523840Z Adding repository directory to the temporary git global config as a safe directory
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.2532664Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\StudyCheck\StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.3119327Z Deleting the contents of 'D:\a\StudyCheck\StudyCheck'
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.3125116Z ##[group]Initializing the repository
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.3133152Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\StudyCheck\StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.3871620Z Initialized empty Git repository in D:/a/StudyCheck/StudyCheck/.git/
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.3929084Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/minghaohong/StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.4544611Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.4546031Z ##[group]Disabling automatic garbage collection
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.4552446Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.4900704Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.4901940Z ##[group]Setting up auth
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.4912300Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:31.5267212Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:32.9039519Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:32.9424266Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:33.4569494Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:33.4929373Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:34.0414430Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:34.0783822Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:34.0784600Z ##[group]Fetching the repository
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:34.0797682Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a01d693f98aa84c288d2a68bb6cf153767ba1259:refs/remotes/pull/6/merge
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.6582165Z From https://github.com/minghaohong/StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.6583557Z  * [new ref]         a01d693f98aa84c288d2a68bb6cf153767ba1259 -> pull/6/merge
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.6619841Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.6620346Z ##[group]Determining the checkout info
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.6622794Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.6632148Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.7082262Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.7436305Z ##[group]Checking out the ref
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:36.7444679Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/6/merge
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6610168Z Note: switching to 'refs/remotes/pull/6/merge'.
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6610579Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6610832Z You are in 'detached HEAD' state. You can look around, make experimental
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6612404Z changes and commit them, and you can discard any commits you make in this
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6613210Z state without impacting any branches by switching back to a branch.
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6613555Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6613734Z If you want to create a new branch to retain commits you create, you may
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6614296Z do so (now or later) by using -c with the switch command. Example:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6615028Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6615240Z   git switch -c <new-branch-name>
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6615509Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6615640Z Or undo this operation with:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6615871Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6615983Z   git switch -
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6616304Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6616574Z Turn off this advice by setting config variable advice.detachedHead to false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6617136Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6617698Z HEAD is now at a01d693 Merge bde63cadeaf49dea112ad7e9f905b904aa6f666d into a2ff9d636428ab632f1a906b9e524c94d31973a3
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.6700589Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7138901Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7468820Z a01d693f98aa84c288d2a68bb6cf153767ba1259
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7923835Z ##[group]Run actions/setup-python@v5
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7924170Z with:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7924341Z   python-version: 3.14
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7924550Z   check-latest: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7926777Z   token: ***
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7926990Z   update-environment: true
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7927218Z   allow-prereleases: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7927413Z   freethreaded: false
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.7927601Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9377817Z ##[group]Installed versions
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9556444Z (node:2056) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9620301Z (Use `node --trace-deprecation ...` to show where the warning was created)
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9621340Z Successfully set up CPython (3.14.10)
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9622194Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9836863Z ##[group]Run $ErrorActionPreference = "Stop"
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9837414Z ^[[36;1m$ErrorActionPreference = "Stop"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9837886Z ^[[36;1m$skill = "skills/video-study-md-builder"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9838192Z ^[[36;1m$cli = "tools/verify/check_episode_md.py"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9838549Z ^[[36;1mWrite-Host "== Skill 浣嶇疆鎺㈡祴锛堜粨鏍?+ v0714锛涗粎 v0714 閭ｄ唤鐪熻窇锛?=="^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9838938Z ^[[36;1mforeach ($candidate in @("../../skills/video-study-md-builder", $skill)) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9839324Z ^[[36;1m  if (Test-Path (Join-Path $candidate "SKILL.md")) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9839615Z ^[[36;1m    Write-Host "鍙戠幇 skill锛?candidate"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9839848Z ^[[36;1m  } else {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9840048Z ^[[36;1m    Write-Host "鏈彂鐜?skill锛?candidate"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9840274Z ^[[36;1m  }^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9840423Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9840661Z ^[[36;1mif (-not (Test-Path (Join-Path $skill "SKILL.md"))) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9841112Z ^[[36;1m  Write-Host "::error::涓诲共 $skill/SKILL.md 缂哄け锛堜粨鏍瑰壇鏈笉绠楁暟锛夛紝md-check 澶辫触"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9841418Z ^[[36;1m  exit 1^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9841582Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9841746Z ^[[36;1mif (-not (Test-Path $cli)) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9842028Z ^[[36;1m  Write-Host "::error::缂哄皯 $cli锛宮d-check 澶辫触"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9842258Z ^[[36;1m  exit 1^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9842489Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9842730Z ^[[36;1m$positive = "../../docs/evidence/SC-42/generated_10ep"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9843061Z ^[[36;1m$negative = "../../docs/evidence/SC-41/negative_wrong_link.md"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9843401Z ^[[36;1m$fixture = "../../docs/evidence/SC-41/remote-fixture.json"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9843845Z ^[[36;1mif ((-not (Test-Path $positive)) -or (-not (Test-Path $negative)) -or (-not (Test-Path $fixture))) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9844292Z ^[[36;1m  Write-Host "::error::SC-41/SC-42 姝ｅ弽鍚戞牱渚嬫垨 fixture 缂哄け锛宮d-check 澶辫触"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9844608Z ^[[36;1m  exit 1^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9844761Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9844970Z ^[[36;1mWrite-Host "== 姝ｅ悜鏍蜂緥锛歴kill 鐢熸垚鐨?10 闆?MD锛屼弗鏍间綋妫€ =="^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9845250Z ^[[36;1mpython $cli $positive --strict^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9845484Z ^[[36;1mif ($LASTEXITCODE -ne 0) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9845728Z ^[[36;1m  Write-Host "::error::姝ｅ悜鏍蜂緥鏈€氳繃涓ユ牸浣撴锛宮d-check 澶辫触"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9845970Z ^[[36;1m  exit 1^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9846128Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9846339Z ^[[36;1mWrite-Host "== 姝ｅ悜鏍蜂緥锛氳繙绔垎P鏍稿锛堝浐瀹?fixture锛孋I 涓嶄緷璧栧缃戯級 =="^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9846729Z ^[[36;1mpython $cli $positive --verify-remote --remote-fixture $fixture --strict^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9847059Z ^[[36;1mif ($LASTEXITCODE -ne 0) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9847297Z ^[[36;1m  Write-Host "::error::姝ｅ悜鏍蜂緥杩滅鏍稿鏈€氳繃锛宮d-check 澶辫触"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9847539Z ^[[36;1m  exit 1^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9847692Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9847866Z ^[[36;1mWrite-Host "== 璐熷悜鏍蜂緥锛歅008/P035 閿欓摼蹇呴』鎶ョ孩 =="^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9848448Z ^[[36;1mpython $cli $negative --verify-remote --remote-fixture $fixture^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9848756Z ^[[36;1mif ($LASTEXITCODE -eq 0) {^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9848997Z ^[[36;1m  Write-Host "::error::璐熷悜鏍蜂緥鏈姤绾紙閿欓摼婕忔锛夛紝md-check 澶辫触"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9849234Z ^[[36;1m  exit 1^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9849386Z ^[[36;1m}^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9849601Z ^[[36;1mWrite-Host "md-check 閫氳繃锛歴kill/CLI 榻愬叏锛屾鍚戞牱渚?0 ERROR锛岃礋鍚戞牱渚嬪凡鎶ョ孩"^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:37.9849879Z ^[[36;1mexit 0^[[0m
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0475210Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0475575Z env:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0475826Z   pythonLocation: C:\hostedtoolcache\windows\Python\3.14.10\x64
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0476260Z   PKG_CONFIG_PATH: C:\hostedtoolcache\windows\Python\3.14.10\x64/lib/pkgconfig
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0476639Z   Python_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.14.10\x64
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0476978Z   Python2_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.14.10\x64
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0479359Z   Python3_ROOT_DIR: C:\hostedtoolcache\windows\Python\3.14.10\x64
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.0479689Z ##[endgroup]
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.4439790Z == Skill 浣嶇疆鎺㈡祴锛堜粨鏍?+ v0714锛涗粎 v0714 閭ｄ唤鐪熻窇锛?==
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.4793929Z 鏈彂鐜?skill锛?./../skills/video-study-md-builder
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.4807314Z 鍙戠幇 skill锛歴kills/video-study-md-builder
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:38.4847145Z == 姝ｅ悜鏍蜂緥锛歴kill 鐢熸垚鐨?10 闆?MD锛屼弗鏍间綋妫€ ==
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.1403751Z [閫氳繃] 26-E2E-001_SC42姝ｅ悜鏍蜂緥_閫愰泦涓汉浣滀笟.md锛?0 闆嗭紝ERROR 0锛學ARN 0
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.1404018Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.1404141Z 鍚堣锛? 浠斤紝ERROR 0锛學ARN 0
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.1588508Z == 姝ｅ悜鏍蜂緥锛氳繙绔垎P鏍稿锛堝浐瀹?fixture锛孋I 涓嶄緷璧栧缃戯級 ==
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.2725373Z [杩滅鏍￠獙] 缂撳瓨 D:\a\StudyCheck\StudyCheck\婧愮爜宸ヤ綔鍖篭v0714-independent-20261024\tools\verify\.cache锛沠ixture ..\..\docs\evidence\SC-41\remote-fixture.json锛涙ā寮?fixture
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.2726441Z [閫氳繃] 26-E2E-001_SC42姝ｅ悜鏍蜂緥_閫愰泦涓汉浣滀笟.md锛?0 闆嗭紝ERROR 0锛學ARN 0
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.2726710Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.2726883Z 鍚堣锛? 浠斤紝ERROR 0锛學ARN 0
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.2727298Z [鍑虹鏍￠獙] 杩滅鏍￠獙閫氳繃锛屽厑璁稿嚭绋?MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.2883988Z == 璐熷悜鏍蜂緥锛歅008/P035 閿欓摼蹇呴』鎶ョ孩 ==
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4089919Z [杩滅鏍￠獙] 缂撳瓨 D:\a\StudyCheck\StudyCheck\婧愮爜宸ヤ綔鍖篭v0714-independent-20261024\tools\verify\.cache锛沠ixture ..\..\docs\evidence\SC-41\remote-fixture.json锛涙ā寮?fixture
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4091053Z [澶辫触] negative_wrong_link.md锛?1 闆嗭紝ERROR 2锛學ARN 1
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4091599Z     鉁?P008 杩滅鏃堕暱鍋忓樊瓒呰繃 卤2s锛氭湰鍦?953s vs 杩滅 732s锛坒ixture锛?MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4092079Z     鉁?P035 杩滅鏃堕暱鍋忓樊瓒呰繃 卤2s锛氭湰鍦?732s vs 杩滅 262s锛坒ixture锛?MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4092751Z     ! BV1tDsgzxECr 闆嗗彿涓嶈繛缁紝缂?11銆?2銆?3銆?4銆?5銆?6銆?7銆?8銆?9銆?0锛堢画瀛﹀寘鎸夊凡瀹屾垚闆嗚烦鍙峰睘姝ｅ父锛涙暣鏈绋嬪寘鍑虹幇鍒欒鏄庢紡闆嗭級
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4093124Z 
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4093291Z 鍚堣锛? 浠斤紝ERROR 2锛學ARN 1
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4093635Z [鍑虹鎷︽埅] 杩滅鏍￠獙鏈€氳繃 2 椤癸紝绂佹鍑虹锛圗XIT=1锛?MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4255794Z md-check 閫氳繃锛歴kill/CLI 榻愬叏锛屾鍚戞牱渚?0 ERROR锛岃礋鍚戞牱渚嬪凡鎶ョ孩
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.4941307Z Post job cleanup.
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.6278145Z (node:5456) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.6278838Z (Use `node --trace-deprecation ...` to show where the warning was created)
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.6595610Z Post job cleanup.
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.8199544Z [command]"C:\Program Files\Git\bin\git.exe" version
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.8530620Z git version 2.56.1.windows.1
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.8601889Z Temporarily overriding HOME='D:\a\_temp\8d0bf4f8-a6a5-45e5-8e50-38932d6a9551' before making global git config changes
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.8602839Z Adding repository directory to the temporary git global config as a safe directory
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.8613320Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\StudyCheck\StudyCheck
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.9017099Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:45.9468461Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:46.5076856Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:46.5385407Z http.https://github.com/.extraheader
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:46.5428903Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:46.5782178Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:47.1092264Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:47.1459449Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:47.7110836Z Cleaning up orphan processes
+MD 浣撴锛圫C-41 / SC-42 鐪熼棬绂侊級	UNKNOWN STEP	2026-12-03T17:30:47.7230117Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
