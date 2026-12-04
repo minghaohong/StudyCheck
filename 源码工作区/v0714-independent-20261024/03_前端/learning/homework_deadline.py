@@ -67,6 +67,63 @@ def extract_deadline(markdown_text: str) -> dict[str, Any]:
     return result
 
 
+def _parse_moment(iso_text: str) -> datetime | None:
+    """Parse an ISO deadline; naive text is a local wall time."""
+    try:
+        moment = datetime.fromisoformat(str(iso_text or "").strip())
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.now().astimezone().tzinfo)
+    return moment
+
+
+def _cached_rule(name: str) -> dict[str, Any]:
+    """Cached teacher-published rule for this assignment ({} when absent)."""
+    try:
+        from workflows import assignment_sync
+
+        rule = assignment_sync.cached_rule_for_assignment(name)
+        return rule if isinstance(rule, dict) else {}
+    except Exception:
+        return {}
+
+
+def _resolve_deadline(
+    config: dict[str, Any], deadline: dict[str, Any]
+) -> tuple[datetime | None, str]:
+    """Return (moment, source_text) for the deadline that actually applies.
+
+    A cached teacher rule overrides the MD deadline: ``deadline_at`` present
+    means the rule speaks (None = no deadline at all); absent means fall
+    back to the MD deadline. A ``personal`` rule is labelled
+    “教师个人截止时间”.
+    """
+    name = str(
+        config.get("course_title")
+        or config.get("assignment_name")
+        or config.get("title")
+        or ""
+    )
+    rule = _cached_rule(name)
+    if isinstance(rule, dict) and "deadline_at" in rule:
+        if rule.get("deadline_at") is None:
+            return None, ""
+        moment = _parse_moment(rule.get("deadline_at"))
+        if moment is None:
+            return None, ""
+        if str(rule.get("deadline_source") or "") == "personal":
+            return moment, "教师个人截止时间"
+        return moment, str(deadline.get("source_text") or "")
+    iso_text = str(deadline.get("deadline_iso") or "").strip()
+    if not iso_text:
+        return None, ""
+    moment = _parse_moment(iso_text)
+    if moment is None:
+        return None, ""
+    return moment, str(deadline.get("source_text") or "")
+
+
 def status_for(config: dict[str, Any] | None, now: datetime | None = None) -> dict[str, Any]:
     """Turn a stored deadline into a live status for the UI and submit checks."""
     payload = {
@@ -83,18 +140,22 @@ def status_for(config: dict[str, Any] | None, now: datetime | None = None) -> di
     deadline = config.get("homework_deadline")
     if not isinstance(deadline, dict) or not deadline.get("enabled"):
         return payload
-    iso_text = str(deadline.get("deadline_iso") or "").strip()
-    if not iso_text:
-        return payload
-    try:
-        moment = datetime.fromisoformat(iso_text)
-    except ValueError:
+    moment, source_text = _resolve_deadline(config, deadline)
+    if moment is None:
         return payload
 
-    now = now or datetime.now()
-    remaining = (moment - now).total_seconds()
+    # 两边都换算成带时区的时间再相减：MD 截止是本地墙钟时间，now 可能
+    # 是 UTC，naive/aware 混用会直接 TypeError。
+    if now is None:
+        now_aware = datetime.now().astimezone()
+    elif now.tzinfo is None:
+        now_aware = now.replace(tzinfo=datetime.now().astimezone().tzinfo)
+    else:
+        now_aware = now
+    remaining = (moment - now_aware).total_seconds()
     warn_hours = float(deadline.get("warn_hours") or DEFAULT_WARN_HOURS)
-    overdue = remaining <= 0
+    # 截止那一刻本身还不算超时，过了才算。
+    overdue = remaining < 0
     payload.update(
         {
             "enabled": True,
@@ -103,7 +164,7 @@ def status_for(config: dict[str, Any] | None, now: datetime | None = None) -> di
             "remaining_text": _format_remaining(remaining),
             "overdue": overdue,
             "warning": (not overdue) and remaining <= warn_hours * 3600,
-            "source_text": str(deadline.get("source_text") or ""),
+            "source_text": source_text,
         }
     )
     return payload

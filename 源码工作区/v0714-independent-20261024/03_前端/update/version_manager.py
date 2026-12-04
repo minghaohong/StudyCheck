@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -45,6 +46,10 @@ KEEP_VERSIONS = 3
 CURRENT_FILE = "current.json"
 PENDING_FILE = "pending.json"
 START_MARKER_FILE = "start_marker.json"
+START_TOKEN_ENV = "STUDYCHECK_START_TOKEN"
+LAST_GOOD_FILE = "last_good.json"
+FAILED_FILE = "failed.json"
+SNAPSHOTS_DIRNAME = "snapshots"
 VERSIONS_DIRNAME = "versions"
 USER_DATA_DIRNAME = "user_data"
 STAGING_DIRNAME = "updates/staging"
@@ -343,6 +348,8 @@ def activate(base: Path | str, version: str, *, exe_path: str = "") -> dict[str,
             "version": str(current.get("version")),
             "path": str(current.get("path") or ""),
         }
+        # 指针马上要离开旧版本：先把旧版本树快照下来，回滚时靠它校验/恢复。
+        _snapshot_previous(base, previous)
     payload = {
         "version": safe,
         "path": str(directory),
@@ -371,6 +378,133 @@ def mark_bad(base: Path | str, version: str) -> str:
     return str(target)
 
 
+def _hash_file(path: Path) -> str:
+    """sha256 of a file (streamed, so big version trees do not load fully)."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _snapshot_manifest_path(base: Path | str, version: str) -> Path:
+    return Path(base) / SNAPSHOTS_DIRNAME / (safe_version(version) + ".manifest.json")
+
+
+def _snapshot_tree_path(base: Path | str, version: str) -> Path:
+    return Path(base) / SNAPSHOTS_DIRNAME / safe_version(version)
+
+
+def _snapshot_previous(base: Path | str, previous: dict[str, Any]) -> dict[str, Any] | None:
+    """Snapshot the previous version's tree before the pointer moves away.
+
+    The manifest records sha256 per file. Version-directory trees are
+    immutable by design, so only the manifest is kept; an installed tree
+    (path outside ``versions/``) is mutable, so its files are copied too —
+    rollback restores them from the copy. Any failure here is swallowed:
+    snapshotting must never break activation; rollback then falls back to
+    the legacy checks (directory + exe exist).
+    """
+    version = str(previous.get("version") or "").strip()
+    source = Path(str(previous.get("path") or ""))
+    if not version or not source.is_dir():
+        return None
+    try:
+        files: dict[str, str] = {}
+        for path in sorted(source.rglob("*")):
+            if path.is_file():
+                files[path.relative_to(source).as_posix()] = _hash_file(path)
+        manifest: dict[str, Any] = {
+            "version": version,
+            "source_path": str(source),
+            "files": files,
+            "at": _now_iso(),
+            "copied": False,
+        }
+        try:
+            in_versions = source.resolve() == version_dir(base, version).resolve()
+        except OSError:
+            in_versions = str(source) == str(version_dir(base, version))
+        if not in_versions:
+            target = _snapshot_tree_path(base, version)
+            if target.exists():
+                shutil.rmtree(target, ignore_errors=True)
+            shutil.copytree(str(source), str(target))
+            manifest["copied"] = True
+        atomic_write_json(_snapshot_manifest_path(base, version), manifest)
+        return manifest
+    except Exception:
+        return None
+
+
+def _verify_previous_tree(base: Path | str, version: str, live_dir: Path) -> None:
+    """Raise VersionManagerError if the recorded previous tree is unusable.
+
+    With a snapshot manifest, every recorded file must exist with a matching
+    hash — a corrupted snapshot must not silently become the running version.
+    Without a manifest (pointer predates snapshots), at least require an
+    executable entry point.
+    """
+    manifest = read_json(_snapshot_manifest_path(base, version))
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    if not isinstance(files, dict):
+        if _find_exe(live_dir) is None:
+            raise VersionManagerError(
+                f"回滚目标版本 {version} 里没有可执行的 StudyCheck.exe，拒绝回滚。")
+        return
+    for rel, digest in files.items():
+        path = live_dir / rel
+        if not path.is_file():
+            raise VersionManagerError(
+                f"回滚目标版本 {version} 缺少文件：{rel}，拒绝回滚。")
+        if _hash_file(path) != digest:
+            raise VersionManagerError(
+                f"回滚目标版本 {version} 的文件已损坏：{rel}，拒绝回滚。")
+
+
+def _restore_previous_tree(base: Path | str, version: str, live_dir: Path) -> None:
+    """Restore an installed-tree previous version from its snapshot copy.
+
+    The installed tree is mutable (installers replace it), so rollback
+    copies the snapshot files back and verifies the result. A missing or
+    corrupted snapshot raises instead of switching the pointer.
+    """
+    manifest = read_json(_snapshot_manifest_path(base, version))
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    tree = _snapshot_tree_path(base, version)
+    if not isinstance(files, dict) or not manifest.get("copied") or not tree.is_dir():
+        raise VersionNotFoundError(version)
+    for rel, digest in files.items():
+        source = tree / rel
+        if not source.is_file() or _hash_file(source) != digest:
+            raise VersionManagerError(f"回滚快照已损坏：{rel}，拒绝回滚。")
+        target = live_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(str(source), str(target))
+    for rel, digest in files.items():
+        if _hash_file(live_dir / rel) != digest:
+            raise VersionManagerError(f"回滚恢复后校验失败：{rel}，拒绝回滚。")
+
+
+def _read_failed(base: Path | str) -> dict[str, Any]:
+    """Versions recorded as failed by a rollback ({version: {...}})."""
+    data = read_json(Path(base) / FAILED_FILE)
+    return data if isinstance(data, dict) else {}
+
+
+def _record_failed(base: Path | str, version: str) -> None:
+    """Record a rolled-back version as failed (best-effort, never raises)."""
+    version = str(version or "").strip()
+    if not version:
+        return
+    try:
+        failed = _read_failed(base)
+        failed[version] = {"at": _now_iso(), "reason": "rollback"}
+        atomic_write_json(Path(base) / FAILED_FILE, failed)
+    except Exception:
+        pass
+
+
 def rollback(base: Path | str) -> dict[str, Any]:
     """回滚到 ``current.json`` 里记录的 previous 版本，并把坏版本标记掉。"""
     current = read_current(base)
@@ -378,9 +512,28 @@ def rollback(base: Path | str) -> dict[str, Any]:
     previous_version = str(previous.get("version") or "").strip()
     if not previous_version:
         raise NothingToRollbackError("current.json 没有记录上一个版本")
-    directory = version_dir(base, previous_version)
-    if not directory.exists():
-        raise VersionNotFoundError(previous_version)
+    prev_path_raw = str(previous.get("path") or "").strip()
+    prev_path = Path(prev_path_raw) if prev_path_raw else None
+    try:
+        is_installed_tree = bool(prev_path) and prev_path.resolve() != version_dir(base, previous_version).resolve()
+    except OSError:
+        is_installed_tree = bool(prev_path) and str(prev_path) != str(version_dir(base, previous_version))
+    if is_installed_tree:
+        # previous 指向安装目录里的主程序（不在 versions/ 下）：安装目录
+        # 会被安装包替换，所以从快照把文件恢复回来再切指针。
+        assert prev_path is not None
+        _restore_previous_tree(base, previous_version, prev_path)
+        exe = str(previous.get("exe") or "") or str(_find_exe(prev_path) or "")
+        path = str(prev_path)
+    else:
+        directory = version_dir(base, previous_version)
+        if not directory.exists():
+            raise VersionNotFoundError(previous_version)
+        # 版本目录本应只读：先校验快照（缺失/损坏都拒绝回滚），再切指针，
+        # 损坏的快照绝不能悄悄变成正在运行的版本。
+        _verify_previous_tree(base, previous_version, directory)
+        exe = str(_find_exe(directory) or "")
+        path = str(directory)
 
     bad_version = str(current.get("version") or "").strip()
     if bad_version:
@@ -388,14 +541,16 @@ def rollback(base: Path | str) -> dict[str, Any]:
 
     payload = {
         "version": previous_version,
-        "path": str(directory),
-        "exe": str(_find_exe(directory) or ""),
+        "path": path,
+        "exe": exe,
         "activated_at": _now_iso(),
         "previous": {},
         "fail_count": 0,
         "rolled_back_from": bad_version,
     }
     atomic_write_json(Path(base) / CURRENT_FILE, payload)
+    if bad_version:
+        _record_failed(base, bad_version)
     return payload
 
 
@@ -542,18 +697,45 @@ def mark_start_begin(base: Path | str) -> dict[str, Any]:
     启动前写、界面就绪后清。下次启动时标记还在 → 上次一定是失败了。
     """
     current = read_current(base)
-    payload = {"version": str(current.get("version") or ""), "at": _now_iso()}
+    # 令牌来自监护方发的环境变量：就绪方凭它认领这次启动，令牌对不上
+    # 的就绪信号一律视为过期标记，不予采信。
+    payload = {
+        "version": str(current.get("version") or ""),
+        "token": os.environ.get(START_TOKEN_ENV, "").strip(),
+        "at": _now_iso(),
+    }
     atomic_write_json(Path(base) / START_MARKER_FILE, payload)
     return payload
 
 
 def mark_start_ready(base: Path | str) -> dict[str, Any]:
-    """界面已就绪：清标记 + 归零失败计数。"""
+    """界面已就绪：清标记 + 归零失败计数。
+
+    标记带令牌时必须验令牌：环境变量里的令牌与标记里的不一致，说明这
+    是上一次启动残留的过期标记——返回 noop，不清标记、不记成功。
+    验过之后把令牌写进 current.json 的 ``last_start_token``，监护方凭
+    它确认候选版本真的起来了。
+    """
+    marker = read_json(Path(base) / START_MARKER_FILE)
+    marker_token = str(marker.get("token") or "")
+    env_token = os.environ.get(START_TOKEN_ENV, "").strip()
+    if marker_token and env_token != marker_token:
+        return {"action": "noop", "reason": "stale_start_token"}
     try:
         (Path(base) / START_MARKER_FILE).unlink()
     except OSError:
         pass
-    return record_start_result(base, ok=True)
+    result = record_start_result(base, ok=True)
+    token = marker_token or env_token
+    if token:
+        current = read_current(base)
+        if current.get("version"):
+            current["last_start_token"] = token
+            try:
+                atomic_write_json(Path(base) / CURRENT_FILE, current)
+            except OSError:
+                pass
+    return result
 
 
 def consume_start_marker(base: Path | str) -> dict[str, Any]:
@@ -597,6 +779,8 @@ def activate_installed(base: Path | str, version: str, *, exe_path: str) -> dict
             "version": str(current.get("version")),
             "path": str(current.get("path") or ""),
         }
+        # 指针马上要离开旧版本：先把旧版本树快照下来，回滚时靠它校验/恢复。
+        _snapshot_previous(base, previous)
     payload = {
         "version": safe,
         "path": str(exe.parent),
@@ -633,6 +817,26 @@ def startup_plan(
     layout = ensure_layout(root)
     current = read_current(root)
     exe = Path(current_exe)
+
+    # 指针文件损坏（存在但读不出版本）时，用上一次确认可用的指针恢复；
+    # 文件根本不存在是全新安装，不恢复。
+    if not current.get("version") and (root / CURRENT_FILE).exists():
+        last_good = read_json(root / LAST_GOOD_FILE)
+        if last_good.get("version"):
+            atomic_write_json(root / CURRENT_FILE, last_good)
+            current = last_good
+
+    # 正在跑的 exe 就是指针指向的版本：它已经起来了，这个指针就是
+    # “上一次确认可用”的指针，刷新 last_good。必须在 pending 激活之前
+    # 做，否则会把还没验证过的新版本记成 last_good；连续失败已到上限
+    # 的版本也不记——它正要被回滚。
+    if current.get("version") and int(current.get("fail_count") or 0) < MAX_START_FAILURES:
+        try:
+            pointer_exe = str(current.get("exe") or "")
+            if pointer_exe and Path(pointer_exe).resolve() == exe.resolve():
+                atomic_write_json(root / LAST_GOOD_FILE, current)
+        except OSError:
+            pass
 
     pending = read_pending(root)
     if pending.get("ok") and pending.get("version"):
@@ -697,6 +901,15 @@ def startup_plan(
     # 只在「更新」方向上生效，永远不把指针改小，所以不会把学生退回旧版。
     fresh = str(running_version or "").strip()
     if fresh and detect_base_from_exe(exe) is None and is_newer(fresh, str(current.get("version") or "")):
+        if fresh in _read_failed(root):
+            # 这个版本上次启动失败被回滚过：刚装上的同版本安装包不能直接
+            # 接管指针，否则回滚完一重启又回到坏版本。交接回当前可用版本。
+            return {
+                "action": "handoff",
+                "target": target_exe,
+                "version": str(current.get("version")),
+                "reason": "failed_version_blocked",
+            }
         try:
             activated = activate_installed(root, fresh, exe_path=str(exe))
         except (InvalidVersionError, VersionNotFoundError, OSError):

@@ -127,6 +127,28 @@ def _log_handoff_failure(base, exc: Exception) -> None:
         pass
 
 
+def _legacy_handoff_starts_supervisor(base) -> bool:
+    """旧式安装包交接过来的进程：给自己拉一个监护进程。
+
+    我们是被交接过来的（HANDOFF_ENV 已置），但没有监护方发的启动令牌
+    （START_TOKEN_ENV 为空）——说明交接方是不会监护的老安装器。此时
+    自己拉起 supervise：它会用带令牌的环境变量把我们再拉起一次并监护
+    启动过程；本进程在 supervise 返回后退出，不再往下启动界面，避免
+    同一个版本跑出两个实例。被监护拉起的子进程自带令牌，不会重复进
+    这个分支。
+    """
+    from update.version_manager import HANDOFF_ENV, START_TOKEN_ENV
+
+    if not os.environ.get(HANDOFF_ENV, "").strip():
+        return False
+    if os.environ.get(START_TOKEN_ENV, "").strip():
+        return False
+    from update import startup_supervisor
+
+    startup_supervisor.supervise(base, sys.executable)
+    return True
+
+
 def main() -> None:
     """Start the fully integrated new UI; keep the old client as a fallback."""
     base = _hot_update_base()
@@ -137,6 +159,8 @@ def main() -> None:
             _note_previous_start_result(base)
             mark_start_begin(base)
             if _handoff_if_needed(base):
+                return
+            if _legacy_handoff_starts_supervisor(base):
                 return
         except Exception as exc:
             # 热更新的任何异常都不能阻止程序启动；但要写日志留痕，不能静默吞掉。

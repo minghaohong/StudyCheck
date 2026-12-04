@@ -1697,6 +1697,38 @@ def cleanup_course_download_partials(download_dir: str | Path) -> dict[str, Any]
     return {"deleted": deleted, "freed_bytes": freed, "scanned": scanned}
 
 
+def _download_selection(info: dict[str, Any] | None) -> dict[str, Any]:
+    """Describe the format yt-dlp actually downloaded ({} when unknown).
+
+    ``requested_downloads[0]`` is the downloaded format; fall back to the
+    info dict's own top-level format fields (yt-dlp merges the selected
+    format into the info dict for single-format downloads).
+    """
+    selected: dict[str, Any] = {}
+    downloads = (info or {}).get("requested_downloads")
+    if isinstance(downloads, list) and downloads and isinstance(downloads[0], dict):
+        selected = downloads[0]
+    elif isinstance(info, dict):
+        selected = info
+    try:
+        height = int(selected.get("height") or 0)
+    except (TypeError, ValueError):
+        height = 0
+    if height <= 0:
+        return {}
+    try:
+        width = int(selected.get("width") or 0)
+    except (TypeError, ValueError):
+        width = 0
+    return {
+        "format_id": str(selected.get("format_id") or ""),
+        "height": height,
+        "width": width,
+        "ext": str(selected.get("ext") or ""),
+        "resolution": str(selected.get("resolution") or ""),
+    }
+
+
 def download_learning_videos(
     markdown_path: Path,
     *,
@@ -2233,8 +2265,9 @@ def download_learning_videos(
 
         ffmpeg_path = bundled_ffmpeg_path()
         ydl_opts = {
-            "format": "bv*[height<=720][vcodec^=avc]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]/best[height<=720]/best",
-            "format_sort": ["res:720", "vcodec:avc", "ext:mp4:m4a"],
+            # 最高可用画质，不设高度上限：720p 封顶会让 1080p 源只下到 360p。
+            "format": "best",
+            "format_sort": ["res", "vcodec:avc", "ext:mp4:m4a"],
             "outtmpl": str(task_dir / "video.%(ext)s"),
             "proxy": "",  # yt-dlp 的空代理表示直连，包含视频和分片请求。
             "windowsfilenames": True,
@@ -2350,6 +2383,24 @@ def download_learning_videos(
                         )
                         emit(f"[{index}/{len(selected_items)}] 下载的分 P 与声明时长不符，已移入 {trash_dir} 等待重试。")
                         return
+                selection = _download_selection(info)
+                if not selection.get("height"):
+                    # yt-dlp 没给出选中格式时，用刚探到的文件信息兜底。
+                    try:
+                        probed_height = int(float((probed or {}).get("height") or 0))
+                    except (TypeError, ValueError):
+                        probed_height = 0
+                    if probed_height > 0:
+                        try:
+                            probed_width = int(float((probed or {}).get("width") or 0))
+                        except (TypeError, ValueError):
+                            probed_width = 0
+                        selection = {
+                            "format_id": str((probed or {}).get("format_id") or ""),
+                            "height": probed_height,
+                            "width": probed_width,
+                            "ext": str((probed or {}).get("ext") or ""),
+                        }
                 success = {
                     "url": url,
                     "ok": True,
@@ -2359,6 +2410,8 @@ def download_learning_videos(
                     "task_dir": str(task_dir),
                     "files": [str(path) for path in files],
                 }
+                if selection:
+                    success["download_selection"] = selection
                 if declared <= 0 and probed_duration > 0:
                     success["probed_duration_seconds"] = probed_duration
                 results.append(success)

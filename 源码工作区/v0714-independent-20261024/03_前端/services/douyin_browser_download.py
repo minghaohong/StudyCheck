@@ -245,12 +245,39 @@ def _url_is_probably_video(value: str) -> bool | None:
 
 def _candidate_urls(item: dict[str, Any]) -> list[str]:
     video = item.get("video") or {}
+
+    def _as_int(value: Any) -> int:
+        try:
+            return int(float(str(value).strip()))
+        except (TypeError, ValueError):
+            return 0
+
+    # 变体（bit_rate）按分辨率优先、码率次之降序；坏行（None、没 play_addr、
+    # 没 url_list）直接跳过，不能让一条坏数据拖垮整个排序。旧实现按码率
+    # 字符串排序（"500000" > "1000000"），720p 会排在 1080p 前面。
+    variants: list[tuple[tuple[int, int, int], list[str]]] = []
+    for row in video.get("bit_rate") or []:
+        if not isinstance(row, dict):
+            continue
+        play_addr = row.get("play_addr")
+        if not isinstance(play_addr, dict):
+            continue
+        urls = [url for url in (play_addr.get("url_list") or [])
+                if isinstance(url, str)]
+        if not urls:
+            continue
+        variants.append((
+            (_as_int(play_addr.get("height")), _as_int(play_addr.get("width")),
+             _as_int(row.get("bit_rate"))),
+            urls,
+        ))
+    variants.sort(key=lambda entry: entry[0], reverse=True)
     values: list[str] = []
+    for _key, urls in variants:
+        values.extend(urls)
+    # 默认 play_addr 是兜底（通常是低清预览），排在所有变体之后。
     for key in ("play_addr", "play_addr_h264", "play_addr_265"):
         values.extend((video.get(key) or {}).get("url_list") or [])
-    variants = sorted(video.get("bit_rate") or [], key=lambda row: row.get("bit_rate", 0), reverse=True)
-    for variant in variants:
-        values.extend((variant.get("play_addr") or {}).get("url_list") or [])
     unique = list(dict.fromkeys(
         value for value in values
         if isinstance(value, str) and urlparse(value).scheme == "https"
