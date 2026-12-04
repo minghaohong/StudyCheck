@@ -14,6 +14,7 @@
 > NOTE 2026-12-02 SC-13-1 改判（总协调已验收）：B1 落盘+真机重跑 PASS——三文件落盘哈希 c9d928b2…/541496cdd3cf…/687e840ac3a0…（10/10 APPLIED+VERIFIED）；最坏相位 12.0s 到达（服务端 44→47 恰 +3）；正常相位 10.0/8.0/4.0s；离线 report 延迟 0.7–11.3ms 全 <100ms；无重复发送、无 .tmp、pending 空；pytest 19/19 + SC-13-4 回归通过；证据 sc13-1-b1-land-ming-20261202.log、rerun-evidence-20261202/；verify 重算 PASS 86 / FAIL 2 / BLOCKED 26 / N/A 10（75.4%），PDF 87/109 = 79.8%。SC-13 卡 BLOCKED→PASS。发版结论仍 NOT READY。
 > NOTE 2026-12-02 Actions 三红执行轮（铭浩点选“落盘三处修复，重跑验证，SC-03 按建议改判”）：Actions 首跑 run 46808910637（head 890c514，2026-12-02T04:18:29Z，手动 dispatch，1 绿 3 红，8 分 25 秒）；SC-03-2 BLOCKED→FAIL（CI 不绿，判据不满足）、SC-03-3 BLOCKED→PASS（全程 8 分 25 秒，最长作业 421 秒，均在 20 分钟内）、SC-23-2 BLOCKED→PASS（后端 608 tests OK，测试进 CI）；SC-03-1 维持 BLOCKED（无故意失败 PR，从未检验）、SC-41-4 维持 BLOCKED（paths 过滤未证）；SC-03 卡 BLOCKED→FAIL、SC-23 卡 BLOCKED→PASS；Gate 1 BLOCKED→FAIL；三处修复已落盘（ci.yml：md-check 末尾加 exit 0；version 作业生成 _build_version.py + 检查命令换 verify_version.py；两个 conftest：闸两边 resolve、collect_ignore_glob 改 ["playback_suite"]），见 docs/evidence/SC-03/actions-3red-fix-20261202.md；verify 重算 PASS 88 / FAIL 3 / BLOCKED 23 / N/A 10（77.2%），PDF 89/109 = 81.7%。发版结论仍 NOT READY。
 > NOTE 2026-12-03 合流续做轮（铭浩 00:34 点选“继续合流”）：合流完成并推上 main（a2ff9d63，owner 直推 bypass 保护）；SC-03-2 FAIL→PASS（合流后 main 两轮 CI 4 绿：run 46927995301/46927995393、46934193624/46934195640；后端 608、学生端 413、联调 972 passed / 54 skipped / 0 failed，C3 通过）；SC-03-1 维持 BLOCKED、SC-41-4 维持 BLOCKED（3 个验证 PR #1/#2/#3 + 1 次空提交重推均未触发任何 pull_request 运行，原因待查）；SC-03 卡 FAIL→BLOCKED、Gate 1 FAIL→PASS；PDF 90/109 = 82.6%，verify 重算 PASS 89 / FAIL 2 / BLOCKED 23 / N/A 10（78.1%）。发版结论仍 NOT READY。
+> NOTE 2026-12-04 门禁改判（PR 重新验证）：SC-03-1 BLOCKED→PASS（PR #7 故意失败测试红 + 无法合并，CI run 47167707993，1 failed/413 passed；PR 触发原因已定位为 GitHub 2026-12-02 数据库事故丢触发；E4 第二审批人维度未验证，按用户决定不再要求）、SC-41-4 BLOCKED→PASS（V1 #5 CI 47160489430 全绿、V2 #6 CI 47163155114 + MD Check 47163155162 双绿、V3 手动 dispatch 5 跑全绿）；SC-03 卡 BLOCKED→PASS、SC-41 卡 BLOCKED→PASS；PDF 92/109 = 84.4%，verify 重算 PASS 90 / FAIL 2 / BLOCKED 22 / N/A 10（78.9%）。发版结论仍 NOT READY（Gate 3、8 FAIL；Gate 4、5 BLOCKED）。
 > 卡级 14 PASS（SC-01/SC-02/SC-06/SC-07/SC-08/SC-12/SC-13/SC-14/SC-23/SC-24/SC-31/SC-33/SC-42/SC-43）、1 FAIL（SC-21）、11 BLOCKED（SC-03/SC-04/SC-05/SC-09/SC-11/SC-22/SC-34/SC-35/SC-41/SC-44/SC-45）、0 NOT RUN、3 N/A（SC-15/SC-25/SC-32）。
 > 下表保留原样作为历史判定过程留痕；引用数字时一律以重算结果为准。**发版结论仍为 NOT READY，Gate 8 仍 FAIL**（2 FAIL + 23 BLOCKED 未清）。
 > 另：2026-12-01 06:10 本地 CI 收口复跑发现联调 1 项既有失败（`test_timer_session_reuse_keeps_effective_seconds`），Gate 1 的「本地全绿」表述已作废，见 `docs/evidence/SC-03/local-ci-closeout-20261201.md`。
@@ -48,7 +49,7 @@
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 | SC-01 | 泄露令牌轮换与交付包清理 | 洪铭浩 | P0 | 5 | 3 | 0 | 0 | 0 | 2 | PASS | SC-01-4 已改 N/A（OVERRIDE 冻结，见 guardrail）；KI-10 zip 处置仍 FAIL（门禁外） |
 | SC-02 | 更新清单自动生成+版本一致性 | 洪铭浩 | P0 | 4 | 3 | 0 | 0 | 0 | 1 | PASS | 仅剩干净机热更新（无 0.13.0 候选包） |
-| SC-03 | 建立 CI | 洪铭浩 | P0 | 4 | 3 | 0 | 1 | 0 | 0 | BLOCKED | 合流后 main 两轮 CI 4 绿（run 46927995301/46927995393、46934193624/46934195640）；SC-03-2 PASS，SC-03-1 仍 BLOCKED（PR 触发未跑通） |
+| SC-03 | 建立 CI | 洪铭浩 | P0 | 4 | 4 | 0 | 0 | 0 | 0 | PASS | 2026-12-04 改判：SC-03-1 BLOCKED→PASS（PR #7 故意失败红 + 无法合并，CI run 47167707993；E4 不再要求），SC-03-2/3/4 均 PASS；PR 触发原因已定位（GitHub 2026-12-02 数据库事故） |
 | SC-04 | 错误回传服务端（洪半边） | 洪铭浩 | P0 | 5 | 3 | 0 | 1 | 0 | 1 | BLOCKED | 401 负例等 L3 合入 |
 | SC-05 | 学生身份与设备令牌 | 洪铭浩 | P1 | 4 | 3 | 0 | 1 | 0 | 0 | BLOCKED | SC-05-2 已 PASS（接受≤60s 延迟口径，横幅目视列为残留）；SC-05-4 等真人签字 |
 | SC-06 | 后端生产安全配置 | 洪铭浩 | P1 | 3 | 3 | 0 | 0 | 0 | 0 | PASS | p99 延迟仍高，关注 locked_retries 趋势 |
@@ -70,7 +71,7 @@
 | SC-33 | 有效学习时长判定规则 | 黄恩琪 | P1 | 3 | 3 | 0 | 0 | 0 | 0 | PASS | 无 |
 | SC-34 | 研发错误看板 | 黄恩琪 | P1 | 5 | 4 | 0 | 1 | 0 | 0 | BLOCKED | 灰度真链路未做 |
 | SC-35 | 学生/教师学习仪表盘 | 黄恩琪 | P2 | 4 | 3 | 0 | 1 | 0 | 0 | BLOCKED | 性能 1.399 秒 + 风险原因已实现（22 测试全绿）；学生端点路由已落盘（reverse 实测，9 测试全绿）；正确率仍无数据 |
-| SC-41 | MD 校验进 CI+B站分P核对 | 黄君御 | P1 | 7 | 6 | 0 | 1 | 0 | 0 | BLOCKED | remote 真跑 + paths 过滤未证（SC-41-4） |
+| SC-41 | MD 校验进 CI+B站分P核对 | 黄君御 | P1 | 7 | 7 | 0 | 0 | 0 | 0 | PASS | 2026-12-04 改判：SC-41-4 BLOCKED→PASS（V1 #5 CI 47160489430、V2 #6 CI 47163155114 + MD Check 47163155162，V3 手动 dispatch 5 跑全绿），其余 6 条均 PASS |
 | SC-42 | MD 制作 Skill 并入主干 | 黄君御 | P1 | 4 | 4 | 0 | 0 | 0 | 0 | PASS | 真实 B 站远端核对全绿（10 集、ERROR 0、WARN 0、偏差 0 秒） |
 | SC-43 | 难度分档 A/B/C | 黄君御 | P2 | 4 | 4 | 0 | 0 | 0 | 0 | PASS | 老 MD 一致+三档解析+规范 v2 已实现（27 测试全绿）；分组看板路由已落盘（reverse 实测，6 测试全绿） |
 | SC-44 | 视频可播放率 | 黄君御 | P2 | 5 | 3 | 0 | 2 | 0 | 0 | BLOCKED | 6 类分类+Top3+回归测试已实现（17 测试全过）；灰度统计值与第 4 周提升缺真实数据 |
@@ -107,7 +108,7 @@
 
 | 条 | 验收标准（摘要） | 状态 | 证据 | 剩余动作 |
 |---|---|---|---|---|
-| SC-03-1 | 故意失败测试 PR 红 | BLOCKED | Actions 首跑 run 46808910637 已完成（手动 dispatch），但无 PR、无分支保护配置（ci.yml 头注：main 保护待组织仓库建好后配置）；“故意失败测试 PR”判据从未被检验 | 配分支保护 + 提故意失败测试 PR 验证 |
+| SC-03-1 | 故意失败测试 PR 红 | PASS | 2026-12-04 重新验证 PASS（E1–E3）：PR #7 故意失败测试（test_sc03_1_intentional_failure.py，assert False 探针），CI run 47167707993：恰好 1 个 run、学生端+联调作业 fail（唯一失败就是探针本身，1 failed/413 passed）、后端测试与版本一致性 pass，mergeable_state blocked——故意失败正确变红、无法合并；PR 未合并已关闭、远程分支已删、main 未动。PR 触发不跑的原因已定位：GitHub 2026-12-02 数据库事故丢触发（16:50–16:55 Actions 降级，19:52 恢复；三张旧 PR #1/#2/#3 全在降级窗口内），仓库配置无问题；探针 PR #4 建后 5 秒双 workflow 同时触发（CI 47157702326、MD Check 47157702327）。E4（第二审批人维度）未验证，按用户决定不再要求。 | 无 |
 | SC-03-2 | CI 绿且日志含两端测试数 | PASS | 合流后 main 两轮 CI 4 绿：合流 push run 46927995301（CI 6 分 58 秒，3 作业全 success）+ MD Check run 46927995393（19 秒，success）；稳定性重跑 run 46934193624（CI 3 作业全 success；后端 Ran 608 tests、学生端 413 passed、联调 972 passed / 54 skipped / 0 failed，C3 通过）+ MD Check run 46934195640（success）。证据 `docs/evidence/SC-03/merge-verify-20261203.md` | 无 |
 | SC-03-3 | 单次 CI ≤20 分钟 | PASS | Actions 首跑 run 46808910637 全程 8 分 25 秒（04:18:29Z→约 04:26:54Z）；最长作业后端 421 秒 ≈ 7 分钟；四作业均在 20 分钟 timeout 内 | 无 |
 | SC-03-4 | README 徽章+本地复现 CI 说明 | PASS | 徽章已指向 minghaohong/StudyCheck（工作区改动）；“本地复现 CI”章节已在 HEAD README 第 95 行（`docs/evidence/SC-03/sc03-4-recheck-20261201.md`） | 无（徽章待 Actions 首跑出结果后才代表通过状态） |
@@ -311,7 +312,7 @@
 | SC-41-1 | --verify-remote 参数 | PASS | 主干 tools/verify/check_episode_md.py 已有 --verify-remote（第 649 行）；md_studio 在本仓不存在；补回归测试 9 例，21 passed（`docs/evidence/SC-41/sc41-remote-verify-20261201.md`） | 整本原件复核 NOT RUN；remote Actions 未跑 |
 | SC-41-2 | ±2 秒容差逐卡比对 | PASS | 主干已有 TOLERANCE_SECONDS = 2；容差边界测试通过（同上） | 同上 |
 | SC-41-3 | 结果缓存 24 小时 | PASS | 主干已有 CACHE_TTL_SECONDS = 86400；缓存命中/过期测试通过（同上） | 同上 |
-| SC-41-4 | CI 只对改动过的 MD 运行 | BLOCKED | 本地 CI MD 体检正向 0 ERROR / 负向预期报红（`local-ci-rerun-20261201.md`）；remote 未跑；`paths:` 触发过滤未证 | remote 真跑 + 补 paths 过滤 |
+| SC-41-4 | CI 只对改动过的 MD 运行 | PASS | 2026-12-04 重新验证 PASS（V1/V2/V3）：V1 PR #5（纯 py 改动）CI run 47160489430 全绿（3 作业），MD Check 按 paths 过滤正确缺席；V2 PR #6（纯 md 改动）CI run 47163155114 + MD Check run 47163155162 双绿（4 检查全绿；MD 体检正向 0 ERROR、负向正确报红）；V3 手动 dispatch 5 跑全绿、最新一跑 head 7476b27。三张 PR 全部未合并已关闭，远程分支已删，main 未动。 | 无 |
 | SC-41-5 | 教师后台"可下发"要求远端核对通过 | PASS | approve() 新增远端核验门（validation["remote_verification"] 绑定 source_sha256）；新增管理命令；15 测试全过（同上） | 批量导入 --approve-note 路径仍绕门，由主控另定 |
 | SC-41-6 | 附录 A.5 MD 报 11 张不匹配 | PASS | 更正目标原件 2 张 P008/P035；独立复跑 11 集 ERROR 2 与目标一致；19 passed（`docs/evidence/SC-41/sc41-6-a5-recheck-20261201.md`）。溯源缺口：k2_acceptance.json 不在仓内，“37/39”为引用值 | 请物主补交 k2_acceptance.json；整本原件复核仍 NOT RUN |
 | SC-41-7 | 6 条反例各有一个测试 | PASS | 6 类反例全覆盖；反例+契约 19 passed（`docs/evidence/SC-41/sc41-7-negative-recheck-20261201.md`） | 无 |
