@@ -160,6 +160,15 @@ def _find_task_config_backup(markdown_path: Path, expected_content_key: str) -> 
 
 def _load_task_config(markdown_path: Path) -> dict[str, Any]:
     markdown_path = markdown_path.resolve()
+    if not markdown_path.is_file():
+        # G1（P11）：第三个 choke point，与 runtime_context.load_task_config /
+        # course_view.get_learning_course 同一口径。播放页经 homework_output_files、
+        # homework_fields、homework_dir 走到这里时，记录里的路径可能仍指向旧机器/
+        # 旧用户目录（如 D:\Users\牧馬\...），文件已不在该处；直接按原路径算
+        # content_key 找不到配置。用共用口径 locate_markdown 归一化到真实文件；
+        # 找不到时保持原路径，让调用方如实报「源文件缺失」。path_context 本来就是
+        # 该模块的已有导入，无循环导入。文件存在时零行为变化。
+        markdown_path = path_context.locate_markdown(markdown_path)
     expected_content_key = runtime_utils.learning_course_content_key(markdown_path, submission_store.file_sha256)
     config_path = _task_config_path_for_markdown(markdown_path)
     if not config_path.exists():
