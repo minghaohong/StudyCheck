@@ -215,3 +215,13 @@ urlpatterns += [
     path("api/teacher/calendar/", _calendar_api.teacher_calendar, name="api-teacher-calendar"),
 ]
 # ==== 0.15.0 学习日历 end ====
+# ==== 0.15.0 L4 逐集笔记 begin ====
+# 笔记 4 个端点（写 / 读 / 单条读 / 删）：只在文件末尾追加，不动现有任何一行。
+# 路由无顺序坑："api/notes/" 与 "api/notes/<int:note_id>/" 是两条互不重叠的精确模式。
+from .views import notes_api as _notes_api
+
+urlpatterns += [
+    path("api/notes/", _notes_api.notes, name="api-notes"),
+    path("api/notes/<int:note_id>/", _notes_api.note_detail, name="api-note-detail"),
+]
+# ==== 0.15.0 L4 逐集笔记 end ====

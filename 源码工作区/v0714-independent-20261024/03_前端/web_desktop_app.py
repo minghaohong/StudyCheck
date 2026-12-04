@@ -837,6 +837,107 @@ def _library_claim_action_proxy(route: str, payload: dict[str, object]) -> tuple
         return _library_error_response(message, exc.code or "ACTION_FAILED", status)
     return {"ok": True, "result": result}, 200
 # ==== 0.14.0 Phase 1 学习库本地代理 end ====
+# ==== 0.15.0 L4 逐集笔记本地代理 begin ====
+# 只新增：NotesClient 的本地构造、笔记列表 / 单条 / 新建 / 删除代理。
+# 不写本地缓存、不改 /api/state 输出；写操作要求在线 + DeviceToken，离线直接报。
+def _notes_client() -> tuple[object | None, dict[str, str], str]:
+    """按现有口径构造 NotesClient（与 _library_client 同一身份与地址来源）。"""
+    from workflows import assignment_sync
+
+    try:
+        snapshot = state.snapshot()
+    except Exception:
+        snapshot = {}
+    identity = _identity_from_snapshot(snapshot if isinstance(snapshot, dict) else {})
+    student_id = str(identity.get("student_id") or "").strip() or str(identity.get("student_name") or "").strip()
+    school_name = str(identity.get("school_name") or "").strip()
+    flat = {"student_id": student_id, "school_name": school_name, "student_name": str(identity.get("student_name") or "")}
+    base_url = str(assignment_sync.default_base_url() or "").strip()
+    if not base_url or not student_id:
+        return None, flat, "未配置作业服务地址或学生身份，请先确认身份并同步一次老师任务。"
+    from learning.notes_client import NotesClient
+
+    return NotesClient(base_url, student_id, school_name=school_name, device_token=_read_device_token()), flat, ""
+
+
+def _notes_error_response(exc_message: str, code: str, status: int) -> tuple[dict[str, object], int]:
+    return {"ok": False, "error": {"code": code, "message": exc_message}}, status
+
+
+def _notes_list_payload(query: dict[str, str]) -> dict:
+    """GET /api/notes 的代理：在线拉取，失败原样透传服务端错误。"""
+    from learning.notes_client import NotesClientError
+
+    client, _identity, error = _notes_client()
+    if client is None:
+        raise NotesClientError("network", "请联网后再查看笔记。")
+    course_key = str(query.get("course_key") or "").strip()
+    episode_raw = str(query.get("episode_number") or "").strip()
+    episode_number = int(episode_raw) if episode_raw.isdigit() else None
+    page_raw = str(query.get("page") or "1").strip()
+    page_size_raw = str(query.get("page_size") or "20").strip()
+    return client.list_notes(
+        course_key=course_key,
+        episode_number=episode_number,
+        page=int(page_raw) if page_raw.isdigit() else 1,
+        page_size=int(page_size_raw) if page_size_raw.isdigit() else 20,
+    )
+
+
+def _notes_item_payload(note_id: int) -> dict:
+    """GET /api/notes/<id>/ 的只读单条代理。"""
+    from learning.notes_client import NotesClientError
+
+    client, _identity, error = _notes_client()
+    if client is None:
+        raise NotesClientError("network", "请联网后再查看笔记。")
+    return client.get_note(note_id)
+
+
+def _notes_create_proxy(payload: dict[str, object]) -> tuple[dict[str, object], int]:
+    """POST /api/notes 本地代理：校验在线 -> 调服务端新建 -> 原样透传结果。"""
+    from learning.notes_client import NotesClientError
+
+    course_key = str(payload.get("course_key") or "").strip()
+    course_title = str(payload.get("course_title") or "").strip()
+    try:
+        episode_number = int(payload.get("episode_number") or 0)
+        position_seconds = int(payload.get("position_seconds") or 0)
+    except (TypeError, ValueError):
+        return _notes_error_response("集号与时间点必须是数字。", "INVALID_NOTE", 400)
+    content = str(payload.get("content") or "").strip()
+    if not course_key:
+        return _notes_error_response("请选择要记笔记的课程。", "MISSING_COURSE", 400)
+    if not content:
+        return _notes_error_response("笔记内容不能为空。", "EMPTY_CONTENT", 400)
+    client, _identity, error = _notes_client()
+    if client is None:
+        return _notes_error_response("请联网后再记笔记。", "OFFLINE", 503)
+    try:
+        result = client.create_note(course_key, course_title, episode_number, position_seconds, content)
+    except NotesClientError as exc:
+        status = int(exc.status or (503 if exc.code == "network" else 400))
+        message = "请联网后再记笔记。" if exc.code == "network" else (exc.message or "笔记保存失败。")
+        return _notes_error_response(message, exc.code or "CREATE_FAILED", status)
+    return {"ok": True, "result": result}, 201
+
+
+def _notes_delete_proxy(note_id: int) -> tuple[dict[str, object], int]:
+    """POST /api/notes/<id>/delete 本地代理：只删自己的笔记（服务端按令牌过滤）。"""
+    from learning.notes_client import NotesClientError
+
+    client, _identity, error = _notes_client()
+    if client is None:
+        return _notes_error_response("请联网后再操作。", "OFFLINE", 503)
+    try:
+        result = client.delete_note(note_id)
+    except NotesClientError as exc:
+        status = int(exc.status or (503 if exc.code == "network" else 400))
+        message = "请联网后再操作。" if exc.code == "network" else (exc.message or "笔记删除失败。")
+        return _notes_error_response(message, exc.code or "DELETE_FAILED", status)
+    return {"ok": True, "result": result}, 200
+# ==== 0.15.0 L4 逐集笔记本地代理 end ====
+
 def build_snapshot_list() -> dict[str, object]:
     """列出可恢复的 user_data 快照（SC-08 设置页“从快照恢复”入口用）。"""
     from services import user_data_snapshot
@@ -1364,6 +1465,25 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             return
         # ==== 0.15.0 O2 徽章 end ====
         # ==== 0.14.0 Phase 1 学习库 end ====
+        # ==== 0.15.0 L4 逐集笔记 begin ====
+        if route == "/api/notes" or route.startswith("/api/notes/"):
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                if route == "/api/notes":
+                    params = {key: str((values or [""])[0]) for key, values in parse_qs(parsed.query).items()}
+                    self._json({"ok": True, "result": _notes_list_payload(params)})
+                else:
+                    note_id = route[len("/api/notes/"):].strip("/")
+                    if not note_id or "/" in note_id or not note_id.isdigit():
+                        self._json({"ok": False, "error": "笔记地址不正确。"}, 404)
+                        return
+                    self._json({"ok": True, "result": _notes_item_payload(int(note_id))})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取笔记失败。"}, 400)
+            return
+        # ==== 0.15.0 L4 逐集笔记 end ====
         super().do_GET()
 
     def do_POST(self) -> None:
@@ -1963,6 +2083,24 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             self._json(body, status)
             return
         # ==== 0.14.0 Phase 1 学习库 end ====
+        # ==== 0.15.0 L4 逐集笔记 begin ====
+        if route == "/api/notes" or (route.startswith("/api/notes/") and route.endswith("/delete")):
+            try:
+                payload = self._payload()
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+                return
+            if route == "/api/notes":
+                body, status = _notes_create_proxy(payload)
+            else:
+                parts = [part for part in route.split("/") if part]
+                if len(parts) == 4 and parts[2].isdigit():
+                    body, status = _notes_delete_proxy(int(parts[2]))
+                else:
+                    body, status = {"ok": False, "error": "笔记地址不正确。"}, 404
+            self._json(body, status)
+            return
+        # ==== 0.15.0 L4 逐集笔记 end ====
         if route != "/api/task/import":
             self._json({"ok": False, "error": "不支持的操作。"}, 404)
             return

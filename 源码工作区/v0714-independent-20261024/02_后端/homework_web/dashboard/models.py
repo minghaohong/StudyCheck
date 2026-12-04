@@ -445,6 +445,45 @@ class ClaimRecord(models.Model):
     def __str__(self):
         return f"{self.claim_id} · {self.student_id} · {self.get_status_display()}"
 # ==== 0.14.0 学习库 end ====
+# ==== 0.15.0 L4 逐集笔记 begin ====
+class EpisodeNote(models.Model):
+    """逐集课堂笔记：一条记录 = 一个学生在某一集某一时间点记的一条笔记（0.15.0 L4 新增）。
+
+    纯个人功能：只按 (student_id, school_name) 归属学生，不牵扯教师批改、
+    不碰评分口径；course_key 只是一个字符串锚点（学习库条目的 course_key，
+    本地导入课程则为课程标题），不设外键——笔记不依赖认领关系存在，
+    下架/删课不影响已记的笔记。
+    position_seconds 是集内时间点（秒）；展示为 MM:SS（总分钟数:秒）。
+    """
+
+    student_id = models.CharField("学生标识", max_length=128)
+    school_name = models.CharField("学校", max_length=120)
+    course_key = models.CharField("课程包标识", max_length=120)
+    course_title = models.CharField("课程标题", max_length=160, blank=True)
+    episode_number = models.PositiveIntegerField("集号")
+    position_seconds = models.PositiveIntegerField("集内时间点（秒）", default=0)
+    content = models.TextField("笔记内容")
+    created_at = models.DateTimeField("记笔记时间", auto_now_add=True)
+    updated_at = models.DateTimeField("最后修改时间", auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "逐集笔记"
+        verbose_name_plural = "逐集笔记"
+        indexes = [
+            models.Index(fields=("student_id", "school_name"), name="note_owner_idx"),
+            models.Index(fields=("student_id", "school_name", "course_key"), name="note_owner_course_idx"),
+        ]
+
+    @property
+    def position_label(self) -> str:
+        total = int(self.position_seconds or 0)
+        return f"{total // 60:02d}:{total % 60:02d}"
+
+    def __str__(self):
+        return f"{self.student_id} · {self.course_key}#{self.episode_number} @{self.position_label}"
+# ==== 0.15.0 L4 逐集笔记 end ====
+
 
 # ==== 0.15.0 O2 徽章 begin ====
 class BadgeDefinition(models.Model):

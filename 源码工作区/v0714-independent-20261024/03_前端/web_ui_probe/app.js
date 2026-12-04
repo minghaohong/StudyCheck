@@ -233,6 +233,7 @@ function courseRowsHtml(items) {
       <span class="course-row-index" title="本课程第 ${item.position || item.index || 0} 个视频">${item.position || item.index || '—'}</span>
       <div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.day_label)} · 已学习 ${Math.round(item.watch_ratio * 100)}%${item.duration_missing ? ' · <span class="tag-missing-duration" title="任务文件没有写时长，本地也还没下到视频；此时观看门槛会按兜底值计算">片长未知</span>' : ''}${item.audio_missing ? ` · <button type="button" class="tag-missing-duration tag-audio-missing" data-force-download="${String(item.id).replaceAll('"', '&quot;')}" title="这个文件下载时就没有音轨，点这里重新下载一遍">无声 · 点此重下</button>` : ''}</small></div>
       <button class="course-state ${item.completed ? '' : 'pending'}" data-play-item="${String(item.id).replaceAll('"', '&quot;')}">${courseActionLabel(item)}</button>
+      <button class="secondary small" data-note-item="${String(item.id).replaceAll('"', '&quot;')}" title="给这一集记一条笔记">记笔记</button>
     </div>`).join('');
 }
 
@@ -4073,3 +4074,189 @@ function initDeadlineCalendarPanel() {
 initDeadlineCalendarPanel();
 loadDeadlineCalendar();
 /* ==== 0.15.0 第一批 O4 学习日历 end ==== */
+
+/* ==== 0.15.0 L4 逐集笔记 begin ====
+ * 学生端逐集笔记（只新增；唯一改动现有函数的一处是 courseRowsHtml 里多一个
+ * “记笔记”按钮，不动原有按钮与文案）：
+ * - 逐集视频页：每集一行一个“记笔记”按钮，点开编辑器自动带当前课程包与
+ *   集号（行号 position）；时间点 MM:SS 手填，默认 00:00——播放器是 iframe，
+ *   不向页面暴露 currentTime，读不到实时播放位置；编辑器里显示本集已学习
+ *   百分比作参考（见 VERIFICATION.md）。
+ * - “我的笔记”汇总页：全部课程的笔记，按课程 / 集筛选；“回看”跳到对应集
+ *   （当前打开的正是该课时直接打开播放器，否则提示先打开那门课）。
+ * - 全部走本地 8765 的 /api/notes/* 代理；写操作要求在线 + DeviceToken，
+ *   离线不进队列、直接报“联网后再记”。
+ */
+let notesState = {notes: [], courses: [], total: 0, loaded: false, error: ''};
+let notesFilter = {course: '', episode: ''};
+let notesEditingItem = null;
+
+function notesCurrentCourse() {
+  const course = (currentData && currentData.course) || {};
+  const title = String(course.title || '').trim();
+  return {course_key: String(course.course_key || title || '').trim(), course_title: title};
+}
+
+function notesFormatPosition(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds || 0)));
+  const mm = String(Math.floor(total / 60)).padStart(2, '0');
+  const ss = String(total % 60).padStart(2, '0');
+  return mm + ':' + ss;
+}
+
+function notesParsePosition(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return 0;
+  if (/^\d+$/.test(raw)) return Math.max(0, parseInt(raw, 10));
+  const match = raw.match(/^(\d+):([0-5]?\d)$/);
+  if (!match) return null;
+  return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+}
+
+function notesCourseMatches(note) {
+  const current = notesCurrentCourse();
+  return String(note.course_key || '') === current.course_key
+    || (current.course_title && String(note.course_title || '') === current.course_title);
+}
+
+function openNoteEditor(item) {
+  const course = notesCurrentCourse();
+  const episode = Number(item.position || item.index || 0);
+  if (!episode) { showToast('这一集没有集号，无法记笔记。'); return; }
+  notesEditingItem = item;
+  document.querySelector('#notesDialogTitle').textContent = '记笔记 · 第 ' + episode + ' 集';
+  document.querySelector('#notesDialogMeta').textContent = (course.course_title || course.course_key || '当前课程') + ' · 第 ' + episode + ' 集' + (item.title ? ' · ' + item.title : '') + ' · 本集已学习约 ' + Math.round(Number(item.watch_ratio || 0) * 100) + '%';
+  document.querySelector('#notesPositionInput').value = '00:00';
+  document.querySelector('#notesContentInput').value = '';
+  document.querySelector('#notesDialog').showModal();
+  document.querySelector('#notesContentInput').focus();
+}
+
+async function saveNoteFromDialog(event) {
+  event.preventDefault();
+  const item = notesEditingItem;
+  if (!item) return;
+  const course = notesCurrentCourse();
+  const episode = Number(item.position || item.index || 0);
+  const position = notesParsePosition(document.querySelector('#notesPositionInput').value);
+  if (position === null) { showToast('时间点格式不对，请填 MM:SS，例如 02:05。'); return; }
+  const content = String(document.querySelector('#notesContentInput').value || '').trim();
+  if (!content) { showToast('笔记内容不能为空。'); return; }
+  const button = document.querySelector('#notesSaveButton');
+  button.disabled = true;
+  button.textContent = '保存中…';
+  try {
+    await api('/api/notes', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({course_key: course.course_key, course_title: course.course_title, episode_number: episode, position_seconds: position, content})});
+    document.querySelector('#notesDialog').close();
+    showToast('笔记已保存。');
+    await loadNotesState();
+  } catch (error) {
+    showToast((error && error.message) || '笔记没有保存成功。');
+  } finally {
+    button.disabled = false;
+    button.textContent = '保存笔记';
+  }
+}
+
+async function loadNotesState() {
+  const params = new URLSearchParams();
+  if (notesFilter.course) params.set('course_key', notesFilter.course);
+  if (notesFilter.episode) params.set('episode_number', notesFilter.episode);
+  try {
+    const payload = await api('/api/notes?' + params.toString());
+    const result = payload.result || {};
+    notesState = {notes: Array.isArray(result.notes) ? result.notes : [], courses: Array.isArray(result.courses) ? result.courses : [], total: Number(result.total || 0), loaded: true, error: ''};
+  } catch (error) {
+    notesState = {notes: [], courses: [], total: 0, loaded: false, error: (error && error.message) || '笔记加载失败。'};
+  }
+  syncNotesCourseOptions();
+  renderNotesList();
+}
+
+function syncNotesCourseOptions() {
+  const select = document.querySelector('#notesFilterCourse');
+  if (!select) return;
+  const previous = select.value || notesFilter.course;
+  const options = (notesState.courses || []).map(course => '<option value="' + escapeHtml(course.course_key || '') + '">' + escapeHtml((course.course_title || course.course_key || '') + '（' + (course.count || 0) + '）') + '</option>').join('');
+  select.innerHTML = '<option value="">全部课程</option>' + options;
+  select.value = (notesState.courses || []).some(course => String(course.course_key || '') === String(previous || '')) ? previous : '';
+  notesFilter.course = select.value || '';
+}
+
+function renderNotesList() {
+  const list = document.querySelector('#notesList');
+  const badge = document.querySelector('#notesCountBadge');
+  if (!list) return;
+  if (badge) badge.textContent = notesState.loaded ? ('共 ' + notesState.total + ' 条') : (notesState.error || '未加载');
+  if (!notesState.loaded) {
+    list.innerHTML = '<div class="empty"><div class="empty-art">✎</div><h3>笔记还没加载</h3><p>' + escapeHtml(notesState.error || '点“刷新笔记”重试。') + '</p></div>';
+    return;
+  }
+  if (!notesState.notes.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-art">✎</div><h3>还没有笔记</h3><p>在课程清单里点某一集的“记笔记”，随时记一条。</p></div>';
+    return;
+  }
+  list.innerHTML = notesState.notes.map(note => '<div class="task-center-row"><span class="task-priority normal">第 ' + escapeHtml(note.episode_number) + ' 集</span><div><strong>' + escapeHtml(note.course_title || note.course_key || '课程') + '</strong><small>' + escapeHtml(note.position_label || notesFormatPosition(note.position_seconds)) + ' · ' + escapeHtml(new Date(note.created_at || '').toLocaleString('zh-CN')) + '</small><p>' + escapeHtml(note.content || '') + '</p></div><button class="secondary small" data-notes-jump="' + escapeHtml(note.note_id) + '">回看这一集</button><button class="secondary small" data-notes-delete="' + escapeHtml(note.note_id) + '">删除</button></div>').join('');
+}
+
+function jumpToNote(noteId) {
+  const note = (notesState.notes || []).find(item => String(item.note_id) === String(noteId));
+  if (!note) { showToast('这条笔记找不到了，刷新后再试。'); return; }
+  if (!notesCourseMatches(note)) {
+    showToast('这条笔记属于《' + (note.course_title || note.course_key || '') + '》，请先打开那门课，再回看第 ' + note.episode_number + ' 集。');
+    return;
+  }
+  const items = ((currentData && currentData.course && currentData.course.items) || []);
+  const target = items.find(item => Number(item.position || item.index || 0) === Number(note.episode_number));
+  if (!target) { showToast('当前课程里没有第 ' + note.episode_number + ' 集。'); return; }
+  const row = document.querySelector('.course-row[data-item-id="' + CSS.escape(String(target.id)) + '"]');
+  if (row) row.scrollIntoView({block: 'center'});
+  showToast('已定位到第 ' + note.episode_number + ' 集（' + (note.position_label || notesFormatPosition(note.position_seconds)) + '）。');
+  openCourseItem(target.id);
+}
+
+async function deleteNote(noteId) {
+  const note = (notesState.notes || []).find(item => String(item.note_id) === String(noteId));
+  if (!note) return;
+  if (!window.confirm('确定删除这条笔记吗？第 ' + note.episode_number + ' 集 ' + (note.position_label || '') + ' 的笔记将无法恢复。')) return;
+  try {
+    await api('/api/notes/' + encodeURIComponent(noteId) + '/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    showToast('笔记已删除。');
+    await loadNotesState();
+  } catch (error) {
+    showToast((error && error.message) || '笔记没有删除成功。');
+  }
+}
+
+function initNotesPanel() {
+  const refresh = document.querySelector('#notesRefreshButton');
+  if (refresh) refresh.addEventListener('click', loadNotesState);
+  const course = document.querySelector('#notesFilterCourse');
+  if (course) course.addEventListener('change', () => { notesFilter.course = course.value; loadNotesState(); });
+  const episode = document.querySelector('#notesFilterEpisode');
+  if (episode) episode.addEventListener('change', () => { notesFilter.episode = episode.value; loadNotesState(); });
+  const list = document.querySelector('#notesList');
+  if (list) list.addEventListener('click', event => {
+    const jump = event.target.closest('[data-notes-jump]');
+    if (jump) { jumpToNote(jump.dataset.notesJump); return; }
+    const del = event.target.closest('[data-notes-delete]');
+    if (del) deleteNote(del.dataset.notesDelete);
+  });
+  ['#courseList', '#tasksCourseList'].forEach(selector => {
+    const container = document.querySelector(selector);
+    if (container) container.addEventListener('click', event => {
+      const button = event.target.closest('[data-note-item]');
+      if (!button) return;
+      const items = ((currentData && currentData.course && currentData.course.items) || []);
+      const item = items.find(entry => String(entry.id) === String(button.dataset.noteItem)) || {};
+      openNoteEditor(item);
+    });
+  });
+  const form = document.querySelector('#notesForm');
+  if (form) form.addEventListener('submit', saveNoteFromDialog);
+  const close = document.querySelector('#notesDialogClose');
+  if (close) close.addEventListener('click', () => document.querySelector('#notesDialog').close());
+}
+initNotesPanel();
+loadNotesState();
+/* ==== 0.15.0 L4 逐集笔记 end ==== */
