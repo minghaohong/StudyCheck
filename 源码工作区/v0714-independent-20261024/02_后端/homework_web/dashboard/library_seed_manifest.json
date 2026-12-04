@@ -25,9 +25,9 @@
       "title": "激光焊接到 OCT｜约 15 小时逐条学习作业",
       "md_path": "D:\\Dev\\StudyCheck\\文件库\\课程资料\\激光焊接到OCT\\01_学生版\\20261107_激光焊接到OCT_每视频三问.md",
       "md_rel": "激光焊接到OCT\\01_学生版\\20261107_激光焊接到OCT_每视频三问.md",
-      "file_sha256": "baad492d8c2dbe12f73ed5e5312d3a42e1105c55d85ef6f81bd352d84e48c560",
-      "library_sha256": "baad492d8c2dbe12f73ed5e5312d3a42e1105c55d85ef6f81bd352d84e48c560",
-      "size_bytes": 1972452,
+      "file_sha256": "a2e5b85c0f4b085e4b61252def2e4b6552e2d0271aa15f73a9b2b4b7cfc38e96",
+      "library_sha256": "a2e5b85c0f4b085e4b61252def2e4b6552e2d0271aa15f73a9b2b4b7cfc38e96",
+      "size_bytes": 1390329,
       "episode_count": 276,
       "estimated_hours": 15.0,
       "difficulty": "未分档",
@@ -38,15 +38,10 @@
       "visibility_school": "",
       "visibility_groups": "激光群",
       "validate": {
-        "status": "FAIL",
+        "status": "ok",
         "format": "single_card",
-        "cards": 0,
-        "problems": [
-          "未识别到标准 P001 视频卡。",
-          "视频卡 0 张，评分块 276 个，数量不一致。",
-          "第 1 卡评分块版本错误。（276 块同错）"
-        ],
-        "cause": "P 卡行时长为 M:SS（如 02:53），校验器只认 HH:MM:SS；EVAL 块 schema 为 laser_oct_three_answers_v1，不是 STUDYCHECK_EVAL_V1"
+        "cards": 276,
+        "problems": []
       },
       "notes": "教师含答案版（SHA 2f39faecada8…）绝不进种子。原固定截止 2026-11-18 22:00 已过期，不沿用，须教师重定。大小 1,972,452 B，距 2 MB 上限只差约 7 万字节，不要再往该文件加内容。",
       "seedable": false
@@ -222,9 +217,9 @@
       "title": "26 级电子方向｜原理图、PCB 与仪器实测｜完整逐视频作业（143 视频）",
       "md_path": "D:\\Dev\\StudyCheck\\文件库\\学生作业\\20261118_26级电子方向_原理图PCB与仪器实测_完整版_143视频.md",
       "md_rel": "20261118_26级电子方向_原理图PCB与仪器实测_完整版_143视频.md",
-      "file_sha256": "96972f2b1c590d6af257db76566c56b94b3662fe4bb3b812e1d177d17a3cd6d7",
-      "library_sha256": "96972f2b1c590d6af257db76566c56b94b3662fe4bb3b812e1d177d17a3cd6d7",
-      "size_bytes": 181227,
+      "file_sha256": "0987d95f632e76840394a60db79523647491f3d2845d63c2b8770e1325c75217",
+      "library_sha256": "0987d95f632e76840394a60db79523647491f3d2845d63c2b8770e1325c75217",
+      "size_bytes": 293274,
       "episode_count": 143,
       "estimated_hours": 21.71,
       "difficulty": "未分档",
@@ -235,15 +230,10 @@
       "visibility_school": "",
       "visibility_groups": "电子组",
       "validate": {
-        "status": "FAIL",
+        "status": "ok",
         "format": "single_card",
         "cards": 143,
-        "problems": [
-          "第 1 卡没有评分题。",
-          "第 2 卡没有评分题。",
-          "第 3 卡没有评分题。（143 卡同错）"
-        ],
-        "cause": "143 个 EVAL 块 schema 为 STUDYCHECK_EVAL_V1，但 questions 字段为 None，无评分题"
+        "problems": []
       },
       "notes": "主本在学生作业目录（本地副本 SHA 一致）。预计时长两数不一致：计划标题称 15 小时，逐集实测求和 21.71 小时（1302 分 27 秒）；清单以实测求和为准，待教师定。答辩说明缺失，待教师端补。",
       "seedable": false
@@ -366,8 +356,8 @@
       "title": "铁头山羊 stm32 入门教程【新版】(BV11X4y1j7si, 54 集)",
       "md_path": "D:\\Dev\\StudyCheck\\文件库\\课程资料\\视频对应题目题库\\02_拆分单元\\QB-U05_铁头山羊STM32新版.md",
       "md_rel": "QB-U05_铁头山羊STM32新版.md",
-      "file_sha256": "8819fbf54579fcbcd7d91d6cd9e14d9028fa5ba247143480b4f8a5e717953065",
-      "library_sha256": "8819fbf54579fcbcd7d91d6cd9e14d9028fa5ba247143480b4f8a5e717953065",
+      "file_sha256": "3e285b9a0cda10c6148179ebc3b1e11d694db7cb7d927d25144da8b906699322",
+      "library_sha256": "3e285b9a0cda10c6148179ebc3b1e11d694db7cb7d927d25144da8b906699322",
       "size_bytes": 135307,
       "episode_count": 54,
       "estimated_hours": 38.6,
@@ -394,8 +384,8 @@
       "title": "宸芯 IOT【2024 最新版 ESP32 教程 (基于 ESP-IDF)】ESP32 入门级开发课程 (BV1eRg7exEcT, 41 集)",
       "md_path": "D:\\Dev\\StudyCheck\\文件库\\课程资料\\视频对应题目题库\\02_拆分单元\\QB-U06_宸芯ESP32.md",
       "md_rel": "QB-U06_宸芯ESP32.md",
-      "file_sha256": "201890aa5ff001f665de9b8f83499e8a73759069c944abbd89132c1afbc6f448",
-      "library_sha256": "201890aa5ff001f665de9b8f83499e8a73759069c944abbd89132c1afbc6f448",
+      "file_sha256": "4cadcd9a058f9e00812ccbe23af5d31617f7e34c7d76307141841db710d32d31",
+      "library_sha256": "4cadcd9a058f9e00812ccbe23af5d31617f7e34c7d76307141841db710d32d31",
       "size_bytes": 105238,
       "episode_count": 41,
       "estimated_hours": 29.9,

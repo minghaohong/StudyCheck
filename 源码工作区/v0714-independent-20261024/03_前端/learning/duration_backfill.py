@@ -28,8 +28,10 @@
 另外两条补链（2026-11-21，P1-3）：
 
 * **导入期问平台**：``fill_missing_durations_from_platform`` 在 task_config
-  落盘前，对 ``video_duration_seconds <= 0`` 的 B 站任务调作品接口按分 P
-  取时长（同 bvid 只请求一次）；取不到留 0，绝不写 1200。平台补长走导入期
+  落盘前，对 ``video_duration_seconds <= 0`` 的 B 站/抖音任务调平台接口
+  取时长（B 站按分 P，同 bvid 只请求一次；抖音见
+  ``fetch_douyin_duration_seconds``，无会话时取不到、留 0）；取不到留 0，
+  绝不写 1200。平台补长走导入期
   惯例，与 ``_apply_episode_durations`` 同口径：``video_duration_seconds``
   与 ``watch_required_seconds`` 两字段同值（后者只在本身也 <= 0 时补）；
   媒体回填（探本地文件那条路）仍只写 ``video_duration_seconds`` 一个字段。
@@ -41,6 +43,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -68,6 +71,31 @@ _BILIBILI_USER_AGENT = (
     "Chrome/125.0.0.0 Safari/537.36"
 )
 _BILIBILI_VIDEO_RE = re.compile(r"bilibili\.com/video/(BV[0-9A-Za-z]+)", re.IGNORECASE)
+
+_DOUYIN_VIDEO_RE = re.compile(
+    r"(?:www\.|m\.)?(?:douyin\.com|iesdouyin\.com)/video/(\d{6,20})", re.IGNORECASE
+)
+# 抖音页内嵌 JSON 里片长的字段路径（与 yt-dlp 2026.10.26
+# ``yt_dlp/extractor/tiktok.py`` 的 DouyinIE 同源：``_parse_aweme_video_app``
+# 取 ``video.download_addr.duration``，单位毫秒，``scale=1000`` 换算成秒；
+# 退而求其次 ``video.duration``。本模块只取视频时长，图文链接由
+# ``is_graphic_url``（``douyin.com/note/``）事先排除。
+_DOUYIN_DOWNLOAD_ADDR_DURATION_RE = re.compile(
+    r'"download_addr"\s*:\s*\{[^}]{0,2000}?"duration"\s*:\s*(\d+)', re.DOTALL
+)
+_DOUYIN_VIDEO_DURATION_RE = re.compile(
+    r'"video"\s*:\s*\{[^}]{0,2000}?"duration"\s*:\s*(\d+)', re.DOTALL
+)
+_DOUYIN_PAGE_URL = "https://www.douyin.com/video/{video_id}"
+# yt-dlp 取抖音元数据必须带会话：DouyinIE 先调
+# ``aweme/v1/web/aweme/detail/``，无 ``aweme_detail`` 即报
+# “Fresh cookies (not necessarily logged in) are needed”
+# （2026-12-04 MING 实测复现；无 Cookie 的页面请求只拿到 JS 校验壳，
+# ``aweme/detail`` 直接 403 “Blocked by ArgusSecurityPlugin”）。
+# 所以无会话时不主动调 yt-dlp（必败还慢），只试页内嵌 JSON；
+# 调用方显式配好会话（cookie_file / 环境变量）才走 yt-dlp。
+_DOUYIN_COOKIE_FILE_ENV = "STUDYCHECK_DOUYIN_COOKIE_FILE"
+_DOUYIN_COOKIE_BROWSER_ENV = "STUDYCHECK_DOUYIN_COOKIE_BROWSER"
 
 
 def _as_int(value: Any) -> int:
@@ -216,6 +244,196 @@ def _fetch_bilibili_view(bvid: str, *, timeout: float = _BILIBILI_TIMEOUT_SECOND
     return {"duration": _as_int(data.get("duration")), "pages": pages}
 
 
+def extract_douyin_video_id(url: str) -> str:
+    """从抖音链接里拆出作品 id；不是抖音作品页返回 ""。
+
+    只认 ``douyin.com/video/<数字>`` / ``iesdouyin.com/video/<数字>``
+    （可带 www./m. 前缀）；``/note/`` 是图文（无片长）、``v.douyin.com``
+    是短链（须跟随跳转才知道 id，本函数不联网、不解析），都返回 ""。
+    """
+    match = _DOUYIN_VIDEO_RE.search(url or "")
+    return match.group(1) if match else ""
+
+
+def _douyin_cookie_options(cookie_file: str | Path | None) -> dict[str, Any]:
+    """yt-dlp 取抖音元数据用的 Cookie 选项（无会话返回 {}）。
+
+    优先级：显式 ``cookie_file``（Netscape 格式，见
+    ``services/douyin_dl/cookie.py`` 的 file 格式）＞环境变量
+    ``STUDYCHECK_DOUYIN_COOKIE_FILE``＞环境变量
+    ``STUDYCHECK_DOUYIN_COOKIE_BROWSER``（浏览器名，如 edge；与客户端
+    ``douyin_dl`` 的 ``STUDYCHECK_DOUYIN_COOKIE_BROWSER`` 同名同义）。
+    默认不读浏览器 Cookie：探针实测 Edge 运行中复制 Cookie 库会失败，
+    且后台核对不应静默读用户浏览器会话。
+    """
+    candidate = cookie_file or os.environ.get(_DOUYIN_COOKIE_FILE_ENV)
+    if candidate:
+        path = Path(candidate)
+        if path.is_file():
+            return {"cookiefile": str(path)}
+        return {}
+    browser = str(os.environ.get(_DOUYIN_COOKIE_BROWSER_ENV) or "").strip().lower()
+    if browser and browser not in {"none", "off", "0", "false"}:
+        return {"cookiesfrombrowser": (browser,)}
+    return {}
+
+
+def _douyin_seconds_from_page_html(html: str) -> int:
+    """从抖音作品页 HTML 里抠视频时长（毫秒→秒），抠不到返回 0。
+
+    字段路径与 yt-dlp DouyinIE 同源（``video.download_addr.duration``，毫秒；
+    退而求其次 ``video.duration``）。页面现在多为 JS 校验壳（无该字段），
+    抠不到是常态、返回 0，不抛错、不猜。
+    """
+    for pattern in (_DOUYIN_DOWNLOAD_ADDR_DURATION_RE, _DOUYIN_VIDEO_DURATION_RE):
+        match = pattern.search(html or "")
+        if not match:
+            continue
+        try:
+            raw = int(match.group(1))
+        except (TypeError, ValueError):
+            continue
+        # 毫秒还是秒：毫秒值一定 > 14400（4 小时上限）；秒值一定 <= 14400。
+        seconds = raw // 1000 if raw > DURATION_MAX_SECONDS else raw
+        ok, value, _reason = validate_duration_seconds(seconds)
+        if ok:
+            return value
+    return 0
+
+
+def _fetch_douyin_duration_via_ytdlp(
+    video_id: str,
+    *,
+    timeout: float = _BILIBILI_TIMEOUT_SECONDS,
+    cookie_file: str | Path | None = None,
+    ytdlp_fetcher: Callable[[str], Any] | None = None,
+) -> int:
+    """经 yt-dlp（已是客户端依赖）取一条抖音视频的时长，取不到返回 0。
+
+    yt-dlp 的 DouyinIE 调 ``aweme/v1/web/aweme/detail/``，无会话时直接报
+    “Fresh cookies are needed”（2026-12-04 MING 实测），所以调用方须先配好
+    会话（``cookie_file`` 或环境变量），否则这里只会白白失败——
+    ``fetch_douyin_duration_seconds`` 会先判断有没有会话再决定调不调。
+    ``ytdlp_fetcher`` 供测试注入（``url -> info dict`` 或秒数）。
+    """
+    url = _DOUYIN_PAGE_URL.format(video_id=video_id)
+    try:
+        if ytdlp_fetcher is not None:
+            info = ytdlp_fetcher(url)
+        else:
+            import yt_dlp  # type: ignore
+
+            options: dict[str, Any] = {
+                "quiet": True,
+                "no_warnings": True,
+                "socket_timeout": timeout,
+                "noplaylist": True,
+                "skip_download": True,
+            }
+            options.update(_douyin_cookie_options(cookie_file))
+            with yt_dlp.YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=False) or {}
+    except Exception:
+        return 0
+    if isinstance(info, (int, float)):
+        seconds = _as_int(info)
+    elif isinstance(info, dict):
+        seconds = _as_int(info.get("duration"))
+    else:
+        seconds = 0
+    ok, value, _reason = validate_duration_seconds(seconds)
+    return value if ok else 0
+
+
+def _fetch_douyin_duration_via_page(
+    video_id: str,
+    *,
+    timeout: float = _BILIBILI_TIMEOUT_SECONDS,
+    page_fetcher: Callable[[str], str | None] | None = None,
+) -> int:
+    """经作品页内嵌 JSON 取抖音时长（无任何新依赖），取不到返回 0。"""
+    url = _DOUYIN_PAGE_URL.format(video_id=video_id)
+    try:
+        if page_fetcher is not None:
+            html = page_fetcher(url) or ""
+        else:
+            request = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": _BILIBILI_USER_AGENT,
+                    "Referer": "https://www.douyin.com/",
+                },
+            )
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                html = response.read().decode("utf-8", errors="replace")
+    except Exception:
+        return 0
+    return _douyin_seconds_from_page_html(html)
+
+
+def fetch_douyin_duration_seconds(
+    video_id: str,
+    *,
+    timeout: float = _BILIBILI_TIMEOUT_SECONDS,
+    cookie_file: str | Path | None = None,
+    ytdlp_fetcher: Callable[[str], Any] | None = None,
+    page_fetcher: Callable[[str], str | None] | None = None,
+) -> int:
+    """取一条抖音视频的平台时长（秒），取不到返回 0，绝不返回 1200。
+
+    顺序：先试页内嵌 JSON（无依赖、失败快）；再看有没有会话——
+    有（``cookie_file`` / ``STUDYCHECK_DOUYIN_COOKIE_FILE`` /
+    ``STUDYCHECK_DOUYIN_COOKIE_BROWSER``）或测试注入了 ``ytdlp_fetcher``
+    才调 yt-dlp（成熟实现，``yt_dlp/extractor/tiktok.py`` 的 DouyinIE，
+    无会话必败）。2026-12-04 MING 实测：无会话时页内嵌 JSON 只有 JS 校验壳、
+    ``aweme/detail`` 403、yt-dlp 报需 Cookie——三条路都取不到是
+    当时的真实结果，不是本函数的 bug；有会话时 yt-dlp 是通路。
+    """
+    if not video_id:
+        return 0
+    seconds = _fetch_douyin_duration_via_page(
+        video_id, timeout=timeout, page_fetcher=page_fetcher
+    )
+    if seconds > 0:
+        return seconds
+    if ytdlp_fetcher is not None or _douyin_cookie_options(cookie_file):
+        return _fetch_douyin_duration_via_ytdlp(
+            video_id, timeout=timeout, cookie_file=cookie_file, ytdlp_fetcher=ytdlp_fetcher
+        )
+    return 0
+
+
+def _platform_seconds_for_item(
+    url: str,
+    platform_fetcher: Callable[[str], int] | None,
+    platform_cache: dict[str, Any] | None,
+) -> int:
+    """给一条卡链接取平台时长（B 站/抖音共用），取不到返回 0。
+
+    ``platform_fetcher`` 供测试注入（``url -> 秒数``）；不注入时走
+    ``fetch_platform_duration_seconds``（带 ``platform_cache`` 复用，
+    同一作品只请求一次）。永不抛异常。
+    """
+    if not url:
+        return 0
+    if platform_fetcher is not None:
+        if platform_cache is not None and url in platform_cache:
+            return _as_int(platform_cache[url])
+        try:
+            seconds = _as_int(platform_fetcher(url))
+        except Exception:
+            seconds = 0
+        if platform_cache is not None:
+            platform_cache[url] = seconds
+    else:
+        try:
+            seconds = fetch_platform_duration_seconds(url, cache=platform_cache)
+        except Exception:
+            seconds = 0
+    ok, value, _reason = validate_duration_seconds(seconds)
+    return value if ok else 0
+
+
 def _platform_seconds_for_reference(view: dict[str, Any], page: int | None) -> int:
     """按分 P 取值：有 ``?p=N`` 只取第 N 集，绝不拿整片总时长冒充单集。
 
@@ -237,37 +455,73 @@ def _platform_seconds_for_reference(view: dict[str, Any], page: int | None) -> i
     return 0
 
 
-def fetch_platform_duration_seconds(url: str, *, timeout: float = _BILIBILI_TIMEOUT_SECONDS) -> int:
-    """取一条链接的平台片长（B 站按分 P），取不到返回 0，绝不返回 1200。"""
+def fetch_platform_duration_seconds(
+    url: str,
+    *,
+    timeout: float = _BILIBILI_TIMEOUT_SECONDS,
+    cache: dict[str, Any] | None = None,
+    douyin_fetcher: Callable[[str], Any] | None = None,
+) -> int:
+    """取一条链接的平台片长（B 站按分 P；抖音按作品 id），取不到返回 0，绝不返回 1200。
+
+    ``cache`` 供调用方在批量查询时复用（键为 ``("bilibili", bvid)`` /
+    ``("douyin", video_id)``，值分别为 view dict / 秒数）；
+    ``douyin_fetcher`` 供测试注入（``video_id -> 秒数``）。
+    """
     bvid, page = _parse_bilibili_reference(url)
-    if not bvid:
+    if bvid:
+        if cache is not None and ("bilibili", bvid) in cache:
+            view = cache[("bilibili", bvid)]
+        else:
+            view = _fetch_bilibili_view(bvid, timeout=timeout)
+            if cache is not None:
+                cache[("bilibili", bvid)] = view
+        return _platform_seconds_for_reference(view, page)
+    video_id = extract_douyin_video_id(url)
+    if not video_id:
         return 0
-    return _platform_seconds_for_reference(_fetch_bilibili_view(bvid, timeout=timeout), page)
+    if cache is not None and ("douyin", video_id) in cache:
+        return _as_int(cache[("douyin", video_id)])
+    if douyin_fetcher is not None:
+        try:
+            seconds = _as_int(douyin_fetcher(video_id))
+        except Exception:
+            seconds = 0
+    else:
+        seconds = fetch_douyin_duration_seconds(video_id, timeout=timeout)
+    if cache is not None:
+        cache[("douyin", video_id)] = seconds
+    ok, value, _reason = validate_duration_seconds(seconds)
+    return value if ok else 0
 
 
 def fill_missing_durations_from_platform(
     video_tasks: list[dict[str, Any]],
     *,
     view_fetcher: Callable[[str], dict[str, Any]] | None = None,
+    douyin_fetcher: Callable[[str], Any] | None = None,
     timeout: float = _BILIBILI_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
-    """导入期补片长：只给 ``video_duration_seconds <= 0`` 的 B 站任务调平台接口取值。
+    """导入期补片长：只给 ``video_duration_seconds <= 0`` 的 B 站/抖音任务调平台接口取值。
 
-    同一个 ``bvid`` 只请求一次（一次返回全部分 P），200 集同属一个视频也只要
-    1 次请求；``view_fetcher`` 供测试注入假数据，生产默认走真实接口。
+    同一个 ``bvid`` 只请求一次（一次返回全部分 P），同一个抖音作品 id 也只
+    请求一次；``view_fetcher`` / ``douyin_fetcher`` 供测试注入假数据，
+    生产默认走真实接口（抖音无会话时取不到、留 0，见
+    ``fetch_douyin_duration_seconds``）。
     只写 ``video_duration_seconds`` 与 ``watch_required_seconds``（后者只在
     本身也 <= 0 时补，与 ``_apply_episode_durations`` 同口径）；取不到留 0，
     绝不写 1200；已有声明一律不动。
     """
     stats: dict[str, Any] = {
         "checked": 0, "filled": 0, "failed": 0, "bvids_queried": 0,
-        "not_applicable": 0,
+        "douyin_queried": 0, "not_applicable": 0,
         "filled_by_url": {},
     }
     if not isinstance(video_tasks, list):
         return stats
     fetcher = view_fetcher or (lambda bvid: _fetch_bilibili_view(bvid, timeout=timeout))
     cache: dict[str, dict[str, Any]] = {}
+    douyin_cache: dict[str, int] = {}
     for task in video_tasks:
         if not isinstance(task, dict):
             continue
@@ -281,6 +535,26 @@ def fill_missing_durations_from_platform(
             continue
         bvid, page = _parse_bilibili_reference(url)
         if not bvid:
+            video_id = extract_douyin_video_id(url)
+            if not video_id:
+                continue
+            stats["checked"] += 1
+            if video_id not in douyin_cache:
+                try:
+                    raw = douyin_fetcher(video_id) if douyin_fetcher is not None else fetch_douyin_duration_seconds(video_id, timeout=timeout)
+                except Exception:
+                    raw = 0
+                douyin_cache[video_id] = _as_int(raw)
+                stats["douyin_queried"] += 1
+            seconds = douyin_cache[video_id]
+            if seconds <= 0:
+                stats["failed"] += 1
+                continue
+            task["video_duration_seconds"] = seconds
+            if _as_int(task.get("watch_required_seconds")) <= 0:
+                task["watch_required_seconds"] = seconds
+            stats["filled"] += 1
+            stats["filled_by_url"][url] = seconds
             continue
         stats["checked"] += 1
         if bvid not in cache:
@@ -373,11 +647,20 @@ def backfill_course_from_media(
     *,
     progress_callback: Callable[[str], None] | None = None,
     max_probes: int = MAX_PROBES_PER_RUN,
+    platform_fetcher: Callable[[str], int] | None = None,
+    platform_cache: dict[str, Any] | None = None,
+    platform_lookup: bool = True,
 ) -> dict[str, Any]:
     """把本地媒体文件的真实片长补进 item，返回统计。
 
     只处理 ``video_duration_seconds <= 0`` 且本地有视频文件、且 ``no_video``
     为假的卡。已经有时长的卡一律不动（老师/解析器给的值优先）。
+    无本地文件时先按卡上平台链接做平台查询（B 站/抖音，见
+    ``fetch_platform_duration_seconds``；同一作品只请求一次），问到了就
+    按平台真实时长写进卡（来源记在 ``filled_source_by_url`` 里），问不到
+    才记 ``no_media``；平台查询失败不写 0、不写 1200。
+    ``platform_fetcher`` 供测试注入（``url -> 秒数``）；``platform_lookup``
+    为 False 时跳过平台查询、恢复旧行为（只记 ``no_media``）。
     """
     # ``unknown`` 是「有本地文件、但没拿到片长」的总数，拆成两项以便定位：
     # ``unknown_budget_exhausted`` —— 单轮探针预算（MAX_PROBES_PER_RUN）用完，
@@ -387,8 +670,10 @@ def backfill_course_from_media(
         "candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0,
         "unknown_budget_exhausted": 0, "unknown_probe_failed": 0,
         "not_applicable": 0,
+        "platform_filled": 0, "platform_failed": 0,
     }
     filled_by_url: dict[str, int] = {}
+    filled_source_by_url: dict[str, str] = {}
     budget = max(0, int(max_probes))
     for item in _iter_raw_items(course):
         if item.get("active") is False or bool(item.get("no_video")):
@@ -401,6 +686,17 @@ def backfill_course_from_media(
             continue
         media = file_locator.first_existing_video_file(item)
         if media is None:
+            # 无本地文件：先问平台（B 站/抖音真实时长），问到了写卡、问不到才记 no_media。
+            if platform_lookup:
+                platform_url = str(item.get("url") or "").strip()
+                seconds = _platform_seconds_for_item(platform_url, platform_fetcher, platform_cache)
+                if seconds > 0:
+                    item["video_duration_seconds"] = seconds
+                    stats["platform_filled"] += 1
+                    filled_by_url[platform_url] = seconds
+                    filled_source_by_url[platform_url] = "platform"
+                    continue
+                stats["platform_failed"] += 1
             stats["no_media"] += 1
             continue
         stats["candidates"] += 1
@@ -423,6 +719,7 @@ def backfill_course_from_media(
         if url:
             filled_by_url[url] = duration
     stats["filled_by_url"] = filled_by_url
+    stats["filled_source_by_url"] = filled_source_by_url
     return stats
 
 
@@ -550,7 +847,7 @@ def backfill_course_progress(
     total: dict[str, Any] = {
         "candidates": 0, "filled": 0, "probed": 0, "no_media": 0, "unknown": 0,
         "unknown_budget_exhausted": 0, "unknown_probe_failed": 0,
-        "not_applicable": 0,
+        "not_applicable": 0, "platform_filled": 0, "platform_failed": 0,
         "task_config_updated": 0, "rounds": 0, "remaining_missing": 0,
     }
     progress_path = progress_store.LEARNING_PROGRESS_PATH
@@ -583,6 +880,7 @@ def backfill_course_progress(
         for key in (
             "candidates", "filled", "probed", "no_media", "unknown",
             "unknown_budget_exhausted", "unknown_probe_failed", "not_applicable",
+            "platform_filled", "platform_failed",
         ):
             total[key] += int(stats.get(key) or 0)
         filled_by_url.update(stats.get("filled_by_url") or {})

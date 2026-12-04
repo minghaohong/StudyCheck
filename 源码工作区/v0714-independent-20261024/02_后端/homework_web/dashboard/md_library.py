@@ -22,7 +22,7 @@ from .models import Assignment, MarkdownLibraryItem, StudentGroup
 
 
 MAX_BYTES = 2 * 1024 * 1024
-CARD_RE = re.compile(r"(?m)^-\s+P(?P<number>\d{3})\s+.+?｜(?P<duration>\d{2}:\d{2}:\d{2})｜(?P<url>https?://\S+)")
+CARD_RE = re.compile(r"(?m)^-\s+P(?P<number>\d{3})\s+.+?｜(?P<duration>\d{1,2}:\d{2}(?::\d{2})?)｜(?P<url>https?://\S+)")
 EVAL_RE = re.compile(r"<!--STUDYCHECK_EVAL_V1:([A-Za-z0-9_\-=]+)-->")
 SUPPORTED_HOSTS = ("bilibili.com", "b23.tv", "douyin.com", "iesdouyin.com")
 
@@ -152,7 +152,7 @@ def validate_markdown(text: str) -> dict:
     """Validate one StudyCheck markdown, auto-detecting its shape.
 
     Two mutually exclusive shapes exist (see knowledge-base 01_格式契约):
-      * ``single_card``  - ``- P001 title｜HH:MM:SS｜url`` + hidden EVAL blocks
+      * ``single_card``  - ``- P001 title｜HH:MM:SS 或 M:SS｜url`` + hidden EVAL blocks
       * ``course_archive`` - a whole course book of ``L121/title`` cards, no EVAL blocks
     The two parsers are NOT interchangeable; detecting the shape first avoids
     the old bug where a valid course book was reported as "0 cards parsed".
@@ -171,6 +171,35 @@ def validate_markdown(text: str) -> dict:
     result = _validate_single_card(text)
     result["format"] = "single_card"
     return result
+
+
+def _duration_text_to_seconds(duration: str) -> int | None:
+    """把卡行时长文本换算成秒；格式非法返回 None。
+
+    认 ``HH:MM:SS`` 与 ``M:SS``（``6:29``、``02:53``）两种写法——前端解析器
+    ``md_parser.parse_duration_text`` 早就认 M:SS，且在用续学 md 的
+    写法就是 M:SS；后端只认 HH:MM:SS 是校验器错、不是 MD 错。
+    分/秒必须 < 60：``00:64:06`` 这种写法后端旧口径会按 3846s 算进门槛、
+    前端却按 0 算（QB-U05/U06 实测），两边对不上，必须拦下来改 MD。
+    """
+    parts = str(duration or "").strip().split(":")
+    if len(parts) not in (2, 3):
+        return None
+    try:
+        values = [int(part) for part in parts]
+    except ValueError:
+        return None
+    if any(value < 0 for value in values):
+        return None
+    if len(values) == 2:
+        minutes, seconds = values
+        if minutes >= 60 or seconds >= 60:
+            return None
+        return minutes * 60 + seconds
+    hours, minutes, seconds = values
+    if minutes >= 60 or seconds >= 60:
+        return None
+    return hours * 3600 + minutes * 60 + seconds
 
 
 def _validate_single_card(text: str) -> dict:
@@ -226,9 +255,10 @@ def _validate_single_card(text: str) -> dict:
         if points != payload.get("total"):
             problems.append(f"第 {i} 卡总分与各题不一致。")
         if i <= len(cards):
-            hh, mm, ss = (int(part) for part in cards[i-1].group("duration").split(":"))
-            seconds = hh * 3600 + mm * 60 + ss
-            if int(payload.get("video_duration_seconds") or 0) != seconds or int(payload.get("watch_required_seconds") or 0) != seconds:
+            seconds = _duration_text_to_seconds(cards[i-1].group("duration"))
+            if seconds is None:
+                problems.append(f"第 {i} 卡时长格式非法（{cards[i-1].group('duration')}，分/秒须 < 60）。")
+            elif int(payload.get("video_duration_seconds") or 0) != seconds or int(payload.get("watch_required_seconds") or 0) != seconds:
                 problems.append(f"第 {i} 卡视频片长与观看门槛不一致。")
     return {"ok": not problems, "problems": problems[:30], "cards": len(cards), "videos": len(set(re.findall(r"https?://(?:www\.)?(?:bilibili\.com|b23\.tv|douyin\.com|iesdouyin\.com)/[^\s）)>]+", text))), "format": "single_card", "difficulties": difficulty_summary_from_text(text, len(cards))}
 

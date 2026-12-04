@@ -1900,7 +1900,7 @@ def _apply_archive_card_durations(markdown_path: Path, video_tasks: list[dict[st
 
 
 def _fill_platform_durations(config: dict[str, Any]) -> dict[str, Any]:
-    """导入期最后一道补长：task_config 落盘前，对仍无片长的 B 站任务问平台接口。
+    """导入期最后一道补长：task_config 落盘前，对仍无片长的 B 站/抖音任务问平台接口（抖音无会话时取不到、留 0）。
 
     md 文本、卡片行、Codex 三路都拿不到时长时才走到这里；同 bvid 只请求一次，
     取不到留 0、绝不写 1200；网络失败绝不能让导入失败，只跳过。

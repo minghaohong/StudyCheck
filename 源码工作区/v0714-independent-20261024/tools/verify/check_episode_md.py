@@ -25,6 +25,14 @@ py -3.14 tools\verify\check_episode_md.py 某学生包.md --verify-remote --remo
 ```
 
 退出码：0 = 没有 ERROR；1 = 有 ERROR（``--strict`` 时 WARN 也算失败）。
+
+2026-12-04 抖音：抖音作品链接也能远端核对（取作品 id 与时长；B 站走
+view 接口，抖音走 ``learning.duration_backfill`` 的同一套平台取时长：
+页内嵌 JSON 优先，有会话才调 yt-dlp——yt-dlp 是已有的客户端依赖，
+``yt_dlp/extractor/tiktok.py`` 的 DouyinIE，license 为 Unlicense；
+无会话时报清原因、不谎称通过）。CI 走 fixture，抖音 fixture 键为
+``DY-<作品id>``（如 ``"DY-7374696816656403766": {"duration": 173}``）。
+抖音图文（``/note/``）无片长、短链（``v.douyin.com``）须跳转，都不认。
 ``--verify-remote`` 命中时长/链接偏差时记 ERROR 并打印「出稿拦截」，禁止出稿。
 远端缓存固定落 ``tools/verify/.cache/``，不写仓库根目录。
 
@@ -51,7 +59,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 CLIENT_ROOT = Path(__file__).resolve().parents[2] / "03_前端"
 if str(CLIENT_ROOT) not in sys.path:
@@ -75,6 +83,8 @@ TOLERANCE_SECONDS = 2                 # 时长偏差 ±2 秒
 CACHE_TTL_SECONDS = 24 * 3600         # 24 小时缓存
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parent / ".cache"
 BILIBILI_VIDEO_HOSTS = {"bilibili.com", "m.bilibili.com", "www.bilibili.com"}
+DOUYIN_VIDEO_HOSTS = {"douyin.com", "www.douyin.com", "iesdouyin.com"}
+DOUYIN_VIDEO_RE = re.compile(r"(?:www\.|m\.)?(?:douyin\.com|iesdouyin\.com)/video/(\d{6,20})")
 
 
 def normalize_video_url(url: str) -> str:
@@ -137,12 +147,19 @@ class RemoteResolver:
     """远端分 P 信息解析器：fixture（CI）→ 24h 缓存 → 真实网络，真实路径始终保留。"""
 
     def __init__(self, *, cache_dir: Path, fixture: Path | None = None,
-                 offline: bool = False, ttl: int = CACHE_TTL_SECONDS, timeout: int = 10) -> None:
+                 offline: bool = False, ttl: int = CACHE_TTL_SECONDS, timeout: int = 10,
+                 douyin_cookie_file: Path | None = None,
+                 douyin_fetcher: Callable[[str], Any] | None = None) -> None:
         self.cache_dir = Path(cache_dir)
         self.fixture_path = Path(fixture) if fixture else None
         self.offline = bool(offline)
         self.ttl = int(ttl)
         self.timeout = int(timeout)
+        # 抖音远端核对用的会话（Netscape Cookie 文件路径）；不配时抖音只试
+        # 页内嵌 JSON，取不到就报 douyin-live-unavailable，不谎称通过。
+        self.douyin_cookie_file = Path(douyin_cookie_file) if douyin_cookie_file else None
+        # 测试注入：``video_id -> 秒数``；优先于真实网络。
+        self.douyin_fetcher = douyin_fetcher
         self.fixture: dict[str, Any] | None = None
         if self.fixture_path:
             self.fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
@@ -170,6 +187,31 @@ class RemoteResolver:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         payload = {"fetched_at": time.time(), "bvid": bvid, "pages": pages}
         self._cache_path(bvid).write_text(
+            json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+
+    def _douyin_cache_path(self, video_id: str) -> Path:
+        digest = hashlib.sha256(video_id.encode("utf-8")).hexdigest()[:16]
+        return self.cache_dir / ("douyin_" + digest + ".json")
+
+    def _douyin_from_cache(self, video_id: str) -> tuple[int, str] | None:
+        path = self._douyin_cache_path(video_id)
+        if not path.exists():
+            return None
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            fetched_at = float(payload.get("fetched_at") or 0)
+            if payload.get("video_id") == video_id and time.time() - fetched_at <= self.ttl:
+                seconds = payload.get("duration")
+                return (int(seconds), "cache") if isinstance(seconds, (int, float)) and int(seconds) > 0 else None
+        except (OSError, ValueError, TypeError):
+            pass
+        return None
+
+    def _write_douyin_cache(self, video_id: str, seconds: int) -> None:
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        payload = {"fetched_at": time.time(), "video_id": video_id, "duration": int(seconds)}
+        self._douyin_cache_path(video_id).write_text(
             json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8"
         )
 
@@ -207,7 +249,67 @@ class RemoteResolver:
         except (urllib.error.URLError, OSError, ValueError, TypeError) as error:
             return None, f"network-error:{error}"
 
-    def resolve(self, bvid: str) -> tuple[list[dict[str, Any]] | None, str]:
+    def _douyin_from_fixture(self, video_id: str) -> tuple[int | None, str]:
+        """fixture 里抖音作品的时长（键 ``DY-<作品id>``，值 ``{"duration": 秒}``）。"""
+        if not self.fixture:
+            return None, "fixture-miss"
+        entry = self.fixture.get("DY-" + video_id)
+        if not isinstance(entry, dict):
+            return None, "fixture-miss"
+        raw = entry.get("duration")
+        if isinstance(raw, (int, float)) and int(raw) > 0:
+            return int(raw), "fixture"
+        pages = entry.get("pages") or []
+        if pages and isinstance(pages[0], dict):
+            raw = pages[0].get("duration")
+            if isinstance(raw, (int, float)) and int(raw) > 0:
+                return int(raw), "fixture"
+        return None, "fixture-miss"
+
+    def resolve_douyin(self, video_id: str) -> tuple[int | None, str]:
+        """取一条抖音视频的远端时长（秒）：fixture → 24h 缓存 → 真实网络。
+
+        真实网络走 ``learning.duration_backfill.fetch_douyin_duration_seconds``
+        （与导入期平台补长同一套：页内嵌 JSON 优先，有会话才调 yt-dlp；
+        无会话时三条路都取不到，返回原因、不谎称通过）。
+        ``douyin_fetcher``（测试注入，``video_id -> 秒数``）优先于真实网络。
+        """
+        if self.fixture is not None:
+            return self._douyin_from_fixture(video_id)
+        cached = self._douyin_from_cache(video_id)
+        if cached is not None:
+            return cached
+        if self.offline:
+            return None, "offline（已禁止联网且无缓存/fixture）"
+        seconds: int | None = None
+        source = "live"
+        if self.douyin_fetcher is not None:
+            try:
+                raw = self.douyin_fetcher(video_id)
+                seconds = int(raw) if isinstance(raw, (int, float)) and int(raw) > 0 else None
+            except Exception:
+                seconds = None
+            source = "injected"
+        else:
+            try:
+                from learning import duration_backfill
+
+                seconds = duration_backfill.fetch_douyin_duration_seconds(
+                    video_id, timeout=self.timeout, cookie_file=self.douyin_cookie_file
+                )
+            except Exception:
+                seconds = None
+            seconds = seconds if isinstance(seconds, int) and seconds > 0 else None
+        if seconds is not None:
+            self._write_douyin_cache(video_id, seconds)
+            return seconds, source
+        return None, (
+            "douyin-live-unavailable（无可用会话：页面只返回 JS 校验壳、"
+            "aweme/detail 403、yt-dlp 需 Cookie；配好会话后用 "
+            "--douyin-cookie-file 重跑，或走 fixture）"
+        )
+
+    def resolve(self, bvid: str) -> tuple[dict | None, str]:
         if self.fixture is not None:
             return self._pages_from_fixture(bvid)
         cached = self._pages_from_cache(bvid)
@@ -236,7 +338,19 @@ def _card_duration(card: dict[str, Any]) -> int:
     return md_parser.parse_duration_text(duration_text)
 
 
-def _course_key(url: str) -> str:
+def extract_douyin_id(url: str) -> str | None:
+    """从 URL 取出抖音作品 id；不是抖音作品页返回 None。
+
+    只认 ``douyin.com/video/<数字>``（可带 www./m.，含 iesdouyin.com）；
+    ``/note/`` 是图文（无片长）、``v.douyin.com`` 短链（须跟随跳转才知道 id）
+    都不认。取时长本身在 ``learning.duration_backfill``（与导入期同一套），
+    这里只做解析。
+    """
+    match = DOUYIN_VIDEO_RE.search(str(url or ""))
+    return match.group(1) if match else None
+
+
+def _course_key(url: str) -> str | None:
     """取链接里的课程标识（B 站 BV 号 / 抖音作品 id），用于按课程分组统计集号。"""
     text = str(url or "")
     match = re.search(r"/video/(BV[0-9A-Za-z]+)", text)
@@ -506,9 +620,33 @@ def check_file(markdown_path: Path, remote: RemoteResolver | None = None) -> dic
         # 远端分 P 校验：链接合法性 + 时长偏差 ±2 秒；命中即 ERROR 并出稿拦截。
         if remote is not None and url:
             bvid, part = extract_bvid_p(url)
+            douyin_id = extract_douyin_id(url) if not bvid else None
             if not bvid or not part:
-                errors.append(f"{label} 远端校验：链接无法解析出 BV/p（{url}）")
-                result["remote_checks"].append({"label": label, "ok": False, "reason": "bad-link"})
+                if douyin_id:
+                    seconds, source = remote.resolve_douyin(douyin_id)
+                    if seconds is None:
+                        errors.append(f"{label} 远端校验失败：{source}（抖音视频={douyin_id}）")
+                        result["remote_checks"].append({"label": label, "ok": False, "platform": "douyin", "video_id": douyin_id, "reason": source})
+                    else:
+                        result["remote_checks"].append({
+                            "label": label, "ok": True, "platform": "douyin", "video_id": douyin_id,
+                            "local_seconds": duration, "remote_seconds": seconds, "source": source,
+                        })
+                        if seconds <= 0:
+                            errors.append(f"{label} 远端校验：抖音视频={douyin_id} 取不到时长")
+                        elif not duration:
+                            errors.append(
+                                f"{label} 远端校验：本地未声明时长，远端为 {seconds}s（抖音，{source}）；"
+                                "请先把平台时长写进卡片行再核对"
+                            )
+                        elif abs(seconds - duration) > TOLERANCE_SECONDS:
+                            errors.append(
+                                f"{label} 远端时长偏差超过 ±{TOLERANCE_SECONDS}s："
+                                f"本地 {duration}s vs 远端 {seconds}s（抖音，{source}）"
+                            )
+                else:
+                    errors.append(f"{label} 远端校验：链接无法解析出 BV/p（{url}）")
+                    result["remote_checks"].append({"label": label, "ok": False, "reason": "bad-link"})
             else:
                 pages, source = remote.resolve(bvid)
                 if pages is None:
@@ -737,6 +875,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remote-cache-dir", type=Path, default=DEFAULT_CACHE_DIR,
                         help="远端缓存目录（默认 tools/verify/.cache，不写仓库根）")
     parser.add_argument("--remote-fixture", type=Path, help="离线远端 JSON fixture（CI 用，不联网）")
+    parser.add_argument("--douyin-cookie-file", type=Path, default=None,
+                        help="抖音远端核对用的 Netscape Cookie 文件（无会话时抖音取不到时长；B 站不受影响）")
     parser.add_argument("--offline", action="store_true", help="禁止联网；无缓存/fixture 即报错")
     args = parser.parse_args(argv)
 
@@ -754,6 +894,7 @@ def main(argv: list[str] | None = None) -> int:
             cache_dir=args.remote_cache_dir,
             fixture=args.remote_fixture,
             offline=args.offline,
+            douyin_cookie_file=args.douyin_cookie_file,
         )
         print(f"[远端校验] 缓存 {remote.cache_dir}；fixture {remote.fixture_path or '无'}；"
               f"模式 {'离线' if remote.offline else ('fixture' if remote.fixture_path else '联网+24h缓存')}")
