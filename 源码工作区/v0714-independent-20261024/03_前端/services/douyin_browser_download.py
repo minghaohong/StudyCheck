@@ -243,6 +243,18 @@ def _url_is_probably_video(value: str) -> bool | None:
     return None
 
 
+_VIDEO_FILE_EXTENSIONS = (".mp4", ".mov", ".mkv", ".webm", ".flv", ".m4v", ".avi")
+
+
+def _is_direct_video_file(value: str) -> bool:
+    """URL 路径本身就是视频文件，而不是 opaque 播放接口。
+
+    例如 ``.../xyz.mp4`` 是直接文件，``bytev.cn/aweme/v1/play/?video_id=..``
+    是播放接口——后者能播但不是文件，排序时排在直接文件之后。
+    """
+    return urlparse(str(value or "")).path.lower().endswith(_VIDEO_FILE_EXTENSIONS)
+
+
 def _candidate_urls(item: dict[str, Any]) -> list[str]:
     video = item.get("video") or {}
 
@@ -252,34 +264,38 @@ def _candidate_urls(item: dict[str, Any]) -> list[str]:
         except (TypeError, ValueError):
             return 0
 
-    # 变体（bit_rate）按分辨率优先、码率次之降序；坏行（None、没 play_addr、
-    # 没 url_list）直接跳过，不能让一条坏数据拖垮整个排序。旧实现按码率
-    # 字符串排序（"500000" > "1000000"），720p 会排在 1080p 前面。
-    variants: list[tuple[tuple[int, int, int], list[str]]] = []
+    # 统一排序键：（高度，宽度，直接视频文件，码率）降序。变体与默认 play_addr
+    # 放在同一把尺子上排，而不是“变体永远在默认前面”：高度决胜（1080p > 720p
+    # > 预览）；同高度时路径本身就是视频文件者（.../xyz.mp4）优先于 opaque
+    # 播放接口（bytev.cn/aweme/v1/play/...）；码率只在前两者都相同时才起作用。
+    # 坏行（None、没 play_addr、没 url_list）直接跳过，不能让一条坏数据拖垮
+    # 整个排序。旧实现按码率字符串排序（"500000" > "1000000"），720p 会排在
+    # 1080p 前面。
+    ranked: list[tuple[tuple[int, int, int, int], str]] = []
+
+    def _collect(play_addr: Any, bit_rate: int) -> None:
+        if not isinstance(play_addr, dict):
+            return
+        height = _as_int(play_addr.get("height"))
+        width = _as_int(play_addr.get("width"))
+        for url in (play_addr.get("url_list") or []):
+            if isinstance(url, str):
+                ranked.append((
+                    (height, width, 1 if _is_direct_video_file(url) else 0, bit_rate),
+                    url,
+                ))
+
     for row in video.get("bit_rate") or []:
         if not isinstance(row, dict):
             continue
-        play_addr = row.get("play_addr")
-        if not isinstance(play_addr, dict):
-            continue
-        urls = [url for url in (play_addr.get("url_list") or [])
-                if isinstance(url, str)]
-        if not urls:
-            continue
-        variants.append((
-            (_as_int(play_addr.get("height")), _as_int(play_addr.get("width")),
-             _as_int(row.get("bit_rate"))),
-            urls,
-        ))
-    variants.sort(key=lambda entry: entry[0], reverse=True)
-    values: list[str] = []
-    for _key, urls in variants:
-        values.extend(urls)
-    # 默认 play_addr 是兜底（通常是低清预览），排在所有变体之后。
+        _collect(row.get("play_addr"), _as_int(row.get("bit_rate")))
+    # 默认 play_addr 是兜底（通常是低清预览），本身没有码率；它有没有高度
+    # 按自带的 width/height 算，和变体拼同一张榜。
     for key in ("play_addr", "play_addr_h264", "play_addr_265"):
-        values.extend((video.get(key) or {}).get("url_list") or [])
+        _collect(video.get(key) or {}, 0)
+    ranked.sort(key=lambda entry: entry[0], reverse=True)
     unique = list(dict.fromkeys(
-        value for value in values
+        value for _key, value in ranked
         if isinstance(value, str) and urlparse(value).scheme == "https"
     ))
     known_video: list[str] = []

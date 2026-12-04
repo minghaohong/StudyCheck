@@ -136,12 +136,24 @@ def _legacy_handoff_starts_supervisor(base) -> bool:
     启动过程；本进程在 supervise 返回后退出，不再往下启动界面，避免
     同一个版本跑出两个实例。被监护拉起的子进程自带令牌，不会重复进
     这个分支。
+
+    只在指针已经指向正在跑的这个 exe 时才进这个分支（即我们就是当前版本，
+    是老安装器直接拉起来的新版本）。指针指向别处时，说明交接早已发生过、
+    这个进程是被甩下的旧版本——直接落回启动界面，绝不能再拉监护把界面吞掉。
     """
-    from update.version_manager import HANDOFF_ENV, START_TOKEN_ENV
+    from update.version_manager import HANDOFF_ENV, START_TOKEN_ENV, read_current
 
     if not os.environ.get(HANDOFF_ENV, "").strip():
         return False
     if os.environ.get(START_TOKEN_ENV, "").strip():
+        return False
+    try:
+        pointer_exe = str(read_current(base).get("exe") or "").strip()
+        if not pointer_exe:
+            return False
+        if Path(pointer_exe).resolve() != Path(sys.executable).resolve():
+            return False
+    except OSError:
         return False
     from update import startup_supervisor
 

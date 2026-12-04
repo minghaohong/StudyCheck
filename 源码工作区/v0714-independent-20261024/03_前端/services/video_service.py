@@ -2266,7 +2266,11 @@ def download_learning_videos(
         ffmpeg_path = bundled_ffmpeg_path()
         ydl_opts = {
             # 最高可用画质，不设高度上限：720p 封顶会让 1080p 源只下到 360p。
-            "format": "best",
+            # 合并链（不是裸 "best"）：B 站只有分离的视频流/音频流，没有音视频
+            # 合一的格式，裸 "best" 会直接报 "Requested format is not available"；
+            # "bv*+ba/b" 在同一链接上能选中 1080P 视频 + 音频并合并。
+            # fixture 只有合一格式时，"bv*"/"ba" 无匹配、回落到 "b"，仍是单文件。
+            "format": "bv*[vcodec^=avc]+ba[ext=m4a]/bv*+ba/b/best",
             "format_sort": ["res", "vcodec:avc", "ext:mp4:m4a"],
             "outtmpl": str(task_dir / "video.%(ext)s"),
             "proxy": "",  # yt-dlp 的空代理表示直连，包含视频和分片请求。
