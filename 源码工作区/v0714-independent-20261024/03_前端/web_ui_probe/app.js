@@ -288,6 +288,28 @@ function renderDataHealth(course) {
   node.innerHTML = notices.map(item => `<p data-level="${item.level}">${escapeHtml(item.text)}</p>`).join('');
 }
 
+/* Y02：打开课程时自动重扫下载状态。下载数是后端每次快照按磁盘现态现算的
+ * （course.download_summary），不再沿用上次下载跑出来的旧文案；重扫失败时
+ * error 非空，必须把失败原样展示，不静默显示旧数。无课程 / 无视频时不碰
+ * 这两行（下载 / 重新解析动作自己会写状态）。 */
+function renderDownloadSummary(summary) {
+  const nodes = [document.querySelector('#homeDownloadStatus'), document.querySelector('#tasksDownloadStatus')].filter(Boolean);
+  if (!summary || typeof summary !== 'object') return;
+  if (summary.error) {
+    const message = `下载状态重扫失败：${summary.error}。当前显示的仍是旧数，请点“重新体检”。`;
+    nodes.forEach(node => { node.textContent = message; node.dataset.state = 'error'; });
+    return;
+  }
+  const total = Number(summary.total_videos || 0);
+  if (!total) return;
+  const downloaded = Number(summary.downloaded || 0);
+  const failed = Number(summary.failed || 0);
+  const pending = Number(summary.pending || 0);
+  const errorCount = Number(summary.rescan_error_count || 0);
+  const message = `已下载 ${downloaded} 项，${failed} 项失败，${pending} 项待下载（共 ${total} 个视频；打开课程时已自动重扫本地文件${errorCount ? `，其中 ${errorCount} 项重扫失败、数字可能不全` : ''}）。`;
+  nodes.forEach(node => { node.textContent = message; node.dataset.state = failed || errorCount ? 'warning' : 'success'; });
+}
+
 let reparseRunning = false;
 
 async function reparseCourse() {
@@ -1357,6 +1379,7 @@ async function loadLocalState() {
       if (devVersion) devVersion.textContent = `v${data.app.version}`;
     }
     renderCourseItems(course.items || []);
+    renderDownloadSummary(course.download_summary || null);
     renderDataHealth(course);
     renderDays(course.days || [], course.items || [], course, data.profile || {});
     renderSelfCheckVideos(String(document.querySelector('#daySelect')?.value || ''));

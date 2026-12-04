@@ -85,17 +85,31 @@ def _self_check_status_for(raw: dict[str, Any]) -> str:
     return "unchecked"
 
 
-def _course_items(course: dict[str, Any], declared_by_url: dict[str, int] | None = None) -> list[dict[str, Any]]:
+def _course_items(course: dict[str, Any], declared_by_url: dict[str, int] | None = None, *, diagnostics: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     source = course.get("items")
     if not isinstance(source, dict):
         return []
     declared_by_url = declared_by_url or {}
+    # Y02：打开课程时自动重扫下载状态。卡上记的 task_dir 是旧机器 / 旧数据目录
+    # 的绝对路径（或为空）时，只扫它就认不出外部按规范布局补进来的视频——
+    # 体检 _unregistered_media 能认出来，靠的就是多扫一个按当前下载根重建的
+    # 规范目录。这里在快照里补同一口径：只读磁盘现态，不写进度、不删文件。
+    download_dir = str(course.get("download_dir") or "").strip()
     items: list[dict[str, Any]] = []
     for item_id, raw in source.items():
         if not isinstance(raw, dict) or raw.get("active") is False:
             continue
         summary = progress_store.watch_summary(raw)
-        has_video = file_locator.first_existing_video_file(raw) is not None
+        try:
+            has_video = file_locator.first_existing_video_file(raw) is not None
+            if not has_video and download_dir:
+                has_video = file_locator.first_existing_video_file_in_rebuilt_dir(raw, Path(download_dir)) is not None
+        except Exception as exc:  # noqa: BLE001 - 单卡重扫失败只记一条，不许整页打不开
+            if diagnostics is not None:
+                diagnostics.setdefault("rescan_errors", []).append(
+                    {"id": str(item_id), "error": f"{type(exc).__name__}: {exc}"}
+                )
+            has_video = False
         url_text = str(raw.get("url") or "").strip()
         # 「能在线看」必须与后端放行口径一致：``actions.open_course_item`` 只对
         # **抖音**走在线播放（套壳监控、不落盘），B 站没有在线分支。
@@ -323,6 +337,47 @@ def _study_activity(items: list[dict[str, Any]], submissions: list[dict[str, Any
     return {"total_days": len(active_days), "streak_days": streak, "days": [activity[key] for key in active_days]}
 
 
+def _download_summary(course: dict[str, Any], items: list[dict[str, Any]], diagnostics: dict[str, Any] | None = None) -> dict[str, Any]:
+    """打开课程时现算的下载数：已下载 / 失败 / 待下载。
+
+    口径（与上次下载跑出来的旧数无关，每次快照都按磁盘现态重算）：
+    * ``downloaded``：本地已有非空视频文件（已含重建规范目录里扫到的）；
+    * ``failed``：没文件、且已连续失败到上限（``is_exhausted_download_attempt``，
+      失败满 3 次且有最后一次报错）——仍是失败，不是「待下载」；
+    * ``pending``：没文件、也没到失败上限，等下载或等外部补齐。
+    无视频作业卡不计入总数。重扫失败不静默沿用旧数：``error`` / ``rescan_error_count``
+    非空时界面必须把失败原样展示出来。
+    """
+    by_id = {str(item.get("id")): item for item in items if isinstance(item, dict)}
+    source = course.get("items")
+    raw_items = source.items() if isinstance(source, dict) else []
+    downloaded = failed = pending = 0
+    total_videos = 0
+    for item_id, raw in raw_items:
+        if not isinstance(raw, dict) or raw.get("active") is False or raw.get("no_video"):
+            continue
+        total_videos += 1
+        view = by_id.get(str(item_id))
+        if view is not None and view.get("downloaded"):
+            downloaded += 1
+        elif video_service.is_exhausted_download_attempt(raw):
+            failed += 1
+        else:
+            pending += 1
+    errors = list((diagnostics or {}).get("rescan_errors") or [])
+    summary: dict[str, Any] = {
+        "total_videos": total_videos,
+        "downloaded": downloaded,
+        "failed": failed,
+        "pending": pending,
+        "rescan_error_count": len(errors),
+        "rescan_errors": errors[:5],
+        "error": str(errors[0].get("error") or "") if errors else "",
+        "scanned_at": runtime_utils.now_text(),
+    }
+    return summary
+
+
 def snapshot() -> dict[str, Any]:
     """Return a read-only UI snapshot without synchronizing or rewriting progress."""
     ui_state = _json_object(path_context.UI_STATE_PATH)
@@ -331,7 +386,8 @@ def snapshot() -> dict[str, Any]:
     markdown_path = str(course.get("markdown_path") or ui_state.get("learning_md_path") or "").strip()
     task_config = _course_task_config(markdown_path)
     declared_by_url = repair_durations.declared_seconds_by_url(task_config)
-    items = _course_items(course, declared_by_url)
+    diagnostics: dict[str, Any] = {}
+    items = _course_items(course, declared_by_url, diagnostics=diagnostics)
     baseline_total = int(course.get("baseline_total_count") or 0) if course.get("adoption_reason") == "same_course_watch_only" else 0
     baseline_completed = int(course.get("baseline_completed_count") or 0) if baseline_total else 0
     completed = sum(1 for item in items if item["completed"]) + min(baseline_total, max(0, baseline_completed))
@@ -410,6 +466,9 @@ def snapshot() -> dict[str, Any]:
             "task_config_missing": bool(markdown_path) and not bool(task_config.get("video_tasks")),
             "duration_missing_count": len(duration_missing_ids),
             "duration_missing_item_ids": duration_missing_ids[:200],
+            # 打开课程时现算的下载数（Y02）：已下载 / 失败 / 待下载，按磁盘现态
+            # 重算，不沿用上次下载跑出来的旧数；重扫失败时 error 非空。
+            "download_summary": _download_summary(course, items, diagnostics),
             # 其它「进度还在、源文件已丢」的课程：只给标题与路径，界面据此提示重新导入。
             "missing_markdown_courses": _missing_markdown_courses(progress, markdown_path)[:20],
             # 权威进度：观看/作业/自查/云端四个口径一次给全，「第几个」也在这里算，

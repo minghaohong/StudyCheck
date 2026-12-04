@@ -40,6 +40,69 @@ def first_existing_video_file(item: dict[str, Any]) -> Path | None:
     return candidates[0] if candidates else None
 
 
+def first_existing_video_file_in_rebuilt_dir(item: dict[str, Any], download_dir: Path) -> Path | None:
+    """在按当前下载根重建的规范任务目录里找视频。
+
+    只补 ``first_existing_video_file`` 够不着的那一种：卡上记的 ``task_dir``
+    是旧机器 / 旧数据目录的绝对路径（或干脆为空），文件却被外部工具按规范
+    布局补进了 ``<download_dir>/DayNN/VideoNNN_标题/video.mp4``。目录名算法
+    与 ``services.video_service.learning_task_dir`` 的回退分支完全一致
+    （``day_dir_name`` + ``video_dir_name``），只是这里不依赖 video_service，
+    避免循环引用。
+
+    与体检 ``self_repair._unregistered_media`` 的候选目录是同一口径，区别有二：
+    只读不登记（不写进度），且 0 字节空壳不算已下载（空壳在规范目录里也只会
+    被重下覆盖，不该先骗界面说「已下载」）。任何磁盘异常都返回 None，
+    不把单卡的扫描失败扩散成整页打不开。
+    """
+    try:
+        root = Path(download_dir)
+    except (TypeError, ValueError):
+        return None
+    try:
+        if not root.is_dir():
+            return None
+    except OSError:
+        return None
+    try:
+        day_key = video_items.day_key(item.get("day_key"), safe_filename=runtime_utils.safe_filename)
+        title = str(item.get("title") or "").strip()
+        number = int(item.get("video_number") or item.get("index") or 1)
+        rebuilt = (
+            root
+            / video_items.day_dir_name(day_key, safe_filename=runtime_utils.safe_filename)
+            / video_items.video_dir_name(number, title or f"Video {number}", safe_filename=runtime_utils.safe_filename)
+        )
+    except (TypeError, ValueError, OSError):
+        return None
+    # 与已登记的 task_dir 是同一目录时不用重复扫 —— first_existing_video_file
+    # 已经扫过它了，再扫一遍只是浪费一次 rglob。
+    recorded = str(item.get("task_dir") or "").strip()
+    if recorded:
+        try:
+            if rebuilt.resolve() == path_context.normalize_runtime_path(recorded).resolve():
+                return None
+        except (OSError, RuntimeError):
+            pass
+    try:
+        if not rebuilt.is_dir():
+            return None
+        candidates = sorted(
+            (path for path in rebuilt.rglob("*") if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS),
+            key=lambda path: (path.stat().st_mtime, path.stat().st_size),
+            reverse=True,
+        )
+    except (OSError, RuntimeError):
+        return None
+    for path in candidates:
+        try:
+            if path.stat().st_size > 0:
+                return path
+        except OSError:
+            continue
+    return None
+
+
 def homework_dir_for_item(markdown_path: Path, item: dict[str, Any]) -> Path | None:
     task_dir_text = str(item.get("task_dir") or "").strip()
     if not task_dir_text:
