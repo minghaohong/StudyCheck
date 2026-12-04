@@ -12,9 +12,17 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from accounts.models import Profile
 from . import logical_assignment
 from .models import Assignment, StudentNotification
+
+# 视频完成双门槛（H1 口径统一；与 course_lineage._qualified_watch、
+# on_time_readonly.WATCH_EFFECTIVE_MIN/WATCH_POSITION_MIN 同值；0.85/0.90
+# 是暂定定义，定稿五条未找到原文——冯版聚合层本身没有判定、无阈值）。
+WATCH_EFFECTIVE_MIN = 0.85
+WATCH_POSITION_MIN = 0.90
 
 
 def identity_key(school, name):
@@ -65,7 +73,20 @@ def _count(value):
     return int(value)
 
 
-def completion_rate(done, total):
+def _as_identity_set(value):
+    """身份集合（set/list/tuple）转 set；数字/字典/其他返回 None。
+
+    元素不可哈希（例如学生行是 dict 列表）时返回 None，调用方退回计数口径。
+    """
+    if isinstance(value, (set, frozenset, list, tuple)):
+        try:
+            return set(value)
+        except TypeError:
+            return None
+    return None
+
+
+def completion_rate(done, total, scope=None, window=None):
     """SC-23 完成率唯一实现：完成数 / 应完成数，保留 1 位小数。
 
     看板、报表、学习组、日矩阵里的完成率全部走这里，不再各自内联
@@ -74,11 +95,179 @@ def completion_rate(done, total):
     分数百分制换算（``analytics.percent_of`` / ``grading._score_of``）、
     学生端课程进度（``progress.progress_percent``）、通知送达率等不是
     SC-23 完成率口径，不走这里。
+
+    ``scope``/``window`` 只是标注（H1 口径统一），不参与计算。
+
+    两头都是身份集合（set/list/tuple）时先去重再求交集（done∩total/total）；
+    数字则把 done 截断到 total（超过 100% 按 100% 算，不返回 166.7% 这类数）。
     """
-    denominator = _count(total)
+    done_set = _as_identity_set(done)
+    total_set = _as_identity_set(total)
+    if done_set is not None and total_set is not None:
+        denominator = len(total_set)
+        done_count = len(done_set & total_set)
+    else:
+        denominator = _count(total)
+        done_count = min(_count(done), denominator)
     if not denominator:
         return None
-    return round(100 * _count(done) / denominator, 1)
+    return round(100 * done_count / denominator, 1)
+
+
+# 旧名别名：与 completion_rate 同一对象（H1 测试 assertIs 要求）。
+completion = completion_rate
+
+
+def completion_rate_text(value):
+    """完成率显示文本：None →「未设置」，否则一位小数 + %。
+
+    真·0%（有人但没交）显示 0.0%，与空名单的「未设置」严格区分。
+    """
+    if value is None:
+        return "未设置"
+    return f"{float(value):.1f}%"
+
+
+def _to_ratio(value):
+    """把 0-1 比例或 0-100 百分数统一成 0-1 比例；非法/负值返回 None。"""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number != number or number in (float("inf"), float("-inf")):
+        return None
+    if number < 0:
+        return None
+    if number > 1:
+        number = number / 100.0
+    return number
+
+
+def _as_aware_datetime(value):
+    """把 datetime / ISO 字符串统一成 UTC aware datetime；非法返回 None。"""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, (int, float)):
+        # epoch 秒（grant 窗口的 grant_started_at/grant_expires_at 就是这路数）。
+        try:
+            parsed = datetime.fromtimestamp(value, tz=timezone.utc)
+        except (ValueError, OverflowError, OSError):
+            return None
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def is_video_completed(effective, position_progress=None):
+    """视频完成判定：双条件（与看板一致），缺一不可。
+
+    effective_watch_ratio >= 0.85 且 max_position_ratio >= 0.90 才算完成
+    （>=，恰好卡线算完成）。接受 0-1 比例或 0-100 百分数；也可直接传
+    服务端 watch_summary 字典。缺失/非法/负值一律算未完成。
+    """
+    if isinstance(effective, dict):
+        summary = effective
+        effective_value = summary.get("effective_watch_ratio")
+        position_value = summary.get("max_position_ratio")
+    else:
+        effective_value = effective
+        position_value = position_progress
+    effective_ratio = _to_ratio(effective_value)
+    position_ratio = _to_ratio(position_value)
+    if effective_ratio is None or position_ratio is None:
+        return False
+    return effective_ratio >= WATCH_EFFECTIVE_MIN and position_ratio >= WATCH_POSITION_MIN
+
+
+def effective_deadline(original, extension=None):
+    """有效截止时间：只有顺延（新值更晚）才被采用。
+
+    extension 可为 datetime 或 {"deadline_at": datetime}；提前/不变/空值
+    一律回退原值。原值缺失时返回顺延值（若有），否则 None。
+    """
+    base = _as_aware_datetime(original)
+    if extension is None:
+        return base
+    if isinstance(extension, dict):
+        candidate = _as_aware_datetime(extension.get("deadline_at"))
+    else:
+        candidate = _as_aware_datetime(extension)
+    if candidate is None:
+        return base
+    if base is None:
+        return candidate
+    return candidate if candidate > base else base
+
+
+def is_on_time(submitted, deadline, *, extension=None, grant=None, video_progress=None, video_completed=None):
+    """按时判定：提交不晚于有效截止时间，且视频达到完成双门槛。
+
+    - 缺截止时间 → None（无法判定）；缺提交时间 → False。
+    - extension：顺延后的新截止时间（见 effective_deadline）。
+    - grant：approved_grant() 返回的 grant 字典；只有窗口覆盖提交时刻
+      （grant_started_at <= 提交 <= grant_expires_at）且到期日晚于当前
+      截止时间时，才按 grant 到期时间判定。
+    - video_progress 优先于 video_completed：传了进度字典就按双门槛算；
+      没传则按 video_completed 布尔值；都没传只比时间。
+    """
+    if deadline is None:
+        return None
+    due = _as_aware_datetime(deadline)
+    if due is None:
+        return None
+    moment = _as_aware_datetime(submitted) if submitted is not None else None
+    if moment is None:
+        return False
+    due = effective_deadline(due, extension=extension)
+    if grant and isinstance(grant, dict):
+        expires = _as_aware_datetime(grant.get("grant_expires_at"))
+        started = _as_aware_datetime(grant.get("grant_started_at"))
+        covers = expires is not None and (started is None or started <= moment <= expires)
+        if covers and expires > due:
+            due = expires
+    if video_progress is not None:
+        video_done = is_video_completed(video_progress)
+    elif video_completed is not None:
+        video_done = bool(video_completed)
+    else:
+        video_done = True
+    return bool(video_done and moment <= due)
+
+
+def on_time_rate(on_time, eligible, scope=None):
+    """按时率：按时人数 / 应交人数，保留 1 位小数。
+
+    on_time/eligible 可为集合（分子取与分母的交集）或整数；分母为 0
+    返回 None。函数信任调用方传入的名单已排除停用账号（若误把停用
+    账号算进分母会稀释比率，那是调用方的错）。scope 仅作标注。
+    """
+    if isinstance(eligible, (set, frozenset, list, tuple)):
+        eligible_set = set(eligible)
+        if isinstance(on_time, (set, frozenset, list, tuple)):
+            done = len(set(on_time) & eligible_set)
+        else:
+            done = _count(on_time)
+        total = len(eligible_set)
+    else:
+        done = _count(on_time)
+        total = _count(eligible)
+    if not total:
+        return None
+    return round(100 * done / total, 1)
 
 
 def scope_students_for_assignment(students, assignment_key):

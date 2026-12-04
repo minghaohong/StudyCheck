@@ -73,7 +73,7 @@
             <td>{% if 'legacy:' not in item.id %}<a href="?group={{ item.id }}{% if filters.assignment_key %}&assignment={{ filters.assignment_key }}{% endif %}">{{ item.name }}</a>{% else %}{{ item.name }} <span class="analytics-tag">待同步成员</span>{% endif %}</td>
             <td>{{ item.school }}</td><td class="num">{{ item.member_count }} / {{ item.tracked_count }}</td>
             <td class="num">{{ item.target }}</td><td class="num">{{ item.completed }}</td><td class="num">{{ item.watched }}</td><td class="num">{{ item.filled }}</td><td class="num">{{ item.submitted }}</td>
-            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if item.completion_rate is not None %}{{ item.completion_rate }}{% else %}0{% endif %}%"></i></div><small>{% if item.completion_rate is not None %}{{ item.completion_rate }}%{% else %}未设置{% endif %}</small></td>
             <td class="num">{{ item.at_risk }}</td>
           </tr>{% endfor %}</tbody>
       </table>
@@ -101,7 +101,7 @@
     <div class="analytics-kpis">
       <div class="analytics-kpi"><small>目标学生</small><strong>{{ summary.target_count }}</strong><span>按当前筛选范围计算</span></div>
       <div class="analytics-kpi"><small>已提交</small><strong>{{ summary.submitted_count }}</strong><span>未提交 {{ summary.missing_count }} 人</span></div>
-      <div class="analytics-kpi"><small>完成率</small><strong>{% if summary.completion_rate is not None %}{{ summary.completion_rate }}{% else %}—{% endif %}%</strong><span>已提交 / 目标学生</span></div>
+      <div class="analytics-kpi"><small>完成率</small><strong>{{ summary.completion_rate_display }}</strong><span>已提交 / 目标学生</span></div>
       <div class="analytics-kpi"><small>AI 平均分</small><strong>{% if summary.average_ai_score is not None %}{{ summary.average_ai_score }}{% else %}—{% endif %}</strong><span>百分制换算</span></div>
       <div class="analytics-kpi"><small>教师平均分</small><strong>{% if summary.average_teacher_score is not None %}{{ summary.average_teacher_score }}{% else %}—{% endif %}</strong><span>仅统计已评分</span></div>
       <div class="analytics-kpi"><small>最终平均分</small><strong>{% if summary.average_final_score is not None %}{{ summary.average_final_score }}{% else %}—{% endif %}</strong><span>AI 与教师复合</span></div>
@@ -145,7 +145,7 @@
             <td>{{ item.status }}</td>
             <td class="num">{{ item.target_count }}</td>
             <td class="num">{{ item.submitted_count }}</td>
-            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if item.completion_rate is not None %}{{ item.completion_rate }}{% else %}0{% endif %}%"></i></div><small>{{ item.completion_rate_display }}</small></td>
             <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
           </tr>
           {% endfor %}
@@ -168,7 +168,7 @@
             <td>{{ item.school }}</td>
             <td class="num">{{ item.member_count }}</td>
             <td class="num">{{ item.submitted_count }}</td>
-            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if item.completion_rate is not None %}{{ item.completion_rate }}{% else %}0{% endif %}%"></i></div><small>{{ item.completion_rate_display }}</small></td>
             <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
           </tr>
           {% endfor %}

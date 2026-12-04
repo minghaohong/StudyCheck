@@ -394,12 +394,14 @@ def build_reports(
     deviation_index = {(item["school"], item["name"]): item for item in deviations}
     signed = [item["delta"] for item in deviations]
 
+    summary_rate = selectors.completion_rate(len(submitted), students)
     summary = {
         "target_count": len(students),
         "submitted_count": len(submitted),
         "missing_count": len(students) - len(submitted),
         # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
-        "completion_rate": selectors.completion_rate(len(submitted), students),
+        "completion_rate": summary_rate,
+        "completion_rate_display": selectors.completion_rate_text(summary_rate),
         # SC-35-1 / metrics.md §4：逐题对错无落库字段，正确率无数据可验；
         # 仪表盘与报表一律返回 None（不展示），绝不拿分数或及格率冒充。
         "accuracy_rate": None,
@@ -514,6 +516,7 @@ def build_reports(
             # SC-23：完成率唯一实现见 selectors.completion_rate()。此处 members
             # 已由上方的 `if not members: continue` 保证非空，分母不可能为 0。
             "completion_rate": selectors.completion_rate(len(done), members),
+            "completion_rate_display": selectors.completion_rate_text(selectors.completion_rate(len(done), members)),
             "average_score": _average(percents),
             "selected": selected_group is not None and group.pk == selected_group.pk,
         })
@@ -537,6 +540,7 @@ def build_reports(
             "target_count": total,
             "submitted_count": len(done & scope) if scope else len(done),
             "completion_rate": selectors.completion_rate(len(done & scope) if scope else len(done), total),
+            "completion_rate_display": selectors.completion_rate_text(selectors.completion_rate(len(done & scope) if scope else len(done), total)),
             "average_score": _average(percents),
             "selected": item.assignment_id == assignment_key,
         })
@@ -613,7 +617,7 @@ def _sheet_rows(report: dict) -> list[tuple[str, list[str], list[list]]]:
             ["目标学生数", summary["target_count"]],
             ["已提交人数", summary["submitted_count"]],
             ["未提交人数", summary["missing_count"]],
-            ["完成率(%)", summary["completion_rate"]],
+            ["完成率(%)", summary["completion_rate_display"]],
             ["自查平均分", summary["average_ai_score"]],
             ["教师平均分", summary["average_teacher_score"]],
             ["最终平均分", summary["average_final_score"]],
@@ -659,12 +663,12 @@ def _sheet_rows(report: dict) -> list[tuple[str, list[str], list[list]]]:
         ("分组对比", ["分组", "学校", "成员数", "已提交", "完成率(%)", "平均分"],
          [[
              item["name"], item["school"], item["member_count"], item["submitted_count"],
-             item["completion_rate"], item["average_score"],
+             selectors.completion_rate_text(item["completion_rate"]), item["average_score"],
          ] for item in report["groups"]]),
         ("作业对比", ["作业", "学校", "状态", "目标人数", "已提交", "完成率(%)", "平均分"],
          [[
              item["title"], item["school"], item["status"], item["target_count"],
-             item["submitted_count"], item["completion_rate"], item["average_score"],
+             item["submitted_count"], selectors.completion_rate_text(item["completion_rate"]), item["average_score"],
          ] for item in report["assignments"]]),
     ]
     return sheets

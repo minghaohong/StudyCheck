@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, deadlines, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, on_time_dashboard, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
 from . import difficulty_views
 
 urlpatterns = [
@@ -37,6 +37,13 @@ urlpatterns = [
     # ``api/assignments/<str:assignment_id>/`` 之前，否则 "insights" 会被
     # 当成 assignment_id 吃掉，落到作业详情接口。
     path("api/assignments/insights/", views.api_assignment_insights, name="api-assignments-insights"),
+    # ==== X12 个人截止时间 begin ====
+    # 冯思语交接包 04_新增文件里的教师个人截止时间页与学生按时洞察接口。
+    # 视图在 dashboard/deadlines.py 与 dashboard/on_time_dashboard.py。
+    # 路由是红线文件改动，随落盘脚本走（见 X12-DEV-20261204）。
+    path("teacher/assignments/<int:assignment_id>/deadlines/", deadlines.assignment_deadlines, name="teacher-assignment-deadlines"),
+    path("api/student/insights/", on_time_dashboard.student_insights, name="api-student-insights"),
+    # ==== X12 个人截止时间 end ====
     # ==== SC-35 begin ====
     # 学生令牌学习仪表盘（只读）：DeviceToken 鉴权，只返回令牌本人数据。
     # 视图与测试已先行通过（见 plans/SC-35-verify.md），主控只落路由。

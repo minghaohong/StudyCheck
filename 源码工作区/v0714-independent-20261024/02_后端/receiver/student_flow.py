@@ -381,6 +381,33 @@ def extend_answer_window(
 # 作业与身份读取（只读 Django 库）
 # --------------------------------------------------------------------------
 
+def load_personal_deadline(
+    django_db: Path | str | None,
+    *,
+    school_name: str,
+    student_name: str,
+    assignment_key: str,
+) -> datetime | None:
+    """个人截止时间（dashboard_studentdeadline，kind='assignment'）；没有返回 None。"""
+    conn = _read_only(django_db)
+    if conn is None or not _table_exists(conn, "dashboard_studentdeadline"):
+        if conn is not None:
+            conn.close()
+        return None
+    try:
+        row = conn.execute(
+            """SELECT deadline_at FROM dashboard_studentdeadline
+               WHERE kind = 'assignment' AND target_key = ?
+               AND school_name = ? AND student_name = ? LIMIT 1""",
+            (str(assignment_key or ""), str(school_name or "").strip(), str(student_name or "").strip()),
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    return parse_iso(row["deadline_at"])
+
+
 def load_assignment(django_db: Path | str | None, assignment_key: str) -> dict[str, Any] | None:
     conn = _read_only(django_db)
     if conn is None or not _table_exists(conn, "dashboard_assignment"):
@@ -652,6 +679,14 @@ def diagnose(
     else:
         opens_at = parse_iso(assignment["opens_at"])
         deadline = parse_iso(assignment["deadline_at"])
+        personal = load_personal_deadline(
+            django_db,
+            school_name=school_name,
+            student_name=(student_name or student_id),
+            assignment_key=assignment_key,
+        )
+        if personal is not None:
+            deadline = personal
         if status not in {"published", "closed"}:
             blockers.append(_blocker("ASSIGNMENT_NOT_FOUND", detail="当前状态：%s" % status,
                                      fix={"action": "contact_teacher"}))

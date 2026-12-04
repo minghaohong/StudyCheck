@@ -655,6 +655,64 @@ class BoardDeadline(models.Model):
 
     def __str__(self):
         return f"{self.board_key} · {self.due_at or '未设截止'}"
+
+
+# ==== X12 个人截止时间 begin ====
+# 冯思语交接包 04_新增文件（X12 补传 16 文件）里的两张表；字段定义与迁移
+# 0020_student_deadlines 逐字段一致，makemigrations --check 应无漂移。
+
+
+class StudentDeadlineChange(models.Model):
+    """一次个人截止时间修改的审计记录。"""
+
+    class Kind(models.TextChoices):
+        ASSIGNMENT = "assignment", "发布作业"
+        BOARD = "board", "今日看板"
+
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    target_key = models.CharField(max_length=255)
+    school_name = models.CharField(max_length=120)
+    student_name = models.CharField(max_length=120)
+    old_deadline_at = models.DateTimeField(null=True)
+    new_deadline_at = models.DateTimeField(null=True)
+    reason = models.CharField(blank=True, max_length=240)
+    created_at = models.DateTimeField(auto_now_add=True)
+    operator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return f"{self.school_name} · {self.student_name} · {self.kind} · {self.target_key}"
+
+
+class StudentDeadline(models.Model):
+    """一名学生在一份作业/看板上的个人截止时间。"""
+
+    class Kind(models.TextChoices):
+        ASSIGNMENT = "assignment", "发布作业"
+        BOARD = "board", "今日看板"
+
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    target_key = models.CharField(max_length=255)
+    school_name = models.CharField(max_length=120)
+    student_name = models.CharField(max_length=120)
+    deadline_at = models.DateTimeField("个人截止时间")
+    reason = models.CharField(blank=True, max_length=240, verbose_name="修改原因")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("kind", "target_key", "school_name", "student_name"),
+                name="unique_student_deadline",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.school_name} · {self.student_name} · {self.kind} · {self.target_key}"
+# ==== X12 个人截止时间 end ====
 # ==== v0.7.3 今日作业看板 end ====
 
 

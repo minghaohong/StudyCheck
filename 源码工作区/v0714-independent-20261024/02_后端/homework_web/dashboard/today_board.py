@@ -48,7 +48,8 @@ from accounts.models import Profile, role_for_user
 
 from . import assignment_names, plan_store, school_identity
 from .access import roles_required
-from .models import BoardDeadline, BoardSetting, BoardStudent, StudentLeave
+from .deadlines import save_override
+from .models import BoardDeadline, BoardSetting, BoardStudent, StudentDeadline, StudentLeave
 
 # 往前看多少天。太短会让跨周作业从看板上消失。
 LOOKBACK_DAYS = 60
@@ -227,6 +228,7 @@ class StudentView:
     total: int = 0
     last_sync: datetime | None = None
     late_delta: timedelta | None = None
+    personal_due_at: datetime | None = None
     leave: StudentLeave | None = None
     in_roster: bool = True
     state: str = STATE_MISSING
@@ -254,6 +256,12 @@ class StudentView:
         if hours < 24:
             return f"迟 {hours} 小时{rest} 分" if rest else f"迟 {hours} 小时"
         return f"迟 {hours // 24} 天"
+
+    @property
+    def personal_due_label(self) -> str:
+        if self.personal_due_at is None:
+            return ""
+        return timezone.localtime(self.personal_due_at).strftime("%m-%d %H:%M")
 
     @property
     def score_label(self) -> str:
@@ -470,6 +478,8 @@ class Board:
             "submitted_at": item.submitted_label,
             "submitted_date": item.submitted_date.isoformat() if item.submitted_date else "",
             "late_label": item.late_label,
+            "personal_due_at": item.personal_due_at.isoformat() if item.personal_due_at else "",
+            "personal_due_label": item.personal_due_label,
             "attempts": item.attempts,
             "version": item.version,
             "score": item.score,
@@ -703,6 +713,15 @@ def collect_boards(reference: date_cls | None = None) -> tuple[list[Board], list
         leave_by_key[(school_identity.normalize_school(item.school_name), item.student_name, item.leave_date)] = item
         leave_by_name.setdefault((item.student_name, item.leave_date), item)
 
+    # 看板级个人截止时间（kind='board'，target_key=board.key）：只改这一个学生。
+    personal_due: dict[tuple[str, str, str], datetime] = {}
+    personal_due_by_name: dict[tuple[str, str], datetime] = {}
+    for item in StudentDeadline.objects.filter(
+        kind="board", target_key__in=[board.key for board in boards.values()]
+    ):
+        personal_due[(item.target_key, (item.school_name or "").strip(), (item.student_name or "").strip())] = item.deadline_at
+        personal_due_by_name.setdefault((item.target_key, (item.student_name or "").strip()), item.deadline_at)
+
     for board in boards.values():
         for student in board.students.values():
             day = board.anchor_date
@@ -710,8 +729,12 @@ def collect_boards(reference: date_cls | None = None) -> tuple[list[Board], list
             if leave is None:
                 leave = leave_by_name.get((student.name, day))
             student.leave = leave
+            personal = personal_due.get(
+                (board.key, (student.school or "").strip(), student.name)
+            ) or personal_due_by_name.get((board.key, student.name))
+            student.personal_due_at = _aware(personal) if personal else None
             if student.submitted_at:
-                due = board.due_at
+                due = student.personal_due_at or board.due_at
                 moment = _aware(student.submitted_at)
                 if due and moment and moment > due:
                     student.state = STATE_LATE
@@ -1188,6 +1211,27 @@ def today_deadline_set(request):
     board, effective, _ = _board_from_post(request)
     if board is None:
         messages.error(request, "看板不存在。")
+        return redirect(back or "teacher-today")
+
+    student_name = (request.POST.get("student_name") or "").strip()
+    action = (request.POST.get("action") or "").strip()
+    if student_name:
+        # 个人截止时间：只改这一个学生，不动整块看板的截止时间。
+        student = board.students.get(student_name)
+        if action == "reset_personal" or raw_value.lower() in ("", "none", "clear"):
+            due_at = None
+        else:
+            due_at = _aware(_parse_dt(raw_value.replace("T", " ")))
+        save_override(
+            kind="board", target_key=board.key,
+            school_name=(student.school if student else ""),
+            student_name=student_name, deadline=due_at,
+            reason=(request.POST.get("reason") or "").strip(), user=request.user,
+        )
+        if due_at is None:
+            messages.success(request, f"已恢复 {student_name} 的统一截止时间。")
+        else:
+            messages.success(request, f"已更新 {student_name} 的个人截止时间：{timezone.localtime(due_at).strftime('%Y-%m-%d %H:%M')}。")
         return redirect(back or "teacher-today")
 
     if raw_value.lower() in ("", "none", "clear"):

@@ -290,3 +290,29 @@ class AssignmentInsightsTest(TestCase):
         response = self.client.get(self.url, {"school_name": SCHOOL})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"]["code"], "missing_assignment_title")
+
+    def test_unauthenticated_request_is_rejected_before_data_access(self):
+        """会话门禁（冯版 401 用例思想的 Django 落点）：未登录调洞察端点 →
+        在数据层之前被拒绝。即使数据源不存在也不返回 503，只返回登录重定向，
+        且响应里不含任何学生数据——匿名请求碰不到 review store。"""
+        missing = Path(self.tmp.name) / "no-such-review.sqlite3"
+        with self.settings(REVIEW_DATABASE_PATH=missing):
+            response = self.client.get(self.url, {"school_name": SCHOOL, "assignment_title": ASSIGNMENT})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response.get("Location", ""))
+        self.assertNotIn(STUDENT.encode(), response.content)
+        self.assertNotIn(b"students", response.content)
+
+    def test_review_store_unavailable_returns_503_without_fake_numbers(self):
+        """远端 503 透传（冯版用例思想）：数据源不可用 → 503 + 可操作错误，
+        不编假数：ok 为 False、无 students、无按时率数字。"""
+        missing = Path(self.tmp.name) / "no-such-review.sqlite3"
+        with self.settings(REVIEW_DATABASE_PATH=missing):
+            self.client.force_login(self.teacher)
+            response = self.client.get(self.url, {"school_name": SCHOOL, "assignment_title": ASSIGNMENT})
+        self.assertEqual(response.status_code, 503)
+        payload = response.json()
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["error"], "review_store_unavailable")
+        self.assertNotIn("students", payload)
+        self.assertNotIn("on_time_rate", json.dumps(payload, ensure_ascii=False))

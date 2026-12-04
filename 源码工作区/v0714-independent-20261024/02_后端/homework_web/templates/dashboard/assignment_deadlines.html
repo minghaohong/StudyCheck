@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}个人截止时间 | StudyCheck{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+<a href="{% url 'teacher-assignments' %}">返回教学中心</a>
+<h1>{{ assignment.title }} · 个人截止时间</h1>
+<p>统一截止：{{ assignment.deadline_at|date:"Y-m-d H:i"|default:"未设截止" }}。个人设置只影响所选学生，不会改变其他人的时间。时间按系统时区显示。</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button class="btn btn-primary" name="action" value="save">保存个人时间</button>
+<button class="btn" name="action" value="reset">恢复统一截止时间</button></form>
+<h2>已设置的学生</h2><table class="table"><thead><tr><th>学校</th><th>学生</th><th>个人截止时间</th><th>原因</th></tr></thead><tbody>
+{% for item in items %}<tr><td>{{ item.school_name }}</td><td>{{ item.student_name }}</td><td>{{ item.deadline_at|date:"Y-m-d H:i" }}</td><td>{{ item.reason }}</td></tr>{% empty %}<tr><td colspan="4">所有学生均继承统一截止时间。</td></tr>{% endfor %}</tbody></table>
+<h2>最近修改记录</h2><table class="table"><thead><tr><th>学生</th><th>原个人时间</th><th>新个人时间</th><th>操作人</th><th>修改时间</th><th>原因</th></tr></thead><tbody>
+{% for item in history %}<tr><td>{{ item.student_name }}</td><td>{{ item.old_deadline_at|date:"Y-m-d H:i"|default:"继承统一时间" }}</td><td>{{ item.new_deadline_at|date:"Y-m-d H:i"|default:"继承统一时间" }}</td><td>{{ item.operator }}</td><td>{{ item.created_at|date:"Y-m-d H:i" }}</td><td>{{ item.reason }}</td></tr>{% endfor %}</tbody></table>
+</div></div>{% endblock %}

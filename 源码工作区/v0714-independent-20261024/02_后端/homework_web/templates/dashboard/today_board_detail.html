@@ -147,7 +147,7 @@
           <tbody>
           {% for item in submitted_rows %}
             <tr>
-              <td class="name">{{ item.name }}</td>
+              <td class="name">{{ item.name }}{% if item.personal_due_label %} <span class="td-sub">个人截止时间：{{ item.personal_due_label }}</span>{% endif %}</td>
               <td>{{ item.school|default:"—" }}</td>
               <td>{{ item.submitted_label }}</td>
               <td>{{ item.attempts }}</td>
@@ -180,7 +180,7 @@
           <tbody>
           {% for item in late_rows %}
             <tr>
-              <td class="name">{{ item.name }} <span class="td-tag td-tag--late">迟交</span></td>
+              <td class="name">{{ item.name }} <span class="td-tag td-tag--late">迟交</span>{% if item.personal_due_label %} <span class="td-sub">个人截止时间：{{ item.personal_due_label }}</span>{% endif %}</td>
               <td>{{ item.school|default:"—" }}</td>
               <td>{{ item.submitted_label }}</td>
               <td>{{ item.late_label }}</td>

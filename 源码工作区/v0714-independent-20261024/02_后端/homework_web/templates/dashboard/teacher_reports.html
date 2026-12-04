@@ -95,8 +95,8 @@
       <div class="analytics-kpi"><small>在读人数</small><strong>{{ summary.target_count }}</strong><span>按当前筛选范围计算</span></div>
       <div class="analytics-kpi"><small>已交人数</small><strong>{{ summary.submitted_count }}</strong><span>未提交 {{ summary.missing_count }} 人</span></div>
       <div class="analytics-kpi">
-        <small>完成率</small><strong>{% if summary.completion_rate is not None %}{{ summary.completion_rate }}{% else %}—{% endif %}%</strong>
-        <div class="analytics-bar{% if summary.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ summary.completion_rate }}%"></i></div>
+        <small>完成率</small><strong>{{ summary.completion_rate_display }}</strong>
+        <div class="analytics-bar{% if summary.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if summary.completion_rate is not None %}{{ summary.completion_rate }}{% else %}0{% endif %}%"></i></div>
         <span>已交 / 在读</span>
       </div>
       <div class="analytics-kpi"><small>自查均分</small><strong>{% if summary.average_ai_score is not None %}{{ summary.average_ai_score }}{% else %}—{% endif %}</strong><span>学生自查分换算百分制</span></div>
@@ -254,7 +254,7 @@
             <td>{{ item.school }}</td>
             <td class="num">{{ item.member_count }}</td>
             <td class="num">{{ item.submitted_count }}</td>
-            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if item.completion_rate is not None %}{{ item.completion_rate }}{% else %}0{% endif %}%"></i></div><small>{{ item.completion_rate_display }}</small></td>
             <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
           </tr>
           {% endfor %}
@@ -279,7 +279,7 @@
             <td>{% if item.deadline %}{{ item.deadline }}{% else %}—{% endif %}</td>
             <td class="num">{{ item.target_count }}</td>
             <td class="num">{{ item.submitted_count }}</td>
-            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.completion_rate }}%"></i></div><small>{{ item.completion_rate }}%</small></td>
+            <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if item.completion_rate is not None %}{{ item.completion_rate }}{% else %}0{% endif %}%"></i></div><small>{{ item.completion_rate_display }}</small></td>
             <td class="num">{% if item.average_score is not None %}{{ item.average_score }}{% else %}—{% endif %}</td>
           </tr>
           {% endfor %}

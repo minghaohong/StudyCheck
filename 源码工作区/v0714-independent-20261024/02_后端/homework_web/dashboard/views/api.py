@@ -38,6 +38,7 @@ from ..models import (Assignment, AssignmentVersion, BoardStudent, StudentGroup,
                      TeacherFeedback)
 from ..access import roles_required
 from ..on_time_readonly import build_insights
+from ..deadlines import effective_deadline, public_policy
 from ..migration_health import dependency_status, migration_status
 from .. import (audience, grading, logical_assignment, notifications as notification_center,
                plan_store, resubmit_store, schedule_ai, schedule_board, schedule_planner,
@@ -498,10 +499,21 @@ def _assignment_is_open(assignment: Assignment) -> bool:
     return not ((assignment.opens_at and now < assignment.opens_at) or (assignment.deadline_at and now > assignment.deadline_at))
 
 
-def _assignment_public_dict(assignment: Assignment) -> dict:
+def _assignment_is_open_for(assignment: Assignment, school_name: str = "", student_name: str = "") -> bool:
+    """学生视角的开放判定：用该学生的个人截止时间（有延期则以延期为准）。"""
+    now = timezone_now()
+    due = effective_deadline(assignment, school_name, student_name) if student_name else assignment.deadline_at
+    return not ((assignment.opens_at and now < assignment.opens_at) or (due and now > due))
+
+
+def _assignment_public_dict(assignment: Assignment, school_name: str = "", student_name: str = "") -> dict:
     # The API passes the whole snapshot through; unknown extra keys added later
     # are ignored by older clients (backward compatible by design).
-    return _student_rule_snapshot(_rule_snapshot(assignment))
+    data = _student_rule_snapshot(_rule_snapshot(assignment))
+    if student_name:
+        # 个人截止时间覆盖 deadline_at，并补 deadline_source/default_deadline_at。
+        data.update(public_policy(assignment, school_name, student_name))
+    return data
 
 
 def _api_error(code: str, message: str, status: int):
@@ -532,9 +544,9 @@ def api_assignment_list(request):
     school_name, class_name = scope
     profile = Profile.objects.filter(role=Profile.Role.STUDENT, school_name=school_name, student_name=student_id, user__is_active=True).first()
     items = [
-        _assignment_public_dict(assignment)
+        _assignment_public_dict(assignment, school_name, student_id)
         for assignment in Assignment.objects.filter(status=Assignment.Status.PUBLISHED).order_by("-priority", "deadline_at", "-updated_at")
-        if _assignment_visible_to_student(assignment, school_name, class_name, profile) and _assignment_is_open(assignment)
+        if _assignment_visible_to_student(assignment, school_name, class_name, profile) and _assignment_is_open_for(assignment, school_name, student_id)
     ]
     return _api_json({"student_id": student_id, "assignments": items})
 
@@ -552,10 +564,10 @@ def api_assignment_detail(request, assignment_id):
         or scope is None
         or assignment.status != Assignment.Status.PUBLISHED
         or not _assignment_visible_to_student(assignment, scope[0], scope[1], profile)
-        or not _assignment_is_open(assignment)
+        or not _assignment_is_open_for(assignment, scope[0], student_id)
     ):
         return _api_error("assignment_not_found", "作业不存在、未发布或不在你的班级范围。", 404)
-    return _api_json(_assignment_public_dict(assignment))
+    return _api_json(_assignment_public_dict(assignment, scope[0], student_id))
 
 
 def api_assignment_version(request, assignment_id, task_version):

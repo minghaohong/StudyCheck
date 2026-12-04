@@ -519,19 +519,26 @@ def ensure_published_assignment_accepts_submission(
     accounts_database_path: Path | None,
     school_name: str,
     assignment_key: str,
+    student_name: str = "",
 ) -> None:
     """Enforce Django Assignment status/deadline without importing Django.
 
     Missing databases/tables and unmatched legacy assignments deliberately remain
     compatible. Once a task matches a managed Assignment, its server-side policy
     is authoritative and cannot be bypassed by an old desktop client.
+
+    ``student_name`` 给定时，截止时间取该学生的个人截止时间
+    （dashboard_studentdeadline，kind='assignment'），有则以它为准、没有则
+    回退作业统一截止时间；作业关闭/未发布与开放时间不受个人延期影响。
     """
     if accounts_database_path is None or not Path(accounts_database_path).is_file():
         return
     school_name = str(school_name or "").strip()
     assignment_key = str(assignment_key or "").strip()
+    student_name = str(student_name or "").strip()
     if not school_name or not assignment_key:
         return
+    personal_raw = None
     try:
         uri = f"{Path(accounts_database_path).resolve().as_uri()}?mode=ro"
         with sqlite3.connect(uri, uri=True, timeout=1.0) as conn:
@@ -549,6 +556,19 @@ def ensure_published_assignment_accepts_submission(
                    LIMIT 1""",
                 (school_name, assignment_key, assignment_key, assignment_key),
             ).fetchone()
+            if student_name:
+                personal_table = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dashboard_studentdeadline'"
+                ).fetchone()
+                if personal_table:
+                    personal = conn.execute(
+                        """SELECT deadline_at FROM dashboard_studentdeadline
+                           WHERE kind = 'assignment' AND target_key = ?
+                           AND school_name = ? AND student_name = ? LIMIT 1""",
+                        (assignment_key, school_name, student_name),
+                    ).fetchone()
+                    if personal is not None:
+                        personal_raw = personal["deadline_at"]
     except sqlite3.Error:
         # This policy source is optional for legacy installations. Existing local
         # assignment_state still remains enforced by ensure_assignment_is_open.
@@ -573,7 +593,7 @@ def ensure_published_assignment_accepts_submission(
 
     now = datetime.now(timezone.utc)
     opens_at = parse_db_time(row["opens_at"])
-    deadline_at = parse_db_time(row["deadline_at"])
+    deadline_at = parse_db_time(personal_raw) if personal_raw is not None else parse_db_time(row["deadline_at"])
     if opens_at and now < opens_at:
         raise AssignmentPolicyError("ASSIGNMENT_NOT_OPEN", "作业尚未到开放时间，暂不能提交。")
     if deadline_at and now > deadline_at:
@@ -1174,9 +1194,21 @@ def save_payload(
     normalized = validate_payload(payload)
     batch = normalized["batch"]
     ensure_assignment_is_open(database_path, batch["school_name"], batch["assignment_key"])
-    ensure_published_assignment_accepts_submission(
-        assignment_policy_db_path, batch["school_name"], batch["assignment_key"]
-    )
+    # 个人截止时间按提交学生逐个核：有延期的学生按延期算，没延期的按作业截止时间算。
+    students = []
+    for result in normalized["results"]:
+        name = str(result.get("student_name") or result.get("student_id") or "").strip()
+        if name and name not in students:
+            students.append(name)
+    if students:
+        for name in students:
+            ensure_published_assignment_accepts_submission(
+                assignment_policy_db_path, batch["school_name"], batch["assignment_key"], name
+            )
+    else:
+        ensure_published_assignment_accepts_submission(
+            assignment_policy_db_path, batch["school_name"], batch["assignment_key"]
+        )
     total_result_count = len(normalized["results"])
     now = now_text()
     overwritten_count = 0
