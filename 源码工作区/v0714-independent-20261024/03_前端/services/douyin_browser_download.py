@@ -1286,6 +1286,53 @@ def extract_public_stream(url: str, *, timeout: int = BROWSER_TIMEOUT_DEFAULT) -
     }
 
 
+def extract_public_video_duration(url: str, *, timeout: int = BROWSER_TIMEOUT_DEFAULT) -> dict[str, Any]:
+    """只用公开浏览器解析取一条抖音视频的时长（秒），不下载文件。
+
+    远端核对（tools/verify）用：裸 HTTP 拉作品页只能拿到 JS 校验壳，
+    真浏览器执行 JS 后能读到 aweme_detail（video.duration，毫秒），
+    不登录、不用 Cookie。图文/音乐作品返回 ok=False + NON_VIDEO_WORK；
+    解析失败返回 ok=False + 错误码。复用 _extract_with_retry
+    （复用解析会话 + 重试），永不抛错。
+    """
+    try:
+        resolved_url, video_id = _resolve_url(url)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "video_id": "", "duration_seconds": 0,
+                "error_code": "INVALID_URL", "error": str(exc)[:200]}
+    try:
+        item, _urls, _user_agent, _cookies, timing = _extract_with_retry(
+            resolved_url, video_id, timeout
+        )
+    except NonVideoWorkError as exc:
+        return {"ok": False, "video_id": video_id, "duration_seconds": 0,
+                "error_code": "NON_VIDEO_WORK", "error": str(exc)[:200]}
+    except DouyinDownloadError as exc:
+        return {"ok": False, "video_id": video_id, "duration_seconds": 0,
+                "error_code": exc.error_code, "error": str(exc)[:200]}
+    except Exception as exc:  # noqa: BLE001
+        code, _suggestion, _retryable = _classify_failure(str(exc))
+        return {"ok": False, "video_id": video_id, "duration_seconds": 0,
+                "error_code": code, "error": str(exc)[:200]}
+    video = item.get("video") or {}
+    try:
+        raw = int(video.get("duration") or 0)
+    except Exception:
+        raw = 0
+    # video.duration 是毫秒（与 yt-dlp 的 download_addr.duration 同单位）：
+    # 毫秒值一定 > 14400（4 小时上限），秒值一定 <= 14400。
+    seconds = raw // 1000 if raw > 14400 else raw
+    if seconds <= 0:
+        return {"ok": False, "video_id": video_id, "duration_seconds": 0,
+                "error_code": "PARSE_FAILED", "error": "浏览器解析到了作品，但没读到有效时长。",
+                "title": str(item.get("desc") or "")[:120],
+                "parse_seconds": timing.get("parse_seconds", 0.0)}
+    return {"ok": True, "video_id": video_id, "duration_seconds": seconds,
+            "error_code": None, "title": str(item.get("desc") or "")[:120],
+            "parse_seconds": timing.get("parse_seconds", 0.0),
+            "candidate_urls": len(_urls)}
+
+
 def download_public_video(
     url: str,
     output_dir: Path,

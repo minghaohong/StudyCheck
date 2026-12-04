@@ -28,7 +28,7 @@ py -3.14 tools\verify\check_episode_md.py 某学生包.md --verify-remote --remo
 
 2026-12-04 抖音：抖音作品链接也能远端核对（取作品 id 与时长；B 站走
 view 接口，抖音走 ``learning.duration_backfill`` 的同一套平台取时长：
-页内嵌 JSON 优先，有会话才调 yt-dlp——yt-dlp 是已有的客户端依赖，
+页内嵌 JSON 优先，其次真浏览器（Playwright 执行 JS 过校验壳读 aweme_detail，不登录、不用 Cookie），有会话才调 yt-dlp——yt-dlp 是已有的客户端依赖，
 ``yt_dlp/extractor/tiktok.py`` 的 DouyinIE，license 为 Unlicense；
 无会话时报清原因、不谎称通过）。CI 走 fixture，抖音 fixture 键为
 ``DY-<作品id>``（如 ``"DY-7374696816656403766": {"duration": 173}``）。
@@ -149,7 +149,9 @@ class RemoteResolver:
     def __init__(self, *, cache_dir: Path, fixture: Path | None = None,
                  offline: bool = False, ttl: int = CACHE_TTL_SECONDS, timeout: int = 10,
                  douyin_cookie_file: Path | None = None,
-                 douyin_fetcher: Callable[[str], Any] | None = None) -> None:
+                 douyin_fetcher: Callable[[str], Any] | None = None,
+                 douyin_browser: bool = True,
+                 douyin_browser_fetcher: Callable[[str], Any] | None = None) -> None:
         self.cache_dir = Path(cache_dir)
         self.fixture_path = Path(fixture) if fixture else None
         self.offline = bool(offline)
@@ -160,6 +162,10 @@ class RemoteResolver:
         self.douyin_cookie_file = Path(douyin_cookie_file) if douyin_cookie_file else None
         # 测试注入：``video_id -> 秒数``；优先于真实网络。
         self.douyin_fetcher = douyin_fetcher
+        # 真浏览器核查（live 模式默认开；fixture/离线模式走不到这里）；
+        # ``douyin_browser_fetcher`` 供测试注入（``url -> dict`` 或秒数）。
+        self.douyin_browser = bool(douyin_browser)
+        self.douyin_browser_fetcher = douyin_browser_fetcher
         self.fixture: dict[str, Any] | None = None
         if self.fixture_path:
             self.fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
@@ -270,8 +276,8 @@ class RemoteResolver:
         """取一条抖音视频的远端时长（秒）：fixture → 24h 缓存 → 真实网络。
 
         真实网络走 ``learning.duration_backfill.fetch_douyin_duration_seconds``
-        （与导入期平台补长同一套：页内嵌 JSON 优先，有会话才调 yt-dlp；
-        无会话时三条路都取不到，返回原因、不谎称通过）。
+        （与导入期平台补长同一套：页内嵌 JSON 优先，其次真浏览器（无 Cookie），有会话才调 yt-dlp；
+        都取不到时返回原因、不谎称通过）。
         ``douyin_fetcher``（测试注入，``video_id -> 秒数``）优先于真实网络。
         """
         if self.fixture is not None:
@@ -294,9 +300,15 @@ class RemoteResolver:
             try:
                 from learning import duration_backfill
 
-                seconds = duration_backfill.fetch_douyin_duration_seconds(
-                    video_id, timeout=self.timeout, cookie_file=self.douyin_cookie_file
+                fetched = duration_backfill.fetch_douyin_duration_seconds(
+                    video_id, timeout=self.timeout, cookie_file=self.douyin_cookie_file,
+                    browser=self.douyin_browser,
+                    browser_fetcher=self.douyin_browser_fetcher,
+                    return_source=True,
                 )
+                seconds, live_source = fetched
+                source = {"page": "live", "browser": "live-browser",
+                          "ytdlp": "live-ytdlp"}.get(live_source, "live")
             except Exception:
                 seconds = None
             seconds = seconds if isinstance(seconds, int) and seconds > 0 else None
@@ -304,8 +316,8 @@ class RemoteResolver:
             self._write_douyin_cache(video_id, seconds)
             return seconds, source
         return None, (
-            "douyin-live-unavailable（无可用会话：页面只返回 JS 校验壳、"
-            "aweme/detail 403、yt-dlp 需 Cookie；配好会话后用 "
+            "douyin-live-unavailable（无可用会话：页内嵌 JSON 只有 JS 校验壳、"
+            "真浏览器解析未拿到时长、yt-dlp 需 Cookie；配好会话后用 "
             "--douyin-cookie-file 重跑，或走 fixture）"
         )
 

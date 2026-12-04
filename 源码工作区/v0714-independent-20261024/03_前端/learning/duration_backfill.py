@@ -96,6 +96,8 @@ _DOUYIN_PAGE_URL = "https://www.douyin.com/video/{video_id}"
 # 调用方显式配好会话（cookie_file / 环境变量）才走 yt-dlp。
 _DOUYIN_COOKIE_FILE_ENV = "STUDYCHECK_DOUYIN_COOKIE_FILE"
 _DOUYIN_COOKIE_BROWSER_ENV = "STUDYCHECK_DOUYIN_COOKIE_BROWSER"
+# 真浏览器核查开关：默认开；设为 off/0/false 时不启动浏览器（离线/CI 逃生口）。
+_DOUYIN_BROWSER_ENV = "STUDYCHECK_DOUYIN_BROWSER"
 
 
 def _as_int(value: Any) -> int:
@@ -371,6 +373,47 @@ def _fetch_douyin_duration_via_page(
     return _douyin_seconds_from_page_html(html)
 
 
+def _fetch_douyin_duration_via_browser(
+    video_id: str,
+    *,
+    timeout: float = 35.0,
+    browser_fetcher: Callable[[str], Any] | None = None,
+) -> int:
+    """经公开浏览器（Playwright 真浏览器）取一条抖音视频的时长，取不到返回 0。
+
+    与裸 HTTP 拉页内嵌 JSON 的差别：真浏览器执行页面 JS、过校验壳，能读到
+    aweme_detail（video.duration），不登录、不用 Cookie。复用下载器
+    services/douyin_browser_download.extract_public_video_duration
+    （只解析、不下载文件；复用解析会话，预热后单条约 1-3 秒）。
+    环境变量 STUDYCHECK_DOUYIN_BROWSER=off 时不启动浏览器。
+    ``browser_fetcher`` 供测试注入（``url -> dict`` 或秒数）。
+    """
+    if str(os.environ.get(_DOUYIN_BROWSER_ENV) or "").strip().lower() in {
+        "off", "0", "false", "no", "none",
+    }:
+        return 0
+    url = _DOUYIN_PAGE_URL.format(video_id=video_id)
+    try:
+        if browser_fetcher is not None:
+            info = browser_fetcher(url)
+        else:
+            from services import douyin_browser_download
+
+            info = douyin_browser_download.extract_public_video_duration(
+                url, timeout=int(timeout)
+            )
+    except Exception:
+        return 0
+    if isinstance(info, (int, float)):
+        seconds = _as_int(info)
+    elif isinstance(info, dict):
+        seconds = _as_int(info.get("duration_seconds"))
+    else:
+        seconds = 0
+    ok, value, _reason = validate_duration_seconds(seconds)
+    return value if ok else 0
+
+
 def fetch_douyin_duration_seconds(
     video_id: str,
     *,
@@ -378,29 +421,43 @@ def fetch_douyin_duration_seconds(
     cookie_file: str | Path | None = None,
     ytdlp_fetcher: Callable[[str], Any] | None = None,
     page_fetcher: Callable[[str], str | None] | None = None,
-) -> int:
+    browser: bool = False,
+    browser_fetcher: Callable[[str], Any] | None = None,
+    browser_timeout: float = 35.0,
+    return_source: bool = False,
+) -> int | tuple[int, str]:
     """取一条抖音视频的平台时长（秒），取不到返回 0，绝不返回 1200。
 
-    顺序：先试页内嵌 JSON（无依赖、失败快）；再看有没有会话——
+    顺序：先试页内嵌 JSON（无依赖、失败快）；再试真浏览器（``browser=True``
+    时，Playwright 执行 JS 过校验壳读 aweme_detail，不登录、不用 Cookie，
+    见 ``_fetch_douyin_duration_via_browser``）；最后看有没有会话——
     有（``cookie_file`` / ``STUDYCHECK_DOUYIN_COOKIE_FILE`` /
     ``STUDYCHECK_DOUYIN_COOKIE_BROWSER``）或测试注入了 ``ytdlp_fetcher``
     才调 yt-dlp（成熟实现，``yt_dlp/extractor/tiktok.py`` 的 DouyinIE，
-    无会话必败）。2026-12-04 MING 实测：无会话时页内嵌 JSON 只有 JS 校验壳、
-    ``aweme/detail`` 403、yt-dlp 报需 Cookie——三条路都取不到是
-    当时的真实结果，不是本函数的 bug；有会话时 yt-dlp 是通路。
+    无会话必败）。``browser`` 默认 False（导入/回填期不擅自启动浏览器；
+    远端核对调时传 True）。``return_source=True`` 时返回
+    ``(秒数, 来源)``，来源为 page/browser/ytdlp/none 之一。
     """
     if not video_id:
-        return 0
+        return (0, "none") if return_source else 0
     seconds = _fetch_douyin_duration_via_page(
         video_id, timeout=timeout, page_fetcher=page_fetcher
     )
     if seconds > 0:
-        return seconds
+        return (seconds, "page") if return_source else seconds
+    if browser:
+        seconds = _fetch_douyin_duration_via_browser(
+            video_id, timeout=browser_timeout, browser_fetcher=browser_fetcher
+        )
+        if seconds > 0:
+            return (seconds, "browser") if return_source else seconds
     if ytdlp_fetcher is not None or _douyin_cookie_options(cookie_file):
-        return _fetch_douyin_duration_via_ytdlp(
+        seconds = _fetch_douyin_duration_via_ytdlp(
             video_id, timeout=timeout, cookie_file=cookie_file, ytdlp_fetcher=ytdlp_fetcher
         )
-    return 0
+        if seconds > 0:
+            return (seconds, "ytdlp") if return_source else seconds
+    return (0, "none") if return_source else 0
 
 
 def _platform_seconds_for_item(
@@ -541,7 +598,7 @@ def fill_missing_durations_from_platform(
             stats["checked"] += 1
             if video_id not in douyin_cache:
                 try:
-                    raw = douyin_fetcher(video_id) if douyin_fetcher is not None else fetch_douyin_duration_seconds(video_id, timeout=timeout)
+                    raw = douyin_fetcher(video_id) if douyin_fetcher is not None else fetch_douyin_duration_seconds(video_id, timeout=timeout, browser=True)
                 except Exception:
                     raw = 0
                 douyin_cache[video_id] = _as_int(raw)
