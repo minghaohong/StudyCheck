@@ -13,6 +13,8 @@
     <a class="btn {% if page == 'manage' %}btn-primary{% endif %}" href="{% url 'teacher-library' %}">上架管理</a>
     <a class="btn {% if page == 'claims' %}btn-primary{% endif %}" href="{% url 'teacher-library-claims' %}">认领清单</a>
     <a class="btn {% if page == 'extend-requests' %}btn-primary{% endif %}" href="{% url 'teacher-library-extend-requests' %}">二次延期审批</a>
+    <a class="btn {% if page == 'badges' %}btn-primary{% endif %}" href="{% url 'teacher-library-badges' %}">徽章管理</a>
+    <a class="btn {% if page == 'calendar' %}btn-primary{% endif %}" href="{% url 'teacher-library-calendar' %}">学习日历</a>
   </nav>
 
   {% if page == 'manage' %}
@@ -165,6 +167,128 @@
     </div>
     {% else %}
     <div class="empty-state-panel"><strong>当前没有待审批的二次延期申请</strong><p>学生第一次延期自动批 7 天，第二次起才会进这里等审批。</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if page == 'badges' %}
+  <section>
+    <h2 style="font-size:19px;margin:0 0 12px;">徽章定义</h2>
+    {% if definitions %}
+    <div style="display:grid;gap:14px;margin-bottom:18px;">
+      {% for definition in definitions %}
+      <article class="card" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:18px;margin:0 0 8px;">{{ definition.icon }} {{ definition.name }}（{{ definition.code }}）</h3>
+            <p style="margin:0;">类型：{{ definition.get_kind_display }} · 所属课程：{{ definition.scope_text }} · 规则：{{ definition.rule_text }}</p>
+            <p style="margin:8px 0 0;">{{ definition.description|default:"文案未填" }}</p>
+          </div>
+          <div>
+            <strong>{% if definition.is_active %}启用{% else %}停用{% endif %}</strong>
+            <br><small>已颁发 {{ definition.awarded_count }} 枚</small>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>还没有徽章定义</strong><p>首次颁发徽章时会自动建好默认定义。</p></div>
+    {% endif %}
+  </section>
+  <section class="card" style="padding:20px;margin-bottom:18px;">
+    <h2 style="font-size:19px;margin:0 0 12px;">为指定学生补颁</h2>
+    <form method="post" action="{% url 'teacher-library-badges' %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="award">
+      <label style="flex:1 1 200px;">学生标识<input class="form-control" name="student_id" maxlength="128" required></label>
+      <label style="flex:1 1 200px;">学校<input class="form-control" name="school_name" maxlength="120" required></label>
+      <button class="btn btn-primary" type="submit">补颁徽章</button>
+    </form>
+    <p style="margin:12px 0 0;">按已有规则颁发：已完成课程的发课程徽章、有满分记录的发满分徽章，未完成的一枚不发。</p>
+  </section>
+  <section>
+    <h2 style="font-size:19px;margin:0 0 12px;">已颁发记录</h2>
+    <form method="get" action="{% url 'teacher-library-badges' %}" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+      <select class="form-control" name="course" style="max-width:220px;">
+        <option value="">全部课程</option>
+        {% for course_key in course_keys %}
+        <option value="{{ course_key }}" {% if course_filter == course_key %}selected{% endif %}>{{ course_key }}</option>
+        {% endfor %}
+        <option value="{{ milestone_filter }}" {% if course_filter == milestone_filter %}selected{% endif %}>里程碑（不关联课程）</option>
+      </select>
+      <input class="form-control" name="student" value="{{ student_filter }}" placeholder="按学生标识搜索" style="flex:1 1 180px;">
+      <input class="form-control" name="school" value="{{ school_filter }}" placeholder="按学校搜索" style="flex:1 1 180px;">
+      <button class="btn btn-primary" type="submit">筛选</button>
+    </form>
+    {% if records %}
+    <div style="display:grid;gap:14px;">
+      {% for record in records %}
+      <article class="card" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:18px;margin:0 0 8px;">{{ record.student_id }} · {{ record.school_name }}</h3>
+            <p style="margin:0;">{{ record.badge.icon }} {{ record.badge.name }}（{{ record.badge.code }}）· 关联课程：{% if record.library_item %}{{ record.library_item.title }}{% else %}—{% endif %}</p>
+            <p style="margin:8px 0 0;">来源：{% if record.source == 'backfill' %}历史补发{% else %}日常颁发{% endif %} · 范围键：{{ record.scope_key }}</p>
+          </div>
+          <div>
+            <strong>{{ record.awarded_at }}</strong>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>当前没有符合条件的颁发记录</strong><p>学生完成课程或满分通过后会出现在这里。</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if page == 'calendar' %}
+  <style>
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+    .cal-weekday{text-align:center;padding:6px 0;color:#666;font-size:13px;}
+    .cal-day{display:block;padding:10px 6px;text-align:center;border:1px solid #ddd;border-radius:6px;text-decoration:none;color:inherit;background:#fff;}
+    .cal-day-overdue{background:#fdecea;border-color:#e57373;}
+    .cal-day-soon{background:#fff8e1;border-color:#f0ad4e;}
+    .cal-day-today{outline:2px solid #666;}
+    .cal-day-selected{outline:2px solid #1976d2;}
+    .cal-blank{padding:10px 6px;}
+  </style>
+  <section>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+      <a class="btn" href="{{ prev_month_url }}">← 上月</a>
+      <h2 style="font-size:19px;margin:0;">{{ month_label }}</h2>
+      <a class="btn" href="{{ next_month_url }}">下月 →</a>
+    </div>
+    {% if school_filter %}<p style="margin:0 0 8px;">当前只看学校：{{ school_filter }}（<a href="?month={{ month_key }}">看全部学校</a>）</p>{% endif %}
+    <p style="margin:0 0 12px;">共 {{ total }} 个截止（红底为有逾期，浅黄底为 3 天内临近）。</p>
+    <div class="cal-grid">
+      <span class="cal-weekday">一</span><span class="cal-weekday">二</span><span class="cal-weekday">三</span><span class="cal-weekday">四</span><span class="cal-weekday">五</span><span class="cal-weekday">六</span><span class="cal-weekday">日</span>
+      {% for cell in cells %}
+        {% if cell.blank %}<span class="cal-blank"></span>
+        {% else %}<a class="cal-day {% if cell.overdue_count %}cal-day-overdue{% elif cell.soon_count %}cal-day-soon{% endif %} {% if cell.is_today %}cal-day-today{% endif %} {% if cell.is_selected %}cal-day-selected{% endif %}" href="{{ cell.url }}"><span>{{ cell.day_num }}</span>{% if cell.claim_count or cell.assigned_count %}<br><small>认领 {{ cell.claim_count }} · 下发 {{ cell.assigned_count }}</small>{% endif %}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  <section style="margin-top:18px;">
+    {% if selected_day %}
+    <h2 style="font-size:19px;margin:0 0 12px;">{{ selected_date }} · {{ detail_entries|length }} 个截止</h2>
+    <div style="display:grid;gap:14px;">
+      {% for entry in detail_entries %}
+      <article class="card" style="padding:20px;{% if entry.is_overdue %}border-left:4px solid #d32f2f;{% elif entry.is_soon %}border-left:4px solid #f0ad4e;{% endif %}">
+        <h3 style="font-size:18px;margin:0 0 8px;">{{ entry.title }}</h3>
+        <p style="margin:0;">{{ entry.status_label }} · {{ entry.flag_text }} · 截止 {{ entry.deadline_at }}</p>
+        {% if entry.source == 'claim' %}<p style="margin:8px 0 0;">认领：{{ entry.student_id }} · {{ entry.school_name }}</p>
+        {% else %}<p style="margin:8px 0 0;">下发任务 · {{ entry.school_name }}</p>{% endif %}
+        {% if entry.defense_note %}<p style="margin:8px 0 0;">答辩说明：{{ entry.defense_note }}</p>{% endif %}
+        {% if entry.defense_partner %}<p style="margin:8px 0 0;">答辩同学：{{ entry.defense_partner }}</p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>当天没有要交的任务</strong><p>这个月没有截止日；点有数字的日期查看当天要交什么。</p></div>
     {% endif %}
   </section>
   {% endif %}

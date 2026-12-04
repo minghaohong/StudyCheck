@@ -13,19 +13,23 @@
 """
 from __future__ import annotations
 
-from datetime import timedelta
+import calendar as _calendar_mod
+import json
+from datetime import date, timedelta
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
 
 from accounts.models import Profile
 from .access import roles_required
+from .badges import award_badges_for_student
 from .library_claims import AUTO_EXTEND_DAYS, CLAIM_DAY_CHOICES, next_library_item_id
-from .models import Assignment, ClaimRecord, LibraryItem, MarkdownLibraryItem
+from .models import Assignment, BadgeDefinition, ClaimRecord, LibraryItem, MarkdownLibraryItem, StudentBadge
 from .views.common import timezone_now
 
 TEMPLATE = "dashboard/teacher_library.html"
@@ -223,3 +227,192 @@ def extend_decide(request, claim_id: str):
                 assignment.deadline_at = claim.deadline_at
                 assignment.save(update_fields=["deadline_at"])
     return redirect("teacher-library-extend-requests")
+
+
+# ==== 0.15.0 教师端徽章页 begin ====
+# “里程碑（不关联课程）”筛选的哨兵值：里程碑获奖记录的 library_item 恒为空，
+# 与按 course_key 筛选的课程徽章互斥，见 library_badges。
+MILESTONE_COURSE_FILTER = "__milestone__"
+
+
+def _badge_rule_text(definition):
+    """规则/条件一列：只写 badges.py 里已有的规则，不编新规则。"""
+    if definition.kind == BadgeDefinition.Kind.COURSE:
+        return "完成一门课程（SC-31 看完算做完口径）"
+    return "单份作业满分、每人最多一枚"
+
+
+def _badge_scope_text(definition):
+    """所属课程一列：定义本身不带课程范围，课程徽章通用、里程碑不关联课程。"""
+    if definition.kind == BadgeDefinition.Kind.COURSE:
+        return "全部课程"
+    return "—"
+
+
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def library_badges(request):
+    """徽章管理：定义列表 + 已颁发记录 + 手动补颁。
+
+    手动补颁直接复用 ``badges.award_badges_for_student``（日常颁发与历史
+    补发共用同一函数），不新立颁发规则：COMPLETED 状态的认领直接颁发，
+    进行中的认领走同一 SC-31 判定，未完成则一枚不发。
+    """
+    if request.method == "POST":
+        action = str(request.POST.get("action") or "").strip()
+        if action == "award":
+            student_id = str(request.POST.get("student_id") or "").strip()
+            school_name = str(request.POST.get("school_name") or "").strip()
+            if not student_id or not school_name:
+                messages.error(request, "学生标识与学校必填。")
+            else:
+                result = award_badges_for_student(
+                    student_id=student_id, school_name=school_name, dry_run=False,
+                )
+                awarded = result["course_awarded"] + result["milestone_awarded"]
+                if awarded:
+                    messages.success(
+                        request,
+                        "已颁发 %s 枚课程徽章、%s 枚里程碑徽章。" % (
+                            result["course_awarded"], result["milestone_awarded"],
+                        ),
+                    )
+                else:
+                    messages.info(request, "没有可颁发的徽章。")
+            return redirect("teacher-library-badges")
+    definitions = list(
+        BadgeDefinition.objects.annotate(awarded_count=Count("awards")).order_by("code")
+    )
+    for definition in definitions:
+        definition.rule_text = _badge_rule_text(definition)
+        definition.scope_text = _badge_scope_text(definition)
+    course_keys = list(
+        StudentBadge.objects.exclude(library_item__isnull=True)
+        .values_list("library_item__course_key", flat=True)
+        .distinct()
+        .order_by("library_item__course_key")
+    )
+    records = StudentBadge.objects.select_related("badge", "library_item").order_by("-awarded_at", "-id")
+    course_filter = str(request.GET.get("course") or "").strip()
+    if course_filter == MILESTONE_COURSE_FILTER:
+        records = records.filter(library_item__isnull=True)
+    elif course_filter:
+        records = records.filter(library_item__course_key=course_filter)
+    student_filter = str(request.GET.get("student") or "").strip()
+    if student_filter:
+        records = records.filter(student_id__icontains=student_filter)
+    school_filter = str(request.GET.get("school") or "").strip()
+    if school_filter:
+        records = records.filter(school_name__icontains=school_filter)
+    return render(request, TEMPLATE, {
+        "page": "badges",
+        "definitions": definitions,
+        "records": records,
+        "course_keys": course_keys,
+        "course_filter": course_filter,
+        "student_filter": student_filter,
+        "school_filter": school_filter,
+        "milestone_filter": MILESTONE_COURSE_FILTER,
+    })
+# ==== 0.15.0 教师端徽章页 end ====
+
+
+def _parse_month(raw, *, today):
+    """解析 ?month=YYYY-MM；非法或缺失时回落到今天所在月。"""
+    try:
+        year_text, month_text = str(raw or "").strip().split("-")
+        year, month = int(year_text), int(month_text)
+        if not 1 <= month <= 12:
+            raise ValueError
+        return year, month
+    except (TypeError, ValueError):
+        return today.year, today.month
+
+
+def _shift_month(year, month, *, delta):
+    """上月/下月（delta=-1/+1），返回 YYYY-MM。"""
+    total = (year * 12 + (month - 1)) + delta
+    return "%04d-%02d" % (total // 12, total % 12 + 1)
+
+
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def library_calendar(request):
+    """学习日历教师页：服务端渲染 teacher_calendar 接口的同一份数据。
+
+    不改 API、不重写聚合、不另算红标：视图内直接调
+    ``calendar_api.teacher_calendar(request)``（同一 request，
+    ``?school_name=`` 自然透传），解析 JSON 后传模板。红标只用接口返回的
+    ``overdue_count`` / ``soon_count`` / ``is_overdue`` / ``is_soon``；
+    文案只用接口返回的 ``days_until``。默认选中今天（有数据时），否则选
+    最近一个非全逾期日（与学生侧 renderDeadlineCalendar 的选中逻辑一致）。
+    """
+    from .views import calendar_api as _calendar_api
+
+    payload = json.loads(_calendar_api.teacher_calendar(request).content.decode("utf-8"))
+    today = date.fromisoformat(payload["today"])
+    year, month = _parse_month(request.GET.get("month"), today=today)
+    month_key = "%04d-%02d" % (year, month)
+    school_name = payload.get("school_name") or ""
+    days_by_date = {day["date"]: day for day in payload["days"]}
+    selected_date = None
+    selected_raw = str(request.GET.get("day") or "").strip()
+    if selected_raw in days_by_date:
+        selected_date = selected_raw
+    elif today.isoformat() in days_by_date:
+        selected_date = today.isoformat()
+    else:
+        for day in payload["days"]:
+            if not all(entry["is_overdue"] for entry in day["entries"]):
+                selected_date = day["date"]
+                break
+    selected_day = days_by_date.get(selected_date) if selected_date else None
+    detail_entries = []
+    if selected_day is not None:
+        for entry in selected_day["entries"]:
+            item = dict(entry)
+            if entry["is_overdue"]:
+                item["flag_text"] = "已逾期 %s 天" % (-entry["days_until"],)
+            elif entry["days_until"] == 0:
+                item["flag_text"] = "今天截止"
+            else:
+                item["flag_text"] = "还有 %s 天" % entry["days_until"]
+            detail_entries.append(item)
+
+    def _month_url(target_month):
+        query = {"month": target_month}
+        if school_name:
+            query["school_name"] = school_name
+        return "?" + urlencode(query)
+
+    first_weekday, day_count = _calendar_mod.monthrange(year, month)
+    cells = [{"blank": True} for _ in range(first_weekday)]
+    for day_num in range(1, day_count + 1):
+        key = "%04d-%02d-%02d" % (year, month, day_num)
+        row = days_by_date.get(key)
+        query = {"month": month_key, "day": key}
+        if school_name:
+            query["school_name"] = school_name
+        cells.append({
+            "blank": False,
+            "date": key,
+            "day_num": day_num,
+            "claim_count": row["claim_count"] if row else 0,
+            "assigned_count": row["assigned_count"] if row else 0,
+            "overdue_count": row["overdue_count"] if row else 0,
+            "soon_count": row["soon_count"] if row else 0,
+            "is_today": key == today.isoformat(),
+            "is_selected": key == selected_date,
+            "url": "?" + urlencode(query),
+        })
+    return render(request, TEMPLATE, {
+        "page": "calendar",
+        "month_label": "%s 年 %s 月" % (year, month),
+        "month_key": month_key,
+        "prev_month_url": _month_url(_shift_month(year, month, delta=-1)),
+        "next_month_url": _month_url(_shift_month(year, month, delta=1)),
+        "school_filter": school_name,
+        "total": payload["total"],
+        "cells": cells,
+        "selected_date": selected_date,
+        "selected_day": selected_day,
+        "detail_entries": detail_entries,
+    })

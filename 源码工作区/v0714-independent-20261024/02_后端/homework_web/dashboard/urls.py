@@ -225,3 +225,10 @@ urlpatterns += [
     path("api/notes/<int:note_id>/", _notes_api.note_detail, name="api-note-detail"),
 ]
 # ==== 0.15.0 L4 逐集笔记 end ====
+# ==== 0.15.0 教师端页面 begin ====
+# 徽章管理与学习日历教师页：只在文件末尾追加，不动现有任何一行。
+urlpatterns += [
+    path("teacher/library/badges/", _library_admin.library_badges, name="teacher-library-badges"),
+    path("teacher/library/calendar/", _library_admin.library_calendar, name="teacher-library-calendar"),
+]
+# ==== 0.15.0 教师端页面 end ====
