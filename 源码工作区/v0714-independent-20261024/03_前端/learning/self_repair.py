@@ -1302,11 +1302,11 @@ def repair(
                 if breakdown:
                     parts.append(f"（{'、'.join(breakdown)}）")
                 if graphic_marked:
-                    parts.append(f"；{graphic_marked} 个图文链接已标为不适用，不再计入缺失")
+                    parts.append(f"{graphic_marked} 个图文链接已标为不适用，不再计入缺失")
                 if remaining:
-                    parts.append(f"；仍有 {remaining} 个缺片长（需先下载视频，或等 Codex 兜底）")
+                    parts.append(f"仍有 {remaining} 个缺片长（需先下载视频，或等 Codex 兜底）")
                 if hit_round_cap:
-                    parts.append("；已达单次修复 10 轮上限，仍有未补完的片长，再点一次可继续")
+                    parts.append("已达单次修复 10 轮上限，仍有未补完的片长，再点一次可继续")
                 if not total_filled and not graphic_marked:
                     return (
                         "没补上任何片长：课程配置里没有声明，本地也还没有视频文件"
