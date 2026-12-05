@@ -466,6 +466,37 @@ def _progress_backup_is_stale(backup_path: Path) -> bool:
         return True
 
 
+# Windows 下 os.replace（MoveFileEx）对目标文件被其它进程短暂占用时报 WinError 5
+# （杀毒实时扫描、索引、另一进程的读句柄刚打开还没关）。该占用通常几十毫秒就消失，
+# 直接抛错会让一次保存失败、联调里偶发 1 败；有界重试即可，耗尽后原样抛出，不掩盖
+# 真正的权限问题。
+_REPLACE_WINERROR5_MAX_ATTEMPTS = 10
+_REPLACE_WINERROR5_BASE_DELAY_SECONDS = 0.01
+_REPLACE_WINERROR5_MAX_DELAY_SECONDS = 0.1
+
+
+def _replace_with_winerror5_retry(tmp_path: Path, progress_path: Path) -> None:
+    """把临时文件 replace 到正式位置，WinError 5 时有界重试。"""
+    delay = _REPLACE_WINERROR5_BASE_DELAY_SECONDS
+    last_error: PermissionError | None = None
+    for attempt in range(_REPLACE_WINERROR5_MAX_ATTEMPTS):
+        try:
+            tmp_path.replace(progress_path)
+            return
+        except PermissionError as exc:
+            # 只对“拒绝访问”重试；其它 PermissionError（如 winerror 不是 5）
+            # 不是瞬时占用，直接抛出。
+            if os.name == "nt" and getattr(exc, "winerror", None) not in (None, 5):
+                raise
+            last_error = exc
+            if attempt + 1 >= _REPLACE_WINERROR5_MAX_ATTEMPTS:
+                break
+            time.sleep(delay)
+            delay = min(delay * 2, _REPLACE_WINERROR5_MAX_DELAY_SECONDS)
+    assert last_error is not None  # 循环至少跑一次，必有 last_error
+    raise last_error
+
+
 def _write_progress_atomic(progress_path: Path, progress: dict[str, Any]) -> None:
     text = json.dumps(progress, ensure_ascii=False, indent=2)
     # 内容没变就什么都不做。观看上报每 10 秒一次，而全量写盘（dump + fsync + 备份）
@@ -490,7 +521,7 @@ def _write_progress_atomic(progress_path: Path, progress: dict[str, Any]) -> Non
                     shutil.copy2(progress_path, backup_path)
             except (OSError, ValueError):
                 pass
-        tmp_path.replace(progress_path)
+        _replace_with_winerror5_retry(tmp_path, progress_path)
     finally:
         tmp_path.unlink(missing_ok=True)
 

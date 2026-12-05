@@ -114,3 +114,53 @@ def test_progress_save_still_merges_disk_state_under_lock(tmp_path) -> None:
 
     items = json.loads(target.read_text(encoding="utf-8"))["courses"]["course"]["items"]
     assert set(items) >= {"on-disk", "in-memory"}
+
+
+def test_write_progress_atomic_retries_winerror5_then_succeeds(tmp_path, monkeypatch) -> None:
+    """WinError 5 瞬时占用时 replace 应重试而不是直接失败。"""
+    from pathlib import Path as _Path
+
+    target = tmp_path / "learning_progress.json"
+    target.write_text(json.dumps({"courses": {}}), encoding="utf-8")
+    calls = {"n": 0}
+    real_replace = _Path.replace
+
+    def flaky_replace(self, dst):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            err = PermissionError(13, "Permission denied")
+            err.winerror = 5
+            raise err
+        return real_replace(self, dst)
+
+    monkeypatch.setattr(_Path, "replace", flaky_replace)
+    progress_io.save_progress(
+        target, {"courses": {"course": {"items": {"retry-ok": {"homework_status": "saved"}}}}}
+    )
+    assert calls["n"] == 3
+    items = json.loads(target.read_text(encoding="utf-8"))["courses"]["course"]["items"]
+    assert "retry-ok" in items
+
+
+def test_write_progress_atomic_gives_up_after_winerror5_retries(tmp_path, monkeypatch) -> None:
+    """WinError 5 一直占着时，重试耗尽后应原样抛出、且不留临时文件。"""
+    from pathlib import Path as _Path
+
+    target = tmp_path / "learning_progress.json"
+    target.write_text(json.dumps({"courses": {}}), encoding="utf-8")
+    calls = {"n": 0}
+
+    def always_denied(self, dst):
+        calls["n"] += 1
+        err = PermissionError(13, "Permission denied")
+        err.winerror = 5
+        raise err
+
+    monkeypatch.setattr(_Path, "replace", always_denied)
+    with pytest.raises(PermissionError):
+        progress_io.save_progress(
+            target, {"courses": {"course": {"items": {"never": {"homework_status": "saved"}}}}}
+        )
+    assert calls["n"] == 10
+    assert json.loads(target.read_text(encoding="utf-8")) == {"courses": {}}
+    assert list(tmp_path.glob("*.tmp")) == []
