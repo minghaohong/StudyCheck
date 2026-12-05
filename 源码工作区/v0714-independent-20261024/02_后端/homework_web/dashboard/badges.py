@@ -132,7 +132,10 @@ def _completed_claims(*, student_id: str, school_name: str, completion_check=Non
     """该生已完成的认领（课程徽章的颁发候选）。
 
     状态已是 COMPLETED 的认领不再调判定（逾期扫描已按同一 SC-31 口径
-    判过）；进行中（ACTIVE/EXTENDED）的认领调判定，提前完成的也算。
+    判过），也不要求 assignment 在场（作业行被删或历史数据无作业行
+    时，状态本身即结论）；进行中（ACTIVE/EXTENDED）的认领调判定，提
+    前完成的也算，无作业的进行中认领跳过（自认领无作业，不算完成课
+    程）。
     ``completion_check`` 供测试注入，默认走 ``_sc31_completed``。
     """
     check = completion_check or _sc31_completed
@@ -151,11 +154,15 @@ def _completed_claims(*, student_id: str, school_name: str, completion_check=Non
     )
     completed = []
     for claim in claims:
-        if claim.assignment is None:
-            continue
         if claim.status == ClaimRecord.Status.COMPLETED:
+            # 已完成即结论本身：逾期扫描已按 SC-31 口径判过；作业行被删
+            # （SET_NULL）或历史数据无作业行时，状态仍作数，直接颁发，
+            # 不再调判定、也不要求 assignment 在场。
             done = True
         else:
+            if claim.assignment is None:
+                # 自认领无作业：没完成作业就不算完成课程，继续跳过。
+                continue
             try:
                 done = bool(check(claim))
             except Exception:

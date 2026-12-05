@@ -153,6 +153,38 @@ class CourseBadgeTests(BadgeTestBase):
         )
         self.assertEqual(result["course_awarded"], 0)
 
+    def test_completed_claim_without_assignment_gets_course_badge(self):
+        # 已完成的课无作业行也应发徽章：COMPLETED 状态本身即结论，
+        # 不要求 assignment 在场（作业行被删 / 历史数据无作业行）。
+        self._claim(status=ClaimRecord.Status.COMPLETED, assignment=None)
+        result = award_badges_for_student(
+            student_id=STUDENT_A, school_name=SCHOOL,
+            completion_check=lambda _c: (_ for _ in ()).throw(AssertionError("COMPLETED 不应再调判定")),
+        )
+        self.assertEqual(result["course_awarded"], 1)
+        badge = StudentBadge.objects.get(student_id=STUDENT_A)
+        self.assertEqual(badge.badge.code, "course-complete")
+        self.assertEqual(badge.scope_key, "cpp-qt-124")
+
+    def test_completed_claim_without_assignment_is_idempotent(self):
+        self._claim(status=ClaimRecord.Status.COMPLETED, assignment=None)
+        first = award_badges_for_student(student_id=STUDENT_A, school_name=SCHOOL)
+        second = award_badges_for_student(student_id=STUDENT_A, school_name=SCHOOL)
+        self.assertEqual(first["course_awarded"], 1)
+        self.assertEqual(second["course_awarded"], 0)
+        self.assertEqual(StudentBadge.objects.count(), 1)
+
+    def test_completed_claim_without_assignment_dry_run_counts(self):
+        self._claim(status=ClaimRecord.Status.COMPLETED, assignment=None)
+        self.assertEqual(
+            count_would_award_course(student_id=STUDENT_A, school_name=SCHOOL), 1,
+        )
+        result = award_badges_for_student(
+            student_id=STUDENT_A, school_name=SCHOOL, dry_run=True,
+        )
+        self.assertEqual(result["course_awarded"], 1)
+        self.assertEqual(StudentBadge.objects.count(), 0)
+
     def test_award_is_idempotent_on_repeat_runs(self):
         self._claim(status=ClaimRecord.Status.COMPLETED)
         first = award_badges_for_student(student_id=STUDENT_A, school_name=SCHOOL)
