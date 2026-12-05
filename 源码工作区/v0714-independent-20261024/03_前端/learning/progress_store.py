@@ -396,6 +396,43 @@ def _merge_watch_session(existing: dict[str, Any], incoming: dict[str, Any]) -> 
     return changed
 
 
+# 播放器拿不到真实时长时的兜底分母（与 self_repair.LEGACY_FALLBACK_SECONDS 同值）。
+LEGACY_FALLBACK_SECONDS = 1200.0
+
+
+def _clamp_recovered_durations(
+    recovered_sessions: dict[str, dict[str, Any]], declared_seconds: float
+) -> None:
+    """把日志里恢复出来的分母按声明片长单向钳制。
+
+    ``watch_log.json`` 还留着播放器拿不到真实时长时写的 1200 秒兜底事件；
+    恢复逻辑按 ``max()`` 合并，会把 P10 已修好的分母再抬回去（Z3 follow-up）。
+    钳制规则与修复侧同口径（``repair_durations._plan_item`` 与
+    ``self_repair.fix_dirty_watch`` 的 1200 兜底分支）：分母明显大于声明片长
+    （超 max(5%, 30 秒)容差）时钳到声明值；分母恰好是 1200 兜底值时，无论差
+    多少都强制改成声明值（1200 是兜底脏值、不是探针误差）；分母被钳住时，
+    超过片长的位置一并钳到声明值。单向绝不把分母改大；声明未知时不钳、不猜。
+    已看秒数是累计实测值，原样保留。
+    """
+    declared = _safe_float(declared_seconds)
+    if declared <= 0:
+        return
+    tolerance = max(declared * 0.05, 30.0)
+    for session in recovered_sessions.values():
+        if not isinstance(session, dict):
+            continue
+        duration = _safe_float(session.get("duration_seconds"))
+        is_exact_fallback = (
+            abs(duration - LEGACY_FALLBACK_SECONDS) < 0.5
+            and abs(declared - LEGACY_FALLBACK_SECONDS) >= 0.5
+        )
+        if duration - declared > tolerance or is_exact_fallback:
+            session["duration_seconds"] = round(declared, 2)
+            for key in ("max_position_seconds", "last_position_seconds"):
+                if _safe_float(session.get(key)) > declared:
+                    session[key] = round(declared, 2)
+
+
 def _sessions_from_watch_log(task_dir: Path) -> tuple[dict[str, dict[str, Any]], str]:
     log_path = task_dir / "watch_log.json"
     if not log_path.exists():
@@ -435,11 +472,21 @@ def _sessions_from_watch_log(task_dir: Path) -> tuple[dict[str, dict[str, Any]],
 
 
 def recover_watch_state_from_log(item: dict[str, Any], task_dir: Path) -> bool:
-    """Restore durable watch state from watch_log.json if progress cache lost it."""
+    """Restore durable watch state from watch_log.json if progress cache lost it.
+
+    日志里恢复出来的 ``duration_seconds`` 先按声明片长单向钳制（见
+    ``_clamp_recovered_durations``）：播放器拿不到真实时长时写的 1200 秒兜底
+    事件不能把已修好的分母再抬回去。
+    """
 
     recovered_sessions, completed_at = _sessions_from_watch_log(task_dir)
     if not recovered_sessions:
         return False
+    # Z3 follow-up：日志里的 1200 兜底事件不能把已修好的分母抬回去。恢复出来的
+    # 分母先按声明片长单向钳制，再与内存会话合并；只恢复、不修复的加载也不会复活它。
+    _clamp_recovered_durations(
+        recovered_sessions, _safe_float(item.get("video_duration_seconds"))
+    )
     changed = False
     sessions = item.setdefault("watch_sessions", {})
     if not isinstance(sessions, dict):
