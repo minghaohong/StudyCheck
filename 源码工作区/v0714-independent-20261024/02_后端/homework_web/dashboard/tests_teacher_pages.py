@@ -20,6 +20,7 @@ from accounts.models import DeviceToken, Profile
 from dashboard.badges import ensure_default_definitions
 from dashboard.models import (
     Assignment,
+    BadgeDefinition,
     ClaimRecord,
     LibraryItem,
     MarkdownLibraryItem,
@@ -301,6 +302,126 @@ class CalendarPageTests(TeacherPagesTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, STUDENT_A)
         self.assertContains(response, SCHOOL)
+
+
+class BadgesPageFollowupTests(TeacherPagesTestBase):
+    """VERIFICATION §5 两项后续：GET 自动建默认定义 + 颁发记录分页。
+
+    继承 TeacherPagesTestBase（教师用户 + 一门已上架课程 cpp-qt-124）。
+    不继承 BadgesPageTests，避免父类的 5 个测试在子类里重复跑一遍。
+    """
+
+    def _seed_records(self, count, school=SCHOOL):
+        """造 count 条颁发记录（学生标识 分页学生00..，同一枚课程徽章）。"""
+        ensure_default_definitions()
+        course_badge = BadgeDefinition.objects.get(code="course-complete")
+        StudentBadge.objects.bulk_create([
+            StudentBadge(
+                badge=course_badge,
+                student_id="分页学生%02d" % i,
+                school_name=school,
+                library_item=self.item,
+                scope_key=self.item.course_key,
+                source="sweep",
+            )
+            for i in range(count)
+        ])
+
+    def test_first_visit_creates_default_definitions(self):
+        self.assertEqual(BadgeDefinition.objects.count(), 0)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(BadgeDefinition.objects.count(), 2)
+        self.assertContains(response, "course-complete")
+        self.assertContains(response, "课程完成")
+        response = self.client.get(self.badges_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(BadgeDefinition.objects.count(), 2)
+
+    def test_get_does_not_modify_existing_definitions(self):
+        # 本项是回归防护：GET 只建缺失的定义，已有的一行不改。
+        # 未改代码时它也通过（GET 本来就不写），fail-before 只看其余 8 项。
+        ensure_default_definitions()
+        definition = BadgeDefinition.objects.get(code="course-complete")
+        definition.name = "改名测试"
+        definition.save()
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(BadgeDefinition.objects.count(), 2)
+        self.assertContains(response, "改名测试")
+        self.assertEqual(
+            BadgeDefinition.objects.get(code="course-complete").name, "改名测试"
+        )
+
+    def test_records_paginated_default_50(self):
+        self._seed_records(55)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["records"]), 50)
+        self.assertEqual(response.context["records_total_pages"], 2)
+        self.assertEqual(response.context["records_page"], 1)
+        self.assertEqual(response.context["records_page_size"], 50)
+        self.assertEqual(response.context["records_total"], 55)
+        self.assertContains(response, "第 1 / 2 页")
+
+    def test_records_second_page(self):
+        self._seed_records(55)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url, {"page": 2})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["records"]), 5)
+        self.assertContains(response, "第 2 / 2 页")
+        self.assertContains(response, "分页学生00")
+        self.assertNotContains(response, "分页学生54")
+
+    def test_records_page_size_param(self):
+        self._seed_records(55)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url, {"page_size": 10})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["records"]), 10)
+        self.assertEqual(response.context["records_total_pages"], 6)
+
+    def test_records_invalid_page_params(self):
+        self._seed_records(55)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url, {"page": "abc"})
+        self.assertEqual(response.context["records_page"], 1)
+        response = self.client.get(self.badges_url, {"page": "0"})
+        self.assertEqual(response.context["records_page"], 1)
+        response = self.client.get(self.badges_url, {"page_size": "0"})
+        self.assertEqual(response.context["records_page_size"], 1)
+        self.assertEqual(response.context["records_total_pages"], 55)
+        response = self.client.get(self.badges_url, {"page_size": "500"})
+        self.assertEqual(response.context["records_page_size"], 100)
+        self.assertEqual(len(response.context["records"]), 55)
+        self.assertEqual(response.context["records_total_pages"], 1)
+
+    def test_page_beyond_last_shows_empty_state(self):
+        self._seed_records(55)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url, {"page": 999})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "当前没有符合条件的颁发记录")
+
+    def test_pagination_preserves_filters(self):
+        self._seed_records(55)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url, {"school": SCHOOL, "page": 2})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "第 2 / 2 页")
+        self.assertContains(response, "school=")
+
+    def test_pager_hidden_on_single_page(self):
+        self._seed_records(2)
+        self.client.force_login(self.teacher)
+        response = self.client.get(self.badges_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["records_total_pages"], 1)
+        self.assertNotContains(response, "pagination-nav")
 
 
 class TeacherPagesPermissionTests(TeacherPagesTestBase):

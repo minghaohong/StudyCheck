@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import Profile
 from .access import roles_required
-from .badges import award_badges_for_student
+from .badges import award_badges_for_student, ensure_default_definitions
 from .library_claims import AUTO_EXTEND_DAYS, CLAIM_DAY_CHOICES, next_library_item_id
 from .models import Assignment, BadgeDefinition, ClaimRecord, LibraryItem, MarkdownLibraryItem, StudentBadge
 from .views.common import timezone_now
@@ -249,6 +249,31 @@ def _badge_scope_text(definition):
     return "—"
 
 
+# 颁发记录分页常量：口径照 grading.build_queue（默认 50、夹在 1..100）。
+BADGE_RECORDS_DEFAULT_PAGE_SIZE = 50
+BADGE_RECORDS_MAX_PAGE_SIZE = 100
+
+
+def _parse_badge_records_page(request):
+    """颁发记录分页参数：照 grading.build_queue 的夹值口径。
+
+    page_size 默认 50、夹在 1..100；page 默认 1、最小 1；非法值回落
+    到默认值，不 500。页码不夹上界（与 build_queue 一致）：超出最后
+    一页时显示现有空态，不报错。
+    """
+    try:
+        page_size = int(request.GET.get("page_size") or BADGE_RECORDS_DEFAULT_PAGE_SIZE)
+    except (TypeError, ValueError):
+        page_size = BADGE_RECORDS_DEFAULT_PAGE_SIZE
+    page_size = max(1, min(BADGE_RECORDS_MAX_PAGE_SIZE, page_size))
+    try:
+        page = int(request.GET.get("page") or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = max(1, page)
+    return page, page_size
+
+
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def library_badges(request):
     """徽章管理：定义列表 + 已颁发记录 + 手动补颁。
@@ -279,6 +304,10 @@ def library_badges(request):
                 else:
                     messages.info(request, "没有可颁发的徽章。")
             return redirect("teacher-library-badges")
+    # 首次访问即建默认定义（VERIFICATION §5 ①）：ensure_default_definitions
+    # 是两行 get_or_create 的幂等写入，已有定义一行不改；只在 GET 渲染
+    # 路径调用，POST 的补颁分支在 redirect 之前就已返回。
+    ensure_default_definitions()
     definitions = list(
         BadgeDefinition.objects.annotate(awarded_count=Count("awards")).order_by("code")
     )
@@ -303,6 +332,14 @@ def library_badges(request):
     school_filter = str(request.GET.get("school") or "").strip()
     if school_filter:
         records = records.filter(school_name__icontains=school_filter)
+    # 颁发记录分页（VERIFICATION §5 ②）：total_pages 公式与 grading
+    # .build_queue、progress.py、review_repository.py 完全一致。
+    # context 键名带 records_ 前缀：模板的 page 已被页签占用（'badges' /
+    # 'calendar'），不能复用 page / page_size / total_pages。
+    page, page_size = _parse_badge_records_page(request)
+    records_total = records.count()
+    total_pages = max(1, (records_total + page_size - 1) // page_size)
+    records = records[(page - 1) * page_size:page * page_size]
     return render(request, TEMPLATE, {
         "page": "badges",
         "definitions": definitions,
@@ -312,6 +349,10 @@ def library_badges(request):
         "student_filter": student_filter,
         "school_filter": school_filter,
         "milestone_filter": MILESTONE_COURSE_FILTER,
+        "records_page": page,
+        "records_page_size": page_size,
+        "records_total_pages": total_pages,
+        "records_total": records_total,
     })
 # ==== 0.15.0 教师端徽章页 end ====
 

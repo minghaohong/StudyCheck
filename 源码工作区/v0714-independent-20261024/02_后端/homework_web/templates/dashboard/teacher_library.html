@@ -193,7 +193,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <div class="empty-state-panel"><strong>还没有徽章定义</strong><p>首次颁发徽章时会自动建好默认定义。</p></div>
+    <div class="empty-state-panel"><strong>还没有徽章定义</strong><p>首次访问即自动建好默认定义。</p></div>
     {% endif %}
   </section>
   <section class="card" style="padding:20px;margin-bottom:18px;">
@@ -240,6 +240,23 @@
     </div>
     {% else %}
     <div class="empty-state-panel"><strong>当前没有符合条件的颁发记录</strong><p>学生完成课程或满分通过后会出现在这里。</p></div>
+    {% endif %}
+    {% if records_total_pages > 1 %}
+    {% with ec=course_filter|urlencode es=student_filter|urlencode eh=school_filter|urlencode %}
+    <nav class="pagination-nav" aria-label="颁发记录分页">
+      {% if records_page > 1 %}
+      <a href="?page={{ records_page|add:-1 }}&page_size={{ records_page_size }}{% if course_filter %}&course={{ ec }}{% endif %}{% if student_filter %}&student={{ es }}{% endif %}{% if school_filter %}&school={{ eh }}{% endif %}">上一页</a>
+      {% else %}
+      <span>上一页</span>
+      {% endif %}
+      <strong>第 {{ records_page }} / {{ records_total_pages }} 页</strong>
+      {% if records_page < records_total_pages %}
+      <a href="?page={{ records_page|add:1 }}&page_size={{ records_page_size }}{% if course_filter %}&course={{ ec }}{% endif %}{% if student_filter %}&student={{ es }}{% endif %}{% if school_filter %}&school={{ eh }}{% endif %}">下一页</a>
+      {% else %}
+      <span>下一页</span>
+      {% endif %}
+    </nav>
+    {% endwith %}
     {% endif %}
   </section>
   {% endif %}
