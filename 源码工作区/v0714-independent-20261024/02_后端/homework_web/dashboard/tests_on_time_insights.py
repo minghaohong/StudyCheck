@@ -303,6 +303,107 @@ class AssignmentInsightsTest(TestCase):
         self.assertNotIn(STUDENT.encode(), response.content)
         self.assertNotIn(b"students", response.content)
 
+    def _write_grant(self, student=STUDENT, school=SCHOOL,
+                     start="2026-11-11 00:00:00", expires="2026-11-15 00:00:00",
+                     status="approved", state="active", request_id="req-1"):
+        """往 review 库写一条 grant 窗口（epoch 秒，与生产 schema 一致）。"""
+        with closing(sqlite3.connect(self.review_db)) as conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS answer_window_requests ("
+                "request_id TEXT, student_name TEXT, school_name TEXT, "
+                "status TEXT, grant_state TEXT, "
+                "grant_started_at REAL, grant_expires_at REAL)"
+            )
+            start_ts = datetime.fromisoformat(start).replace(tzinfo=dt_timezone.utc).timestamp()
+            expires_ts = datetime.fromisoformat(expires).replace(tzinfo=dt_timezone.utc).timestamp()
+            conn.execute(
+                "INSERT INTO answer_window_requests VALUES (?,?,?,?,?,?,?)",
+                (request_id, student, school, status, state, start_ts, expires_ts),
+            )
+            conn.commit()
+
+    def test_grant_window_inside_counts_on_time(self):
+        """窗口内提交算按时：回执在截止时间之后、批准窗口之内，grant 生效。"""
+        self._write_snapshot([_card(1, ratio=1.0)])
+        self._write_review(evidence=[1], checked_at="2026-11-12 12:00:00")
+        self._write_grant()
+        self._create_assignment()
+
+        student = self._get().json()["students"][0]
+        self.assertEqual(student["effective_deadline"], "2026-11-10T23:59:00Z")
+        self.assertEqual(student["on_time_count"], 1)
+        self.assertEqual(student["on_time_rate"], 1.0)
+        episode = student["episodes"][0]
+        self.assertTrue(episode["on_time"])
+        self.assertTrue(episode["grant_applied"])
+        self.assertEqual(student["on_time_note"], "其中 1 集经批准延期窗口计入按时")
+
+    def test_grant_window_expired_does_not_count(self):
+        """窗口外提交不算按时：回执在窗口到期之后，grant 不生效。"""
+        self._write_snapshot([_card(1, ratio=1.0)])
+        self._write_review(evidence=[1], checked_at="2026-11-16 12:00:00")
+        self._write_grant()
+        self._create_assignment()
+
+        student = self._get().json()["students"][0]
+        episode = student["episodes"][0]
+        self.assertFalse(episode["on_time"])
+        self.assertFalse(episode["grant_applied"])
+        self.assertEqual(student["on_time_count"], 0)
+        self.assertEqual(student["on_time_rate"], 0.0)
+
+    def test_grant_pending_does_not_count(self):
+        """未批准的 grant 不生效：status=pending 的窗口不算延期。"""
+        self._write_snapshot([_card(1, ratio=1.0)])
+        self._write_review(evidence=[1], checked_at="2026-11-12 12:00:00")
+        self._write_grant(status="pending")
+        self._create_assignment()
+
+        student = self._get().json()["students"][0]
+        self.assertFalse(student["episodes"][0]["on_time"])
+        self.assertFalse(student["episodes"][0]["grant_applied"])
+
+    def test_receipt_before_grant_start_does_not_count(self):
+        """回执在窗口开始之前不算按时：窗口只覆盖窗口内的提交时刻。"""
+        self._write_snapshot([_card(1, ratio=1.0)])
+        self._write_review(evidence=[1], checked_at="2026-11-12 12:00:00")
+        self._write_grant(start="2026-11-13 00:00:00")
+        self._create_assignment()
+
+        student = self._get().json()["students"][0]
+        self.assertFalse(student["episodes"][0]["on_time"])
+        self.assertFalse(student["episodes"][0]["grant_applied"])
+
+    def test_grant_covering_receipt_before_deadline_is_not_flagged(self):
+        """回执本来就在截止时间之前：grant 没改变判定结果，不标 grant_applied。"""
+        self._write_snapshot([_card(1, ratio=1.0)])
+        self._write_review(evidence=[1], checked_at="2026-11-04 12:00:00")
+        self._write_grant(start="2026-11-01 00:00:00")
+        self._create_assignment()
+
+        student = self._get().json()["students"][0]
+        self.assertTrue(student["episodes"][0]["on_time"])
+        self.assertFalse(student["episodes"][0]["grant_applied"])
+        self.assertEqual(student["on_time_note"], "")
+
+    def test_grant_mixed_episodes(self):
+        """两集混合：一集窗口内算按时、一集窗口外不算，按集分别判定。"""
+        self._write_snapshot([_card(1, ratio=1.0), _card(2, ratio=1.0)])
+        self._write_review(evidence=[1], checked_at="2026-11-12 12:00:00")
+        self._write_review(evidence=[2], checked_at="2026-11-16 12:00:00")
+        self._write_grant()
+        self._create_assignment()
+
+        student = self._get().json()["students"][0]
+        by_key = {episode["key"]: episode for episode in student["episodes"]}
+        self.assertTrue(by_key["BV1SQNB6TESS:P1"]["on_time"])
+        self.assertTrue(by_key["BV1SQNB6TESS:P1"]["grant_applied"])
+        self.assertFalse(by_key["BV1SQNB6TESS:P2"]["on_time"])
+        self.assertFalse(by_key["BV1SQNB6TESS:P2"]["grant_applied"])
+        self.assertEqual(student["on_time_count"], 1)
+        self.assertEqual(student["on_time_rate"], 0.5)
+        self.assertEqual(student["on_time_note"], "其中 1 集经批准延期窗口计入按时")
+
     def test_review_store_unavailable_returns_503_without_fake_numbers(self):
         """远端 503 透传（冯版用例思想）：数据源不可用 → 503 + 可操作错误，
         不编假数：ok 为 False、无 students、无按时率数字。"""

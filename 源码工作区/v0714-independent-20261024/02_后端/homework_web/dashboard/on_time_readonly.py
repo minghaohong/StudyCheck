@@ -517,11 +517,14 @@ def _watch_from_rows(
 # snapshot + Assignment table and judges per episode (0.85/0.90 provisional
 # thresholds); the Feng layer reads the three raw stores, aggregates per
 # assignment, and performs no on-time judgement.
-# Known gap (separate item, NOT changed in this round): build_insights()
-# judges only by Assignment.deadline_at and never consults the
-# answer_window_requests grant window; a student with an approved extension
-# may still be judged late here. approved_grant() lives in this same module;
-# wiring it in means consulting it from _effective_deadline()/judgement.
+# Grant window (wired 2026-12-05, staging): build_insights() consults
+# answer_window_requests (same review DB) through _grant_from_rows() -- the
+# same pure Feng filter approved_grant() uses -- for each episode receipt:
+# a receipt inside an approved window (status=approved, grant_state empty or
+# active) whose expiry is later than Assignment.deadline_at is judged against
+# the window expiry instead. Same rule as selectors.is_on_time(grant=...).
+# Grant rows are loaded once inside the review-store connection and grouped
+# by (school, student); a review DB without the table yields no grants.
 # ---------------------------------------------------------------------------
 
 WATCH_EFFECTIVE_MIN = 0.85
@@ -532,6 +535,8 @@ DEFINITION = (
     "一集算按时，当且仅当看完（effective_watch_ratio>=0.85 且 "
     "max_position_ratio>=0.90）且有回执（received_at 存在）且回执时间不晚于"
     "有效截止时间；总集数为 0 或无截止时间时 on_time_rate 为「未设置」。"
+    "回执时间在已批准的延期窗口内且窗口到期日晚于有效截止时间时，"
+    "按窗口到期时间判定。"
 )
 
 
@@ -778,6 +783,41 @@ def build_insights(school_name: str = "", assignment_title: str = "", student_na
                 review_sql += " AND school_name = ?"
                 review_params.append(school_name)
             reviews = [dict(item) for item in connection.execute(review_sql, tuple(review_params)).fetchall()]
+            # Grant window rows (same review DB, one query per call; grouped
+            # by identity so the per-student loop below does dict lookups).
+            # Guarded by table + column presence: older review DBs may lack
+            # answer_window_requests entirely, and a SELECT naming a missing
+            # column would fail the whole call instead of yielding no grants.
+            grants_by_identity: dict[tuple[str, str], list] = {}
+            if "answer_window_requests" in tables:
+                grant_columns = {
+                    str(row["name"])
+                    for row in connection.execute(
+                        "PRAGMA table_info(answer_window_requests)"
+                    ).fetchall()
+                }
+                grant_needed = {
+                    "request_id", "student_name", "school_name", "status",
+                    "grant_state", "grant_started_at", "grant_expires_at",
+                }
+                if grant_needed <= grant_columns:
+                    grant_sql = (
+                        "SELECT request_id, student_name, school_name, status, grant_state, "
+                        "grant_started_at, grant_expires_at FROM answer_window_requests"
+                    )
+                    grant_params: list = []
+                    if school_name:
+                        grant_sql += " WHERE school_name = ?"
+                        grant_params.append(school_name)
+                    if student_name:
+                        grant_sql += (" AND " if grant_params else " WHERE ") + "student_name = ?"
+                        grant_params.append(student_name)
+                    for grow in connection.execute(grant_sql, tuple(grant_params)).fetchall():
+                        gidentity = (
+                            str(grow["school_name"] or "").strip(),
+                            str(grow["student_name"] or "").strip(),
+                        )
+                        grants_by_identity.setdefault(gidentity, []).append(dict(grow))
     except ReviewDataError as error:
         return {
             "ok": False,
@@ -867,6 +907,7 @@ def build_insights(school_name: str = "", assignment_title: str = "", student_na
                 "max_position_ratio": position,
                 "received_at": None,
                 "on_time": None,
+                "grant_applied": False,
             })
             for video_id in _video_ids_for_item(item, str(item.get("id") or item_id or "")):
                 video_to_episode.setdefault(video_id, set()).add(key)
@@ -888,6 +929,7 @@ def build_insights(school_name: str = "", assignment_title: str = "", student_na
             student_entry["effective_deadline"] = deadline.astimezone(dt_timezone.utc).isoformat().replace("+00:00", "Z")
         deadline_parsed = _parse_stamp(student_entry["effective_deadline"] or "")
         on_time_count = 0
+        grant_count = 0
         for episode in episodes:
             episode["received_at"] = evidence.get(episode["key"])
             received = _parse_stamp(episode["received_at"] or "")
@@ -897,12 +939,32 @@ def build_insights(school_name: str = "", assignment_title: str = "", student_na
                 and episode["effective_watch_ratio"] >= WATCH_EFFECTIVE_MIN
                 and episode["max_position_ratio"] >= WATCH_POSITION_MIN
             )
+            # Grant window (Feng semantics, same as selectors.is_on_time):
+            # a receipt inside an approved window whose expiry is later than
+            # the assignment deadline is judged against the window expiry.
+            # _grant_from_rows() is the same pure filter approved_grant()
+            # uses; a collision there yields no grant (deadline still judges).
+            due = deadline_parsed
+            if received is not None and deadline_parsed is not None:
+                grant_result = _grant_from_rows(
+                    grants_by_identity.get(identity, []), episode["received_at"]
+                )
+                grant = grant_result["grant"] if not grant_result["needs_manual_match"] else None
+                if grant is not None:
+                    expires = _as_datetime(grant.get("grant_expires_at"))
+                    started = _as_datetime(grant.get("grant_started_at"))
+                    covers = expires is not None and (started is None or started <= received <= expires)
+                    if covers and expires > due:
+                        due = expires
+                        episode["grant_applied"] = received > deadline_parsed
             if deadline_parsed is None:
                 episode["on_time"] = None
             else:
-                episode["on_time"] = bool(qualified and received is not None and received <= deadline_parsed)
+                episode["on_time"] = bool(qualified and received is not None and received <= due)
             if episode["on_time"]:
                 on_time_count += 1
+            if episode["grant_applied"]:
+                grant_count += 1
         total = len(episodes)
         student_entry["episodes"] = episodes
         student_entry["total_episodes"] = total
@@ -917,6 +979,8 @@ def build_insights(school_name: str = "", assignment_title: str = "", student_na
             unset_count += 1
         else:
             student_entry["on_time_rate"] = round(on_time_count / total, 4)
+            if grant_count:
+                student_entry["on_time_note"] = f"其中 {grant_count} 集经批准延期窗口计入按时"
         students.append(student_entry)
 
     students.sort(key=lambda item: (item["received_at"] or "", item["student_name"]), reverse=True)
