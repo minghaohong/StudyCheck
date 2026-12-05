@@ -718,7 +718,10 @@ def generate_local_config(markdown_path: Path) -> dict[str, Any] | None:
     }
     if video_tasks:
         config["video_tasks"] = video_tasks
-    if not fields and not deliverables and not grading_rules:
+    # 纯视频 MD（只有视频、无书面题）也是可用课程：“看完算做完”。
+    # 认领链路下发的成品 MD 就是这种形态（点按轮：3 集纯视频课），
+    # 旧门禁只看书面项会把它判成“没有可用配置”，开始作业直接报 md 导入失败。
+    if not fields and not deliverables and not grading_rules and not video_tasks:
         return None
     return config
 

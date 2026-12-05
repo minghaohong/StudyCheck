@@ -127,3 +127,87 @@ def test_retry_cloud_submission_revives_lost_record(tmp_path: Path, monkeypatch:
     assert result.get("ok") is True
     assert result.get("revived_submission_id") == "fresh"
     assert result.get("revived_from") == "deleted_old_id"
+
+# 2026-12-05 点按轮：认领过的纯视频课点“开始作业”报 md 导入失败。
+# 根因：generate_local_config 的成功门禁只认书面项（fields/deliverables/
+# grading_rules），纯视频 MD（有 video_tasks、无作业填写项）也被判 None；
+# 认领链路下发的成品 MD 就是这种形态（“看完算做完”），而 Codex 提示词本身
+# 也要求“没有明确作业填写项就回 ok:false”，所以模型修好也救不了这一例。
+VIDEO_ONLY_MD = (
+    "# 闯关测试课\n\n"
+    "- P001 第一集｜00:10:00｜https://www.bilibili.com/video/BV1aa4111111?p=1\n"
+    "- P002 第二集｜00:12:00｜https://www.bilibili.com/video/BV1bb4111111?p=2\n"
+    "- P003 第三集｜00:15:00｜https://www.bilibili.com/video/BV1cc4111111?p=1\n"
+)
+
+
+def _video_only_md(tmp_path: Path) -> Path:
+    md = tmp_path / "click-l2.md"
+    md.write_text(VIDEO_ONLY_MD, encoding="utf-8")
+    return md
+
+
+def test_local_config_video_only_md_is_importable(tmp_path: Path) -> None:
+    """纯视频 MD 也要能导入：有 video_tasks 就算可用配置，不再返回 None。"""
+    cfg = tcg.generate_local_config(_video_only_md(tmp_path))
+    assert cfg is not None
+    tasks = cfg.get("video_tasks") or []
+    assert len(tasks) == 3
+    assert cfg.get("homework_fields") == []
+    assert cfg.get("course_title") == "闯关测试课"
+
+
+def test_local_config_empty_md_still_returns_none(tmp_path: Path) -> None:
+    """反向护栏：既无视频也无书面项的 MD 仍返回 None，不把空壳当课程。"""
+    md = tmp_path / "empty.md"
+    md.write_text("# 课\n\n只有一句话，没有视频也没有作业。\n", encoding="utf-8")
+    assert tcg.generate_local_config(md) is None
+
+
+def test_ensure_task_config_video_only_md_survives_codex_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """点按轮复现：Codex 挂了（模型不支持）时，纯视频课仍要能开始作业。"""
+    from workflows import runtime_context as rc
+
+    md = _video_only_md(tmp_path)
+    monkeypatch.setattr(rc, "LEARNING_TASK_CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(tcg, "_fill_platform_durations", lambda config: {})
+    monkeypatch.setattr(
+        tcg,
+        "generate_with_codex",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            RuntimeError(
+                "The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account."
+            )
+        ),
+    )
+    config = tcg.ensure_task_config(md, prefer_codex=True)
+    assert config is not None
+    assert len(config.get("video_tasks") or []) == 3
+
+
+def test_ensure_task_config_video_only_md_teacher_vetted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """点按轮原链路：教师下发（带 sidecar 标记）的纯视频课直接走本地，不报 md 导入失败。"""
+    import hashlib
+
+    from learning.assignment_delivery import _mark_teacher_vetted
+    from workflows import runtime_context as rc
+
+    md = _video_only_md(tmp_path)
+    monkeypatch.setattr(rc, "LEARNING_TASK_CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(tcg, "_fill_platform_durations", lambda config: {})
+    monkeypatch.setattr(
+        tcg,
+        "generate_with_codex",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            RuntimeError("Codex 不应被调用：教师成品应走本地解析。")
+        ),
+    )
+    sha = hashlib.sha256(md.read_bytes()).hexdigest()
+    _mark_teacher_vetted(md, {"assignment_id": "A-test"}, sha)
+    config = tcg.ensure_task_config(md, prefer_codex=True)
+    assert config is not None
+    assert len(config.get("video_tasks") or []) == 3

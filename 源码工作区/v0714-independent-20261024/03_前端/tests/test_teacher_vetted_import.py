@@ -144,8 +144,10 @@ def test_vetted_markdown_falls_back_to_codex_when_local_parse_fails(
     """标记只用来省一次模型调用；本地解析不出配置时仍要退回模型，不能直接失败。"""
     from workflows import runtime_context, task_config_generate
 
-    # 只有卡片、没有题目：本地确定性解析产不出 homework_fields → 返回 None。
-    bare = "# 逐集课\n\n- P001 第1集｜00:01:00｜https://www.bilibili.com/video/BV1sqNb6TEss/\n"
+    # 本地解析不出配置的 MD：既无视频、也无书面项（空壳），才退回模型。
+    # 注意：只有视频、没有题目的 MD 不再算“解析失败”（2026-12-05 开始作业修复：
+    # 纯视频课是可用课程，走本地直接导入，不再调模型）。
+    bare = "# 逐集课\n\n只有一句话，没有视频也没有作业。\n"
     markdown = _land(bare, tmp_path)
     assert is_teacher_vetted(markdown)
     monkeypatch.setattr(runtime_context, "LEARNING_TASK_CONFIG_DIR", tmp_path / "cfg")

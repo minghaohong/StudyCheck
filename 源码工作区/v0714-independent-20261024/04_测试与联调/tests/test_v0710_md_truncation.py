@@ -146,12 +146,38 @@ def test_v8_import_exposes_full_read_audit_fields(isolated, monkeypatch) -> None
     assert summary["coverage_percent"] == 100.0
 
 
-def test_large_md_without_sections_reports_incomplete_read(isolated, monkeypatch) -> None:
+def test_large_video_only_md_without_sections_uses_full_local_parse(isolated, monkeypatch) -> None:
+    """纯视频大 md（无小节、无书面题）现在走本地全量解析，不再报读取不完整。
+
+    前提已变：start-homework 修复把纯视频 MD 判为可用课程（“看完算做完”），
+    generate_local_config 对它返回配置而不是 None；本地解析读的是全文，
+    根本没走 Codex 的 11000 字符节选，所以“内容读取不完整”不再适用。
+    Codex 全程不得被调用（_forbid_codex）。
+    """
     _forbid_codex(monkeypatch)
     body = "# 大文件说明\n\nhttps://www.bilibili.com/video/BV1bigfile01/\n\n" + (
         "这是很长的说明文字，不包含任务章节。\n" * 3000
     )
     path = _write(isolated, "big-no-sections.md", body)
+
+    config = tcg.generate_with_codex(path)
+
+    assert len(config["video_tasks"]) == 1
+    assert "BV1bigfile01" in config["video_tasks"][0]["url"]
+    assert config[tcg.RUNTIME_SOURCE_KEY] == "local"
+    assert not config["homework_fields"]
+    assert any("全量" in str(item) and "截断" in str(item) for item in config["parse_warnings"])
+
+
+def test_large_md_without_sections_or_links_still_reports_incomplete_read(isolated, monkeypatch) -> None:
+    """仍无本地可解析内容的大 md（无小节、无视频、无书面题）继续报读取不完整。
+
+    这是 v0.7.10 截断护栏的真分支：本地解析返回 None，Codex 又只能读到
+    11000 字符节选，绝不能拿半截原文生成配置，必须显式报错。
+    """
+    _forbid_codex(monkeypatch)
+    body = "# 大文件说明\n\n" + ("这是很长的说明文字，不包含任务章节。\n" * 3000)
+    path = _write(isolated, "big-no-sections-no-links.md", body)
     total_chars = len(runtime_utils.read_text_smart(path))
 
     with pytest.raises(RuntimeError) as excinfo:
