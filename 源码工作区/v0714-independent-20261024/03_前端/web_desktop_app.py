@@ -9,7 +9,7 @@ import sys
 import threading
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import app_logging
 from storage import path_context, single_instance, startup_storage_check, submission_store, write_guard
@@ -837,6 +837,163 @@ def _library_claim_action_proxy(route: str, payload: dict[str, object]) -> tuple
         return _library_error_response(message, exc.code or "ACTION_FAILED", status)
     return {"ok": True, "result": result}, 200
 # ==== 0.14.0 Phase 1 学习库本地代理 end ====
+
+# ==== 课程册一期 begin ====
+# 只新增：课程册列表 / 详情 / 存储总览的本地聚合代理 + 删除代理。
+# 不新增服务端接口；删除是纯本地操作（services.course_catalog）。
+def _catalog_downloading() -> bool:
+    """当前有没有下载任务在跑（ACTIVE_DOWNLOAD_JOB_ID + JOBS，与下载入口同口径）。"""
+    with JOBS_LOCK:
+        active = JOBS.get(ACTIVE_DOWNLOAD_JOB_ID) if ACTIVE_DOWNLOAD_JOB_ID else None
+        return bool(active and active.get("status") in {"queued", "running"})
+
+
+def _catalog_library_inputs() -> tuple[list, list, dict, dict]:
+    """课程册聚合的输入：学习库快照（在线拉取、离线读缓存）+ 本地进度（只读）。"""
+    from learning import progress_store
+
+    state_payload = _library_state_payload()
+    items = state_payload.get("items") if isinstance(state_payload.get("items"), list) else []
+    claims = state_payload.get("my_claims") if isinstance(state_payload.get("my_claims"), list) else []
+    try:
+        progress = progress_store.load_progress()
+    except Exception:
+        progress = {}
+    return items, claims, progress if isinstance(progress, dict) else {}, state_payload
+
+
+def _catalog_list_payload(params: dict[str, str]) -> dict[str, object]:
+    """GET /api/catalog/：课程册列表（服务端侧筛选 + 排序）。"""
+    from services import course_catalog
+
+    items, claims, progress, state_payload = _catalog_library_inputs()
+    catalog = course_catalog.build_catalog(
+        items, claims, progress, downloading=_catalog_downloading()
+    )
+    entries = course_catalog.filter_catalog(
+        catalog["entries"],
+        status=params.get("status", ""),
+        favorite_only=params.get("favorite") == "1",
+        keyword=params.get("q", ""),
+        sort=params.get("sort", "last_accessed"),
+    )
+    return {
+        "entries": entries,
+        "total_courses": catalog["total_courses"],
+        "total_downloaded_bytes": catalog["total_downloaded_bytes"],
+        "total_downloaded_text": catalog["total_downloaded_text"],
+        "total_residue_bytes": catalog["total_residue_bytes"],
+        "total_residue_text": catalog["total_residue_text"],
+        "online": state_payload.get("online"),
+        "fetched_at": state_payload.get("fetched_at"),
+        "error": state_payload.get("error") or "",
+        "downloading": _catalog_downloading(),
+    }
+
+
+def _catalog_detail_payload(course_key: str) -> dict[str, object]:
+    """GET /api/catalog/<course_key>/：单门课详情（分集清单）。"""
+    from services import course_catalog
+
+    items, claims, progress, _state_payload = _catalog_library_inputs()
+    detail = course_catalog.course_detail(
+        course_key, items, claims, progress, downloading=_catalog_downloading()
+    )
+    try:
+        course_catalog.record_access(course_key)
+    except Exception:
+        pass
+    return detail
+
+
+def _catalog_storage_payload() -> dict[str, object]:
+    """GET /api/catalog/storage/：存储总览（总占用 + 可用空间 + 排行 + 回收站）。"""
+    from services import course_catalog
+
+    items, claims, progress, _state_payload = _catalog_library_inputs()
+    return course_catalog.storage_overview(
+        items, claims, progress, downloading=_catalog_downloading()
+    )
+
+
+def _catalog_course_key_from_route(route: str) -> str:
+    parts = [part for part in str(route or "").split("/") if part]
+    if len(parts) < 3 or parts[0] != "api" or parts[1] != "catalog":
+        raise ValueError("课程册地址不正确。")
+    course_key = unquote(parts[2])
+    if not course_key or "/" in course_key:
+        raise ValueError("课程册地址不正确。")
+    return course_key
+
+
+def _catalog_delete_payload(route: str, payload: dict[str, object], *, dry_run: bool) -> dict[str, object]:
+    """POST .../delete-videos[/dry-run]：整课删或选中集删（dry-run 只算不删）。"""
+    from services import course_catalog
+
+    course_key = _catalog_course_key_from_route(route)
+    raw_ids = payload.get("episode_ids")
+    episode_ids = [str(value) for value in raw_ids] if isinstance(raw_ids, list) else None
+    items, claims, progress, _state_payload = _catalog_library_inputs()
+    return course_catalog.delete_course_videos(
+        course_key, episode_ids,
+        library_items=items, claims=claims, progress=progress,
+        downloading=_catalog_downloading(), dry_run=dry_run,
+    )
+
+
+def _catalog_batch_payload(payload: dict[str, object]) -> dict[str, object]:
+    """POST /api/catalog/delete-batch：批量删（任一门失败不中断其余门）。"""
+    from services import course_catalog
+
+    raw_keys = payload.get("course_keys")
+    if not isinstance(raw_keys, list) or not raw_keys:
+        raise ValueError("请先选择要删除的课程。")
+    items, claims, progress, _state_payload = _catalog_library_inputs()
+    return course_catalog.delete_batch(
+        [str(key) for key in raw_keys],
+        library_items=items, claims=claims, progress=progress,
+        downloading=_catalog_downloading(),
+    )
+
+
+def _catalog_cleanup_residue_payload(payload: dict[str, object]) -> dict[str, object]:
+    """POST /api/catalog/cleanup-residue：一键清理残留（dry_run 只算不删）。"""
+    from services import course_catalog
+
+    return course_catalog.cleanup_residue(
+        dry_run=bool(payload.get("dry_run")),
+        downloading=_catalog_downloading(),
+    )
+
+
+def _catalog_trash_empty_payload(payload: dict[str, object]) -> dict[str, object]:
+    """POST /api/catalog/trash/empty：清空回收站（dry_run 只算不删）。"""
+    from services import course_catalog
+
+    return course_catalog.empty_trash(dry_run=bool(payload.get("dry_run")))
+
+
+def _catalog_trash_restore_payload(payload: dict[str, object]) -> dict[str, object]:
+    """POST /api/catalog/trash/restore：从回收站恢复一组。"""
+    from services import course_catalog
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise ValueError("请选择要恢复的回收站分组。")
+    return course_catalog.restore_trash(name)
+
+
+def _catalog_favorite_payload(route: str, payload: dict[str, object]) -> dict[str, object]:
+    """POST /api/catalog/<course_key>/favorite：收藏开关（只存本地偏好）。"""
+    from services import course_catalog
+
+    course_key = _catalog_course_key_from_route(route)
+    favorite = bool(payload.get("favorite"))
+    course_catalog.set_favorite(course_key, favorite)
+    return {"course_key": course_key, "favorite": favorite}
+
+
+# ==== 课程册一期 end ====
 # ==== 0.15.0 L4 逐集笔记本地代理 begin ====
 # 只新增：NotesClient 的本地构造、笔记列表 / 单条 / 新建 / 删除代理。
 # 不写本地缓存、不改 /api/state 输出；写操作要求在线 + DeviceToken，离线直接报。
@@ -1483,7 +1640,41 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc) or "读取笔记失败。"}, 400)
             return
-        # ==== 0.15.0 L4 逐集笔记 end ====
+        # ==== 课程册一期 begin ====
+        if route == "/api/catalog/":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                params = {key: str((values or [""])[0]) for key, values in parse_qs(parsed.query).items()}
+                self._json({"ok": True, "result": _catalog_list_payload(params)})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取课程册失败：{exc}"}, 500)
+            return
+        if route == "/api/catalog/storage/":
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": _catalog_storage_payload()})
+            except Exception as exc:
+                self._json({"ok": False, "error": f"读取存储总览失败：{exc}"}, 500)
+            return
+        if route.startswith("/api/catalog/"):
+            # GET /api/catalog/<course_key>/ 详情代理（只读；打开即记一次最后学习时间）。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            course_key = unquote(route[len("/api/catalog/"):].strip("/"))
+            if not course_key or "/" in course_key:
+                self._json({"ok": False, "error": "课程册地址不正确。"}, 404)
+                return
+            try:
+                self._json({"ok": True, "result": _catalog_detail_payload(course_key)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取课程详情失败。"}, 400)
+            return
+        # ==== 课程册一期 end ====
         super().do_GET()
 
     def do_POST(self) -> None:
@@ -2100,7 +2291,57 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                     body, status = {"ok": False, "error": "笔记地址不正确。"}, 404
             self._json(body, status)
             return
-        # ==== 0.15.0 L4 逐集笔记 end ====
+        # ==== 课程册一期 begin ====
+        if route == "/api/catalog/delete-batch":
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_batch_payload(payload)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route == "/api/catalog/cleanup-residue":
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_cleanup_residue_payload(payload)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route == "/api/catalog/trash/empty":
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_trash_empty_payload(payload)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route == "/api/catalog/trash/restore":
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_trash_restore_payload(payload)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route.startswith("/api/catalog/") and route.endswith("/delete-videos/dry-run"):
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_delete_payload(route, payload, dry_run=True)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route.startswith("/api/catalog/") and route.endswith("/delete-videos"):
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_delete_payload(route, payload, dry_run=False)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route.startswith("/api/catalog/") and route.endswith("/favorite"):
+            try:
+                payload = self._payload()
+                self._json({"ok": True, "result": _catalog_favorite_payload(route, payload)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        # ==== 课程册一期 end ====
         if route != "/api/task/import":
             self._json({"ok": False, "error": "不支持的操作。"}, 404)
             return
@@ -2654,6 +2895,13 @@ def main() -> None:
     app_logging.setup_logging()
     app_logging.install_all_hooks()
     startup_storage_check.ensure_startup_storage_ready()
+    # 课程册：启动时顺带清掉超过 7 天保留期的回收站分组，不弹窗；失败不阻断启动。
+    try:
+        from services import course_catalog
+
+        course_catalog.prune_expired_trash()
+    except Exception:
+        pass
     # 新版本第一次启动：把老结构的学习记录对齐好（幂等、先备份、默认不合并
     # 同名课程），并把摘要留给页面解释一次。失败不阻断启动。
     actions.prepare_first_run()

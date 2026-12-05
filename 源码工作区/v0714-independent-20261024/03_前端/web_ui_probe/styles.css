@@ -1411,3 +1411,19 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .deadline-calendar-entry.due-soon { border-left: 3px solid #d43d3d; padding-left: 8px; }
 .deadline-calendar-entry small { display: block; color: #666; margin-top: 2px; }
 /* ==== 0.15.0 O4 截止日历 end ==== */
+
+/* ==== 课程册一期 begin ==== */
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+.catalog-card { border: 1px solid #e5e6ef; border-radius: 10px; padding: 12px; background: var(--surface, #fff); }
+.catalog-card h3 { margin: 0 0 6px; font-size: 15px; }
+.catalog-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.catalog-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #eceef4; }
+.catalog-episode-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #eceef4; }
+.catalog-progress { height: 6px; border-radius: 3px; background: #eceef4; overflow: hidden; margin: 8px 0; }
+.catalog-progress i { display: block; height: 100%; background: var(--accent, #7259e8); }
+.catalog-storage-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+.catalog-storage-card { border: 1px solid #e5e6ef; border-radius: 10px; padding: 12px; background: var(--surface, #fff); }
+.catalog-storage-card p { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.catalog-check { display: block; padding: 6px 0; }
+.inline-check { display: flex; align-items: center; gap: 6px; }
+/* ==== 课程册一期 end ==== */

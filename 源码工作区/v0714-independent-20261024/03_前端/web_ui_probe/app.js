@@ -4260,3 +4260,390 @@ function initNotesPanel() {
 initNotesPanel();
 loadNotesState();
 /* ==== 0.15.0 L4 逐集笔记 end ==== */
+
+/* ==== 课程册一期 begin ==== */
+let catalogState = {entries: [], totalCourses: 0, totalDownloadedText: '', totalResidueText: '', downloading: false, error: ''};
+let catalogFilter = {status: '', favorite: false, keyword: '', sort: 'last_accessed', view: 'cards'};
+let catalogDetailKey = '';
+let catalogStorage = null;
+
+function catalogStatusLabel(status) {
+  const labels = {completed: '已完成', in_progress: '进行中', not_started: '未开始', overdue: '已逾期', withdrawn: '已退回', abandoned: '已放弃'};
+  return labels[status] || status || '未开始';
+}
+
+function catalogWatchLabel(state) {
+  if (state === '看完') return '已看完';
+  if (state === '在看') return '在看';
+  return '未看';
+}
+
+function catalogDurationText(seconds) {
+  const total = Number(seconds || 0);
+  if (!total) return '';
+  const minutes = Math.round(total / 60);
+  if (minutes < 60) return minutes + ' 分钟';
+  return Math.floor(minutes / 60) + ' 小时 ' + (minutes % 60) + ' 分钟';
+}
+
+function catalogListParams() {
+  const params = new URLSearchParams();
+  if (catalogFilter.status) params.set('status', catalogFilter.status);
+  if (catalogFilter.favorite) params.set('favorite', '1');
+  if (catalogFilter.keyword) params.set('q', catalogFilter.keyword);
+  params.set('sort', catalogFilter.sort);
+  return params.toString();
+}
+
+async function loadCatalogState() {
+  const list = document.querySelector('#catalogList');
+  const summary = document.querySelector('#catalogSummary');
+  try {
+    const payload = await api('/api/catalog/?' + catalogListParams());
+    catalogState = (payload && payload.result) || {};
+    if (summary) {
+      summary.textContent = '共 ' + (catalogState.total_courses || 0) + ' 门课 · 已下载 ' + (catalogState.total_downloaded_text || '0 B') + ' · 残留 ' + (catalogState.total_residue_text || '0 B');
+    }
+    renderCatalogList();
+  } catch (error) {
+    if (summary) summary.textContent = '课程册加载失败：' + ((error && error.message) || '未知错误');
+    if (list) list.innerHTML = '<p class="muted">课程册加载失败，点“刷新”再试一次。</p>';
+  }
+}
+
+function catalogEntryMeta(entry) {
+  const bits = [];
+  if (entry.teacher) bits.push(escapeHtml(entry.teacher));
+  if (entry.school) bits.push(escapeHtml(entry.school));
+  bits.push((entry.episode_count || 0) + ' 集');
+  if (entry.estimated_hours) bits.push('约 ' + entry.estimated_hours + ' 小时');
+  bits.push('难度 ' + escapeHtml(entry.difficulty || '未分档'));
+  return bits.join(' · ');
+}
+
+function catalogDeleteButton(key, label) {
+  const disabled = catalogState.downloading ? ' disabled' : '';
+  return '<button class="button secondary" type="button" data-catalog-delete="' + key + '"' + disabled + '>' + label + '</button>';
+}
+
+function catalogEntryCard(entry) {
+  const key = escapeHtml(entry.course_key || '');
+  const progress = Number(entry.progress_percent || 0);
+  const downloaded = (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集';
+  const termBadge = entry.term_ended ? ' <span class="badge">已结课·复习模式</span>' : '';
+  const favStar = entry.favorite ? '★ 已收藏' : '☆ 收藏';
+  return '<div class="catalog-card">' +
+    '<div class="catalog-card-head"><h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
+    '<button class="button secondary" type="button" data-catalog-favorite="' + key + '">' + favStar + '</button></div>' +
+    '<p class="muted">' + catalogEntryMeta(entry) + '</p>' +
+    '<div class="catalog-progress"><i style="width:' + progress + '%"></i></div>' +
+    '<p class="muted">进度 ' + progress + '% · 已下载 ' + downloaded + ' · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
+    '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + termBadge + '</p>' +
+    '<p class="muted">上次学习：' + escapeHtml(entry.last_accessed_at || '—') + '</p>' +
+    '<div class="panel-actions">' +
+    '<button class="button secondary" type="button" data-catalog-open="' + key + '">打开课程</button>' +
+    catalogDeleteButton(key, '删除视频') +
+    '</div></div>';
+}
+
+function catalogEntryRow(entry) {
+  const key = escapeHtml(entry.course_key || '');
+  const progress = Number(entry.progress_percent || 0);
+  return '<div class="catalog-row">' +
+    '<div><strong>' + escapeHtml(entry.title || '未命名课程') + '</strong> <span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' +
+    '<p class="muted">' + catalogEntryMeta(entry) + ' · 进度 ' + progress + '% · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集 · ' + escapeHtml(entry.downloaded_text || '0 B') + '</p></div>' +
+    '<div class="panel-actions">' +
+    '<button class="button secondary" type="button" data-catalog-open="' + key + '">打开</button>' +
+    catalogDeleteButton(key, '删视频') +
+    '</div></div>';
+}
+
+function renderCatalogList() {
+  const list = document.querySelector('#catalogList');
+  if (!list) return;
+  const entries = catalogState.entries || [];
+  if (!entries.length) {
+    list.innerHTML = '<p class="muted">没有符合条件的课程。</p>';
+    return;
+  }
+  if (catalogFilter.view === 'list') {
+    list.classList.remove('catalog-grid');
+    list.innerHTML = entries.map(entry => catalogEntryRow(entry)).join('');
+    return;
+  }
+  list.classList.add('catalog-grid');
+  list.innerHTML = entries.map(entry => catalogEntryCard(entry)).join('');
+}
+
+async function loadCatalogDetail(courseKey) {
+  const detail = document.querySelector('#catalogDetail');
+  if (!detail) return;
+  try {
+    const payload = await api('/api/catalog/' + encodeURIComponent(courseKey) + '/');
+    const data = (payload && payload.result) || {};
+    catalogDetailKey = courseKey;
+    renderCatalogDetail(data);
+    detail.hidden = false;
+    detail.scrollIntoView({block: 'start'});
+  } catch (error) {
+    showToast((error && error.message) || '课程详情加载失败。');
+  }
+}
+
+function catalogEpisodeRow(entry, episode, disabled) {
+  const key = escapeHtml(entry.course_key || '');
+  const id = escapeHtml(String(episode.id || ''));
+  const duration = catalogDurationText(episode.declared_seconds);
+  const action = episode.downloaded
+    ? '<button class="button secondary" type="button" data-catalog-delete-episode="' + key + '" data-episode-id="' + id + '"' + disabled + '>删除本集</button>'
+    : '<span class="muted">未下载</span>';
+  return '<div class="catalog-episode-row">' +
+    '<div><strong>第 ' + Number(episode.position || 0) + ' 集 ' + escapeHtml(episode.title || '') + '</strong>' +
+    '<p class="muted">' + (duration ? duration + ' · ' : '') + catalogWatchLabel(episode.watch_state) + ' · ' + escapeHtml(episode.download_state || '') + ' · ' + escapeHtml(episode.size_text || '0 B') + '</p></div>' +
+    '<div class="panel-actions">' + action + '</div></div>';
+}
+
+function renderCatalogDetail(data) {
+  const detail = document.querySelector('#catalogDetail');
+  if (!detail) return;
+  const entry = data.entry || {};
+  const episodes = data.episodes || [];
+  const disabled = data.downloading ? ' disabled' : '';
+  let html = '<div class="panel-head"><div><h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
+    '<p class="muted">' + catalogEntryMeta(entry) + ' · 进度 ' + Number(entry.progress_percent || 0) + '% · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集</p></div>' +
+    '<div class="panel-actions"><button class="button secondary" type="button" id="catalogDetailBack">返回课程册</button>' +
+    catalogDeleteButton(escapeHtml(entry.course_key || ''), '删除本课全部视频') + '</div></div>';
+  if (!episodes.length) {
+    html += '<p class="muted">这门课尚未同步到本机（没有本地课程记录），分集清单不可用。</p>';
+  } else {
+    html += episodes.map(episode => catalogEpisodeRow(entry, episode, disabled)).join('');
+  }
+  detail.innerHTML = html;
+  const back = detail.querySelector('#catalogDetailBack');
+  if (back) back.addEventListener('click', () => { detail.hidden = true; catalogDetailKey = ''; });
+}
+
+async function catalogDeleteVideos(courseKey, episodeIds) {
+  if (catalogState.downloading) { showToast('正在下载中，稍后再删。'); return; }
+  const body = episodeIds ? {episode_ids: episodeIds} : {};
+  let plan;
+  try {
+    const payload = await api('/api/catalog/' + encodeURIComponent(courseKey) + '/delete-videos/dry-run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    plan = (payload && payload.result) || {};
+  } catch (error) {
+    showToast((error && error.message) || '删除前预估失败。');
+    return;
+  }
+  const scope = episodeIds ? ('选中 ' + episodeIds.length + ' 集') : '整门课';
+  let message = '确定删除《' + (plan.title || '') + '》' + scope + '的视频吗？\n将删除 ' + (plan.file_count || 0) + ' 个文件，释放 ' + (plan.freed_text || '0 B');
+  if (plan.residue_count) message += '，另清理 ' + plan.residue_count + ' 个残留文件（' + (plan.residue_freed_text || '0 B') + '）';
+  message += '。\n视频会先放进回收站，保留 7 天；' + (plan.kept || '') + '。';
+  const entry = (catalogState.entries || []).find(item => String(item.course_key) === String(courseKey));
+  if (entry && entry.status === 'in_progress') message += '\n注意：这门课正在进行中。';
+  if (!window.confirm(message)) return;
+  try {
+    const payload = await api('/api/catalog/' + encodeURIComponent(courseKey) + '/delete-videos', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const result = (payload && payload.result) || {};
+    showToast('已删除 ' + (result.deleted_count || 0) + ' 个文件，释放 ' + (result.freed_text || '0 B') + '。');
+    await loadCatalogState();
+    await loadCatalogStorage();
+    if (catalogDetailKey) await loadCatalogDetail(catalogDetailKey);
+  } catch (error) {
+    showToast((error && error.message) || '删除失败。');
+  }
+}
+
+async function catalogToggleFavorite(courseKey) {
+  const entry = (catalogState.entries || []).find(item => String(item.course_key) === String(courseKey));
+  const next = !(entry && entry.favorite);
+  try {
+    await api('/api/catalog/' + encodeURIComponent(courseKey) + '/favorite', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({favorite: next})});
+    await loadCatalogState();
+  } catch (error) {
+    showToast((error && error.message) || '收藏切换失败。');
+  }
+}
+
+async function loadCatalogStorage() {
+  const summary = document.querySelector('#storageSummary');
+  try {
+    const payload = await api('/api/catalog/storage/');
+    catalogStorage = (payload && payload.result) || {};
+    renderCatalogStorage();
+    if (summary) summary.textContent = '下载根目录：' + (catalogStorage.downloads_root || '—');
+  } catch (error) {
+    if (summary) summary.textContent = '存储总览加载失败：' + ((error && error.message) || '未知错误');
+  }
+}
+
+function renderCatalogStorage() {
+  const data = catalogStorage || {};
+  const cards = document.querySelector('#storageCards');
+  if (cards) {
+    cards.innerHTML = '<div class="catalog-storage-card"><strong>已下载总大小</strong><p>' + escapeHtml(data.total_downloaded_text || '0 B') + '</p></div>' +
+      '<div class="catalog-storage-card"><strong>磁盘可用空间</strong><p>' + escapeHtml(data.free_text || '—') + '</p></div>' +
+      '<div class="catalog-storage-card"><strong>残留文件</strong><p>' + escapeHtml(data.total_residue_text || '0 B') + '</p></div>' +
+      '<div class="catalog-storage-card"><strong>回收站占用</strong><p>' + escapeHtml(data.trash_text || '0 B') + '</p></div>';
+  }
+  const ranking = document.querySelector('#storageRanking');
+  if (ranking) {
+    const rows = (data.ranking || []).filter(entry => Number(entry.downloaded_bytes || 0) > 0).slice(0, 20);
+    ranking.innerHTML = rows.length ? rows.map(entry => '<div class="catalog-row"><div><strong>' + escapeHtml(entry.title || '') + '</strong><p class="muted">' + escapeHtml(entry.downloaded_text || '0 B') + ' · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集</p></div><div class="panel-actions"><button class="button secondary" type="button" data-catalog-open="' + escapeHtml(entry.course_key || '') + '">打开</button>' + catalogDeleteButton(escapeHtml(entry.course_key || ''), '删视频') + '</div></div>').join('') : '<p class="muted">还没有已下载的视频。</p>';
+  }
+  const completed = document.querySelector('#storageCompletedList');
+  if (completed) {
+    const done = (data.ranking || []).filter(entry => entry.status === 'completed' && Number(entry.downloaded_bytes || 0) > 0);
+    completed.innerHTML = done.length ? done.map(entry => '<label class="catalog-check"><input type="checkbox" data-storage-completed="' + escapeHtml(entry.course_key || '') + '"> ' + escapeHtml(entry.title || '') + '（' + escapeHtml(entry.downloaded_text || '0 B') + '）</label>').join('') : '<p class="muted">没有已完成且还占着空间的课程。</p>';
+  }
+  const residue = document.querySelector('#storageResidueText');
+  if (residue) residue.textContent = '当前残留约 ' + (data.total_residue_text || '0 B') + '（.alt* 与 .part 文件）。清理只删残留，不动已下载的正片、任务书、进度与作业。';
+  const trash = document.querySelector('#storageTrashList');
+  if (trash) {
+    const groups = data.trash || [];
+    trash.innerHTML = groups.length ? groups.map(group => '<div class="catalog-row"><div><strong>' + escapeHtml(group.name || '') + '</strong><p class="muted">' + escapeHtml(group.size_text || '0 B') + ' · ' + escapeHtml(group.created_at || '') + ' · 还剩 ' + Number(group.expires_in_days || 0) + ' 天' + (group.has_manifest ? '' : ' · 无恢复记录') + '</p></div><div class="panel-actions"><button class="button secondary" type="button" data-catalog-restore="' + escapeHtml(group.name || '') + '"' + (group.has_manifest ? '' : ' disabled') + '>恢复</button></div></div>').join('') : '<p class="muted">回收站是空的。</p>';
+  }
+}
+
+async function catalogCleanupResidue() {
+  let plan;
+  try {
+    const payload = await api('/api/catalog/cleanup-residue', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({dry_run: true})});
+    plan = (payload && payload.result) || {};
+  } catch (error) {
+    showToast((error && error.message) || '残留预估失败。');
+    return;
+  }
+  if (!plan.deleted_count) { showToast('没有可清理的残留文件。'); return; }
+  if (!window.confirm('确定清理残留文件吗？\n将删除 ' + (plan.deleted_count || 0) + ' 个残留文件，释放 ' + (plan.freed_text || '0 B') + '。\n只删 .alt* 与 .part 残留，不动正片、任务书、进度与作业。')) return;
+  try {
+    const payload = await api('/api/catalog/cleanup-residue', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})});
+    const result = (payload && payload.result) || {};
+    showToast('已清理 ' + (result.deleted_count || 0) + ' 个残留文件，释放 ' + (result.freed_text || '0 B') + '。');
+    await loadCatalogState();
+    await loadCatalogStorage();
+  } catch (error) {
+    showToast((error && error.message) || '残留清理失败。');
+  }
+}
+
+async function catalogDeleteCompletedSelected() {
+  const boxes = Array.from(document.querySelectorAll('[data-storage-completed]:checked'));
+  if (!boxes.length) { showToast('请先勾选要删除的已完成课程。'); return; }
+  const keys = boxes.map(box => box.dataset.storageCompleted);
+  let totalFiles = 0;
+  let totalFreed = '';
+  try {
+    for (const key of keys) {
+      const payload = await api('/api/catalog/' + encodeURIComponent(key) + '/delete-videos/dry-run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})});
+      const plan = (payload && payload.result) || {};
+      totalFiles += Number(plan.file_count || 0);
+      totalFreed = plan.freed_text || totalFreed;
+    }
+  } catch (error) {
+    showToast((error && error.message) || '批量删除前预估失败。');
+    return;
+  }
+  if (!window.confirm('确定删除所选 ' + keys.length + ' 门已完成课程的视频吗？\n共 ' + totalFiles + ' 个文件，视频会先放进回收站，保留 7 天；任务书、进度与作业不受影响。')) return;
+  try {
+    const payload = await api('/api/catalog/delete-batch', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({course_keys: keys})});
+    const result = (payload && payload.result) || {};
+    showToast('批量删除完成：共删除 ' + (result.deleted_count || 0) + ' 个文件，释放 ' + (result.freed_text || '0 B') + '。');
+    await loadCatalogState();
+    await loadCatalogStorage();
+  } catch (error) {
+    showToast((error && error.message) || '批量删除失败。');
+  }
+}
+
+async function catalogEmptyTrash() {
+  let plan;
+  try {
+    const payload = await api('/api/catalog/trash/empty', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({dry_run: true})});
+    plan = (payload && payload.result) || {};
+  } catch (error) {
+    showToast((error && error.message) || '清空回收站预估失败。');
+    return;
+  }
+  if (!plan.deleted_count) { showToast('回收站已经是空的。'); return; }
+  if (!window.confirm('确定清空回收站吗？\n将删除 ' + (plan.deleted_count || 0) + ' 组，释放 ' + (plan.freed_text || '0 B') + '，清空后不可恢复。')) return;
+  try {
+    const payload = await api('/api/catalog/trash/empty', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})});
+    const result = (payload && payload.result) || {};
+    showToast('回收站已清空，删除 ' + (result.deleted_count || 0) + ' 组，释放 ' + (result.freed_text || '0 B') + '。');
+    await loadCatalogStorage();
+  } catch (error) {
+    showToast((error && error.message) || '清空回收站失败。');
+  }
+}
+
+async function catalogRestoreTrash(name) {
+  try {
+    const payload = await api('/api/catalog/trash/restore', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: name})});
+    const result = (payload && payload.result) || {};
+    showToast('已恢复 ' + (result.restored_count || 0) + ' 个文件。');
+    await loadCatalogState();
+    await loadCatalogStorage();
+  } catch (error) {
+    showToast((error && error.message) || '恢复失败。');
+  }
+}
+
+function initCatalogPanel() {
+  const refresh = document.querySelector('#catalogRefreshButton');
+  if (refresh) refresh.addEventListener('click', loadCatalogState);
+  const toggle = document.querySelector('#catalogViewToggle');
+  if (toggle) toggle.addEventListener('click', () => {
+    catalogFilter.view = catalogFilter.view === 'cards' ? 'list' : 'cards';
+    toggle.textContent = catalogFilter.view === 'cards' ? '列表视图' : '卡片视图';
+    renderCatalogList();
+  });
+  const status = document.querySelector('#catalogStatusFilter');
+  if (status) status.addEventListener('change', () => { catalogFilter.status = status.value; loadCatalogState(); });
+  const fav = document.querySelector('#catalogFavoriteFilter');
+  if (fav) fav.addEventListener('change', () => { catalogFilter.favorite = fav.checked; loadCatalogState(); });
+  const keyword = document.querySelector('#catalogKeyword');
+  if (keyword) keyword.addEventListener('input', () => { catalogFilter.keyword = keyword.value.trim(); loadCatalogState(); });
+  const sort = document.querySelector('#catalogSort');
+  if (sort) sort.addEventListener('change', () => { catalogFilter.sort = sort.value; loadCatalogState(); });
+  const list = document.querySelector('#catalogList');
+  if (list) list.addEventListener('click', event => {
+    const open = event.target.closest('[data-catalog-open]');
+    if (open) { loadCatalogDetail(open.dataset.catalogOpen); return; }
+    const favBtn = event.target.closest('[data-catalog-favorite]');
+    if (favBtn) { catalogToggleFavorite(favBtn.dataset.catalogFavorite); return; }
+    const del = event.target.closest('[data-catalog-delete]');
+    if (del) catalogDeleteVideos(del.dataset.catalogDelete);
+  });
+  const detail = document.querySelector('#catalogDetail');
+  if (detail) detail.addEventListener('click', event => {
+    const delEp = event.target.closest('[data-catalog-delete-episode]');
+    if (delEp) { catalogDeleteVideos(delEp.dataset.catalogDeleteEpisode, [delEp.dataset.episodeId]); return; }
+    const del = event.target.closest('[data-catalog-delete]');
+    if (del) catalogDeleteVideos(del.dataset.catalogDelete);
+  });
+  const storageRefresh = document.querySelector('#storageRefreshButton');
+  if (storageRefresh) storageRefresh.addEventListener('click', loadCatalogStorage);
+  const residueBtn = document.querySelector('#storageCleanupResidueButton');
+  if (residueBtn) residueBtn.addEventListener('click', catalogCleanupResidue);
+  const completedBtn = document.querySelector('#storageCleanupCompletedButton');
+  if (completedBtn) completedBtn.addEventListener('click', catalogDeleteCompletedSelected);
+  const emptyBtn = document.querySelector('#storageEmptyTrashButton');
+  if (emptyBtn) emptyBtn.addEventListener('click', catalogEmptyTrash);
+  const trashList = document.querySelector('#storageTrashList');
+  if (trashList) trashList.addEventListener('click', event => {
+    const restore = event.target.closest('[data-catalog-restore]');
+    if (restore) catalogRestoreTrash(restore.dataset.catalogRestore);
+  });
+  const ranking = document.querySelector('#storageRanking');
+  if (ranking) ranking.addEventListener('click', event => {
+    const open = event.target.closest('[data-catalog-open]');
+    if (open) { loadCatalogDetail(open.dataset.catalogOpen); return; }
+    const del = event.target.closest('[data-catalog-delete]');
+    if (del) catalogDeleteVideos(del.dataset.catalogDelete);
+  });
+  loadCatalogState();
+  loadCatalogStorage();
+}
+initCatalogPanel();
+/* ==== 课程册一期 end ==== */
+
