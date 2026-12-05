@@ -514,8 +514,9 @@ def _watch_from_rows(
 # build_insights() backs teacher GET /api/assignments/insights/ and is also
 # reused by the learning library. Relation to the Feng layer above: the two
 # layers do NOT share a data source -- this layer reads the cloud-profile
-# snapshot + Assignment table and judges per episode (0.85/0.90 provisional
-# thresholds); the Feng layer reads the three raw stores, aggregates per
+# snapshot + Assignment table and judges per episode (0.85/0.90 formal
+# definition, confirmed 2026-12-04 D7); the Feng layer reads the three raw
+# stores, aggregates per
 # assignment, and performs no on-time judgement.
 # Grant window (wired 2026-12-05, staging): build_insights() consults
 # answer_window_requests (same review DB) through _grant_from_rows() -- the
