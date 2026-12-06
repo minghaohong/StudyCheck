@@ -232,3 +232,13 @@ urlpatterns += [
     path("teacher/library/calendar/", _library_admin.library_calendar, name="teacher-library-calendar"),
 ]
 # ==== 0.15.0 教师端页面 end ====
+# ==== 0.15.0 finished library begin ====
+# Teacher finished library (read-only browse of approved task-book MDs):
+# appended at file end only, no existing line touched.
+from . import finished_library as _finished_library
+
+urlpatterns += [
+    path("teacher/library/finished/", _finished_library.finished_library, name="teacher-finished-library"),
+    path("teacher/library/finished/<int:item_id>/", _finished_library.finished_library_detail, name="teacher-finished-library-detail"),
+]
+# ==== 0.15.0 finished library end ====

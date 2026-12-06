@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}成品库 | StudyCheck{% endblock %}
+{% block content %}
+<div class="mdlib">
+  <header>
+    <div>
+      <p class="eyebrow">STUDYCHECK · TEACHING</p>
+      <h1>成品库</h1>
+      <p>已批准的任务书 MD：列表、搜索、渲染阅读、版本与发布去向。只读，不写库。</p>
+    </div>
+    <div class="mdlib-links">
+      <a href="{% url 'teacher-md-library' %}">教师 MD 库</a>
+      <a href="{% url 'teacher-assignments' %}">返回教学中心</a>
+    </div>
+  </header>
+
+  {% if detail %}
+  <section class="card">
+    <p class="eyebrow">成品 · {{ row.format_label }}</p>
+    <h2>{{ row.item.title }}</h2>
+    <dl class="meta">
+      <div><dt>状态</dt><dd>{{ row.status_label }}</dd></div>
+      <div><dt>卡数</dt><dd>{{ row.cards|default:"—" }}</dd></div>
+      <div><dt>视频数</dt><dd>{{ row.videos|default:"—" }}</dd></div>
+      <div><dt>题数</dt><dd>{{ row.questions|default:"—" }}</dd></div>
+      <div><dt>文件名</dt><dd>{{ row.item.source_filename }}</dd></div>
+      <div><dt>创建时间</dt><dd>{{ row.item.created_at|date:"Y-m-d H:i" }}</dd></div>
+      <div><dt>SHA-256</dt><dd class="mono">{{ row.item.source_sha256 }}</dd></div>
+      <div><dt>复核备注</dt><dd>{{ row.item.review_note|default:"—" }}</dd></div>
+      <div><dt>发布次数</dt><dd>发布 {{ row.publish_count }} 次{% if row.latest_publish_at %}，最近 {{ row.latest_publish_at|date:"Y-m-d H:i" }}{% endif %}</dd></div>
+    </dl>
+    <h3>发布去向</h3>
+    {% if row.destinations %}
+    <table class="dest">
+      <thead><tr><th>学校</th><th>任务版本</th><th>状态</th><th>发布时间</th></tr></thead>
+      <tbody>
+        {% for d in row.destinations %}
+        <tr><td>{{ d.school_name }}</td><td>v{{ d.task_version }}</td><td>{{ d.status }}</td><td>{{ d.created_at|date:"Y-m-d H:i" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">尚未发布。</p>
+    {% endif %}
+    <h3>可认领包</h3>
+    {% if row.packages %}
+    <ul>
+      {% for pkg in row.packages %}
+      <li>{{ pkg.title }}（{{ pkg.get_status_display }}）</li>
+      {% endfor %}
+    </ul>
+    <p>认领 {{ row.claim_count }} 次。</p>
+    {% else %}
+    <p class="muted">无可认领包。</p>
+    {% endif %}
+    <p><a href="{% url 'teacher-finished-library' %}">返回成品库列表</a></p>
+  </section>
+  <section class="card md-body">
+    {{ rendered_html }}
+  </section>
+
+  {% else %}
+  <nav class="tabs">
+    <a href="?tab=finished" class="{% if tab == 'finished' %}active{% endif %}">成品（{{ finished_count }}）</a>
+    <a href="?tab=pending" class="{% if tab == 'pending' %}active{% endif %}">待复核（{{ pending_count }}）</a>
+  </nav>
+  <form method="get" class="filters">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input name="q" value="{{ q }}" placeholder="搜标题 / 文件名 / 全文">
+    <select name="format">
+      <option value="">全部形态</option>
+      <option value="single_card" {% if format_filter == 'single_card' %}selected{% endif %}>逐集</option>
+      <option value="course_archive" {% if format_filter == 'course_archive' %}selected{% endif %}>课程册</option>
+    </select>
+    <input name="school" value="{{ school_filter }}" placeholder="学校（按发布去向筛）">
+    <button type="submit">搜索</button>
+  </form>
+  <p class="muted">共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页。</p>
+  {% if rows %}
+  <ul class="items">
+    {% for row in rows %}
+    <li class="item">
+      <div class="item-head">
+        <a href="{% url 'teacher-finished-library-detail' row.item.id %}">{{ row.item.title }}</a>
+        <span class="badge">{{ row.format_label }}</span>
+        <span class="badge">{{ row.status_label }}</span>
+      </div>
+      <p class="meta-line">
+        卡 {{ row.cards|default:"—" }} · 视频 {{ row.videos|default:"—" }} · 题 {{ row.questions|default:"—" }} ·
+        发布 {{ row.publish_count }} 次{% if row.latest_publish_at %}（最近 {{ row.latest_publish_at|date:"Y-m-d H:i" }}）{% endif %} ·
+        认领 {{ row.claim_count }} 次
+      </p>
+      <p class="meta-line mono">{{ row.item.source_filename }} · {{ row.item.created_at|date:"Y-m-d H:i" }} · {{ row.item.source_sha256|truncatechars:16 }}</p>
+      {% if row.item.review_note %}<p class="note">复核备注：{{ row.item.review_note }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">没有符合条件的成品。</p>
+  {% endif %}
+  {% if total_pages > 1 %}
+  <nav class="pagination-nav">
+    {% if page > 1 %}<a href="?tab={{ tab }}&amp;q={{ q|urlencode }}&amp;format={{ format_filter }}&amp;school={{ school_filter|urlencode }}&amp;page={{ page|add:"-1" }}&amp;page_size={{ page_size }}">上一页</a>{% endif %}
+    <span>第 {{ page }} / {{ total_pages }} 页</span>
+    {% if page < total_pages %}<a href="?tab={{ tab }}&amp;q={{ q|urlencode }}&amp;format={{ format_filter }}&amp;school={{ school_filter|urlencode }}&amp;page={{ page|add:"1" }}&amp;page_size={{ page_size }}">下一页</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% endif %}
+</div>
+<style>
+  .mdlib{max-width:1080px;margin:24px auto;padding:0 20px 48px}
+  .mdlib header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+  .mdlib h1{font-size:28px;margin:4px 0 8px}
+  .mdlib h2{font-size:22px;margin:0 0 12px}
+  .mdlib h3{font-size:16px;margin:18px 0 8px}
+  .mdlib .eyebrow{font-size:12px;letter-spacing:.08em;color:#64748b;margin:0}
+  .mdlib .muted{color:#64748b;font-size:13px}
+  .mdlib-links{display:flex;gap:8px;flex-wrap:wrap}
+  .mdlib-links a{padding:8px 14px;border:1px solid #e5e7eb;border-radius:8px;text-decoration:none;color:#0f172a;background:#fff}
+  .mdlib .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin-bottom:16px}
+  .mdlib .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .mdlib .tabs a{padding:8px 14px;border:1px solid #e5e7eb;border-radius:8px;text-decoration:none;color:#0f172a;background:#fff}
+  .mdlib .tabs a.active{background:#0f172a;color:#fff}
+  .mdlib .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .mdlib .filters input,.mdlib .filters select{padding:8px 10px;border:1px solid #e5e7eb;border-radius:8px}
+  .mdlib .filters button{padding:8px 16px;border:0;border-radius:8px;background:#0f172a;color:#fff;cursor:pointer}
+  .mdlib .items{list-style:none;margin:0;padding:0}
+  .mdlib .item{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px 20px;margin-bottom:12px}
+  .mdlib .item-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .mdlib .item-head a{font-size:16px;font-weight:600;color:#0f172a}
+  .mdlib .badge{display:inline-block;padding:2px 8px;border:1px solid #e5e7eb;border-radius:999px;font-size:12px;color:#475569}
+  .mdlib .meta-line{margin:6px 0 0;color:#475569;font-size:13px}
+  .mdlib .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+  .mdlib .note{margin:6px 0 0;font-size:13px;color:#475569}
+  .mdlib .empty{color:#64748b}
+  .mdlib .pagination-nav{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:16px}
+  .mdlib .pagination-nav a{color:#0f172a}
+  .mdlib dl.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin:0 0 8px}
+  .mdlib dl.meta div{display:flex;gap:8px}
+  .mdlib dl.meta dt{color:#64748b;flex:none}
+  .mdlib dl.meta dd{margin:0;word-break:break-all}
+  .mdlib table.dest{width:100%;border-collapse:collapse;font-size:14px}
+  .mdlib table.dest th,.mdlib table.dest td{border:1px solid #e5e7eb;padding:6px 10px;text-align:left}
+  .mdlib .md-body h1{font-size:24px;border-bottom:1px solid #e5e7eb;padding-bottom:8px}
+  .mdlib .md-body h2{font-size:20px;margin-top:20px}
+  .mdlib .md-body h3{font-size:16px}
+  .mdlib .md-body table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}
+  .mdlib .md-body th,.mdlib .md-body td{border:1px solid #e5e7eb;padding:6px 10px;text-align:left}
+  .mdlib .md-body pre{background:#0f172a;color:#f8fafc;padding:12px;border-radius:8px;overflow:auto}
+  .mdlib .md-body code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:13px}
+  .mdlib .md-body pre code{background:transparent;color:inherit;padding:0}
+  .mdlib .md-body a{color:#0369a1}
+  .mdlib .md-card{display:flex;gap:10px;align-items:center;border:1px solid #e5e7eb;border-left:4px solid #0f172a;border-radius:8px;padding:8px 12px;margin:8px 0}
+  .mdlib .md-card-no{font-weight:700;flex:none}
+  .mdlib .md-card-title{flex:1}
+  .mdlib .md-card-dur{color:#64748b;flex:none}
+  .mdlib .teacher-answer{border:1px solid #f59e0b;border-left:4px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:12px 16px;margin:12px 0}
+  .mdlib .teacher-answer-label{font-weight:700;margin:0 0 8px}
+  .mdlib .md-answer-q{margin:4px 0}
+  .mdlib .md-answer-a{margin:4px 0;color:#475569}
+</style>
+{% endblock %}
