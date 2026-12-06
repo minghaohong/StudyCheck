@@ -1468,3 +1468,53 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .toast-close:hover{background:rgba(255,255,255,.16)}
 .catalog-card{background:var(--surface)}
 .catalog-card .muted{color:var(--muted)}
+
+/* ==== 首页布局重构 20261206：合理分配（只改布局与样式，不改功能） ====
+   依据：用户 20261206 截图 + 重构前真机截图（shots/before）。
+   打磨轮的易读性兜底（卡片不透明、深色文字、百合背景只在页边）原样保留，
+   本块只追加布局规则，全部追加在打磨块之后。 */
+/* 1. 首页 section 统一间距：顶层 section 之间一律 20px；原来个别 panel
+   底边的 38px 归零，避免与新间距叠加成 58px。 */
+.workspace-view[data-page="home"] > * + *{margin-top:20px}
+.workspace-view[data-page="home"] > .smart-task-center{margin-bottom:0}
+.workspace-view[data-page="home"] > .workflow{margin-bottom:0}
+.workspace-view[data-page="home"] > .section-heading{margin-bottom:0}
+/* 2. 笔记筛选行：两列 1:1 等宽。宽屏下原来 auto-fit 也近似等宽，但分配依赖
+   容器宽度；显式 1fr 1fr 让分配确定，不随窗口变。 */
+#notesFilters{grid-template-columns:1fr 1fr}
+/* 3. 课程册筛选行：状态与排序定宽，搜索吃剩余宽度，收藏复选框按内容宽。 */
+#catalogFilters{grid-template-columns:170px auto minmax(220px,1fr) 170px}
+/* 4. 存储统计卡：原来 auto-fill 按 180px 开 6 列、只填 4 张，右三分之一
+   是空的；改成显式 4 列铺满整宽。 */
+#storagePanel .catalog-storage-cards{grid-template-columns:repeat(4,1fr)}
+/* 5. 存储操作卡：2x2 网格；卡内说明 + 内容 + 按钮，按钮用 margin-top:auto
+   钉在卡底，四张卡等高、按钮行对齐。 */
+.storage-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.storage-card{display:flex;flex-direction:column;background:var(--surface-soft);border:1px solid #eceef4;border-radius:12px;padding:14px 16px}
+.storage-card h3{margin:0 0 8px;font-size:15px}
+.storage-card .muted{margin:0 0 8px}
+.storage-card-actions{margin-top:auto;padding-top:12px}
+/* 6. 书架标题层级：书架/书库小标题统一 15px，与存储卡标题一致。 */
+#catalogList > h3{font-size:15px;margin:0 0 8px}
+/* 7. 书封等高对齐：原来 align-items:flex-end 让每本书按内容高，同排书封
+   高低不齐（实测 293px 对 253px）；改成 stretch，书封靠 flex:1 的 face
+   把按钮钉在底部。 */
+.book-shelf{align-items:stretch}
+/* 8. 书封加宽 168px -> 208px：内容宽从 134px 到 174px，进度行（进度 + 已下载，
+   约 134px）与三个按钮（约 168px）都能单行排下，不再挤作一团。 */
+.book-cover{width:208px}
+/* 9. 书名定 2 行槽：超过 2 行截断，不足 2 行留空，标题区高度统一；
+   选中的书（有“在学”角标）标题右留 52px，不被角标压住。 */
+.book-face h3{min-height:2.7em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book-cover.book-selected .book-face h3{padding-right:52px}
+/* 10. 元信息拆两行定长槽（见 catalogBookCoverMeta）：第一行校名（可截断）+
+   集数（定长不截），第二行时长 + 难度（都不截）；一行放不下约 27 字，
+   两行是诚实的落点，不是偷工。 */
+.book-meta-line{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.book-meta-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.book-meta-line > span:last-child{flex:none}
+/* 11. 进度行两段左右对开、行内不换行；上次学习时间整体不换行，
+   实在放不下时在“上次学习：”与日期之间干净断行，不从日期中间断。 */
+.book-progress{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.book-size{font-size:12px;color:var(--muted,#6b7280);margin:6px 0}
+.book-last span{white-space:nowrap}

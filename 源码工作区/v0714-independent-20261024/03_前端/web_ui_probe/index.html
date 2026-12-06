@@ -162,9 +162,11 @@
             <label class="field-label">集号<input id="notesFilterEpisode" type="number" min="1" placeholder="例如 37"></label>
           </div>
           <div class="notes-list" id="notesList"><div class="empty"><div class="empty-art">✎</div><h3>还没有笔记</h3><p>在课程清单里点某一集的“记笔记”，随时记一条。</p></div></div>
+        </article>
         <article class="panel" id="catalogPanel">
             <div class="panel-head">
                 <div>
+                    <p class="eyebrow">COURSE CATALOG</p>
                     <h2>课程册</h2>
                     <p class="muted" id="catalogSummary">加载中…</p>
                 </div>
@@ -210,6 +212,7 @@
         <article class="panel" id="storagePanel">
             <div class="panel-head">
                 <div>
+                    <p class="eyebrow">STORAGE</p>
                     <h2>存储管理</h2>
                     <p class="muted" id="storageSummary">加载中…</p>
                 </div>
@@ -218,24 +221,34 @@
                 </div>
             </div>
             <div class="catalog-storage-cards" id="storageCards"></div>
-            <h3>按占用排行</h3>
-            <div id="storageRanking"></div>
-            <h3>已完成课程的视频</h3>
-            <p class="muted">只列已完成状态的课；勾选后一键删除所选课程的全部视频（进回收站，保留 7 天）。</p>
-            <div id="storageCompletedList"></div>
-            <div class="panel-actions">
-                <button class="button secondary" id="storageCleanupCompletedButton" type="button">删除所选已完成课程的视频</button>
-            </div>
-            <h3>残留清理</h3>
-            <p class="muted" id="storageResidueText"></p>
-            <div class="panel-actions">
-                <button class="button secondary" id="storageCleanupResidueButton" type="button">一键清理残留</button>
-            </div>
-            <h3>回收站</h3>
-            <p class="muted">删除的视频先放进回收站，保留 7 天，到期由客户端启动时自动清理。</p>
-            <div id="storageTrashList"></div>
-            <div class="panel-actions">
-                <button class="button secondary" id="storageEmptyTrashButton" type="button">清空回收站</button>
+            <div class="storage-grid">
+                <section class="storage-card">
+                    <h3>按占用排行</h3>
+                    <div id="storageRanking"></div>
+                </section>
+                <section class="storage-card">
+                    <h3>已完成课程的视频</h3>
+                    <p class="muted">只列已完成状态的课；勾选后一键删除所选课程的全部视频（进回收站，保留 7 天）。</p>
+                    <div id="storageCompletedList"></div>
+                    <div class="panel-actions storage-card-actions">
+                        <button class="button secondary" id="storageCleanupCompletedButton" type="button">删除所选已完成课程的视频</button>
+                    </div>
+                </section>
+                <section class="storage-card">
+                    <h3>残留清理</h3>
+                    <p class="muted" id="storageResidueText"></p>
+                    <div class="panel-actions storage-card-actions">
+                        <button class="button secondary" id="storageCleanupResidueButton" type="button">一键清理残留</button>
+                    </div>
+                </section>
+                <section class="storage-card">
+                    <h3>回收站</h3>
+                    <p class="muted">删除的视频先放进回收站，保留 7 天，到期由客户端启动时自动清理。</p>
+                    <div id="storageTrashList"></div>
+                    <div class="panel-actions storage-card-actions">
+                        <button class="button secondary" id="storageEmptyTrashButton" type="button">清空回收站</button>
+                    </div>
+                </section>
             </div>
         </article>
         <div class="section-heading"><div><p class="eyebrow">LEARNING FLOW</p><h2>学习流程</h2></div><button class="text-button" data-demo="刷新状态">刷新状态 ↻</button></div>

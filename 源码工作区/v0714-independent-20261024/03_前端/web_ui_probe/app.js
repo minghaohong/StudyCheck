@@ -4356,6 +4356,19 @@ function catalogEntryMeta(entry) {
   return bits.join(' · ');
 }
 
+function catalogBookCoverMeta(entry) {
+  // 书封内容宽约 174px，一行放不下“教师 · 学校 · 集数 · 时长 · 难度”
+  // （约 27 字）；拆成两行定长槽：第一行校名（教师/学校，可截断）+
+  // 集数（定长不截），第二行时长 + 难度（都不截）。全部字段都在，
+  // 只是换了排布；打开书的详情页仍用 catalogEntryMeta 的一行版。
+  const name = [entry.teacher, entry.school].filter(Boolean).map(escapeHtml).join(' · ');
+  const nameSpan = name ? '<span class="book-meta-name">' + name + '</span>' : '';
+  const line1 = '<span class="book-meta-line">' + nameSpan + '<span>' + (entry.episode_count || 0) + ' 集</span></span>';
+  const hoursSpan = entry.estimated_hours ? '<span>约 ' + entry.estimated_hours + ' 小时</span>' : '';
+  const line2 = '<span class="book-meta-line">' + hoursSpan + '<span>难度 ' + escapeHtml(entry.difficulty || '未分档') + '</span></span>';
+  return '<p class="book-meta">' + line1 + line2 + '</p>';
+}
+
 function catalogDeleteButton(key, label) {
   const disabled = catalogState.downloading ? ' disabled' : '';
   return '<button class="button secondary" type="button" data-catalog-delete="' + key + '"' + disabled + '>' + label + '</button>';
@@ -4378,11 +4391,12 @@ function catalogBookCover(entry) {
     '<div class="book-face" data-catalog-open="' + key + '" role="button" tabindex="0">' +
     (selected ? '<span class="book-ribbon">在学</span>' : '') +
     '<h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
-    '<p class="book-meta">' + catalogEntryMeta(entry) + '</p>' +
+    catalogBookCoverMeta(entry) +
     '<div class="catalog-progress"><i style="width:' + progress + '%"></i></div>' +
-    '<p class="book-progress">进度 ' + progress + '% · 已下载 ' + downloaded + ' · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
+    '<p class="book-progress"><span>进度 ' + progress + '%</span><span>已下载 ' + downloaded + '</span></p>' +
+    '<p class="book-size">已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
     '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + termBadge + '</p>' +
-    '<p class="muted">上次学习：' + escapeHtml(formatDateTime(entry.last_accessed_at)) + '</p>' +
+    '<p class="muted book-last">上次学习：<span>' + escapeHtml(formatDateTime(entry.last_accessed_at)) + '</span></p>' +
     '</div>' +
     '<div class="book-actions">' +
     '<button class="button secondary" type="button" data-catalog-open="' + key + '">打开</button>' +
