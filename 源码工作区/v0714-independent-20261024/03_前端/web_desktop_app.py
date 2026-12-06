@@ -884,6 +884,8 @@ def _catalog_list_payload(params: dict[str, str]) -> dict[str, object]:
         "total_downloaded_text": catalog["total_downloaded_text"],
         "total_residue_bytes": catalog["total_residue_bytes"],
         "total_residue_text": catalog["total_residue_text"],
+        "selected_count": catalog["selected_count"],
+        "select_limit": catalog["select_limit"],
         "online": state_payload.get("online"),
         "fetched_at": state_payload.get("fetched_at"),
         "error": state_payload.get("error") or "",

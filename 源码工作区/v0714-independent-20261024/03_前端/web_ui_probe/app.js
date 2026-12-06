@@ -4263,7 +4263,7 @@ loadNotesState();
 
 /* ==== 课程册一期 begin ==== */
 let catalogState = {entries: [], totalCourses: 0, totalDownloadedText: '', totalResidueText: '', downloading: false, error: ''};
-let catalogFilter = {status: '', favorite: false, keyword: '', sort: 'last_accessed', view: 'cards'};
+let catalogFilter = {status: '', favorite: false, keyword: '', sort: 'last_accessed'};
 let catalogDetailKey = '';
 let catalogStorage = null;
 
@@ -4326,53 +4326,47 @@ function catalogDeleteButton(key, label) {
   return '<button class="button secondary" type="button" data-catalog-delete="' + key + '"' + disabled + '>' + label + '</button>';
 }
 
-function catalogEntryCard(entry) {
+function catalogBookCover(entry) {
   const key = escapeHtml(entry.course_key || '');
   const progress = Number(entry.progress_percent || 0);
   const downloaded = (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集';
   const termBadge = entry.term_ended ? ' <span class="badge">已结课·复习模式</span>' : '';
   const favStar = entry.favorite ? '★ 已收藏' : '☆ 收藏';
-  return '<div class="catalog-card">' +
-    '<div class="catalog-card-head"><h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
-    '<button class="button secondary" type="button" data-catalog-favorite="' + key + '">' + favStar + '</button></div>' +
-    '<p class="muted">' + catalogEntryMeta(entry) + '</p>' +
+  const selected = !!entry.selected;
+  const libraryId = escapeHtml(entry.library_item_id || '');
+  const claimId = escapeHtml(entry.claim_id || '');
+  const selectButton = selected
+    ? (claimId ? '<button class="button secondary" type="button" data-catalog-deselect="' + claimId + '" data-title="' + escapeHtml(entry.title || '') + '">取消选课</button>' : '')
+    : (libraryId ? '<button class="button primary" type="button" data-catalog-select="' + libraryId + '" data-title="' + escapeHtml(entry.title || '') + '">选这门课</button>' : '<span class="muted">仅本地</span>');
+  return '<div class="book-cover' + (selected ? ' book-selected' : '') + '" data-course-key="' + key + '">' +
+    '<div class="book-spine"></div>' +
+    '<div class="book-face" data-catalog-open="' + key + '" role="button" tabindex="0">' +
+    (selected ? '<span class="book-ribbon">在学</span>' : '') +
+    '<h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
+    '<p class="book-meta">' + catalogEntryMeta(entry) + '</p>' +
     '<div class="catalog-progress"><i style="width:' + progress + '%"></i></div>' +
-    '<p class="muted">进度 ' + progress + '% · 已下载 ' + downloaded + ' · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
+    '<p class="book-progress">进度 ' + progress + '% · 已下载 ' + downloaded + ' · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
     '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + termBadge + '</p>' +
     '<p class="muted">上次学习：' + escapeHtml(entry.last_accessed_at || '—') + '</p>' +
-    '<div class="panel-actions">' +
-    '<button class="button secondary" type="button" data-catalog-open="' + key + '">打开课程</button>' +
-    catalogDeleteButton(key, '删除视频') +
-    '</div></div>';
-}
-
-function catalogEntryRow(entry) {
-  const key = escapeHtml(entry.course_key || '');
-  const progress = Number(entry.progress_percent || 0);
-  return '<div class="catalog-row">' +
-    '<div><strong>' + escapeHtml(entry.title || '未命名课程') + '</strong> <span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' +
-    '<p class="muted">' + catalogEntryMeta(entry) + ' · 进度 ' + progress + '% · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集 · ' + escapeHtml(entry.downloaded_text || '0 B') + '</p></div>' +
-    '<div class="panel-actions">' +
+    '</div>' +
+    '<div class="book-actions">' +
     '<button class="button secondary" type="button" data-catalog-open="' + key + '">打开</button>' +
-    catalogDeleteButton(key, '删视频') +
+    selectButton +
+    '<button class="button secondary" type="button" data-catalog-favorite="' + key + '">' + favStar + '</button>' +
     '</div></div>';
 }
 
 function renderCatalogList() {
-  const list = document.querySelector('#catalogList');
-  if (!list) return;
+  const myShelf = document.querySelector('#myShelf');
+  const libraryShelf = document.querySelector('#libraryShelf');
+  if (!myShelf || !libraryShelf) return;
   const entries = catalogState.entries || [];
-  if (!entries.length) {
-    list.innerHTML = '<p class="muted">没有符合条件的课程。</p>';
-    return;
-  }
-  if (catalogFilter.view === 'list') {
-    list.classList.remove('catalog-grid');
-    list.innerHTML = entries.map(entry => catalogEntryRow(entry)).join('');
-    return;
-  }
-  list.classList.add('catalog-grid');
-  list.innerHTML = entries.map(entry => catalogEntryCard(entry)).join('');
+  const mine = entries.filter(entry => entry.selected);
+  const library = entries.filter(entry => !entry.selected);
+  const myCount = document.querySelector('#myShelfCount');
+  if (myCount) myCount.textContent = '已选 ' + (catalogState.selected_count != null ? catalogState.selected_count : mine.length) + ' 门（同时最多 ' + (catalogState.select_limit || 3) + ' 门）';
+  myShelf.innerHTML = mine.length ? mine.map(entry => catalogBookCover(entry)).join('') : '<p class="muted">书架还是空的，去下面的书库选一本课。</p>';
+  libraryShelf.innerHTML = library.length ? library.map(entry => catalogBookCover(entry)).join('') : '<p class="muted">没有符合条件的课程。</p>';
 }
 
 async function loadCatalogDetail(courseKey) {
@@ -4390,6 +4384,11 @@ async function loadCatalogDetail(courseKey) {
   }
 }
 
+function catalogHomeworkLabel(status) {
+  const labels = {not_started: '作业未开始', draft: '作业草稿', filled: '作业已填', submitted: '作业已交', graded: '作业已批'};
+  return labels[status] || '作业未开始';
+}
+
 function catalogEpisodeRow(entry, episode, disabled) {
   const key = escapeHtml(entry.course_key || '');
   const id = escapeHtml(String(episode.id || ''));
@@ -4399,7 +4398,7 @@ function catalogEpisodeRow(entry, episode, disabled) {
     : '<span class="muted">未下载</span>';
   return '<div class="catalog-episode-row">' +
     '<div><strong>第 ' + Number(episode.position || 0) + ' 集 ' + escapeHtml(episode.title || '') + '</strong>' +
-    '<p class="muted">' + (duration ? duration + ' · ' : '') + catalogWatchLabel(episode.watch_state) + ' · ' + escapeHtml(episode.download_state || '') + ' · ' + escapeHtml(episode.size_text || '0 B') + '</p></div>' +
+    '<p class="muted">' + (duration ? duration + ' · ' : '') + catalogWatchLabel(episode.watch_state) + ' · ' + escapeHtml(episode.download_state || '') + ' · ' + escapeHtml(episode.size_text || '0 B') + ' · ' + escapeHtml(catalogHomeworkLabel(episode.homework_status)) + '</p></div>' +
     '<div class="panel-actions">' + action + '</div></div>';
 }
 
@@ -4409,15 +4408,37 @@ function renderCatalogDetail(data) {
   const entry = data.entry || {};
   const episodes = data.episodes || [];
   const disabled = data.downloading ? ' disabled' : '';
-  let html = '<div class="panel-head"><div><h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
-    '<p class="muted">' + catalogEntryMeta(entry) + ' · 进度 ' + Number(entry.progress_percent || 0) + '% · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集</p></div>' +
-    '<div class="panel-actions"><button class="button secondary" type="button" id="catalogDetailBack">返回课程册</button>' +
-    catalogDeleteButton(escapeHtml(entry.course_key || ''), '删除本课全部视频') + '</div></div>';
+  const key = escapeHtml(entry.course_key || '');
+  const selected = !!entry.selected;
+  const claimId = escapeHtml(entry.claim_id || '');
+  const markdownPath = entry.markdown_path || '';
+  const selectButton = selected
+    ? (claimId ? '<button class="button secondary" type="button" data-catalog-deselect="' + claimId + '" data-title="' + escapeHtml(entry.title || '') + '">取消选课</button>' : '')
+    : (entry.library_item_id ? '<button class="button primary" type="button" data-catalog-select="' + escapeHtml(entry.library_item_id) + '" data-title="' + escapeHtml(entry.title || '') + '">选这门课</button>' : '');
+  const homeworkButton = markdownPath
+    ? '<button class="button primary" type="button" data-catalog-homework="' + escapeHtml(markdownPath) + '">开始作业</button>'
+    : '<button class="button secondary" type="button" disabled title="这门课尚未同步到本机">开始作业</button>';
+  let html = '<div class="book-open">' +
+    '<div class="book-page book-page-left">' +
+    '<div class="book-mini-cover"><div class="book-spine"></div><div class="book-face"><h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
+    '<p class="book-meta">' + catalogEntryMeta(entry) + '</p></div></div>' +
+    '<div class="catalog-progress"><i style="width:' + Number(entry.progress_percent || 0) + '%"></i></div>' +
+    '<p class="muted">进度 ' + Number(entry.progress_percent || 0) + '% · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集 · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
+    '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + (entry.term_ended ? ' <span class="badge">已结课·复习模式</span>' : '') + (entry.deadline_at ? ' <span class="muted">截止 ' + escapeHtml(entry.deadline_at) + '</span>' : '') + '</p>' +
+    '<div class="panel-actions">' +
+    '<button class="button secondary" type="button" data-catalog-notes="' + key + '">查看笔记</button>' +
+    homeworkButton + selectButton +
+    '</div><div class="panel-actions">' +
+    '<button class="button secondary" type="button" id="catalogDetailBack">返回课程册</button>' +
+    catalogDeleteButton(key, '删除本课全部视频') +
+    '</div></div>' +
+    '<div class="book-page book-page-right"><h3>目录</h3>';
   if (!episodes.length) {
     html += '<p class="muted">这门课尚未同步到本机（没有本地课程记录），分集清单不可用。</p>';
   } else {
     html += episodes.map(episode => catalogEpisodeRow(entry, episode, disabled)).join('');
   }
+  html += '</div></div>';
   detail.innerHTML = html;
   const back = detail.querySelector('#catalogDetailBack');
   if (back) back.addEventListener('click', () => { detail.hidden = true; catalogDetailKey = ''; });
@@ -4461,6 +4482,65 @@ async function catalogToggleFavorite(courseKey) {
     await loadCatalogState();
   } catch (error) {
     showToast((error && error.message) || '收藏切换失败。');
+  }
+}
+
+async function catalogSelectBook(libraryItemId, title) {
+  if (!libraryItemId) { showToast('这门课不在学习库里，选不了。'); return; }
+  if (navigator.onLine === false) { showToast('请联网后再选。'); return; }
+  try {
+    await api('/api/library/claim', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({library_item_id: libraryItemId, days: 14, start_at: ''})});
+    showToast('已选《' + (title || '') + '》，在我的书架上。');
+    await loadLibraryState();
+    await loadCatalogState();
+    await loadLocalState();
+    if (catalogDetailKey) await loadCatalogDetail(catalogDetailKey);
+  } catch (error) {
+    showInfo('选课失败', (error && error.message) || '选课失败，请稍后重试。');
+  }
+}
+
+async function catalogDeselectBook(claimId, title) {
+  if (!claimId) { showToast('这门课没有认领记录，取消不了。'); return; }
+  if (!window.confirm('确定把《' + (title || '') + '》放回书库吗？\n进度和已交作业都会保留，之后可以再选。')) return;
+  try {
+    await api('/api/library/claims/' + encodeURIComponent(claimId) + '/withdraw', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    showToast('已放回书库。');
+    await loadLibraryState();
+    await loadLocalState();
+    await loadCatalogState();
+    if (catalogDetailKey) await loadCatalogDetail(catalogDetailKey);
+  } catch (error) {
+    showToast((error && error.message) || '取消选课失败。');
+  }
+}
+
+async function catalogOpenNotes(courseKey) {
+  if (!courseKey) return;
+  notesFilter.course = courseKey;
+  const select = document.querySelector('#notesFilterCourse');
+  if (select) {
+    const hasOption = Array.from(select.options || []).some(option => option.value === courseKey);
+    if (hasOption) select.value = courseKey;
+  }
+  await loadNotesState();
+  // loadNotesState 末尾的 syncNotesCourseOptions 会把没有笔记的课从筛
+  // 选里清掉（选项里没有这门课就把 notesFilter.course 置空），这里把
+  // 入口指定的课重新钉住；列表本身已按这门课过滤过，无需重刷。
+  notesFilter.course = courseKey;
+  const panel = document.querySelector('#notesPanel');
+  if (panel) panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+async function catalogStartHomework(markdownPath) {
+  if (!markdownPath) { showToast('这门课尚未同步到本机，作业入口不可用。'); return; }
+  try {
+    await api('/api/assignments/activate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: markdownPath})});
+    await loadLocalState();
+    showToast('作业已载入，可开始学习。');
+    document.querySelector('.nav-item[data-view="tasks"]').click();
+  } catch (error) {
+    showInfo('作业载入失败', (error && error.message) || '作业载入失败。');
   }
 }
 
@@ -4591,12 +4671,6 @@ async function catalogRestoreTrash(name) {
 function initCatalogPanel() {
   const refresh = document.querySelector('#catalogRefreshButton');
   if (refresh) refresh.addEventListener('click', loadCatalogState);
-  const toggle = document.querySelector('#catalogViewToggle');
-  if (toggle) toggle.addEventListener('click', () => {
-    catalogFilter.view = catalogFilter.view === 'cards' ? 'list' : 'cards';
-    toggle.textContent = catalogFilter.view === 'cards' ? '列表视图' : '卡片视图';
-    renderCatalogList();
-  });
   const status = document.querySelector('#catalogStatusFilter');
   if (status) status.addEventListener('change', () => { catalogFilter.status = status.value; loadCatalogState(); });
   const fav = document.querySelector('#catalogFavoriteFilter');
@@ -4611,11 +4685,23 @@ function initCatalogPanel() {
     if (open) { loadCatalogDetail(open.dataset.catalogOpen); return; }
     const favBtn = event.target.closest('[data-catalog-favorite]');
     if (favBtn) { catalogToggleFavorite(favBtn.dataset.catalogFavorite); return; }
+    const select = event.target.closest('[data-catalog-select]');
+    if (select) { catalogSelectBook(select.dataset.catalogSelect, select.dataset.title || ''); return; }
+    const deselect = event.target.closest('[data-catalog-deselect]');
+    if (deselect) { catalogDeselectBook(deselect.dataset.catalogDeselect, deselect.dataset.title || ''); return; }
     const del = event.target.closest('[data-catalog-delete]');
     if (del) catalogDeleteVideos(del.dataset.catalogDelete);
   });
   const detail = document.querySelector('#catalogDetail');
   if (detail) detail.addEventListener('click', event => {
+    const notes = event.target.closest('[data-catalog-notes]');
+    if (notes) { catalogOpenNotes(notes.dataset.catalogNotes); return; }
+    const homework = event.target.closest('[data-catalog-homework]');
+    if (homework) { catalogStartHomework(homework.dataset.catalogHomework); return; }
+    const select = event.target.closest('[data-catalog-select]');
+    if (select) { catalogSelectBook(select.dataset.catalogSelect, select.dataset.title || ''); return; }
+    const deselect = event.target.closest('[data-catalog-deselect]');
+    if (deselect) { catalogDeselectBook(deselect.dataset.catalogDeselect, deselect.dataset.title || ''); return; }
     const delEp = event.target.closest('[data-catalog-delete-episode]');
     if (delEp) { catalogDeleteVideos(delEp.dataset.catalogDeleteEpisode, [delEp.dataset.episodeId]); return; }
     const del = event.target.closest('[data-catalog-delete]');

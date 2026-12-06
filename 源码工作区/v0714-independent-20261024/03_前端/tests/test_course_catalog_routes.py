@@ -55,6 +55,8 @@ def test_service_module_exists_with_public_api():
     src = SERVICE.read_text(encoding="utf-8")
     for name in (
         "build_catalog",
+        "SELECT_LIMIT",
+        "split_shelves",
         "course_detail",
         "delete_course_videos",
         "delete_batch",
@@ -100,6 +102,9 @@ def test_frontend_calls_catalog_routes():
     for snippet in ("/delete-videos", "/delete-videos/dry-run", "/delete-batch",
                     "/cleanup-residue", "/trash/empty", "/trash/restore", "/favorite"):
         assert snippet in js, f"app.js 没有调用含 {snippet} 的课程册接口"
+    for name in ("catalogBookCover", "catalogSelectBook", "catalogDeselectBook",
+                 "catalogOpenNotes", "catalogStartHomework"):
+        assert name in js, f"app.js 里没有书本式课程册函数 {name}"
 
 
 def test_index_has_catalog_and_storage_panels():
@@ -108,13 +113,16 @@ def test_index_has_catalog_and_storage_panels():
     assert 'id="storagePanel"' in html, "index.html 里没有存储管理 article（storagePanel）"
     assert "课程册" in html, "课程册页标题缺失"
     assert 'id="catalogList"' in html, "课程册列表容器缺失"
+    assert 'id="myShelf"' in html, "书架容器缺失（我的书架）"
+    assert 'id="libraryShelf"' in html, "书库容器缺失"
     assert 'id="storageRanking"' in html, "存储排行容器缺失"
 
 
 def test_styles_has_catalog_rules():
     css = STYLES_CSS.read_text(encoding="utf-8")
-    assert ".catalog-grid" in css, "styles.css 里没有课程册卡片墙样式"
-    assert ".catalog-card" in css, "styles.css 里没有课程册卡片样式"
+    assert ".book-shelf" in css, "styles.css 里没有书架样式"
+    assert ".book-cover" in css, "styles.css 里没有书封面样式"
+    assert ".book-open" in css, "styles.css 里没有打开的书（两页）样式"
 
 
 def test_startup_prunes_expired_trash():
@@ -123,3 +131,10 @@ def test_startup_prunes_expired_trash():
     main_match = re.search(r"def main\(\) -> None:.*", src, re.S)
     assert main_match, "找不到 web_desktop_app.main()"
     assert "prune_expired_trash" in main_match.group(0), "prune_expired_trash 不在 main() 里"
+
+
+def test_catalog_list_payload_carries_selection_counts():
+    src = WEB_APP.read_text(encoding="utf-8")
+    for key in ('"selected_count": catalog["selected_count"]',
+                '"select_limit": catalog["select_limit"]'):
+        assert key in src, f"_catalog_list_payload 里没有透传 {key}"

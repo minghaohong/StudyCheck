@@ -1413,10 +1413,6 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 /* ==== 0.15.0 O4 截止日历 end ==== */
 
 /* ==== 课程册一期 begin ==== */
-.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
-.catalog-card { border: 1px solid #e5e6ef; border-radius: 10px; padding: 12px; background: var(--surface, #fff); }
-.catalog-card h3 { margin: 0 0 6px; font-size: 15px; }
-.catalog-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .catalog-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #eceef4; }
 .catalog-episode-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #eceef4; }
 .catalog-progress { height: 6px; border-radius: 3px; background: #eceef4; overflow: hidden; margin: 8px 0; }
@@ -1427,3 +1423,26 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .catalog-check { display: block; padding: 6px 0; }
 .inline-check { display: flex; align-items: center; gap: 6px; }
 /* ==== 课程册一期 end ==== */
+
+/* ==== 课程册书本式 ==== */
+.book-shelf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding: 12px 4px 0; border-bottom: 6px solid #e3d9c6; margin-bottom: 20px; min-height: 40px; }
+.book-cover { position: relative; display: flex; flex-direction: column; width: 168px; min-height: 216px; border: 1px solid #d8d5e8; border-radius: 4px 8px 8px 4px; background: var(--surface, #fff); overflow: hidden; }
+.book-cover .book-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: #6b5bb5; border-right: 1px solid #ffffff80; }
+.book-cover .book-face { padding: 12px 12px 8px 22px; cursor: pointer; flex: 1; }
+.book-cover .book-face h3 { margin: 0 0 6px; font-size: 15px; line-height: 1.35; }
+.book-cover.book-selected { border-color: #7259e8; }
+.book-cover.book-selected .book-spine { background: #7259e8; }
+.book-ribbon { position: absolute; top: 0; right: 10px; background: #7259e8; color: #fff; font-size: 12px; padding: 3px 8px 5px; border-radius: 0 0 4px 4px; }
+.book-meta { font-size: 12px; color: var(--muted, #6b7280); }
+.book-progress { font-size: 12px; color: var(--muted, #6b7280); margin: 6px 0; }
+.book-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px 22px; }
+.book-actions .button { font-size: 12px; padding: 4px 8px; }
+.book-open { display: flex; border: 1px solid #e5e6ef; border-radius: 10px; overflow: hidden; background: var(--surface, #fff); }
+.book-page { padding: 16px; }
+.book-page-left { flex: 0 0 320px; border-right: 1px solid #eceef4; }
+.book-page-right { flex: 1; min-width: 0; }
+.book-mini-cover { display: flex; border: 1px solid #d8d5e8; border-radius: 4px 8px 8px 4px; overflow: hidden; margin-bottom: 12px; }
+.book-mini-cover .book-spine { width: 10px; background: #6b5bb5; flex: none; }
+.book-mini-cover .book-face { padding: 12px; cursor: default; }
+.book-mini-cover .book-face h3 { margin: 0 0 6px; font-size: 16px; }
+@media (max-width: 720px) { .book-open { flex-direction: column; } .book-page-left { flex: none; border-right: none; border-bottom: 1px solid #eceef4; } }

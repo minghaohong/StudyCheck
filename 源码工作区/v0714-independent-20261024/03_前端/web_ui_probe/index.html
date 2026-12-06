@@ -170,7 +170,6 @@
                 </div>
                 <div class="panel-actions">
                     <button class="button secondary" id="catalogRefreshButton" type="button">刷新</button>
-                    <button class="button secondary" id="catalogViewToggle" type="button">列表视图</button>
                 </div>
             </div>
             <div class="library-filters" id="catalogFilters">
@@ -198,7 +197,14 @@
                     </select>
                 </label>
             </div>
-            <div class="catalog-grid" id="catalogList"></div>
+            <div id="catalogList">
+                <h3>我的书架 <span class="muted" id="myShelfCount"></span></h3>
+                <p class="muted">选中的课会留在这里，一个人可以同时选多门课（最多 3 门）。点一本书打开它。</p>
+                <div class="book-shelf" id="myShelf"></div>
+                <h3>书库</h3>
+                <p class="muted">还没选的课都在这里，点“选这门课”把它放上我的书架。</p>
+                <div class="book-shelf" id="libraryShelf"></div>
+            </div>
             <div id="catalogDetail" hidden></div>
         </article>
         <article class="panel" id="storagePanel">

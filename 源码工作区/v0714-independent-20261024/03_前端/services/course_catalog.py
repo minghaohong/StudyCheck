@@ -48,6 +48,11 @@ STATUS_WITHDRAWN = "已退回"
 STATUS_ABANDONED = "已放弃"
 STATUS_NOT_STARTED = "未开始"
 
+# 选课上限：与学习库 app.js 的 LIBRARY_MAX_ACTIVE 同值 3（同时进行上限 =
+# 进行中认领数 + 本地进行中的下发任务数）。书架只展示这个数，上限本身由
+# 服务端认领接口卡，课程册不另算。
+SELECT_LIMIT = 3
+
 # 确认框与汇总里写清的保留清单：删视频永远不动这些。
 KEPT_NOTE = "进度、作业答案、草稿、任务书、自查报告不受影响，7 天内可在回收站恢复。"
 
@@ -460,6 +465,7 @@ def build_entry(
     prefs: dict[str, Any] | None = None,
     downloading: bool = False,
     course_key: str = "",
+    active_claim: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """一门课的课程册条目（派生视图，不建表、不写服务端）。
 
@@ -499,6 +505,15 @@ def build_entry(
     completed = _as_int(authority.get("video_completed"))
     percent = int(completed / total_videos * 100) if total_videos else 0
     status, term_ended = _entry_status(claim, authority, bool(local))
+    # 选课判定：有认领且状态不是 withdrawn/abandoned = 已选。
+    # active/extended/overdue/completed 都算已选（completed 是学完了还留在架上）。
+    claim_status = _text((claim or {}).get("status"))
+    # 已选与 claim_id 看“当前认领”（active_claim）：退回后重选会留下多条
+    # 记录，最新那条才是状态章（_entry_status 用 claim），已选与 claim_id
+    # 看 active 那条。没传 active_claim 的直接调用沿用旧口径（= claim）。
+    _effective_claim = active_claim if active_claim is not None else claim
+    _effective_status = _text((_effective_claim or {}).get("status"))
+    selected = _effective_claim is not None and _effective_status not in ("withdrawn", "abandoned", "")
     last = _text(last_accessed.get(course_key)) or _text(local.get("updated_at"))
     teacher = (
         _text(item.get("teacher"))
@@ -523,7 +538,7 @@ def build_entry(
         "term_ended": term_ended,
         "claim_status": _text((claim or {}).get("status")),
         "claim_status_label": _text((claim or {}).get("status_label")),
-        "claim_id": _text((claim or {}).get("claim_id")),
+        "claim_id": _text((_effective_claim or {}).get("claim_id")),
         "deadline_at": _text((claim or {}).get("deadline_at")),
         "progress_completed": completed,
         "progress_total": total_videos,
@@ -539,10 +554,65 @@ def build_entry(
         "residue_text": _text(scan.get("residue_text")),
         "last_accessed_at": last,
         "favorite": bool(favorites.get(course_key)),
+        "selected": selected,
         "has_local_course": bool(local),
         "downloading": bool(downloading),
         "markdown_path": _text(local.get("markdown_path")),
     }
+
+
+def _active_claim_for_item(
+    claim_list: list[dict[str, Any]], library_item_id: str
+) -> dict[str, Any] | None:
+    """同一门课的当前认领：退回后重选会留下多条记录，只认未终结的那条。
+
+    退回（withdrawn）/放弃（abandoned）的认领不算已选；重选后新起的
+    active/extended/overdue/completed 认领才算。按 claimed_at 取最新，
+    未带时间戳时以后出现的为准，不依赖调用方列表顺序。
+    """
+    target = _text(library_item_id)
+    if not target:
+        return None
+    best: dict[str, Any] | None = None
+    best_stamp = ""
+    for claim in claim_list or []:
+        if not isinstance(claim, dict):
+            continue
+        if _text(claim.get("library_item_id")) != target:
+            continue
+        if _text(claim.get("status")) in ("withdrawn", "abandoned", ""):
+            continue
+        stamp = _text(claim.get("claimed_at"))
+        if best is None or stamp >= best_stamp:
+            best = claim
+            best_stamp = stamp
+    return best
+
+
+def _latest_claim_for_item(
+    claim_list: list[dict[str, Any]], library_item_id: str
+) -> dict[str, Any] | None:
+    """同一门课的最新一条认领（任意状态）：状态章/截止时间看它。
+
+    退回后重选会留下多条记录，状态章要跟最新那条走（只有 withdrawn 时
+    才是“已退回”），不能只看 active 那条。按 claimed_at 取最新，未带
+    时间戳时以后出现的为准。
+    """
+    target = _text(library_item_id)
+    if not target:
+        return None
+    best: dict[str, Any] | None = None
+    best_stamp = ""
+    for claim in claim_list or []:
+        if not isinstance(claim, dict):
+            continue
+        if _text(claim.get("library_item_id")) != target:
+            continue
+        stamp = _text(claim.get("claimed_at"))
+        if best is None or stamp >= best_stamp:
+            best = claim
+            best_stamp = stamp
+    return best
 
 
 def build_catalog(
@@ -558,21 +628,18 @@ def build_catalog(
     items = [item for item in (library_items or []) if isinstance(item, dict)]
     claim_list = [claim for claim in (claims or []) if isinstance(claim, dict)]
     local_courses = _local_courses(progress)
-    claims_by_item = {
-        _text(claim.get("library_item_id")): claim
-        for claim in claim_list
-        if _text(claim.get("library_item_id"))
-    }
     entries: list[dict[str, Any]] = []
     used_local: set[str] = set()
     for item in items:
         if _text(item.get("status")) == "delisted":
             continue
-        claim = claims_by_item.get(_text(item.get("library_item_id")))
+        claim = _latest_claim_for_item(claim_list, _text(item.get("library_item_id")))
+        active_claim = _active_claim_for_item(claim_list, _text(item.get("library_item_id")))
         local_key, local = _match_local_course(item, local_courses)
         if local_key:
             used_local.add(local_key)
-        entries.append(build_entry(item, claim, local, prefs=prefs, downloading=downloading))
+        entries.append(build_entry(item, claim, local, prefs=prefs, downloading=downloading,
+                                 active_claim=active_claim))
     for local_key, local in local_courses.items():
         if local_key in used_local:
             continue
@@ -580,6 +647,7 @@ def build_catalog(
                                    course_key=local_key))
     total_downloaded = sum(entry["downloaded_bytes"] for entry in entries)
     total_residue = sum(entry["residue_bytes"] for entry in entries)
+    selected_count = sum(1 for entry in entries if entry.get("selected"))
     return {
         "entries": entries,
         "total_courses": len(entries),
@@ -587,6 +655,8 @@ def build_catalog(
         "total_downloaded_text": video_service.format_bytes(total_downloaded),
         "total_residue_bytes": total_residue,
         "total_residue_text": video_service.format_bytes(total_residue),
+        "selected_count": selected_count,
+        "select_limit": SELECT_LIMIT,
     }
 
 
@@ -625,6 +695,17 @@ def filter_catalog(
     return kept
 
 
+def split_shelves(entries: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """把课程册条目分进两层架子：我的书架（已选）与书库（未选）。
+
+    分架规则与前端共用：selected 为真进我的书架，其余进书库（含本地-only
+    的课——没有认领，进不了书架）。顺序保持调用方给的顺序（已按排序排好）。
+    """
+    mine = [entry for entry in entries if entry.get("selected")]
+    library = [entry for entry in entries if not entry.get("selected")]
+    return {"mine": mine, "library": library}
+
+
 # --------------------------------------------------------------------- 课程详情
 
 
@@ -647,14 +728,9 @@ def _resolve_entry(
     local_courses = _local_courses(progress)
     if key in local_courses:
         return None, None, local_courses[key], key
-    claims_by_item = {
-        _text(claim.get("library_item_id")): claim
-        for claim in claim_list
-        if _text(claim.get("library_item_id"))
-    }
     for item in items:
         if _text(item.get("course_key")) == key or _text(item.get("library_item_id")) == key:
-            claim = claims_by_item.get(_text(item.get("library_item_id")))
+            claim = _latest_claim_for_item(claim_list, _text(item.get("library_item_id")))
             local_key, local = _match_local_course(item, local_courses)
             return item, claim, local, local_key
     return None, None, None, None
@@ -674,8 +750,9 @@ def course_detail(
     item, claim, local, _local_key = _resolve_entry(course_key, library_items, claims, progress)
     if item is None and local is None:
         raise ValueError("课程不存在或尚未同步到本机。")
+    _active = _active_claim_for_item(claims, _text((item or {}).get("library_item_id"))) if item else None
     entry = build_entry(item, claim, local, prefs=prefs, downloading=downloading,
-                        course_key=_local_key or course_key)
+                        course_key=_local_key or course_key, active_claim=_active)
     episodes: list[dict[str, Any]] = []
     if local is not None:
         from learning import progress_store as _progress_store
@@ -981,8 +1058,9 @@ def delete_course_videos(
             course_key, library_items, claims, fresh_progress
         )
         if fresh_item is not None or fresh_local is not None:
+            _fresh_active = _active_claim_for_item(claims, _text((fresh_item or {}).get("library_item_id"))) if fresh_item else None
             fresh_entry = build_entry(fresh_item, fresh_claim, fresh_local,
-                                      course_key=_fk or course_key)
+                                      course_key=_fk or course_key, active_claim=_fresh_active)
     except Exception:
         fresh_entry = None
     result: dict[str, Any] = {
