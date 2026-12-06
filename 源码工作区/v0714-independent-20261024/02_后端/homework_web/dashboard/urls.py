@@ -242,3 +242,14 @@ urlpatterns += [
     path("teacher/library/finished/<int:item_id>/", _finished_library.finished_library_detail, name="teacher-finished-library-detail"),
 ]
 # ==== 0.15.0 finished library end ====
+
+# ==== 课表分析 + 智能排档 begin ====
+# 学生课表分析 2 个接口 + 智能排档 1 个接口：只在文件末尾追加，不动现有任何一行。
+from .views import timetable_api as _timetable_api
+
+urlpatterns += [
+    path("api/student/timetable/", _timetable_api.student_timetable, name="api-student-timetable"),
+    path("api/student/timetable/import/", _timetable_api.student_timetable_import, name="api-student-timetable-import"),
+    path("api/student/smart-plan/", _timetable_api.student_smart_plan, name="api-student-smart-plan"),
+]
+# ==== 课表分析 + 智能排档 end ====
