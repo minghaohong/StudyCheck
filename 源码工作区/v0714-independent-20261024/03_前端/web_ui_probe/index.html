@@ -431,7 +431,7 @@
         <!-- 版本行同时是「找管理员」的入口（2026-11-20）：学生自己搞不定时最容易卡在没人可问。 -->
         <div class="workspace-view" data-page="thesis">
           <article class="panel">
-            <div class="panel-head"><div><p class="eyebrow">PAPER</p><h2>论文学习</h2><p>把要读的论文放进来看：让 AI 带你读懂长论文、讲清不懂的公式术语、分析写得好的地方和可借鉴的方法。这里是用来学习别人的论文，不是用来写自己的论文；数据保存在本机，与其他板块隔离。</p></div><button class="secondary small" type="button" id="thesisConfigToggle">评分维度设置</button></div>
+            <div class="panel-head"><div><p class="eyebrow">PAPER</p><h2>论文学习</h2><p class="thesis-intro">把要读的论文放进来看：让 AI 带你读懂长论文、讲清不懂的公式术语、分析写得好的地方和可借鉴的方法。这里是用来学习别人的论文，不是用来写自己的论文；数据保存在本机，与其他板块隔离。</p></div><button class="secondary small" type="button" id="thesisConfigToggle">评分维度设置</button></div>
 
             <div class="thesis-stats" id="thesisStats">
               <div class="thesis-stat"><strong id="statTotal">0</strong><span>论文总数</span></div>
@@ -468,7 +468,7 @@
               <p id="thesisConfigStatus" role="status" style="margin:6px 0 0;font-size:12px;color:var(--muted);"></p>
             </div>
 
-              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
+              <div class="thesis-add-form">
               <label class="field-label">论文题目<input id="thesisNewTitle" maxlength="120" placeholder="例如：论某某问题的研究"></label>
               <label class="field-label">课程（可选）<input id="thesisNewCourse" maxlength="80" placeholder="例如：模拟电子技术"></label>
               <label class="field-label">学习日期（可选）<input type="date" id="thesisNewDeadline"></label>
@@ -629,7 +629,7 @@
       <div class="dialog-actions"><button type="button" class="secondary" id="feedbackCancelButtonBottom">取消</button><button type="submit" class="primary" id="feedbackSubmitButton">提交反馈</button></div>
     </form>
   </dialog>
-  <div class="toast" id="toast" role="status"></div>
+  <div class="toast" id="toast" role="status"><span class="toast-text"></span><button type="button" class="toast-close" aria-label="关闭提示" hidden>×</button></div>
   <script src="pomodoro.js?v=20261120-v016"></script>
   <script src="core/task-state.js?v=20261120-v016"></script>
   <script src="core/diagnosis.js?v=20261120-v016"></script>

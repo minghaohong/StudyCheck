@@ -1,5 +1,9 @@
 const root = document.documentElement;
 const toast = document.querySelector('#toast');
+if (toast) {
+  const toastCloseButton = toast.querySelector('.toast-close');
+  if (toastCloseButton) toastCloseButton.addEventListener('click', hideToast);
+}
 const dialog = document.querySelector('#themeDialog');
 const infoDialog = document.querySelector('#infoDialog');
 const homeworkDialog = document.querySelector('#homeworkDialog');
@@ -207,17 +211,41 @@ function setTheme(theme) {
   syncPreferences();
 }
 
-function showToast(message, durationMs) {
-  toast.textContent = message;
+const TOAST_DEFAULT_MS = 5000;
+const TOAST_IMPORTANT_MS = 8000;
+
+function hideToast() {
+  clearTimeout(showToast.timer);
+  toast.classList.remove('show');
+}
+
+function showToast(message, durationMs, options) {
+  const textNode = toast.querySelector ? toast.querySelector('.toast-text') : null;
+  if (textNode) textNode.textContent = message;
+  else toast.textContent = message;
+  const important = durationMs === 'important' || Boolean(options && options.important);
+  const closeButton = toast.querySelector ? toast.querySelector('.toast-close') : null;
+  if (closeButton) closeButton.hidden = !important;
+  toast.classList.toggle('toast-important', important);
   toast.classList.add('show');
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.classList.remove('show'), durationMs || 2200);
+  const delay = important
+    ? TOAST_IMPORTANT_MS
+    : (typeof durationMs === 'number' ? Math.max(durationMs, TOAST_DEFAULT_MS) : TOAST_DEFAULT_MS);
+  showToast.timer = setTimeout(hideToast, delay);
 }
 
 function formatMinutes(seconds) {
   const minutes = Math.floor(Number(seconds || 0) / 60);
   if (minutes < 60) return `${minutes} 分钟`;
   return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
+}
+
+function formatDateTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString('zh-CN', {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false});
 }
 
 function courseActionLabel(item) {
@@ -352,7 +380,7 @@ async function reparseCourse() {
   } catch (error) {
     const message = `${error.message || '重新解析失败'}`;
     setStatus(message, 'error');
-    showToast(message, 9000);
+    showToast(message, 'important');
   } finally {
     reparseRunning = false;
     if (button) { button.disabled = false; button.textContent = originalText; }
@@ -388,7 +416,7 @@ async function previewAttachment(button) {
       ? `<div style="text-align:center"><img src="data:${escapeHtml(result.content_type)};base64,${result.content_base64}" alt="${escapeHtml(result.file_name)}" style="max-width:100%;max-height:58vh;border-radius:10px"><p style="margin-top:10px">${escapeHtml(result.file_name)} · ${result.size} 字节</p></div>`
       : `<p>${escapeHtml(result.file_name)} · ${result.size} 字节</p><hr><pre style="white-space:pre-wrap;word-break:break-all">${escapeHtml(decodeBase64Text(result.content_base64).slice(0, 4000))}</pre>`;
     showInfo('附件预览', '', html);
-  } catch (error) { showToast(error.message); }
+  } catch (error) { showToast(error.message, 'important'); }
 }
 
 async function deleteAttachment(button) {
@@ -406,7 +434,7 @@ async function deleteAttachment(button) {
     });
     showToast('附件已删除');
     await openHomework(document.querySelector('#homeworkForm').dataset.itemId);
-  } catch (error) { showToast(error.message); }
+  } catch (error) { showToast(error.message, 'important'); }
 }
 
 async function fetchWithTimeout(path, options = {}, timeoutMs = 30000) {
@@ -1321,8 +1349,8 @@ function renderTaskCenter(assignments = [], queue = {}) {
     return {...item, _state: state, _deadline: deadline, _opensAt: opensAt};
   }).sort((a,b)=> (a._state === 'open' ? 0 : a._state === 'upcoming' ? 1 : 2) - (b._state === 'open' ? 0 : b._state === 'upcoming' ? 1 : 2) || priorityRank(b.priority)-priorityRank(a.priority) || (a._deadline||Infinity)-(b._deadline||Infinity));
   const active=rows.filter(item=>item._state==='open'); const next=active[0];
-  plan.textContent=next?`今日建议：优先完成“${next.title}”${next.deadline_at?`，${next._deadline<now?'已截止':`截止 ${new Date(next.deadline_at).toLocaleString('zh-CN')}`}`:''}${next.estimated_minutes?`，预计 ${next.estimated_minutes} 分钟`:''}。`:'当前没有进行中的老师任务，可以查看待开放任务或复习弱项。';
-  list.innerHTML=(rows.length?rows.map(item=>{const claim=libraryClaimFor(item);const priority=priorityRank(item.priority);const level=priority>=80?'high':priority>=60?'medium':'normal';const label=priority>=80?'紧急':priority>=60?'重要':'普通';const stateLabel=item._state==='closed'?'已截止':item._state==='upcoming'?'未开放':'进行中';const stateClass=item._state;const deadlineText=item._state==='upcoming'&&Number.isFinite(item._opensAt)?`开放于 ${escapeHtml(new Date(item.opens_at).toLocaleString('zh-CN'))}`:item.deadline_at?`${item._state==='closed'?'已截止':'截止'} ${escapeHtml(new Date(item.deadline_at).toLocaleString('zh-CN'))}`:'未设置截止时间';return `<div class="task-center-row ${stateClass}"><span class="task-priority ${level}">${label}</span>${claim?`<span class="badge self-pick-badge">自选${claimRemainText(claim)?` · ${claimRemainText(claim)}`:''}</span>`:''}<div><strong>${escapeHtml(item.title)}</strong><small>版本 v${escapeHtml(item.task_version||1)} · ${stateLabel}${item.estimated_minutes?` · 预计 ${escapeHtml(item.estimated_minutes)} 分钟`:''}</small></div><time class="task-deadline ${(item._state==='closed'||(claim&&claim.status==='overdue'))?'overdue':''}">${deadlineText}</time><button class="task-focus-button" data-focus-assignment="${escapeHtml(item.title)}">加入番茄钟</button>${item.local_path&&item._state==='open'?`<button class="primary small" data-start-assignment="${escapeHtml(item.local_path)}" data-assignment-id="${escapeHtml(item.assignment_id)}">开始作业</button>`:''}</div>`}).join(''):'<div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div>')+libraryWithdrawnRowsHtml(rows);
+  plan.textContent=next?`今日建议：优先完成“${next.title}”${next.deadline_at?`，${next._deadline<now?'已截止':`截止 ${formatDateTime(next.deadline_at)}`}`:''}${next.estimated_minutes?`，预计 ${next.estimated_minutes} 分钟`:''}。`:'当前没有进行中的老师任务，可以查看待开放任务或复习弱项。';
+  list.innerHTML=(rows.length?rows.map(item=>{const claim=libraryClaimFor(item);const priority=priorityRank(item.priority);const level=priority>=80?'high':priority>=60?'medium':'normal';const label=priority>=80?'紧急':priority>=60?'重要':'普通';const stateLabel=item._state==='closed'?'已截止':item._state==='upcoming'?'未开放':'进行中';const stateClass=item._state;const deadlineText=item._state==='upcoming'&&Number.isFinite(item._opensAt)?`开放于 ${escapeHtml(formatDateTime(item.opens_at))}`:item.deadline_at?`${item._state==='closed'?'已截止':'截止'} ${escapeHtml(formatDateTime(item.deadline_at))}`:'未设置截止时间';return `<div class="task-center-row ${stateClass}"><span class="task-priority ${level}">${label}</span>${claim?`<span class="badge self-pick-badge">自选${claimRemainText(claim)?` · ${claimRemainText(claim)}`:''}</span>`:''}<div><strong>${escapeHtml(item.title)}</strong><small>版本 v${escapeHtml(item.task_version||1)} · ${stateLabel}${item.estimated_minutes?` · 预计 ${escapeHtml(item.estimated_minutes)} 分钟`:''}</small></div><time class="task-deadline ${(item._state==='closed'||(claim&&claim.status==='overdue'))?'overdue':''}">${deadlineText}</time><button class="task-focus-button" data-focus-assignment="${escapeHtml(item.title)}">加入番茄钟</button>${item.local_path&&item._state==='open'?`<button class="primary small" data-start-assignment="${escapeHtml(item.local_path)}" data-assignment-id="${escapeHtml(item.assignment_id)}">开始作业</button>`:''}</div>`}).join(''):'<div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div>')+libraryWithdrawnRowsHtml(rows);
 }
 
 function updateClockHands() {
@@ -1577,7 +1605,7 @@ async function openCourseItem(itemId) {
       requestAnimationFrame(() => { playerFrame.src = payload.result.player_url; });
     } else showToast(`已打开：${payload.result.title}`);
   } catch (error) {
-    showToast(error.message || '无法打开课程');
+    showToast(error.message || '无法打开课程', 'important');
   }
 }
 
@@ -1617,7 +1645,7 @@ async function downloadCourseItem(itemId, title = '') {
   } catch (error) {
     const message = String((error && error.message) || '下载失败');
     setStatus(message, 'error');
-    showToast(message, 9000);
+    showToast(message, 'important');
     return false;
   } finally {
     singleDownloadRunning = false;
@@ -1645,7 +1673,7 @@ async function openHomework(itemId) {
     }).join('');
     restoreHomeworkDraft(document.querySelector('#homeworkForm'));
     if (!homeworkDialog.open) homeworkDialog.showModal();
-  } catch (error) { showToast(error.message); }
+  } catch (error) { showToast(error.message, 'important'); }
 }
 
 async function downloadCourse() {
@@ -1765,14 +1793,14 @@ function applyCustomGlass(key) {
     const img = new Image(); img.onload=()=>{
       delete entry.paletteLoading;
       if (customThemes[key] !== entry) return;
-      try {saveCustomTheme(key,{...entry,palette:extractGlassPalette(img)}); if(root.dataset.theme===key) applyCustomGlass(key);} catch {showToast('底图取色保存失败，原设置已保留。');}
+      try {saveCustomTheme(key,{...entry,palette:extractGlassPalette(img)}); if(root.dataset.theme===key) applyCustomGlass(key);} catch {showToast('底图取色保存失败，原设置已保留。', 'important');}
     }; img.onerror=()=>{delete entry.paletteLoading;}; img.src=entry.image;
   }
 }
 function updateCustomGlass(patch) {
   const key = root.dataset.theme; if (!isCustomTheme(key)) return;
   try {saveCustomTheme(key,{...customThemes[key],...patch}); applyCustomGlass(key);}
-  catch {showToast('保存失败：设备存储空间不足。'); applyCustomGlass(key);}
+  catch {showToast('保存失败：设备存储空间不足。', 'important'); applyCustomGlass(key);}
 }
 document.querySelector('#glassTransparency').addEventListener('input',event=>updateCustomGlass({transparency:Number(event.target.value)}));
 document.querySelector('#glassDepth').addEventListener('input',event=>updateCustomGlass({depth:Number(event.target.value)}));
@@ -1817,7 +1845,7 @@ document.querySelector('#customThemeName').addEventListener('input', event => {
     saveCustomTheme(key, {...customThemes[key], name:event.target.value.trim().slice(0,20) || `待定主题${key.slice(-1)}`});
     const shortcut = document.querySelector('#topThemeButton');
     shortcut.replaceChildren(Object.assign(document.createElement('span'), {textContent:'◐'}), document.createTextNode(customThemes[key].name));
-  } catch { showToast('保存失败：设备存储空间不足，原主题已保留。'); }
+  } catch { showToast('保存失败：设备存储空间不足，原主题已保留。', 'important'); }
 });
 let themeImageBusy = false;
 document.querySelector('#customThemeImage').addEventListener('change', async event => {
@@ -1905,7 +1933,7 @@ document.querySelector('#catHint').addEventListener('click', event => {
   if (!action) return;
   event.stopPropagation();
   if (action === 'never') {
-    try { localStorage.setItem('studycheck-cat-hint-never', '1'); } catch { showToast('无法保存偏好；提示下次仍会显示。'); }
+    try { localStorage.setItem('studycheck-cat-hint-never', '1'); } catch { showToast('无法保存偏好；提示下次仍会显示。', 'important'); }
   } else {
     catHintDismissedThisRun = true;
   }
@@ -2130,7 +2158,7 @@ document.querySelector('#taskFileInput').addEventListener('change', event => {
     await loadLocalState();
     showToast(String((result && (result.message || result.summary)) || '已重新下载。'), 9000);
   } catch (error) {
-    showToast(String((error && error.message) || '重新下载失败'), 9000);
+    showToast(String((error && error.message) || '重新下载失败'), 'important');
   } finally {
     button.disabled = false;
     button.textContent = originalText;
@@ -2379,7 +2407,7 @@ document.querySelector('#saveProfileButton').addEventListener('click', async () 
     else if (result.result.cloud_pending) showInfo('已保存本地身份', `${result.result.cloud_message}\n\n当前可继续本地学习；联网后请再次点击“保存资料”完成云端绑定。`);
     else showInfo('云端档案已同步', `恢复码：${result.result.recovery_code}\n已恢复课程：${result.result.restored_course_count} 个\n历史提交：${result.result.history_count} 条\n\n请妥善保存恢复码，换电脑时使用。`);
     await loadLocalState();
-  } catch (error) { showToast(error.message); }
+  } catch (error) { showToast(error.message, 'important'); }
 });
 // 一键导入云端进度：先下载云端档案，再恢复到本地
 document.querySelector('#importCloudProgressButton')?.addEventListener('click', async () => {
@@ -2417,7 +2445,7 @@ document.querySelector('#importCloudProgressButton')?.addEventListener('click', 
     await loadLocalState();
   } catch (error) {
     if (status) status.textContent = `❌ ${error.message}`;
-    showToast(error.message);
+    showToast(error.message, 'important');
   } finally {
     btn.disabled = false; btn.textContent = '📥 一键导入云端进度';
   }
@@ -2446,7 +2474,7 @@ document.querySelector('#exportCloudProgressButton')?.addEventListener('click', 
     showToast(result.message || '进度已导出到云端');
   } catch (error) {
     if (status) status.textContent = `❌ ${error.message}`;
-    showToast(error.message);
+    showToast(error.message, 'important');
   } finally {
     btn.disabled = false; btn.textContent = '📤 导出本地进度';
   }
@@ -2577,7 +2605,7 @@ document.querySelector('#avatarUploadInput').addEventListener('change', async ev
     await api('/api/profile/avatar', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({avatar_data_url})});
     showToast('头像已同步到云端');
     await loadLocalState();
-  } catch (error) { showToast(`头像同步失败：${error.message}`); }
+  } catch (error) { showToast(`头像同步失败：${error.message}`, 'important'); }
   finally { event.target.value = ''; }
 });
 document.querySelector('#identityCancelButton').addEventListener('click', () => identityDialog.close());
@@ -2605,18 +2633,18 @@ document.querySelector('#identityForm').addEventListener('submit', async event =
   } catch (error) { errorNode.textContent = error.message || '身份保存失败，请重试。'; }
   finally { button.disabled = false; button.textContent = '进入学习平台'; }
 });
-document.querySelectorAll('[data-action="requirements"]').forEach(button => button.addEventListener('click', async () => { try { const payload = await api('/api/task/requirements'); showInfo(payload.result.title, payload.result.text); } catch (error) { showToast(error.message); } }));
-document.querySelectorAll('[data-action="source-preview"]').forEach(button => button.addEventListener('click', async () => { try { const payload = await api('/api/task/source'); showInfo(`任务原文 · ${payload.result.title}`, payload.result.text); } catch (error) { showToast(error.message); } }));
+document.querySelectorAll('[data-action="requirements"]').forEach(button => button.addEventListener('click', async () => { try { const payload = await api('/api/task/requirements'); showInfo(payload.result.title, payload.result.text); } catch (error) { showToast(error.message, 'important'); } }));
+document.querySelectorAll('[data-action="source-preview"]').forEach(button => button.addEventListener('click', async () => { try { const payload = await api('/api/task/source'); showInfo(`任务原文 · ${payload.result.title}`, payload.result.text); } catch (error) { showToast(error.message, 'important'); } }));
 document.querySelectorAll('[data-action="evidence"]').forEach(button => button.addEventListener('click', async () => {
   try {
     const payload = await api('/api/evidence'); const result=payload.result||{}; const items=Array.isArray(result.items)?result.items:[];
     const lines=items.map((item,index)=>`${index+1}. ${item.title}\n   学习日：${item.day_label}｜有效观看：${formatMinutes(item.watch_seconds)}｜进度：${Math.round(Number(item.watch_ratio||0)*100)}%｜作业：${item.homework_status}`);
     showInfo(`学习证据 · ${result.title||'当前任务'}`,lines.length?lines.join('\n\n'):'当前任务还没有学习证据。');
-  } catch(error) { showToast(error.message); }
+  } catch(error) { showToast(error.message, 'important'); }
 }));
-document.querySelectorAll('[data-action="logs"]').forEach(button => button.addEventListener('click', async () => { try { const payload=await api('/api/logs/recent'); showInfo('最近运行日志',payload.result.text); } catch(error) { showToast(error.message); } }));
+document.querySelectorAll('[data-action="logs"]').forEach(button => button.addEventListener('click', async () => { try { const payload=await api('/api/logs/recent'); showInfo('最近运行日志',payload.result.text); } catch(error) { showToast(error.message, 'important'); } }));
 document.querySelectorAll('[data-action="open-course"]').forEach(button => button.addEventListener('click', () => openLocation('course')));
-async function openLocation(kind) { try { const payload = await api('/api/open-location', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind})}); showToast(`已打开：${payload.result.path}`); } catch(error) { showToast(error.message); } }
+async function openLocation(kind) { try { const payload = await api('/api/open-location', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind})}); showToast(`已打开：${payload.result.path}`); } catch(error) { showToast(error.message, 'important'); } }
 async function startJob(path, body, statusNode) {
   const payload = await api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {})});
   // P07：以前这里不传 onUpdate，状态文字永远停在「正在启动自查……」，
@@ -2679,7 +2707,7 @@ async function runCodexCheck(statusNode) {
   } catch (error) {
     if (node) node.textContent = error.message;
     await refreshCodexPill(true);
-    showToast(error.message);
+    showToast(error.message, 'important');
   }
 }
 
@@ -2773,7 +2801,7 @@ document.querySelector('#resultList').addEventListener('click', async event => {
   } catch (error) {
     const message = String((error && error.message) || '撤销失败，请稍后重试。');
     if (statusNode) { statusNode.textContent = message; statusNode.dataset.state = 'error'; }
-    showToast(message, 9000);
+    showToast(message, 'important');
   } finally {
     button.disabled = false;
     button.textContent = '撤销提交';
@@ -3037,7 +3065,7 @@ document.querySelector('#homeworkFields').addEventListener('click', async event 
   const deleteButton = event.target.closest('[data-attach-delete]');
   if (deleteButton) await deleteAttachment(deleteButton);
 });
-document.querySelector('#homeworkFields').addEventListener('change', async event => { const input=event.target.closest('[data-attach-input]'); if(!input||!input.files[0])return; const file=input.files[0]; if(file.size>20*1024*1024){showToast('单个附件不能超过 20 MB');return;} try { const content=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(file);}); await api('/api/homework/attachment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item_id:document.querySelector('#homeworkForm').dataset.itemId,field_key:input.dataset.attachInput,file_name:file.name,content_type:file.type,content})}); showToast('附件已保存'); await openHomework(document.querySelector('#homeworkForm').dataset.itemId); } catch(error){showToast(error.message);} });
+document.querySelector('#homeworkFields').addEventListener('change', async event => { const input=event.target.closest('[data-attach-input]'); if(!input||!input.files[0])return; const file=input.files[0]; if(file.size>20*1024*1024){showToast('单个附件不能超过 20 MB');return;} try { const content=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(file);}); await api('/api/homework/attachment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item_id:document.querySelector('#homeworkForm').dataset.itemId,field_key:input.dataset.attachInput,file_name:file.name,content_type:file.type,content})}); showToast('附件已保存'); await openHomework(document.querySelector('#homeworkForm').dataset.itemId); } catch(error){showToast(error.message, 'important');} });
 document.querySelector('.study-compass').addEventListener('click', event => {
   const compass = event.currentTarget;
   const paused = compass.classList.toggle('paused');
@@ -3465,6 +3493,11 @@ let librarySort = 'recommend';
 let libraryLoaded = false;
 let libraryUnlocksCache = {};
 
+function invalidateLibraryUnlocks(libraryItemId) {
+  if (libraryItemId) { delete libraryUnlocksCache[String(libraryItemId)]; return; }
+  libraryUnlocksCache = {};
+}
+
 const LIBRARY_MAX_ACTIVE = 3;
 const LIBRARY_DAYS_OPTIONS = [7, 14, 21, 28];
 
@@ -3536,6 +3569,7 @@ function libraryClaimBlockReason(item) {
 }
 
 async function loadLibraryState() {
+  invalidateLibraryUnlocks();
   try {
     const payload = await api('/api/library/state');
     const result = payload.result || {};
@@ -3756,6 +3790,7 @@ async function openLibraryDetail(libraryItemId) {
     const episodeBlock = shown.length
       ? '<details><summary>分集清单（' + episodes.length + ' 集）</summary><ol>' + shown.map(episode => '<li>' + escapeHtml(typeof episode === 'string' ? episode : (episode.title || episode.name || '')) + '</li>').join('') + '</ol>' + (episodes.length > 200 ? '<p>仅显示前 200 集。</p>' : '') + '</details>'
       : (sourceMarkdown ? '<details><summary>分集内容（' + cardCount + ' 集）</summary><pre style="white-space:pre-wrap;word-break:break-word">' + escapeHtml(sourceMarkdown.slice(0, 20000)) + '</pre>' + (sourceMarkdown.length > 20000 ? '<p>内容较长，仅显示前 20000 字。</p>' : '') + '</details>' : '');
+    invalidateLibraryUnlocks(id);
     const unlocks = await loadLibraryUnlocks(id);
     const unlockBlock = libraryUnlocksHtml(unlocks);
     const html = '<div>'
@@ -3765,8 +3800,8 @@ async function openLibraryDetail(libraryItemId) {
       + (item.rubric_text ? '<p>评分规则：' + escapeHtml(item.rubric_text) + '</p>' : '')
       + episodeBlock
       + unlockBlock
-      + '<p>期限：' + days + '</p>'
-      + '<p>开始时间：<label><input type="radio" name="library-start" value="now" checked> 立即开始</label> <label><input type="radio" name="library-start" value="scheduled"> 预约</label> <input type="date" id="libraryStartDate"></p>'
+      + '<p class="library-days">期限：' + days + '</p>'
+      + '<p class="library-start">开始时间：<label><input type="radio" name="library-start" value="now" checked> 立即开始</label> <label><input type="radio" name="library-start" value="scheduled"> 预约</label> <input type="date" id="libraryStartDate"></p>'
       + (reason ? '<p>' + escapeHtml(reason) + '</p>' : '')
       + '<p><button type="button" class="primary" data-library-claim="' + escapeHtml(id) + '"' + (reason ? ' disabled' : '') + '>认领</button></p>'
       + '</div>';
@@ -3780,7 +3815,7 @@ async function openLibraryDetail(libraryItemId) {
       dateInput.value = today.toISOString().slice(0, 10);
     }
   } catch (error) {
-    showToast((error && error.message) || '课程详情加载失败。');
+    showToast((error && error.message) || '课程详情加载失败。', 'important');
   }
 }
 
@@ -3830,7 +3865,7 @@ async function libraryWithdrawClaim(claimId) {
     await loadLibraryState();
     await loadLocalState();
   } catch (error) {
-    showToast((error && error.message) || '退回失败。');
+    showToast((error && error.message) || '退回失败。', 'important');
   }
 }
 
@@ -3842,7 +3877,7 @@ async function libraryExtendClaim(claimId) {
     await loadLibraryState();
     await loadLocalState();
   } catch (error) {
-    showToast((error && error.message) || '延期失败。');
+    showToast((error && error.message) || '延期失败。', 'important');
   }
 }
 
@@ -3978,7 +4013,7 @@ function deadlineCalendarEntriesHtml(day) {
     const flag = deadlineCalendarEntryFlagText(entry);
     const kind = entry.source === 'claim' ? '自选' : '下发';
     const stateClass = entry.is_overdue ? 'overdue' : (entry.is_soon ? 'due-soon' : '');
-    const deadlineText = entry.deadline_at ? new Date(entry.deadline_at).toLocaleString('zh-CN') : '';
+    const deadlineText = entry.deadline_at ? formatDateTime(entry.deadline_at) : '';
     const defense = entry.defense_note ? `<small>答辩说明：${escapeHtml(entry.defense_note)}</small>` : '';
     return `<div class="deadline-calendar-entry ${stateClass}"><span class="task-priority ${entry.is_overdue || entry.is_soon ? 'high' : 'normal'}">${escapeHtml(kind)}</span><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(entry.status_label || entry.status || '')} · ${escapeHtml(flag)}${deadlineText ? ` · 截止 ${escapeHtml(deadlineText)}` : ''}</small>${defense}</div></div>`;
   }).join('');
@@ -4151,7 +4186,7 @@ async function saveNoteFromDialog(event) {
     showToast('笔记已保存。');
     await loadNotesState();
   } catch (error) {
-    showToast((error && error.message) || '笔记没有保存成功。');
+    showToast((error && error.message) || '笔记没有保存成功。', 'important');
   } finally {
     button.disabled = false;
     button.textContent = '保存笔记';
@@ -4224,7 +4259,7 @@ async function deleteNote(noteId) {
     showToast('笔记已删除。');
     await loadNotesState();
   } catch (error) {
-    showToast((error && error.message) || '笔记没有删除成功。');
+    showToast((error && error.message) || '笔记没有删除成功。', 'important');
   }
 }
 
@@ -4347,7 +4382,7 @@ function catalogBookCover(entry) {
     '<div class="catalog-progress"><i style="width:' + progress + '%"></i></div>' +
     '<p class="book-progress">进度 ' + progress + '% · 已下载 ' + downloaded + ' · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
     '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + termBadge + '</p>' +
-    '<p class="muted">上次学习：' + escapeHtml(entry.last_accessed_at || '—') + '</p>' +
+    '<p class="muted">上次学习：' + escapeHtml(formatDateTime(entry.last_accessed_at)) + '</p>' +
     '</div>' +
     '<div class="book-actions">' +
     '<button class="button secondary" type="button" data-catalog-open="' + key + '">打开</button>' +
@@ -4380,7 +4415,7 @@ async function loadCatalogDetail(courseKey) {
     detail.hidden = false;
     detail.scrollIntoView({block: 'start'});
   } catch (error) {
-    showToast((error && error.message) || '课程详情加载失败。');
+    showToast((error && error.message) || '课程详情加载失败。', 'important');
   }
 }
 
@@ -4452,7 +4487,7 @@ async function catalogDeleteVideos(courseKey, episodeIds) {
     const payload = await api('/api/catalog/' + encodeURIComponent(courseKey) + '/delete-videos/dry-run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     plan = (payload && payload.result) || {};
   } catch (error) {
-    showToast((error && error.message) || '删除前预估失败。');
+    showToast((error && error.message) || '删除前预估失败。', 'important');
     return;
   }
   const scope = episodeIds ? ('选中 ' + episodeIds.length + ' 集') : '整门课';
@@ -4470,7 +4505,7 @@ async function catalogDeleteVideos(courseKey, episodeIds) {
     await loadCatalogStorage();
     if (catalogDetailKey) await loadCatalogDetail(catalogDetailKey);
   } catch (error) {
-    showToast((error && error.message) || '删除失败。');
+    showToast((error && error.message) || '删除失败。', 'important');
   }
 }
 
@@ -4481,7 +4516,7 @@ async function catalogToggleFavorite(courseKey) {
     await api('/api/catalog/' + encodeURIComponent(courseKey) + '/favorite', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({favorite: next})});
     await loadCatalogState();
   } catch (error) {
-    showToast((error && error.message) || '收藏切换失败。');
+    showToast((error && error.message) || '收藏切换失败。', 'important');
   }
 }
 
@@ -4590,7 +4625,7 @@ async function catalogCleanupResidue() {
     const payload = await api('/api/catalog/cleanup-residue', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({dry_run: true})});
     plan = (payload && payload.result) || {};
   } catch (error) {
-    showToast((error && error.message) || '残留预估失败。');
+    showToast((error && error.message) || '残留预估失败。', 'important');
     return;
   }
   if (!plan.deleted_count) { showToast('没有可清理的残留文件。'); return; }
@@ -4602,7 +4637,7 @@ async function catalogCleanupResidue() {
     await loadCatalogState();
     await loadCatalogStorage();
   } catch (error) {
-    showToast((error && error.message) || '残留清理失败。');
+    showToast((error && error.message) || '残留清理失败。', 'important');
   }
 }
 
@@ -4620,7 +4655,7 @@ async function catalogDeleteCompletedSelected() {
       totalFreed = plan.freed_text || totalFreed;
     }
   } catch (error) {
-    showToast((error && error.message) || '批量删除前预估失败。');
+    showToast((error && error.message) || '批量删除前预估失败。', 'important');
     return;
   }
   if (!window.confirm('确定删除所选 ' + keys.length + ' 门已完成课程的视频吗？\n共 ' + totalFiles + ' 个文件，视频会先放进回收站，保留 7 天；任务书、进度与作业不受影响。')) return;
@@ -4631,7 +4666,7 @@ async function catalogDeleteCompletedSelected() {
     await loadCatalogState();
     await loadCatalogStorage();
   } catch (error) {
-    showToast((error && error.message) || '批量删除失败。');
+    showToast((error && error.message) || '批量删除失败。', 'important');
   }
 }
 
@@ -4641,7 +4676,7 @@ async function catalogEmptyTrash() {
     const payload = await api('/api/catalog/trash/empty', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({dry_run: true})});
     plan = (payload && payload.result) || {};
   } catch (error) {
-    showToast((error && error.message) || '清空回收站预估失败。');
+    showToast((error && error.message) || '清空回收站预估失败。', 'important');
     return;
   }
   if (!plan.deleted_count) { showToast('回收站已经是空的。'); return; }
@@ -4652,7 +4687,7 @@ async function catalogEmptyTrash() {
     showToast('回收站已清空，删除 ' + (result.deleted_count || 0) + ' 组，释放 ' + (result.freed_text || '0 B') + '。');
     await loadCatalogStorage();
   } catch (error) {
-    showToast((error && error.message) || '清空回收站失败。');
+    showToast((error && error.message) || '清空回收站失败。', 'important');
   }
 }
 
@@ -4664,7 +4699,7 @@ async function catalogRestoreTrash(name) {
     await loadCatalogState();
     await loadCatalogStorage();
   } catch (error) {
-    showToast((error && error.message) || '恢复失败。');
+    showToast((error && error.message) || '恢复失败。', 'important');
   }
 }
 

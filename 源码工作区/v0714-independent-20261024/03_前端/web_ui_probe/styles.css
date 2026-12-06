@@ -1446,3 +1446,25 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .book-mini-cover .book-face { padding: 12px; cursor: default; }
 .book-mini-cover .book-face h3 { margin: 0 0 6px; font-size: 16px; }
 @media (max-width: 720px) { .book-open { flex-direction: column; } .book-page-left { flex: none; border-right: none; border-bottom: 1px solid #eceef4; } }
+
+/* ==== UI 打磨 20261205：统一可读性兜底（最后层叠，覆盖玻璃主题的过透面） ====
+   标准：内容面不透明度 >= .88（底图只留在页边）；次要文字加深；卡片内小字不小于 11px；
+   筛选项成行排布；toast 分级显示；详情弹窗单选横排。 */
+:root{--surface:rgba(255,255,255,.94);--surface-soft:rgba(255,255,255,.88);--glass:rgba(255,252,253,.95);--glass-button:rgba(255,255,255,.8);--muted:#5f525a;--line:#e2dce0}
+:root[data-theme="paris"]{--surface:rgba(240,243,245,.94);--surface-soft:rgba(235,240,244,.9);--glass:rgba(239,243,246,.95);--glass-button:rgba(255,255,255,.8);--muted:#46525c;--line:#d8dee2}
+:root[data-theme="dark"]{--surface:rgba(38,31,37,.94);--surface-soft:rgba(38,31,37,.88);--glass:rgba(38,31,37,.95);--glass-button:rgba(255,255,255,.16);--muted:#d8cdd4;--line:rgba(255,255,255,.32)}
+:root[data-theme="dark"] .hero{background:rgba(38,31,37,.94);color:var(--text)}
+.metric p{font-size:12px;color:var(--muted)}
+.task-center-row small{font-size:11px;line-height:1.6}
+.library-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px;align-items:end}
+.library-filters .field-label{display:grid;gap:6px;margin:0}
+.library-filters .field-label input,.library-filters .field-label select{width:100%}
+#infoDialog .library-days label,#infoDialog .library-start label{display:inline-flex;align-items:center;gap:6px;margin:4px 16px 4px 0}
+#infoDialog .library-days,#infoDialog .library-start{line-height:2}
+.toast{display:flex;align-items:center;gap:12px;max-width:min(520px,calc(100vw - 48px));line-height:1.6}
+.toast-text{flex:1;min-width:0}
+.toast-close{display:none;flex:none;width:26px;height:26px;border:1px solid rgba(255,255,255,.4);border-radius:8px;background:transparent;color:#fff;font-size:15px;line-height:1;cursor:pointer}
+.toast.toast-important .toast-close{display:inline-flex;align-items:center;justify-content:center}
+.toast-close:hover{background:rgba(255,255,255,.16)}
+.catalog-card{background:var(--surface)}
+.catalog-card .muted{color:var(--muted)}

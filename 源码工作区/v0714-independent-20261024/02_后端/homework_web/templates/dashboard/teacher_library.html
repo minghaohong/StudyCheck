@@ -73,7 +73,7 @@
             <h3 style="font-size:18px;margin:0 0 8px;">{{ item.title }}</h3>
             <p style="margin:0;">{{ item.library_item_id }} · {{ item.course_key }} · {{ item.episode_count }} 集 · {{ item.difficulty }} · 默认 {{ item.default_days }} 天 · 闯关模式：{% if item.sequential_unlock %}开{% else %}关{% endif %}</p>
             <p style="margin:8px 0 0;">{{ item.audience_text|default:"适用人群未填" }}</p>
-            {% if item.fixed_deadline %}<p style="margin:8px 0 0;">固定截止：{{ item.fixed_deadline }}</p>{% endif %}
+            {% if item.fixed_deadline %}<p style="margin:8px 0 0;">固定截止：{{ item.fixed_deadline|date:"Y-m-d H:i" }}</p>{% endif %}
           </div>
           <div>
             <strong>{{ item.get_status_display }}</strong>
@@ -124,12 +124,12 @@
           <div>
             <h3 style="font-size:18px;margin:0 0 8px;">{{ claim.student_id }} · {{ claim.school_name }}</h3>
             <p style="margin:0;">{{ claim.library_item.title }}（{{ claim.claim_id }}）{% if claim.assignment %} · 作业 {{ claim.assignment.assignment_id }}{% else %} · 待确认身份，未建作业{% endif %}</p>
-            <p style="margin:8px 0 0;">{{ claim.start_at }} → {{ claim.deadline_at }}{% if claim.defense_partner %} · 答辩同学：{{ claim.defense_partner }}{% endif %}</p>
+            <p style="margin:8px 0 0;">{{ claim.start_at|date:"Y-m-d H:i" }} → {{ claim.deadline_at|date:"Y-m-d H:i" }}{% if claim.defense_partner %} · 答辩同学：{{ claim.defense_partner }}{% endif %}</p>
             {% if claim.withdraw_reason %}<p style="margin:8px 0 0;">退回原因：{{ claim.withdraw_reason }}</p>{% endif %}
           </div>
           <div>
             <strong>{{ claim.get_status_display }}</strong>
-            <br><small>认领于 {{ claim.claimed_at }}</small>
+            <br><small>认领于 {{ claim.claimed_at|date:"Y-m-d H:i" }}</small>
             <br><small>延期 {{ claim.extended_times }} 次</small>
           </div>
         </div>
@@ -152,8 +152,8 @@
           <div>
             <h3 style="font-size:18px;margin:0 0 8px;">{{ claim.student_id }} · {{ claim.school_name }}</h3>
             <p style="margin:0;">{{ claim.library_item.title }}（{{ claim.claim_id }}）· 申请延期 {{ req.days }} 天</p>
-            <p style="margin:8px 0 0;">申请于 {{ req.requested_at }}{% if req.reason %} · 原因：{{ req.reason }}{% endif %}</p>
-            <p style="margin:8px 0 0;">当前截止：{{ claim.deadline_at }} · 已延期 {{ claim.extended_times }} 次</p>
+            <p style="margin:8px 0 0;">申请于 {{ req.requested_at|date:"Y-m-d H:i" }}{% if req.reason %} · 原因：{{ req.reason }}{% endif %}</p>
+            <p style="margin:8px 0 0;">当前截止：{{ claim.deadline_at|date:"Y-m-d H:i" }} · 已延期 {{ claim.extended_times }} 次</p>
           </div>
         </div>
         <form method="post" action="{% url 'teacher-library-extend-decide' claim.claim_id %}" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px;">
@@ -232,7 +232,7 @@
             <p style="margin:8px 0 0;">来源：{% if record.source == 'backfill' %}历史补发{% else %}日常颁发{% endif %} · 范围键：{{ record.scope_key }}</p>
           </div>
           <div>
-            <strong>{{ record.awarded_at }}</strong>
+            <strong>{{ record.awarded_at|date:"Y-m-d H:i" }}</strong>
           </div>
         </div>
       </article>

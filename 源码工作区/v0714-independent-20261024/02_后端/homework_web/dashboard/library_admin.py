@@ -42,6 +42,17 @@ def _parse_int(raw, *, default=None):
         return default
 
 
+def _format_calendar_deadline(raw):
+    """日历详情只显示到分钟：2026-12-07T08:42:39.048116+00:00 -> 2026-12-07 08:42。"""
+    text = str(raw or "").strip()
+    if not text:
+        return text
+    parsed = parse_datetime(text)
+    if parsed is None:
+        return text
+    return parsed.strftime("%Y-%m-%d %H:%M")
+
+
 def _pending_extend_claims():
     """待审批的二次延期申请（进行中且 progress_snapshot 里有待批请求）。"""
     result = []
@@ -410,6 +421,7 @@ def library_calendar(request):
     if selected_day is not None:
         for entry in selected_day["entries"]:
             item = dict(entry)
+            item["deadline_at"] = _format_calendar_deadline(entry.get("deadline_at"))
             if entry["is_overdue"]:
                 item["flag_text"] = "已逾期 %s 天" % (-entry["days_until"],)
             elif entry["days_until"] == 0:
