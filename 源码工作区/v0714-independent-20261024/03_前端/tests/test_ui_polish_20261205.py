@@ -81,7 +81,7 @@ check('short duration clamped to 5000', capturedDelay === 5000, 'got ' + capture
 const fmtCode = extract('function formatDateTime', 'function formatDateTime');
 if (!fmtCode) { console.log('CHECK-FAIL formatDateTime extract'); process.exit(1); }
 eval(fmtCode);
-const formatted = formatDateTime('2026-12-05T18:50:39+08:00');
+const formatted = formatDateTime('2026-12-05T18:50:39');  // no offset: parsed as local time in any TZ (CI is UTC; +08:00 input renders 10:50 there and fails 'keeps time')
 check('catalog datetime has no ISO T', !formatted.includes('T'), formatted);
 check('catalog datetime keeps time', formatted.includes('18:50'), formatted);
 check('catalog datetime empty is dash', formatDateTime('') === '—');
