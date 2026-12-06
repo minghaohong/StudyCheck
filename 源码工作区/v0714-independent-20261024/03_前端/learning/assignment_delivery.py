@@ -72,7 +72,7 @@ def save_assignment_markdown(assignment: dict[str, Any], imports_dir: str | Path
                 f"本机已有不同内容的同名文件“{filename}”，为保护原文件，本次没有覆盖。"
             )
         _mark_teacher_vetted(target, assignment, actual)
-        return {"path": target, "created": False, "sha256": actual}
+        return {"path": str(target), "created": False, "sha256": actual}
 
     temporary = target.with_suffix(target.suffix + ".tmp")
     try:
@@ -85,7 +85,7 @@ def save_assignment_markdown(assignment: dict[str, Any], imports_dir: str | Path
             pass
         raise AssignmentDocumentError("作业 Markdown 无法保存到 user_data，请检查磁盘权限和空间。") from exc
     _mark_teacher_vetted(target, assignment, actual)
-    return {"path": target, "created": True, "sha256": actual}
+    return {"path": str(target), "created": True, "sha256": actual}
 
 
 # --- 教师下发成品的来源标记 -------------------------------------------------

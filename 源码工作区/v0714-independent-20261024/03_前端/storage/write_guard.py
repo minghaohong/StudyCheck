@@ -66,6 +66,11 @@ def explain(exc: BaseException, path: Path | str | None = None) -> tuple[str, st
     """
     if isinstance(exc, WriteGuardError):
         return exc.code, exc.path, str(exc)
+    if not isinstance(exc, OSError):
+        # Only OSError goes through the write-failure template; other
+        # exceptions carry their own message (2026-12-05 click-through:
+        # a missing-MD ValueError was misreported as a write failure).
+        return CODE_OTHER, "", str(exc) or exc.__class__.__name__
     target = str(path or getattr(exc, "filename", "") or "").strip()
     reason = _reason_of(exc)
     if target:

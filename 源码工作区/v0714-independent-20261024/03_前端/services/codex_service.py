@@ -116,6 +116,7 @@ MODEL_UNAVAILABLE_MARKERS: tuple[str, ...] = (
     "model_not_found",
     "model not found",
     "model is not available",
+    "model is not supported",
     "unknown model",
     "invalid model",
     "unsupported model",
@@ -127,6 +128,7 @@ MODEL_UNAVAILABLE_MARKERS: tuple[str, ...] = (
 
 _MODEL_NAME_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r'model\s+"([^"\r\n]+)"\s+(?:is\s+)?not\s+available', re.IGNORECASE),
+    re.compile(r"['\"]([A-Za-z0-9._\-/]+)['\"]\s+model\s+is\s+not\s+supported", re.IGNORECASE),
     re.compile(r'model\s+"([^"\r\n]+)"\s+(?:was\s+)?not\s+found', re.IGNORECASE),
     re.compile(r'unknown\s+model\s*[:：]?\s*["\']?([A-Za-z0-9._\-/]+)', re.IGNORECASE),
     re.compile(r'模型\s*["\']?([A-Za-z0-9._\-/]+)["\']?\s*(?:不可用|不存在)', re.IGNORECASE),
