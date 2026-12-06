@@ -829,6 +829,53 @@ def download_douyin_via_public_browser(
     return download_public_video(url, task_dir, emit)
 
 
+def _download_douyin_via_ytdlp_fallback(
+    url: str,
+    task_dir: Path,
+    emit: Callable[[str], None],
+) -> dict[str, Any] | None:
+    """公开浏览器失败后，用 yt-dlp 再试一次（无 Cookie：cookiesfrombrowser Edge）。
+
+    只在调用方判定为可重试失败时调用；VIDEO_GONE / NON_VIDEO_WORK 不进这里。
+    返回 None 表示 yt-dlp 不可用或失败——调用方保持原错误分类不变。
+    成功返回与下载契约一致的 dict（ok=True，files 为已落盘的视频文件）。
+    """
+    try:
+        from services.douyin_dl.engine.base import DouyinTask
+        from services.douyin_dl.engine.yt_dlp_source import YtDlpSourceAdapter
+    except Exception as exc:
+        emit(f"[yt_dlp] 回退组件不可用：{exc}")
+        return None
+    try:
+        adapter = YtDlpSourceAdapter()
+        if not adapter.health():
+            emit("[yt_dlp] yt-dlp 不可用，跳过回退。")
+            return None
+        result = adapter.download(DouyinTask(url=url, output_dir=Path(task_dir), cookies={}), emit)
+        if not result.ok:
+            return None
+        files = [
+            str(Path(path).resolve())
+            for path in (result.files or [])
+            if Path(path).is_file() and Path(path).suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+        ]
+        if not files:
+            return None
+        return {
+            "ok": True,
+            "engine": "douyin-yt-dlp-fallback",
+            "source": "yt_dlp",
+            "source_trace": ["public_browser", "yt_dlp"],
+            "title": result.title or "",
+            "files": files,
+            "attempts": result.attempts or 1,
+            "resolved_url": url,
+        }
+    except Exception as exc:  # noqa: BLE001
+        emit(f"[yt_dlp] 回退异常：{exc}")
+        return None
+
+
 def delete_learning_course_videos(
     markdown_path: Path,
     *,
@@ -2000,6 +2047,37 @@ def download_learning_videos(
                     })
                     emit(f"[{index}/{len(selected_items)}] 跳过：该作品是图文/音乐作品，没有可下载视频。")
                     return
+                if public_result.get("retryable"):
+                    # 可重试失败（ENGINE_BROKEN / PARSE_FAILED / 超时等）：公开浏览器
+                    # 已尽力，换 yt-dlp 再试一次；仍失败则保持原错误分类不变。
+                    emit(f"[{index}/{len(selected_items)}] 公开浏览器失败（{public_code}），正在尝试 yt-dlp 回退…")
+                    ytdlp_result = _download_douyin_via_ytdlp_fallback(
+                        url,
+                        task_dir,
+                        lambda message, prefix=f"[{index}/{len(selected_items)}] ": emit(prefix + message),
+                    )
+                    if ytdlp_result is not None:
+                        ytdlp_files = [
+                            str(Path(path).resolve())
+                            for path in ytdlp_result.get("files", [])
+                            if Path(path).is_file() and Path(path).suffix.lower() in VIDEO_MEDIA_EXTENSIONS
+                        ]
+                        if ytdlp_files:
+                            results.append({
+                                "url": url,
+                                "ok": True,
+                                "engine": "douyin-yt-dlp-fallback",
+                                "title": ytdlp_result.get("title", ""),
+                                "resolved_url": ytdlp_result.get("resolved_url", url),
+                                "day_key": item_day_key,
+                                "day_label": day_label,
+                                "task_dir": str(task_dir),
+                                "files": ytdlp_files,
+                                "attempts": ytdlp_result.get("attempts", 1),
+                            })
+                            emit(f"[{index}/{len(selected_items)}] 抖音视频已通过 yt-dlp 回退下载。")
+                            return
+                    emit(f"[{index}/{len(selected_items)}] yt-dlp 回退也失败，保持原错误分类。")
                 specific_failure = bool(public_code) and public_code not in {"AUTH_REQUIRED", "COOKIE_REQUIRED"}
                 if specific_failure:
                     error_text = str(public_result.get("error") or "抖音公开浏览器下载失败。")
