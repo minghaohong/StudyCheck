@@ -973,9 +973,6 @@ a:hover {
   color: #5d6473;
 }
 
-/* ==== UI 打磨 20261205：教师端统一（导航不孤行、日历数字可读） ==== */
+/* ==== UI 回滚 20261206：教师端仅保留布局（导航不孤行）；日历颜色与字号 revert 回 819d6c9 ==== */
 .app-nav{gap:4px 2px}
 .app-nav a,.nav-command{padding:6px 8px}
-.cal-weekday{color:#444}
-.cal-day small{font-size:12px;line-height:1.5;color:#555}
-.cal-day-overdue small,.cal-day-soon small{color:#7a3b00}

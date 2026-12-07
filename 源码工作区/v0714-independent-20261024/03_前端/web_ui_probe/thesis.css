@@ -188,25 +188,3 @@
 @media (prefers-reduced-motion: reduce) {
   [data-page="thesis"] .thesis-item { transition: none; }
 }
-
-/* ==== UI 打磨 20261205：论文版块重做（与全站同一标准） ====
-   粗糙点：导语一大段糊墙、新增表单三字段挤一行、章节清单单列拉长、评分行无分隔、
-   列表标题与小字层级弱、进度条过细。只改呈现，不动数据与逻辑。 */
-[data-page="thesis"] .panel-head p{max-width:76ch;line-height:1.8}
-[data-page="thesis"] .thesis-intro{font-size:13px;color:var(--muted)}
-[data-page="thesis"] .thesis-add-form{display:grid;grid-template-columns:minmax(280px,2fr) minmax(160px,1fr) 170px auto auto;gap:10px 12px;align-items:end;margin-bottom:10px}
-[data-page="thesis"] .thesis-add-form .field-label{display:grid;gap:6px;margin:0}
-[data-page="thesis"] .thesis-add-form .field-label input{width:100%}
-[data-page="thesis"] .thesis-add-form button{align-self:end}
-[data-page="thesis"] .thesis-item strong{font-size:14px;line-height:1.5}
-[data-page="thesis"] .thesis-item small{line-height:1.6}
-[data-page="thesis"] .thesis-progress{height:6px}
-[data-page="thesis"] .thesis-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 16px}
-[data-page="thesis"] .thesis-chapters .thesis-check{margin-right:0}
-[data-page="thesis"] .thesis-section h4{font-size:15px;margin-bottom:10px}
-[data-page="thesis"] .thesis-rubric-row{padding:10px 0;border-top:1px solid var(--th-line)}
-[data-page="thesis"] .thesis-rubric-row:first-child{border-top:0;padding-top:2px}
-[data-page="thesis"] .thesis-stat strong{font-size:26px}
-[data-page="thesis"] .thesis-detail-head h3{font-size:18px;line-height:1.4}
-@media (max-width:900px){[data-page="thesis"] .thesis-add-form{grid-template-columns:1fr 1fr}}
-@media (max-width:600px){[data-page="thesis"] .thesis-add-form{grid-template-columns:1fr}}

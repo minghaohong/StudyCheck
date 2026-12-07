@@ -98,22 +98,66 @@ def test_ui_layout_refactor_20261206():
     html = (PROBE / "index.html").read_text(encoding="utf-8")
     css = (PROBE / "styles.css").read_text(encoding="utf-8")
 
-    # A1. notesPanel article is closed before catalogPanel (was unclosed:
+    # A1. notesPanel article is closed before storagePanel (was unclosed:
     # catalog, storage and everything below nested inside notesPanel).
+    # Rework 20261206 moved catalogPanel up into .library-catalog-row, so
+    # the invariant is now notesPanel-closed-before-storagePanel.
     np = html.find('id="notesPanel"')
-    cp = html.find('id="catalogPanel"')
-    check("notesPanel opens before catalogPanel", 0 < np < cp)
-    seg = html[np:cp]
-    check("notesPanel closed exactly once before catalogPanel",
+    sp = html.find('id="storagePanel"')
+    check("notesPanel opens before storagePanel", 0 < np < sp)
+    seg = html[np:sp]
+    check("notesPanel closed exactly once before storagePanel",
           seg.count("</article>") == 1 and seg.count("<article") == 1)
     check("article tags balanced in file",
           len(re.findall(r"<article[\s>]", html)) == html.count("</article>"))
     check("div tags balanced in file",
           len(re.findall(r"<div[\s>]", html)) == html.count("</div>"))
 
-    # A2. Panel heads: catalog + storage have eyebrows like the other panels.
-    check("catalog head has eyebrow", "COURSE CATALOG" in html)
-    check("storage head has eyebrow", "<p class=\"eyebrow\">STORAGE</p>" in html)
+    # A1b. Rework2 20261207: import + online claim (library) + bookshelf
+    # (catalog) share the home page's second section (the import area):
+    # a slim import strip on top, then the library+catalog two-column row.
+    # The strip button reuses the delegated data-empty-action="import"
+    # handler (app.js document-level click -> #taskFileInput.click()),
+    # zero JS change. Replaces the round-1 row-only grouping.
+    ht_i = html.find('class="home-top"')
+    grp_i = html.find('class="course-entry-group"')
+    strip_i = html.find('id="importEntryPanel"')
+    row_i = html.find('class="library-catalog-row"')
+    lib_i = html.find('id="libraryPanel"')
+    cat_i = html.find('id="catalogPanel"')
+    foc_i = html.find('id="focusStudioTitle"')
+    smt_i = html.find('class="panel smart-task-center"')
+    dl_i = html.find('id="deadlineCalendarPanel"')
+    check("course-entry group exists once",
+          html.count('class="course-entry-group"') == 1)
+    check("import strip exists once",
+          html.count('id="importEntryPanel"') == 1)
+    check("group order: home-top < group < strip < row < library < catalog < focus < task center < deadline",
+          0 < ht_i < grp_i < strip_i < row_i < lib_i < cat_i < foc_i < smt_i < dl_i)
+    check("library-catalog row exists once",
+          html.count('class="library-catalog-row"') == 1)
+    grp_seg = html[grp_i:html.find('<article class="panel focus-studio"')]
+    check("group holds strip + exactly the two panels",
+          grp_seg.count("<article") == 3 and grp_seg.count("</article>") == 3)
+    check("import strip button reuses delegated import action",
+          'data-empty-action="import">选择学习任务</button>' in grp_seg)
+    check("import strip title reuses hero wording",
+          '<h2>导入老师发布的学习任务</h2>' in grp_seg
+          and '<h2 id="courseTitle">导入老师发布的学习任务</h2>' in html)
+    check("bookshelf + library shelf still inside catalog panel",
+          'id="myShelf"' in grp_seg and 'id="libraryShelf"' in grp_seg)
+    check("catalog filters + detail still inside catalog panel",
+          'id="catalogFilters"' in grp_seg and 'id="catalogDetail"' in grp_seg)
+    check("no second library-catalog row anywhere",
+          html.count('class="library-catalog-row"') == 1)
+    check("old round-1 comment gone",
+          "UI 回滚重做 20261206" not in html)
+
+    # A2. Eyebrows reverted (UI revert 20261206): catalog + storage heads go
+    # back to the 819d6c9 state, no eyebrow lines. (PAPER / LEARNING FLOW
+    # eyebrows pre-date both rounds and stay.)
+    check("catalog head eyebrow reverted", "COURSE CATALOG" not in html)
+    check("storage head eyebrow reverted", "<p class=\"eyebrow\">STORAGE</p>" not in html)
 
     # A3. Storage: 4 action cards in a grid; every old ID and button kept.
     check("storage grid exists", 'class="storage-grid"' in html)
@@ -130,8 +174,13 @@ def test_ui_layout_refactor_20261206():
 
     # A4. CSS allocation rules.
     check("notes filter 1fr 1fr", "#notesFilters{grid-template-columns:1fr 1fr}" in css)
-    check("catalog filter template",
-          "#catalogFilters{grid-template-columns:170px auto minmax(220px,1fr) 170px}" in css)
+    check("catalog filter wraps in half column (rework 20261206)",
+          "#catalogFilters{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}" in css)
+    check("course-entry group is a 16px grid (rework2 20261207)",
+          ".course-entry-group{display:grid;gap:16px}" in css)
+    check("import strip is slim, head wraps (rework2 20261207)",
+          ".import-entry{padding:16px 24px}" in css
+          and ".import-entry .panel-head{flex-wrap:wrap" in css)
     check("storage stat cards explicit 4 cols",
           "#storagePanel .catalog-storage-cards{grid-template-columns:repeat(4,1fr)}" in css)
     check("storage grid 2 cols", ".storage-grid{display:grid;grid-template-columns:1fr 1fr" in css)
@@ -158,6 +207,23 @@ def test_ui_layout_refactor_20261206():
     check("stacked 38px bottom margins neutralised",
           '.workspace-view[data-page="home"] > .smart-task-center{margin-bottom:0}' in css
           and '.workspace-view[data-page="home"] > .workflow{margin-bottom:0}' in css)
+
+    # A6. Rework 20261206: library+catalog share one row; deadline
+    # calendar is compact. Sidebar study calendar untouched.
+    check("library-catalog row is two equal columns",
+          ".library-catalog-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)" in css)
+    check("row panels align at top",
+          ".library-catalog-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}" in css)
+    check("row stacks on narrow screens",
+          "@media (max-width:900px){.library-catalog-row{grid-template-columns:1fr}}" in css)
+    check("row panel heads may wrap",
+          ".library-catalog-row .panel-head{flex-wrap:wrap" in css)
+    check("deadline calendar cells compact, not square",
+          ".deadline-calendar-days .calendar-day,.deadline-calendar-days .blank{aspect-ratio:auto;height:56px}" in css)
+    check("sidebar calendar base rule untouched (still square cells)",
+          ".calendar-day,.calendar-days .blank{aspect-ratio:1" in css)
+    check("deadline day count badge rule kept",
+          ".deadline-calendar-days .deadline-cal-day b" in css)
 
     # A5. JS: new cover meta; detail page still uses the old one-line meta;
     # cover rows restructured; hooks and minute-level time kept.

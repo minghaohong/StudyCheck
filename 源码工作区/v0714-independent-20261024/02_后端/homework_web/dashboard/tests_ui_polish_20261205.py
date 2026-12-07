@@ -61,7 +61,11 @@ class CalendarDeadlineFormatTests(SimpleTestCase):
         self.assertIn('_format_calendar_deadline(entry.get("deadline_at"))', admin)
 
     def test_teacher_css_overrides(self):
+        # UI revert 20261206: only the nav layout survives; the calendar
+        # colour/size rules were reverted to the 819d6c9 state.
         css = (BACKEND / "static" / "css" / "homework-web.css").read_text(encoding="utf-8")
-        self.assertIn("UI 打磨 20261205", css)
+        self.assertIn("UI 回滚 20261206", css)
         self.assertIn(".app-nav a,.nav-command{padding:6px 8px}", css)
-        self.assertIn(".cal-day small{font-size:12px", css)
+        self.assertNotIn(".cal-day small", css)
+        self.assertNotIn(".cal-weekday", css)
+        self.assertNotIn("#7a3b00", css)

@@ -125,16 +125,15 @@
           </div>
         </div>
 
-        <article class="panel focus-studio" aria-labelledby="focusStudioTitle">
-          <div class="focus-studio-head"><div><p class="eyebrow">FOCUS STUDIO</p><h2 id="focusStudioTitle">番茄专注计时器</h2><p>独立于作业限时，帮助安排学习节奏，不影响提交资格。</p></div><div class="focus-live-clock"><small>现在</small><strong id="focusLiveClock">--:--:--</strong></div></div>
-          <div class="focus-layout">
-            <div class="focus-timer-column"><div class="focus-mode-tabs" role="tablist" aria-label="计时模式"><button type="button" data-focus-mode="focus" class="active">专注</button><button type="button" data-focus-mode="short">短休息</button><button type="button" data-focus-mode="long">长休息</button></div><div class="focus-dial" id="focusDial" style="--focus-progress:0deg"><div><strong id="focusTime">25:00</strong><span id="focusModeLabel">准备专注</span></div></div><div class="focus-done-card" id="focusDoneCard" hidden><strong id="focusDoneTitle">这轮学习完成啦，休息一下吧～</strong><p id="focusDoneHint">完成一轮就记一次，休息回来接着做更稳。</p><div class="focus-done-actions"><button type="button" class="primary small" id="focusDonePrimary">开始 5 分钟休息</button><button type="button" class="secondary small" id="focusDoneSecondary">开始下一轮</button></div><small class="focus-done-note" id="focusDoneNote" hidden></small></div><label class="focus-task-label">当前专注事项<input id="focusTask" maxlength="80" placeholder="例如：完成今天的视频学习"></label><div class="focus-controls"><button type="button" class="primary" id="focusStart">开始专注</button><button type="button" class="secondary" id="focusReset">重置</button><button type="button" class="secondary" id="focusSkip">下一阶段</button></div></div>
-            <div class="focus-side"><div class="focus-stats"><div><small>今日完成</small><strong><span id="focusRounds">0</span> 轮</strong></div><div><small>今日专注</small><strong><span id="focusMinutes">0</span> 分钟</strong></div><div><small>连续专注</small><strong><span id="focusStreak">0</span> 天</strong></div></div><div class="focus-cycle"><span>本轮循环</span><div id="focusCycleDots" aria-label="本轮循环进度"><i></i><i></i><i></i><i></i></div></div><details class="focus-settings"><summary>计时与提醒设置</summary><div class="focus-settings-grid"><label>专注<input id="focusDuration" type="number" min="1" max="120" value="25">分钟</label><label>短休息<input id="shortDuration" type="number" min="1" max="60" value="5">分钟</label><label>长休息<input id="longDuration" type="number" min="1" max="60" value="15">分钟</label><label>长休间隔<input id="longInterval" type="number" min="2" max="10" value="4">轮</label></div><label class="toggle-line"><input id="focusAutoStart" type="checkbox"> 自动开始下一阶段</label><label class="toggle-line"><input id="focusSound" type="checkbox" checked> 结束提示音</label><label class="toggle-line"><input id="focusNotify" type="checkbox"> 桌面通知</label></details><div class="focus-history"><div><strong>今日记录</strong><button type="button" class="text-button" id="focusClearHistory">清空</button></div><ol id="focusHistory"><li class="muted">还没有完成专注，开始第一轮吧。</li></ol></div></div>
-          </div>
+        <!-- UI 回滚重做二轮 20261207：导入 + 自主申领（学习库）+ 书库（课程册）归进首页第二部分（导入区），
+             一组三入口：导入是通栏窄条（按钮走现成的 data-empty-action="import" 委托，零 JS 改动），
+             申领与书库是下面两栏；窄屏自动上下叠。 -->
+        <div class="course-entry-group">
+        <article class="panel import-entry" id="importEntryPanel">
+          <div class="panel-head"><div><h2>导入老师发布的学习任务</h2></div><div class="page-actions"><button type="button" class="primary small" data-empty-action="import">选择学习任务</button></div></div>
         </article>
-
-        <article class="panel smart-task-center"><div class="panel-head"><div><p class="eyebrow">SMART TASK CENTER</p><h2>智能任务中心</h2><p>按优先级和截止时间排列老师发布的任务。</p></div><div class="page-actions"><span class="badge" id="offlineQueueBadge">离线队列 0</span><button class="secondary small" id="flushOfflineQueue">立即补交</button><button class="secondary small" id="syncTaskCenter">同步任务</button> <button class="secondary small" id="libraryOpenButton">学习库</button> <button class="secondary small" id="deadlineCalendarOpenButton">截止日历</button></div></div><div class="smart-plan" id="smartPlan">同步老师任务后，这里会生成今天的学习建议。</div><div class="task-center-list" id="taskCenterList"><div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div></div></article>
-
+        <!-- 申领（学习库）+ 书库（课程册）：两栏并排，窄屏自动上下叠。 -->
+        <div class="library-catalog-row">
         <article class="panel library-panel" id="libraryPanel">
           <div class="panel-head"><div><p class="eyebrow">LEARNING LIBRARY</p><h2>学习库</h2><p>自选课程包认领，认领后进“我的任务”，沿用同一套提交与出分。</p></div><div class="page-actions"><span class="badge" id="libraryCountBadge">未加载</span><button class="secondary small" id="libraryRefreshButton">刷新学习库</button></div></div>
           <div class="library-filters" id="libraryFilters">
@@ -147,26 +146,9 @@
           <div class="library-list" id="libraryList"><div class="empty"><div class="empty-art">▣</div><h3>学习库还没加载</h3><p>点“刷新学习库”拉取可认领的课程包。</p></div></div>
           <div class="library-claims" id="libraryClaims"><div class="panel-head"><div><p class="eyebrow">MY CLAIMS</p><h2>我的认领</h2></div><span class="badge" id="libraryClaimsBadge">0 门进行中</span></div><div id="libraryClaimsList"><p class="muted">还没有认领记录。</p></div></div>
         </article>
-
-        <article class="panel deadline-calendar-panel" id="deadlineCalendarPanel">
-          <div class="panel-head"><div><p class="eyebrow">DEADLINE CALENDAR</p><h2>截止日历</h2><p>进行中任务的截止日总览：临近 3 天标红，点某天看当天要交什么。</p></div><div class="page-actions"><span class="badge" id="deadlineCalendarBadge">未加载</span><button class="secondary small" id="deadlineCalendarRefreshButton">刷新截止日历</button></div></div>
-          <div class="calendar-head"><button id="deadlineCalendarPrev" aria-label="上个月">‹</button><strong id="deadlineCalendarMonth">截止日历</strong><button id="deadlineCalendarNext" aria-label="下个月">›</button></div>
-          <div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-          <div class="calendar-days deadline-calendar-days" id="deadlineCalendarDays"></div>
-          <div class="deadline-calendar-detail" id="deadlineCalendarDetail"><p class="muted">点“刷新截止日历”拉取截止总览。</p></div>
-        </article>
-        <article class="panel notes-panel" id="notesPanel">
-          <div class="panel-head"><div><p class="eyebrow">EPISODE NOTES</p><h2>我的笔记</h2><p>边看边记：每条笔记都锚定课程包、集号与时间点，回看时一键跳回那一集。</p></div><div class="page-actions"><span class="badge" id="notesCountBadge">未加载</span><button class="secondary small" id="notesRefreshButton">刷新笔记</button></div></div>
-          <div class="library-filters" id="notesFilters">
-            <label class="field-label">课程<select id="notesFilterCourse"><option value="">全部课程</option></select></label>
-            <label class="field-label">集号<input id="notesFilterEpisode" type="number" min="1" placeholder="例如 37"></label>
-          </div>
-          <div class="notes-list" id="notesList"><div class="empty"><div class="empty-art">✎</div><h3>还没有笔记</h3><p>在课程清单里点某一集的“记笔记”，随时记一条。</p></div></div>
-        </article>
         <article class="panel" id="catalogPanel">
             <div class="panel-head">
                 <div>
-                    <p class="eyebrow">COURSE CATALOG</p>
                     <h2>课程册</h2>
                     <p class="muted" id="catalogSummary">加载中…</p>
                 </div>
@@ -209,10 +191,38 @@
             </div>
             <div id="catalogDetail" hidden></div>
         </article>
+        </div>
+        </div>
+
+        <article class="panel focus-studio" aria-labelledby="focusStudioTitle">
+          <div class="focus-studio-head"><div><p class="eyebrow">FOCUS STUDIO</p><h2 id="focusStudioTitle">番茄专注计时器</h2><p>独立于作业限时，帮助安排学习节奏，不影响提交资格。</p></div><div class="focus-live-clock"><small>现在</small><strong id="focusLiveClock">--:--:--</strong></div></div>
+          <div class="focus-layout">
+            <div class="focus-timer-column"><div class="focus-mode-tabs" role="tablist" aria-label="计时模式"><button type="button" data-focus-mode="focus" class="active">专注</button><button type="button" data-focus-mode="short">短休息</button><button type="button" data-focus-mode="long">长休息</button></div><div class="focus-dial" id="focusDial" style="--focus-progress:0deg"><div><strong id="focusTime">25:00</strong><span id="focusModeLabel">准备专注</span></div></div><div class="focus-done-card" id="focusDoneCard" hidden><strong id="focusDoneTitle">这轮学习完成啦，休息一下吧～</strong><p id="focusDoneHint">完成一轮就记一次，休息回来接着做更稳。</p><div class="focus-done-actions"><button type="button" class="primary small" id="focusDonePrimary">开始 5 分钟休息</button><button type="button" class="secondary small" id="focusDoneSecondary">开始下一轮</button></div><small class="focus-done-note" id="focusDoneNote" hidden></small></div><label class="focus-task-label">当前专注事项<input id="focusTask" maxlength="80" placeholder="例如：完成今天的视频学习"></label><div class="focus-controls"><button type="button" class="primary" id="focusStart">开始专注</button><button type="button" class="secondary" id="focusReset">重置</button><button type="button" class="secondary" id="focusSkip">下一阶段</button></div></div>
+            <div class="focus-side"><div class="focus-stats"><div><small>今日完成</small><strong><span id="focusRounds">0</span> 轮</strong></div><div><small>今日专注</small><strong><span id="focusMinutes">0</span> 分钟</strong></div><div><small>连续专注</small><strong><span id="focusStreak">0</span> 天</strong></div></div><div class="focus-cycle"><span>本轮循环</span><div id="focusCycleDots" aria-label="本轮循环进度"><i></i><i></i><i></i><i></i></div></div><details class="focus-settings"><summary>计时与提醒设置</summary><div class="focus-settings-grid"><label>专注<input id="focusDuration" type="number" min="1" max="120" value="25">分钟</label><label>短休息<input id="shortDuration" type="number" min="1" max="60" value="5">分钟</label><label>长休息<input id="longDuration" type="number" min="1" max="60" value="15">分钟</label><label>长休间隔<input id="longInterval" type="number" min="2" max="10" value="4">轮</label></div><label class="toggle-line"><input id="focusAutoStart" type="checkbox"> 自动开始下一阶段</label><label class="toggle-line"><input id="focusSound" type="checkbox" checked> 结束提示音</label><label class="toggle-line"><input id="focusNotify" type="checkbox"> 桌面通知</label></details><div class="focus-history"><div><strong>今日记录</strong><button type="button" class="text-button" id="focusClearHistory">清空</button></div><ol id="focusHistory"><li class="muted">还没有完成专注，开始第一轮吧。</li></ol></div></div>
+          </div>
+        </article>
+
+        <article class="panel smart-task-center"><div class="panel-head"><div><p class="eyebrow">SMART TASK CENTER</p><h2>智能任务中心</h2><p>按优先级和截止时间排列老师发布的任务。</p></div><div class="page-actions"><span class="badge" id="offlineQueueBadge">离线队列 0</span><button class="secondary small" id="flushOfflineQueue">立即补交</button><button class="secondary small" id="syncTaskCenter">同步任务</button> <button class="secondary small" id="libraryOpenButton">学习库</button> <button class="secondary small" id="deadlineCalendarOpenButton">截止日历</button></div></div><div class="smart-plan" id="smartPlan">同步老师任务后，这里会生成今天的学习建议。</div><div class="task-center-list" id="taskCenterList"><div class="empty"><div class="empty-art">▣</div><h3>暂无老师任务</h3><p>点击“同步任务”获取截止时间、优先级和版本。</p><div class="empty-actions"><button type="button" class="primary small" data-empty-action="sync-tasks">同步任务</button><button type="button" class="secondary small" data-empty-action="import">导入本地任务</button></div></div></div></article>
+
+        <article class="panel deadline-calendar-panel" id="deadlineCalendarPanel">
+          <div class="panel-head"><div><p class="eyebrow">DEADLINE CALENDAR</p><h2>截止日历</h2><p>进行中任务的截止日总览：临近 3 天标红，点某天看当天要交什么。</p></div><div class="page-actions"><span class="badge" id="deadlineCalendarBadge">未加载</span><button class="secondary small" id="deadlineCalendarRefreshButton">刷新截止日历</button></div></div>
+          <div class="calendar-head"><button id="deadlineCalendarPrev" aria-label="上个月">‹</button><strong id="deadlineCalendarMonth">截止日历</strong><button id="deadlineCalendarNext" aria-label="下个月">›</button></div>
+          <div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="calendar-days deadline-calendar-days" id="deadlineCalendarDays"></div>
+          <div class="deadline-calendar-detail" id="deadlineCalendarDetail"><p class="muted">点“刷新截止日历”拉取截止总览。</p></div>
+        </article>
+        <article class="panel notes-panel" id="notesPanel">
+          <div class="panel-head"><div><p class="eyebrow">EPISODE NOTES</p><h2>我的笔记</h2><p>边看边记：每条笔记都锚定课程包、集号与时间点，回看时一键跳回那一集。</p></div><div class="page-actions"><span class="badge" id="notesCountBadge">未加载</span><button class="secondary small" id="notesRefreshButton">刷新笔记</button></div></div>
+          <div class="library-filters" id="notesFilters">
+            <label class="field-label">课程<select id="notesFilterCourse"><option value="">全部课程</option></select></label>
+            <label class="field-label">集号<input id="notesFilterEpisode" type="number" min="1" placeholder="例如 37"></label>
+          </div>
+          <div class="notes-list" id="notesList"><div class="empty"><div class="empty-art">✎</div><h3>还没有笔记</h3><p>在课程清单里点某一集的“记笔记”，随时记一条。</p></div></div>
+        </article>
+
         <article class="panel" id="storagePanel">
             <div class="panel-head">
                 <div>
-                    <p class="eyebrow">STORAGE</p>
                     <h2>存储管理</h2>
                     <p class="muted" id="storageSummary">加载中…</p>
                 </div>
@@ -444,7 +454,7 @@
         <!-- 版本行同时是「找管理员」的入口（2026-11-20）：学生自己搞不定时最容易卡在没人可问。 -->
         <div class="workspace-view" data-page="thesis">
           <article class="panel">
-            <div class="panel-head"><div><p class="eyebrow">PAPER</p><h2>论文学习</h2><p class="thesis-intro">把要读的论文放进来看：让 AI 带你读懂长论文、讲清不懂的公式术语、分析写得好的地方和可借鉴的方法。这里是用来学习别人的论文，不是用来写自己的论文；数据保存在本机，与其他板块隔离。</p></div><button class="secondary small" type="button" id="thesisConfigToggle">评分维度设置</button></div>
+            <div class="panel-head"><div><p class="eyebrow">PAPER</p><h2>论文学习</h2><p>把要读的论文放进来看：让 AI 带你读懂长论文、讲清不懂的公式术语、分析写得好的地方和可借鉴的方法。这里是用来学习别人的论文，不是用来写自己的论文；数据保存在本机，与其他板块隔离。</p></div><button class="secondary small" type="button" id="thesisConfigToggle">评分维度设置</button></div>
 
             <div class="thesis-stats" id="thesisStats">
               <div class="thesis-stat"><strong id="statTotal">0</strong><span>论文总数</span></div>
@@ -481,7 +491,7 @@
               <p id="thesisConfigStatus" role="status" style="margin:6px 0 0;font-size:12px;color:var(--muted);"></p>
             </div>
 
-              <div class="thesis-add-form">
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
               <label class="field-label">论文题目<input id="thesisNewTitle" maxlength="120" placeholder="例如：论某某问题的研究"></label>
               <label class="field-label">课程（可选）<input id="thesisNewCourse" maxlength="80" placeholder="例如：模拟电子技术"></label>
               <label class="field-label">学习日期（可选）<input type="date" id="thesisNewDeadline"></label>

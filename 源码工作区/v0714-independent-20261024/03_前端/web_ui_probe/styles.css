@@ -1447,15 +1447,11 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .book-mini-cover .book-face h3 { margin: 0 0 6px; font-size: 16px; }
 @media (max-width: 720px) { .book-open { flex-direction: column; } .book-page-left { flex: none; border-right: none; border-bottom: 1px solid #eceef4; } }
 
-/* ==== UI 打磨 20261205：统一可读性兜底（最后层叠，覆盖玻璃主题的过透面） ====
-   标准：内容面不透明度 >= .88（底图只留在页边）；次要文字加深；卡片内小字不小于 11px；
-   筛选项成行排布；toast 分级显示；详情弹窗单选横排。 */
-:root{--surface:rgba(255,255,255,.94);--surface-soft:rgba(255,255,255,.88);--glass:rgba(255,252,253,.95);--glass-button:rgba(255,255,255,.8);--muted:#5f525a;--line:#e2dce0}
-:root[data-theme="paris"]{--surface:rgba(240,243,245,.94);--surface-soft:rgba(235,240,244,.9);--glass:rgba(239,243,246,.95);--glass-button:rgba(255,255,255,.8);--muted:#46525c;--line:#d8dee2}
-:root[data-theme="dark"]{--surface:rgba(38,31,37,.94);--surface-soft:rgba(38,31,37,.88);--glass:rgba(38,31,37,.95);--glass-button:rgba(255,255,255,.16);--muted:#d8cdd4;--line:rgba(255,255,255,.32)}
-:root[data-theme="dark"] .hero{background:rgba(38,31,37,.94);color:var(--text)}
-.metric p{font-size:12px;color:var(--muted)}
-.task-center-row small{font-size:11px;line-height:1.6}
+/* ==== UI 回滚 20261206：打磨轮只保留布局与功能支撑，视觉重设计已 revert 回 819d6c9 ====
+   保留：筛选项成行排布（.library-filters 网格）、详情弹窗单选横排、toast 分级结构
+   （.toast/.toast-text/.toast-close，支撑 toast 关闭按钮）。
+   回滚：三主题 :root 表面不透明度/--muted 加深/--line、dark hero、.metric p、
+   .task-center-row small、.catalog-card 背景与 muted。 */
 .library-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px;align-items:end}
 .library-filters .field-label{display:grid;gap:6px;margin:0}
 .library-filters .field-label input,.library-filters .field-label select{width:100%}
@@ -1466,13 +1462,11 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .toast-close{display:none;flex:none;width:26px;height:26px;border:1px solid rgba(255,255,255,.4);border-radius:8px;background:transparent;color:#fff;font-size:15px;line-height:1;cursor:pointer}
 .toast.toast-important .toast-close{display:inline-flex;align-items:center;justify-content:center}
 .toast-close:hover{background:rgba(255,255,255,.16)}
-.catalog-card{background:var(--surface)}
-.catalog-card .muted{color:var(--muted)}
 
 /* ==== 首页布局重构 20261206：合理分配（只改布局与样式，不改功能） ====
    依据：用户 20261206 截图 + 重构前真机截图（shots/before）。
-   打磨轮的易读性兜底（卡片不透明、深色文字、百合背景只在页边）原样保留，
-   本块只追加布局规则，全部追加在打磨块之后。 */
+   打磨轮的视觉兜底已由 UI 回滚 20261206 revert 回 819d6c9 的旧设计；
+   本块只追加布局规则（间距/栅格/对齐/定长槽），与旧视觉语言叠加使用。 */
 /* 1. 首页 section 统一间距：顶层 section 之间一律 20px；原来个别 panel
    底边的 38px 归零，避免与新间距叠加成 58px。 */
 .workspace-view[data-page="home"] > * + *{margin-top:20px}
@@ -1482,8 +1476,9 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 /* 2. 笔记筛选行：两列 1:1 等宽。宽屏下原来 auto-fit 也近似等宽，但分配依赖
    容器宽度；显式 1fr 1fr 让分配确定，不随窗口变。 */
 #notesFilters{grid-template-columns:1fr 1fr}
-/* 3. 课程册筛选行：状态与排序定宽，搜索吃剩余宽度，收藏复选框按内容宽。 */
-#catalogFilters{grid-template-columns:170px auto minmax(220px,1fr) 170px}
+/* 3. 课程册筛选行：进了半栏（见文末重做块第 1 条），定宽模板在窄栏会溢出；
+   改成 auto-fit，宽栏一行排开、窄栏自动折两行，与学习库筛选行同一做法。 */
+#catalogFilters{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
 /* 4. 存储统计卡：原来 auto-fill 按 180px 开 6 列、只填 4 张，右三分之一
    是空的；改成显式 4 列铺满整宽。 */
 #storagePanel .catalog-storage-cards{grid-template-columns:repeat(4,1fr)}
@@ -1518,3 +1513,26 @@ footer .version-line{display:inline-flex;align-items:center;flex-wrap:wrap;justi
 .book-progress{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
 .book-size{font-size:12px;color:var(--muted,#6b7280);margin:6px 0}
 .book-last span{white-space:nowrap}
+
+/* ==== UI 回滚重做 20261206：原版底子 + 布局合理化（只改布局，不改配色/字号/文案/功能） ====
+   依据：用户 2026-12-06 21:39「按原版 UI 升级，很多布局不合理，比如在线申领和
+   书库单独列成一行」+ 16:52「截止日历太大、很丑」。
+   入口核对（按页面真实名字）：「在线申领」= 学习库面板（LEARNING LIBRARY，
+   自选课程包认领）；「书库」= 课程册面板内的「书库」小节（#libraryShelf）。
+   两处原先是上下叠放的两个通栏面板，现并成独立的一行（两栏），与旧视觉语言叠加使用。 */
+/* 1. 在线申领 + 书库单独列成一行：学习库与课程册两栏并排，各占一半，顶部对齐；
+   窄屏（<=900px，与 .two-column 同一断点）自动上下叠放，不挤。 */
+.library-catalog-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.library-catalog-row > .panel{min-width:0}
+.library-catalog-row .panel-head{flex-wrap:wrap;gap:10px}
+@media (max-width:900px){.library-catalog-row{grid-template-columns:1fr}}
+/* 2. 截止日历收紧：格子原来沿用侧栏学习日历的 aspect-ratio:1，通栏宽度下每格
+   约 300px 高、整月占三屏；日历格里只有日期数字 + 截止数角标（见 app.js
+   renderDeadlineCalendar），紧凑高度不裁任何内容。只收本面板，侧栏日历不动。 */
+.deadline-calendar-days .calendar-day,.deadline-calendar-days .blank{aspect-ratio:auto;height:56px}
+/* 3. 首页第二部分（导入区）：导入 + 自主申领 + 书库一组三入口。导入是通栏窄条
+   （按钮走现成的 data-empty-action="import" 委托，零 JS 改动），申领与书库是下面两栏。 */
+.course-entry-group{display:grid;gap:16px}
+.course-entry-group > .panel{min-width:0}
+.import-entry{padding:16px 24px}
+.import-entry .panel-head{flex-wrap:wrap;gap:10px}

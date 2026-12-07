@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""UI polish 20261205: toast tiers, unlock-cache refresh, datetime format, readability.
+"""UI polish 20261205 (as kept by UI revert 20261206): toast tiers, unlock-cache refresh, datetime format, kept layout rules.
 
 Follows the test_sc05_sc08_frontend_entries.py structure:
   A. JS/CSS/HTML source assertions; B. node --check syntax;
@@ -95,7 +95,6 @@ def test_ui_polish_20261205():
     app = (PROBE / "app.js").read_text(encoding="utf-8")
     html = (PROBE / "index.html").read_text(encoding="utf-8")
     css = (PROBE / "styles.css").read_text(encoding="utf-8")
-    thesis_css = (PROBE / "thesis.css").read_text(encoding="utf-8")
 
     print("=== A1. toast tiers ===")
     check("toast default 5000", "TOAST_DEFAULT_MS = 5000" in app)
@@ -123,23 +122,22 @@ def test_ui_polish_20261205():
           "invalidateLibraryUnlocks(id);\n    const unlocks = await loadLibraryUnlocks(id);" in app)
     check("cache still used within one render", "if (libraryUnlocksCache[id]) return libraryUnlocksCache[id];" in app)
 
-    print("=== A3. datetime + readability ===")
+    print("=== A3. datetime + kept layout (visual redesign reverted 20261206) ===")
     check("formatDateTime helper exists", "function formatDateTime" in app)
     check("catalog last_accessed formatted", "formatDateTime(entry.last_accessed_at)" in app)
     check("no raw last_accessed_at render left", "escapeHtml(entry.last_accessed_at" not in app)
-    check("styles readability block", "UI 打磨 20261205" in css)
-    check("surface near-opaque", "--surface:rgba(255,255,255,.94)" in css)
-    check("muted darkened", "--muted:#5f525a" in css)
+    check("styles kept-layout block", "UI 回滚 20261206" in css)
+    check("surface override reverted", "--surface:rgba(255,255,255,.94)" not in css)
+    check("muted override reverted", "--muted:#5f525a" not in css)
+    check("polish readability block gone", "统一可读性兜底" not in css)
     check("library filters grid", ".library-filters{display:grid" in css)
     check("modal radio rows inline", "#infoDialog .library-days label" in css)
 
-    print("=== A4. thesis redo ===")
-    check("thesis redo block", "UI 打磨 20261205" in thesis_css)
-    check("thesis add form grid class in html", 'class="thesis-add-form"' in html)
-    check("thesis add form grid css", ".thesis-add-form{display:grid" in thesis_css)
-    check("thesis chapters grid", ".thesis-chapters{display:grid" in thesis_css)
-    check("thesis rubric rows separated", ".thesis-rubric-row{padding:10px 0;border-top:1px solid" in thesis_css)
-    check("thesis intro class", 'class="thesis-intro"' in html)
+    print("=== A4. thesis redo reverted (old 819d6c9 presentation restored) ===")
+    check("thesis redo block gone", "UI 打磨 20261205" not in (PROBE / "thesis.css").read_text(encoding="utf-8"))
+    check("thesis intro class gone", 'class="thesis-intro"' not in html)
+    check("thesis add form class gone", 'class="thesis-add-form"' not in html)
+    check("thesis add form inline style restored", 'style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;"' in html)
 
     print("=== B. node --check ===")
     for name in ("web_ui_probe/app.js", "web_ui_probe/thesis.js"):
