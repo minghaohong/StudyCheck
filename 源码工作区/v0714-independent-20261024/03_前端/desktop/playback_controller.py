@@ -9,8 +9,10 @@ import time
 from typing import Any, Callable
 
 from learning import duration_backfill
+from learning import watch_client as watch_client_mod
+from learning import watch_monitor as watch_monitor_mod
 from services import douyin_online, playback_http_service, playback_page_service, playback_service, resubmit_gate, video_service
-from workflows import assignment_sync, cloud_profile, learning_progress, learning_timer, playback_page
+from workflows import assignment_sync, cloud_profile, learning_progress, learning_timer, playback_page, runtime_context
 
 
 # 观看门槛分母的可信下限：低于这个数认为是占位/解析失败，不是真实时长。
@@ -114,6 +116,7 @@ class PlaybackController:
         refresh_learning_list: Callable[[], None],
         student_context_provider: Callable[[], dict[str, Any] | None] | None = None,
         timer_status_callback: Callable[[dict[str, Any]], None] | None = None,
+        consent_prompt: Callable[[str], bool] | None = None,
     ) -> None:
         self.log_callback = log_callback
         self.run_on_ui = run_on_ui
@@ -122,6 +125,14 @@ class PlaybackController:
         self.timer_status_callback = timer_status_callback or (lambda _result: None)
         self.server = None
         self.server_thread = None
+        # 0.15.0 C 轨：摄像头监测（key 为播放会话 session_id）。best-effort：
+        # 任何一步失败都只记日志，绝不阻断播放；开关关/未同意时根本不建 monitor。
+        self.consent_prompt = consent_prompt
+        self._watch_monitors: dict[str, Any] = {}
+        self._watch_runners: dict[str, Any] = {}
+        self._watch_clients: dict[str, Any] = {}
+        self._homework_trackers: dict[str, Any] = {}
+        self._watch_last_state: dict[str, str] = {}
         self.sessions = playback_service.PlaybackSessionStore(
             sessions_path,
             log_callback=log_callback,
@@ -210,6 +221,11 @@ class PlaybackController:
             )
             record["authoritative_timer"] = timer
             self.run_on_ui(self.timer_status_callback, timer)
+        # 0.15.0 C 轨：看视频才启动摄像头监测；做作业时长从打开播放页起计。
+        self._start_watch_monitor(record)
+        tracker = watch_monitor_mod.HomeworkFocusTracker()
+        tracker.start()
+        self._homework_trackers[str(record.get("session_id") or "")] = tracker
         # Persist only after student/rule/timer fields are attached. Otherwise
         # callbacks receive a stale copy with no student_id and Douyin's
         # authoritative low-supervision timer can never advance.
@@ -296,6 +312,13 @@ class PlaybackController:
         page["pending_window_seconds"] = str(int(window.get("pending_window_seconds") or 0))
         page["pending_pickup_expires_at"] = str(float(window.get("pickup_expires_at") or 0))
         page["window_reopenable"] = "true" if window.get("reopenable") else "false"
+        # 0.15.0 C 轨：播放页常驻监测标识（不可隐藏）+ 两行实时时长。
+        watch = self._watch_status(record)
+        page["watch_monitoring"] = "true" if (watch and watch.get("monitoring")) else "false"
+        page["watch_durations_text"] = (
+            f"看视频 {watch['durations']['watch_text']} · 做作业 {watch['durations']['homework_text']}"
+            if watch else ""
+        )
         # P1-2：直链解析状态供播放页脚本用（后台解析完成前页面靠重试拿新直链）。
         page["stream_resolving"] = "true" if record.get("stream_resolving") else "false"
         page["has_online_stream"] = "true" if str(record.get("online_stream_url") or "").strip() else "false"
@@ -408,6 +431,10 @@ class PlaybackController:
                 record["authoritative_timer"] = timer
                 result["authoritative_timer"] = timer
                 self.run_on_ui(self.timer_status_callback, timer)
+            self._feed_watch_monitor(record, payload)
+            watch_status = self._watch_status(record)
+            if watch_status is not None:
+                result["watch_monitor"] = watch_status
             return result
         result = learning_progress.record_video_watch(Path(str(record["markdown_path"])), str(record["video_id"]), payload)
         student_id = str(record.get("student_id") or "")
@@ -468,6 +495,10 @@ class PlaybackController:
                     )
                     result["authoritative_timer"] = timer
             self.run_on_ui(self.timer_status_callback, timer)
+        self._feed_watch_monitor(record, payload)
+        watch_status = self._watch_status(record)
+        if watch_status is not None:
+            result["watch_monitor"] = watch_status
         return result
 
     def complete_video(self, record: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
@@ -633,3 +664,176 @@ class PlaybackController:
         window["pending"] = bool(state.get("pending"))
         return window
 
+
+    # ==== 0.15.0 摄像头监测（C 轨） begin ====
+    def _watch_session_key(self, record: dict[str, Any]) -> str:
+        return str(record.get("session_id") or "")
+
+    def _start_watch_monitor(self, record: dict[str, Any]) -> None:
+        """开播放页时启动监测。开关关 / 未同意 / 无会话时直接跳过（不初始化摄像头）。"""
+        try:
+            timer = record.get("authoritative_timer") or {}
+            session_id = str(timer.get("session_id") or "")
+            student_id = str(record.get("student_id") or "")
+            if not session_id or not student_id:
+                return
+            config = runtime_context.load_config()
+            client = watch_client_mod.WatchClient(
+                config.backend_base_url, config.device_token, student_id)
+            key = self._watch_session_key(record)
+            self._watch_clients[key] = client
+            try:
+                status = client.fetch_status(str(record.get("assignment_key") or ""))
+            except Exception as exc:
+                self.log_callback(f"摄像头监测状态拉取失败，本次不启动监测：{exc}")
+                return
+            if not status.get("enabled"):
+                return
+            consent_store = watch_monitor_mod.ConsentStore(
+                runtime_context.DATA_DIR / "watch_consent.json")
+            consented = bool(consent_store.load().get("granted")) or bool(status.get("consented"))
+            if not consented:
+                granted = False
+                if self.consent_prompt is not None:
+                    try:
+                        granted = bool(self.consent_prompt(watch_monitor_mod.CONSENT_TEXT))
+                    except Exception:
+                        granted = False
+                if not granted:
+                    record["watch_monitor_needs_consent"] = True
+                    self.log_callback("未同意摄像头监测，本次不启动监测；观看时长不计入门禁。")
+                    return
+                consent_store.save(True)
+                try:
+                    client.send_consent(True, text_version=watch_monitor_mod.CONSENT_TEXT_VERSION)
+                except Exception as exc:
+                    self.log_callback(f"同意记录同步到服务端失败：{exc}")
+            monitor = watch_monitor_mod.WatchMonitor(
+                on_event=lambda event, _r=record: self._handle_watch_event(_r, event))
+            state = monitor.start(session_id=session_id,
+                                  video_key=str(record.get("video_id") or ""),
+                                  consented=True)
+            self._watch_monitors[key] = monitor
+            if state == "monitoring":
+                runner = watch_monitor_mod.WatchMonitorRunner(
+                    monitor, on_error=lambda exc: self.log_callback(f"摄像头监测异常：{exc}"))
+                runner.start()
+                self._watch_runners[key] = runner
+                self._report_watch_state(record, "ok")
+            else:
+                self.log_callback(f"摄像头监测未启动（{state}）：观看时长不计入门禁。")
+                if state in ("camera_unavailable", "no_consent"):
+                    self._report_watch_state(record, state)
+        except Exception as exc:
+            self.log_callback(f"摄像头监测启动失败，本次不监测：{exc}")
+
+    def _handle_watch_event(self, record: dict[str, Any], event: dict[str, Any]) -> None:
+        etype = str(event.get("type") or "")
+        if etype == "warn_capture":
+            self.log_callback("即将拍照留证（摄像头监测）")
+        elif etype == "captured":
+            threading.Thread(target=self._upload_watch_evidence, args=(record, event),
+                             daemon=True, name="studycheck-watch-upload").start()
+        elif etype == "absence_alert":
+            self.log_callback("摄像头监测：在屏幕前未检测到人，已暂停观看时长累计，请回到屏幕前。")
+            self._report_watch_state(record, "absent", "连续 2 分钟无面孔")
+        elif etype == "presence_restored":
+            self.log_callback("摄像头监测：已回到屏幕前，恢复观看时长累计。")
+            self._report_watch_state(record, "ok")
+        elif etype == "camera_unavailable":
+            self.log_callback(f"摄像头不可用，观看时长不计入门禁：{event.get('detail') or ''}")
+            self._report_watch_state(record, "camera_unavailable", str(event.get("detail") or ""))
+
+    def _upload_watch_evidence(self, record: dict[str, Any], event: dict[str, Any]) -> None:
+        key = self._watch_session_key(record)
+        client = self._watch_clients.get(key)
+        if client is None:
+            return
+        try:
+            client.upload_evidence(
+                session_id=str(event.get("session_id") or ""),
+                video_key=str(event.get("video_key") or ""),
+                captured_at=str(event.get("captured_at") or ""),
+                position_seconds=float(event.get("position_seconds") or 0),
+                face_present=bool(event.get("face_present")),
+                jpeg_bytes=bytes(event.get("jpeg_bytes") or b""),
+                course_key=str(record.get("assignment_key") or ""))
+        except Exception as exc:
+            # 上传失败只记日志、不阻断播放；该时段观看时长由门禁按“未收到证据”处理。
+            self.log_callback(f"监测照片上传失败：{exc}")
+
+    def _report_watch_state(self, record: dict[str, Any], state: str, detail: str = "") -> None:
+        key = self._watch_session_key(record)
+        if self._watch_last_state.get(key) == state:
+            return
+        client = self._watch_clients.get(key)
+        timer = record.get("authoritative_timer") or {}
+        session_id = str(timer.get("session_id") or "")
+        if client is None or not session_id:
+            return
+        try:
+            client.report_state(session_id, state, detail)
+            self._watch_last_state[key] = state
+        except Exception:
+            pass
+
+    def _feed_watch_monitor(self, record: dict[str, Any], payload: dict[str, Any]) -> None:
+        """播放页心跳/事件喂给监测：暂停、关闭、完成即停拍；切到答题页即停。"""
+        key = self._watch_session_key(record)
+        monitor = self._watch_monitors.get(key)
+        if monitor is None:
+            return
+        event = str(payload.get("event") or "progress")
+        try:
+            position = float(payload.get("position_seconds") or 0)
+        except (TypeError, ValueError):
+            position = 0.0
+        monitor.set_playing(event not in {"pause", "close", "complete"}, position)
+        if event == "complete":
+            monitor.set_page(watch_monitor_mod.PAGE_ANSWER)
+        if event == "close":
+            self._stop_watch_monitor(record)
+
+    def _stop_watch_monitor(self, record: dict[str, Any]) -> None:
+        key = self._watch_session_key(record)
+        runner = self._watch_runners.pop(key, None)
+        if runner is not None:
+            try:
+                runner.stop()
+            except Exception:
+                pass
+        monitor = self._watch_monitors.pop(key, None)
+        if monitor is not None:
+            try:
+                monitor.stop()
+            except Exception:
+                pass
+        tracker = self._homework_trackers.pop(key, None)
+        if tracker is not None:
+            try:
+                tracker.stop()
+            except Exception:
+                pass
+
+    def _watch_status(self, record: dict[str, Any]) -> dict[str, Any] | None:
+        """C4 两行实时数字 + 监测状态；无监测时返回 None（页面不显示标识）。"""
+        key = self._watch_session_key(record)
+        monitor = self._watch_monitors.get(key)
+        if monitor is None:
+            return None
+        timer = record.get("authoritative_timer") or {}
+        try:
+            watch_seconds = float(timer.get("effective_seconds") or 0)
+        except (TypeError, ValueError):
+            watch_seconds = 0.0
+        tracker = self._homework_trackers.get(key)
+        homework_seconds = float(tracker.elapsed()) if tracker is not None else 0.0
+        try:
+            required = float(record.get("required_seconds") or 0)
+        except (TypeError, ValueError):
+            required = 0.0
+        status = monitor.status()
+        status["durations"] = watch_monitor_mod.durations_summary(
+            watch_seconds, homework_seconds, required_seconds=required)
+        return status
+    # ==== 0.15.0 摄像头监测（C 轨） end ====

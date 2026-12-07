@@ -900,3 +900,68 @@ class ReminderDismissal(models.Model):
 
     def __str__(self):
         return f"{self.school_name} · {self.student_name} · {self.reminder_kind}"
+
+# ==== 0.15.0 摄像头监测（C 轨） begin ====
+# 证据照片本身不在 Django 库里：索引行与照片文件由 receiver 的
+# watch_evidence.db + watch_evidence/ 目录持有，Django 只读复核。
+# 本节两张表只记“谁看了谁的照片”（审计）与“谁被豁免”（教师豁免通道）。
+
+
+class WatchEvidenceAuditLog(models.Model):
+    """一次监测相关的审计记录：看照片 / 豁免 / 取消豁免 / 改开关。"""
+
+    class Action(models.TextChoices):
+        VIEW = "view", "查看照片"
+        EXEMPT = "exempt", "豁免学生"
+        UNEXEMPT = "unexempt", "取消豁免"
+        SETTINGS = "settings", "修改监测开关"
+
+    action = models.CharField("动作", max_length=16, choices=Action.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="watch_audit_logs", verbose_name="操作人",
+    )
+    student_id = models.CharField("被查看/被豁免的学生标识", max_length=128, db_index=True)
+    session_id = models.CharField("学习会话", max_length=128, blank=True)
+    evidence_id = models.IntegerField("证据行 id", null=True, blank=True)
+    detail = models.CharField("说明", max_length=240, blank=True)
+    created_at = models.DateTimeField("操作时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "摄像头监测审计记录"
+        verbose_name_plural = "摄像头监测审计记录"
+
+    def __str__(self):
+        return f"{self.actor} · {self.get_action_display()} · {self.student_id}"
+
+
+class WatchExemption(models.Model):
+    """教师豁免通道：对单个学生关监测（无摄像头 / 权限被拒等情况）。
+
+    豁免后该学生的观看时长按原有心跳规则计入门禁，不再要求监测证据。
+    豁免本身记审计日志；停用（active=False）即恢复监测要求。
+    """
+
+    student_id = models.CharField("学生标识", max_length=128, db_index=True)
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    reason = models.CharField("豁免原因", max_length=240)
+    active = models.BooleanField("生效中", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="watch_exemptions", verbose_name="操作人",
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    updated_at = models.DateTimeField("最后修改时间", auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at", "-id")
+        constraints = [
+            models.UniqueConstraint(fields=("student_id",), name="unique_watch_exemption_student")
+        ]
+        verbose_name = "摄像头监测豁免"
+        verbose_name_plural = "摄像头监测豁免"
+
+    def __str__(self):
+        return f"{self.student_id}（{self.school_name or '未填学校'}）· {'生效' if self.active else '已停用'}"
+# ==== 0.15.0 摄像头监测（C 轨） end ====

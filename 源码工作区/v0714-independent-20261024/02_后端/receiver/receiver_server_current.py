@@ -55,6 +55,13 @@ except Exception:  # pragma: no cover - timer_store 缺失时静默降级，不�
     _timer_store = None
 # ==== doubao authoritative_timer end ====
 
+# ==== 0.15.0 摄像头监测（C 轨） begin ====
+try:
+    import watch_evidence as _watch_evidence
+except Exception:  # pragma: no cover - 模块缺失时监测接口返回 503，旧链路不受影响
+    _watch_evidence = None
+# ==== 0.15.0 摄像头监测（C 轨） end ====
+
 
 SUPPORTED_SCHEMA_VERSION = "1.0"
 ALLOWED_STATUS_VALUES = {"passed", "failed", "warning", "error", "needs_manual_review"}
@@ -2942,6 +2949,12 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             self._handle_mastered_issue()
             return
         # ==== v0.7.2 错题已掌握 end ====
+        # ==== 0.15.0 camera watch (C track) begin ====
+        if path in {"/api/v1/watch-evidence", "/api/v1/watch-evidence/consent",
+                    "/api/v1/watch-evidence/status", "/api/v1/watch-evidence/state"}:
+            self._handle_watch_evidence(path)
+            return
+        # ==== 0.15.0 camera watch (C track) end ====
         if path != "/api/v1/answer-window":
             self.respond(*make_json_response(HTTPStatus.NOT_FOUND, _student_flow.failure("NOT_FOUND", message="unknown v1 endpoint")))
             return
@@ -2969,6 +2982,137 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             return
         self.respond(*make_json_response(HTTPStatus.OK, _student_flow.envelope({"answer_window": window})))
     # ==== v0.6.0 学生流程 API end ====
+
+    # ==== 0.15.0 摄像头监测（C 轨） begin ====
+    def _watch_data_dir(self) -> Path:
+        return Path(self.server.config.database_path).parent
+
+    def _handle_watch_evidence(self, path: str) -> None:
+        """摄像头监测接口：状态拉取 / 同意 / 上报状态 / 上传照片。
+
+        走现有设备令牌鉴权（与心跳同一套）；照片校验（开关/同意/会话归属）
+        全部在 watch_evidence 里做，本方法只做路由与错误码映射。
+        老客户端不调这些接口，行为完全不受影响。
+        """
+        if _watch_evidence is None:
+            self.respond(*make_json_response(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                _student_flow.failure("WATCH_UNAVAILABLE", message="摄像头监测模块不可用")))
+            return
+        payload = self._timer_read_json_body() if hasattr(self, "_timer_read_json_body") else None
+        if payload is None:
+            return
+        if not isinstance(payload, dict):
+            self.respond(*make_json_response(
+                HTTPStatus.BAD_REQUEST,
+                _student_flow.failure("INVALID_PAYLOAD", message="请求体必须是 JSON 对象")))
+            return
+        data_dir = self._watch_data_dir()
+        student_id = str(payload.get("student_id") or "").strip()
+        if not student_id:
+            self.respond(*make_json_response(
+                HTTPStatus.BAD_REQUEST,
+                _student_flow.failure("INVALID_PAYLOAD", message="student_id 必填")))
+            return
+        try:
+            if path == "/api/v1/watch-evidence/status":
+                config = _watch_evidence.load_config(data_dir)
+                consent = _watch_evidence.get_consent(_watch_evidence.db_path(data_dir), student_id)
+                self.respond(*make_json_response(HTTPStatus.OK, _student_flow.envelope({
+                    "watch_monitor": {
+                        "enabled": _watch_evidence.is_monitoring_enabled(
+                            config, str(payload.get("course_key") or "") or None),
+                        "consented": bool(consent.get("granted")),
+                        "consent_text_version": _watch_evidence.CONSENT_TEXT_VERSION,
+                        "capture_interval_seconds": int(config["capture_interval_seconds"]),
+                        "capture_warning_seconds": int(config["capture_warning_seconds"]),
+                        "absence_grace_seconds": int(config["absence_grace_seconds"]),
+                        "retention_days": int(config["retention_days"]),
+                    },
+                })))
+                return
+            if path == "/api/v1/watch-evidence/consent":
+                granted = payload.get("granted")
+                if not isinstance(granted, bool):
+                    self.respond(*make_json_response(
+                        HTTPStatus.BAD_REQUEST,
+                        _student_flow.failure("INVALID_PAYLOAD", message="granted 必须是 true/false")))
+                    return
+                consent = _watch_evidence.record_consent(
+                    _watch_evidence.db_path(data_dir), student_id, granted,
+                    text_version=str(payload.get("text_version") or _watch_evidence.CONSENT_TEXT_VERSION))
+                self.respond(*make_json_response(
+                    HTTPStatus.OK, _student_flow.envelope({"consent": consent})))
+                return
+            if path == "/api/v1/watch-evidence/state":
+                session_id = str(payload.get("session_id") or "").strip()
+                state = str(payload.get("monitoring_state") or "").strip()
+                if not session_id or state not in _watch_evidence.MONITORING_STATES:
+                    self.respond(*make_json_response(
+                        HTTPStatus.BAD_REQUEST,
+                        _student_flow.failure("INVALID_PAYLOAD", message="session_id 与合法的 monitoring_state 必填")))
+                    return
+                owner = _watch_evidence.session_owner(data_dir / "learning_sessions.db", session_id)
+                if owner is None:
+                    self.respond(*make_json_response(
+                        HTTPStatus.NOT_FOUND,
+                        _student_flow.failure("SESSION_NOT_FOUND", message="学习会话不存在")))
+                    return
+                if owner != student_id:
+                    self.respond(*make_json_response(
+                        HTTPStatus.FORBIDDEN,
+                        _student_flow.failure("FORBIDDEN", message="会话不属于该学生")))
+                    return
+                _watch_evidence.record_session_state(
+                    _watch_evidence.db_path(data_dir), session_id, student_id, state,
+                    str(payload.get("detail") or ""))
+                self.respond(*make_json_response(
+                    HTTPStatus.OK, _student_flow.envelope(
+                        {"monitoring_state": state, "session_id": session_id})))
+                return
+            # POST /api/v1/watch-evidence：上传一张照片（JSON + base64 JPEG）。
+            session_id = str(payload.get("session_id") or "").strip()
+            jpeg_b64 = payload.get("jpeg_base64")
+            if not session_id or not isinstance(jpeg_b64, str) or not jpeg_b64:
+                self.respond(*make_json_response(
+                    HTTPStatus.BAD_REQUEST,
+                    _student_flow.failure("INVALID_PAYLOAD", message="session_id 与 jpeg_base64 必填")))
+                return
+            try:
+                jpeg_bytes = base64.b64decode(jpeg_b64, validate=True)
+            except (binascii.Error, ValueError):
+                self.respond(*make_json_response(
+                    HTTPStatus.BAD_REQUEST,
+                    _student_flow.failure("INVALID_PAYLOAD", message="jpeg_base64 不是合法的 base64")))
+                return
+            try:
+                position = float(payload.get("position_seconds") or 0)
+            except (TypeError, ValueError):
+                position = 0.0
+            row = _watch_evidence.store_evidence(
+                data_dir=data_dir, student_id=student_id, session_id=session_id,
+                video_key=str(payload.get("video_key") or ""),
+                captured_at=str(payload.get("captured_at") or ""),
+                position_seconds=position, jpeg_bytes=jpeg_bytes,
+                face_present=bool(payload.get("face_present")),
+                course_key=str(payload.get("course_key") or "") or None)
+            # 拍到人脸的一张就是“摄像头可用 + 在场”的活证据：会话状态记 ok。
+            if row.get("face_present"):
+                _watch_evidence.record_session_state(
+                    _watch_evidence.db_path(data_dir), session_id, student_id, "ok")
+            self.respond(*make_json_response(
+                HTTPStatus.OK, _student_flow.envelope({"evidence": row})))
+        except _watch_evidence.WatchEvidenceError as exc:
+            status = {
+                "MONITORING_DISABLED": HTTPStatus.FORBIDDEN,
+                "NO_CONSENT": HTTPStatus.FORBIDDEN,
+                "FORBIDDEN": HTTPStatus.FORBIDDEN,
+                "SESSION_NOT_FOUND": HTTPStatus.NOT_FOUND,
+                "PAYLOAD_TOO_LARGE": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+            }.get(exc.code, HTTPStatus.BAD_REQUEST)
+            self.respond(*make_json_response(
+                status, _student_flow.failure(exc.code, message=exc.message)))
+    # ==== 0.15.0 摄像头监测（C 轨） end ====
 
     def _timer_db_path(self) -> Path:
         return Path(self.server.config.database_path).parent / "learning_sessions.db"

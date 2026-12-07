@@ -225,6 +225,8 @@ class HomeworkDesktopApp(tk.Tk):
             refresh_learning_list=lambda: self.schedule_learning_video_list_refresh(sync=False),
             student_context_provider=lambda: self.result_controller.current_context(show_message=False),
             timer_status_callback=lambda result: __import__("desktop.timer_feature", fromlist=["render_timer_result"]).render_timer_result(self, result),
+            # 0.15.0 C 轨：首次使用摄像头监测时的知情同意弹窗（点“同意”才开启）。
+            consent_prompt=lambda text: messagebox.askyesno("摄像头监测", text),
         )
         self.playback_tokens = self.playback.tokens
         self.formal_codex_waiting = False

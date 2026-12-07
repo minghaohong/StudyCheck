@@ -15,6 +15,11 @@
 # ---- 客户端必需（缺了会直接影响功能，不是只影响测试）----
 requests>=2.32,<3          # 抖音/网络请求；缺了 services.douyin_browser_download 直接不可用
 imageio-ffmpeg>=0.5,<1     # 视频有效性探测（采样解码），缺了下载校验恒失败
+# 0.15.0 C 轨摄像头监测：钉死 4.10.0.84。实测 5.1.0 的 headless 轮子已删
+# CascadeClassifier 与 Haar XML，人脸检测不可用；4.10 自带 Haar，可用。
+# cv2 只在 learning/watch_monitor.py 内懒导入：没装时客户端照常跑，
+# 只是监测不启动（按偏严规则，该时段观看时长不计入门禁）。
+opencv-python-headless==4.10.0.84  # 摄像头取像 + Haar 人脸检测（约 90MB 轮子）
 
 # ---- 打包时才会用到（PyInstaller 里 --collect-all 的那批）----
 # 未在回归环境安装，不影响单元/联调；跑抖音真下载或浏览器类用例前再装。

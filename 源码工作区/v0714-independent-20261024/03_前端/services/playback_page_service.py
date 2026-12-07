@@ -63,6 +63,17 @@ def render_player_page(page: dict[str, Any]) -> str:
     stream_resolving = page.get("stream_resolving", "false")
     has_online_stream = page.get("has_online_stream", "false")
     has_online_source = page.get("has_online_source", "false")
+    # 0.15.0 C 轨：监测进行中时常驻摄像头标识 + 两行实时时长，不可隐藏、无关闭按钮。
+    watch_badge = ""
+    if page.get("watch_monitoring") == "true":
+        watch_durations = str(page.get("watch_durations_text") or "")
+        watch_badge = (
+            '<div style="margin:0 0 12px;padding:10px 14px;border:1px solid #f5c679;'
+            "border-radius:12px;background:rgba(245,198,121,.12);color:#f5c679;"
+            'font-weight:700;">&#9679; 正在监测'
+            + (f" &middot; {watch_durations}" if watch_durations else "")
+            + "（只在看视频时拍照，每 10 分钟一张，拍照前会提示）</div>"
+        )
     online_initial_status = (
         "正在连接抖音官方页面…请按左侧提示打开官方页面观看，观看期间本页会自动计时。"
         if online_mode == "true"
@@ -872,6 +883,7 @@ def render_player_page(page: dict[str, Any]) -> str:
       <h2>{title}</h2>
       <p>左边看视频，右边同步填写。草稿会自动保存到本机浏览器里，点“保存作业”后才会写入本地作业文件。</p>
     </header>
+    {watch_badge}
     <div class="layout">
       <section class="video-panel">
         <div class="video-card">

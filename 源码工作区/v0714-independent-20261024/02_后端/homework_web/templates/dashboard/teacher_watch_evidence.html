@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}摄像头监测复核 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1180px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">WATCH EVIDENCE</p>
+      <h1>摄像头监测复核</h1>
+      <p>照片是弱证据：拍到的可能是照片、另一个人或摆拍，只能作“辅助复核”，不能当作“看了”的铁证。仅教师/管理员可见；每次查看都会记审计日志。</p>
+      <p>当前状态：监测{% if monitoring_enabled %}已开启{% else %}未开启（默认关）{% endif %} · 拍照每 {{ capture_interval_seconds }} 秒一张 · 留存 {{ retention_days }} 天自动清除。</p>
+    </div>
+  </header>
+
+  <section class="card" style="padding:20px;margin-bottom:18px;">
+    <h2 style="font-size:19px;margin:0 0 12px;">筛选</h2>
+    <form method="get" action="{% url 'teacher-watch-evidence' %}" style="display:flex;gap:12px;flex-wrap:wrap;">
+      <label>学生标识<input class="form-control" name="student" value="{{ student_filter }}"></label>
+      <label>学习会话<input class="form-control" name="session" value="{{ session_filter }}"></label>
+      <button class="btn btn-primary" type="submit">筛选</button>
+    </form>
+  </section>
+
+  <section class="card" style="padding:20px;margin-bottom:18px;">
+    <h2 style="font-size:19px;margin:0 0 12px;">照片（{{ rows|length }} 张）</h2>
+    {% if rows %}
+    <table class="table">
+      <thead><tr><th>照片</th><th>学生</th><th>会话</th><th>拍摄时间</th><th>播放位置（秒）</th><th>拍到人脸</th><th>保留</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><a href="{% url 'teacher-watch-evidence-photo' row.id %}" target="_blank" rel="noopener">
+            <img src="{% url 'teacher-watch-evidence-photo' row.id %}" alt="监测照片" style="max-width:160px;max-height:120px;display:block;">
+          </a></td>
+          <td>{{ row.student_id }}</td>
+          <td>{{ row.session_id }}</td>
+          <td>{{ row.captured_at }}</td>
+          <td>{{ row.position_seconds }}</td>
+          <td>{% if row.face_present %}是{% else %}否{% endif %}</td>
+          <td>{% if row.retained %}是（争议保留）{% else %}否{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>暂无照片。开关未开启、学生未同意或尚未拍照时这里是空的。</p>
+    {% endif %}
+  </section>
+
+  <section class="card" style="padding:20px;">
+    <h2 style="font-size:19px;margin:0 0 12px;">生效中的豁免（{{ exemptions|length }} 人）</h2>
+    {% if exemptions %}
+    <ul>
+      {% for item in exemptions %}
+      <li>{{ item.student_id }}{% if item.school_name %}（{{ item.school_name }}）{% endif %}：{{ item.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>暂无豁免。无摄像头/权限被拒的学生由教师在这里豁免（接口见 teacher/api/watch-exemptions）。</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, deadlines, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, on_time_dashboard, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
+from . import analytics_bridge, analytics_source, deadlines, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, on_time_dashboard, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, watch_review, wechat_delivery
 from . import difficulty_views
 from .views import reminder_views
 
@@ -82,6 +82,14 @@ urlpatterns = [
     path("teacher/assignments/<int:assignment_id>/close/", views.teacher_assignment_close, name="teacher-assignment-close"),
     # ==== doubao assignment_delivery end ====
     path("teacher/students/", views.teacher_students, name="teacher-students"),
+    # ==== 0.15.0 摄像头监测（C 轨） begin ====
+    # 复核页 + 照片流出（仅教师/管理员，查看记审计）+ 开关 + 豁免通道。
+    path("teacher/watch-evidence/", watch_review.watch_evidence_review, name="teacher-watch-evidence"),
+    path("teacher/watch-evidence/photo/<int:evidence_id>/", watch_review.watch_evidence_photo, name="teacher-watch-evidence-photo"),
+    path("teacher/api/watch-monitor-settings", watch_review.watch_monitor_settings, name="teacher-api-watch-monitor-settings"),
+    path("teacher/api/watch-exemptions", watch_review.watch_exemption_create, name="teacher-api-watch-exemptions"),
+    path("teacher/api/watch-exemptions/revoke", watch_review.watch_exemption_revoke, name="teacher-api-watch-exemptions-revoke"),
+    # ==== 0.15.0 摄像头监测（C 轨） end ====
     # ==== v0.7.0 P1 begin ====
     path("teacher/wizard/", views.teacher_wizard, name="teacher-wizard"),
     path("teacher/api/wizard/coverage", views.teacher_api_wizard_coverage, name="teacher-api-wizard-coverage"),
