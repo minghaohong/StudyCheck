@@ -153,11 +153,27 @@ class LearningTimerClient:
                 pass
 
     # ---------- lifecycle ----------
-    def start_session(self, required_seconds: float) -> dict[str, Any]:
+    def start_session(
+        self,
+        required_seconds: float,
+        *,
+        video_key: str = "",
+        video_title: str = "",
+        video_url: str = "",
+        video_duration_seconds: float = 0.0,
+        learning_day_key: str = "",
+    ) -> dict[str, Any]:
+        # prof-batch2 附 B：会话创建时把 video_key + 标题/URL/要求时长一起
+        # 上报，接收端记入 video_key_map；老字段原样保留，平滑升级。
         payload = {
             "student_id": self.student_id,
             "required_seconds": float(required_seconds),
             "assignment_key": self.assignment_key,
+            "video_key": video_key or "",
+            "video_title": video_title or "",
+            "video_url": video_url or "",
+            "video_duration_seconds": float(video_duration_seconds or 0),
+            "learning_day_key": learning_day_key or "",
         }
         result = self._request("POST", "/api/learning-sessions", payload)
         self.session_id = result.get("session_id")

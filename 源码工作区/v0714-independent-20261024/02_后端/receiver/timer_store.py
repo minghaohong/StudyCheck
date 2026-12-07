@@ -65,6 +65,13 @@ def iso_now(epoch: float | None = None) -> str:
     return datetime.fromtimestamp(value, tz=timezone.utc).isoformat()
 
 
+def _beijing_date(epoch: float) -> str:
+    """心跳所属北京时间日（UTC+8），单日上限按此分日。"""
+    from datetime import timedelta as _td
+
+    return datetime.fromtimestamp(epoch, tz=timezone(_td(hours=8))).date().isoformat()
+
+
 def _connect(db_path: Path | str) -> sqlite3.Connection:
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -130,6 +137,32 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         """
         CREATE INDEX IF NOT EXISTS idx_learning_heartbeats_session
         ON learning_heartbeats(session_id)
+        """
+    )
+    # prof-batch2 附 B：video_key 注册表（video_key → 标题/URL/时长/作业/天）。
+    # 老客户端不上报时由调用方用 task_config 的分集 URL 哈希反推（见 resolve_video_key_by_url）。
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS video_key_map (
+            video_key TEXT PRIMARY KEY,
+            title TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            required_seconds REAL,
+            assignment_key TEXT NOT NULL DEFAULT '',
+            learning_day_key TEXT NOT NULL DEFAULT '',
+            first_seen_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS unmapped_keys (
+            video_key TEXT PRIMARY KEY,
+            first_seen_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL,
+            heartbeat_count INTEGER NOT NULL DEFAULT 0
+        )
         """
     )
     # D1/D2/D3 + SC-33 审计列：老库在运行时补齐，绝不写一次性回填脚本。
@@ -544,7 +577,7 @@ def apply_heartbeat(
             """
             SELECT server_epoch, foreground, playing, position_seconds, client_timestamp,
                    heartbeat_seq, sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
-                   sc33_segment_id, sc33_watch_id
+                   sc33_segment_id, sc33_watch_id, supervision_mode
             FROM learning_heartbeats WHERE session_id = ?
             ORDER BY server_epoch, heartbeat_seq
             """,
@@ -567,6 +600,7 @@ def apply_heartbeat(
                 "window_id": str(hb["sc33_window_id"] or ""),
                 "segment_id": str(hb["sc33_segment_id"] or ""),
                 "watch_id": str(hb["sc33_watch_id"] or "0"),
+                "supervision_mode": str(hb["supervision_mode"] or ""),
                 "student_id": student_id,
                 "session_id": session_id,
             })
@@ -592,6 +626,29 @@ def apply_heartbeat(
             "UPDATE learning_heartbeats SET sc33_audit = ? WHERE session_id = ? AND heartbeat_seq = ?",
             (sc33_audit, session_id, int(heartbeat_seq)),
         )
+        # prof-batch2 第 2 项：把复算结论写回本条心跳的 accepted/reason/effective_delta，
+        # 使心跳表与 effective_seconds 一致（冻结/单日上限的段记 accepted=0）。
+        # 只认终点时间等于本条 server_now 的最后一段实段；去重丢弃的心跳不动。
+        _real_segments = [seg for seg in sc33.segments if not seg.segment_key.startswith("dropped:")]
+        if _real_segments:
+            _latest = _real_segments[-1]
+            if abs(float(_latest.end_ts) - server_now) < 1e-6:
+                _latest_reason = "accepted" if _latest.counted else next(
+                    (r for r in _latest.reasons if r != "accepted"), "not_counted"
+                )
+                conn.execute(
+                    """
+                    UPDATE learning_heartbeats SET accepted = ?, reason = ?, effective_delta = ?
+                    WHERE session_id = ? AND heartbeat_seq = ?
+                    """,
+                    (
+                        1 if _latest.counted else 0,
+                        _latest_reason,
+                        float(_latest.delta) if _latest.counted else 0.0,
+                        session_id,
+                        int(heartbeat_seq),
+                    ),
+                )
         conn.commit()
         fresh = conn.execute(
             "SELECT * FROM learning_sessions WHERE session_id = ?", (session_id,)
@@ -623,6 +680,144 @@ def finish_session(
             "SELECT * FROM learning_sessions WHERE session_id = ?", (session_id,)
         ).fetchone()
     return _view(fresh)
+
+
+# ===========================================================================
+# prof-batch2 附 B：video_key 注册表
+# ---------------------------------------------------------------------------
+# 生成点已定位：前端 video_key = storage/runtime_utils.learning_video_id(url)
+# = sha1(url.strip())[:10]（course_view 建课时以它为 items 的键；心跳
+# state_provider 经 playback_controller 以 video_id 传给 timer_client）。
+# 会话创建时客户端把 video_key + 标题/URL/要求时长一起上报，接收端记入
+# video_key_map；老客户端不上报时用 task_config 分集 URL 哈希反推
+# （resolve_video_key_by_url），对不上的进 unmapped_keys 清单，不猜。
+# ===========================================================================
+
+def video_key_for_url(url: str) -> str:
+    """与前端 learning_video_id 同口径：sha1(url.strip())[:10]。"""
+    import hashlib as _hashlib
+
+    return _hashlib.sha1(str(url or "").strip().encode("utf-8", errors="ignore")).hexdigest()[:10]
+
+
+def register_video_key(
+    db_path: Path | str,
+    video_key: str,
+    *,
+    title: str = "",
+    url: str = "",
+    required_seconds: float | None = None,
+    assignment_key: str = "",
+    learning_day_key: str = "",
+    now: float | None = None,
+) -> dict[str, Any] | None:
+    """会话创建时上报注册；空 key 不记。已存在则更新最后出现时间与非空字段。"""
+    key = str(video_key or "").strip()
+    if not key:
+        return None
+    stamp = iso_now(now)
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO video_key_map (
+                video_key, title, url, required_seconds, assignment_key,
+                learning_day_key, first_seen_at, last_seen_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(video_key) DO UPDATE SET
+                title = COALESCE(NULLIF(excluded.title, ''), title),
+                url = COALESCE(NULLIF(excluded.url, ''), url),
+                required_seconds = COALESCE(excluded.required_seconds, required_seconds),
+                assignment_key = COALESCE(NULLIF(excluded.assignment_key, ''), assignment_key),
+                learning_day_key = COALESCE(NULLIF(excluded.learning_day_key, ''), learning_day_key),
+                last_seen_at = excluded.last_seen_at
+            """,
+            (
+                key, str(title or ""), str(url or ""),
+                None if required_seconds is None else float(required_seconds),
+                str(assignment_key or ""), str(learning_day_key or ""), stamp, stamp,
+            ),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM video_key_map WHERE video_key = ?", (key,)
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def lookup_video_key(db_path: Path | str, video_key: str) -> dict[str, Any] | None:
+    """按 key 反查集名/标题/URL/要求时长；查不到返回 None（不猜）。"""
+    key = str(video_key or "").strip()
+    if not key:
+        return None
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM video_key_map WHERE video_key = ?", (key,)
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def resolve_video_key_by_url(
+    db_path: Path | str,
+    video_tasks: list[dict[str, Any]],
+    *,
+    assignment_key: str = "",
+    learning_day_key: str = "",
+) -> dict[str, str]:
+    """老客户端反推：对 task_config 的分集 (url, 标题, 时长) 算 sha1[:10] 入表。
+
+    返回 {video_key: url}；url 为空或已在表里的跳过。只认精确 URL 字符串，
+    对不上的 key 不写映射、不猜标题。
+    """
+    resolved: dict[str, str] = {}
+    for task in video_tasks or []:
+        if not isinstance(task, dict):
+            continue
+        url = str(task.get("url") or "").strip()
+        if not url:
+            continue
+        key = video_key_for_url(url)
+        if lookup_video_key(db_path, key) is not None:
+            resolved[key] = url
+            continue
+        required = _as_number(task.get("video_duration_seconds", task.get("watch_required_seconds", task.get("required_seconds"))))
+        register_video_key(
+            db_path, key,
+            title=str(task.get("title") or task.get("name") or ""),
+            url=url, required_seconds=required,
+            assignment_key=str(task.get("assignment_key") or assignment_key or ""),
+            learning_day_key=str(task.get("learning_day_key") or learning_day_key or ""),
+        )
+        resolved[key] = url
+    return resolved
+
+
+def record_unmapped_key(db_path: Path | str, video_key: str, *, now: float | None = None) -> None:
+    """未知 key 的心跳记入 unmapped_keys 清单（计数 + 最后出现时间）。"""
+    key = str(video_key or "").strip()
+    if not key:
+        return
+    stamp = iso_now(now)
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO unmapped_keys (video_key, first_seen_at, last_seen_at, heartbeat_count)
+            VALUES (?, ?, ?, 1)
+            ON CONFLICT(video_key) DO UPDATE SET
+                last_seen_at = excluded.last_seen_at,
+                heartbeat_count = heartbeat_count + 1
+            """,
+            (key, stamp, stamp),
+        )
+        conn.commit()
+
+
+def list_unmapped_keys(db_path: Path | str) -> list[dict[str, Any]]:
+    """未映射 key 清单，供日报核查与教师端排查。"""
+    with _connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM unmapped_keys ORDER BY heartbeat_count DESC, last_seen_at DESC"
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 
@@ -659,6 +854,8 @@ class DecisionParams:
     - gap_seconds：心跳空档上限，超过则不计（默认 30 秒）
     - missing_field_policy：conservative（缺字段→该条件不满足、片段不计、标记低可信）
       或 lenient（缺字段→按条件满足、仍标记低可信；仅联调用）
+    - daily_cap_seconds：每学生每北京时间日 accepted 有效秒累计上限（默认 43200=12 小时）
+    - position_freeze_window_seconds：playing=1 且位置推进 <1 秒持续该窗口即判冻结（默认 120 秒）
     """
 
     interaction_idle_seconds: float = 120.0
@@ -666,6 +863,8 @@ class DecisionParams:
     max_repeat_per_segment: int = 2
     gap_seconds: float = 30.0
     missing_field_policy: str = "conservative"
+    daily_cap_seconds: float = 43200.0
+    position_freeze_window_seconds: float = 120.0
 
 
 DEFAULT_DECISION_PARAMS = DecisionParams()
@@ -675,6 +874,8 @@ _PARAM_RULES = {
     "max_speed": (float, lambda v: v > 0),
     "max_repeat_per_segment": (int, lambda v: v >= 1),
     "gap_seconds": (float, lambda v: v > 0),
+    "daily_cap_seconds": (float, lambda v: v > 0),
+    "position_freeze_window_seconds": (float, lambda v: v >= 0),
 }
 _MISSING_POLICIES = frozenset({"conservative", "lenient"})
 _MISSING = object()
@@ -716,6 +917,8 @@ def _coerce_params(params: DecisionParams | _Mapping[str, Any] | None) -> Decisi
             max_repeat_per_segment=int(params.get("max_repeat_per_segment", 2)),
             gap_seconds=float(params.get("gap_seconds", 30.0)),
             missing_field_policy=str(params.get("missing_field_policy", "conservative")),
+            daily_cap_seconds=float(params.get("daily_cap_seconds", 43200.0)),
+            position_freeze_window_seconds=float(params.get("position_freeze_window_seconds", 120.0)),
         )
     raise TypeError("params 必须是 DecisionParams / 映射 / None")
 
@@ -786,6 +989,7 @@ def _normalize_hb(hb: Any, seq: int) -> dict[str, Any]:
         "student_id": str(_hb_get(hb, "student_id", "") or ""),
         "window_id": str(_hb_get(hb, "window_id", "") or ""),
         "session_id": str(_hb_get(hb, "session_id", "") or ""),
+        "supervision_mode": str(_hb_get(hb, "supervision_mode", "") or ""),
         "heartbeat_seq": _as_number(_hb_get(hb, "heartbeat_seq")),
         "foreground": bool(foreground_raw) if foreground_raw is not _MISSING else None,
         "playing": bool(playing_raw) if playing_raw is not _MISSING else None,
@@ -949,6 +1153,11 @@ def evaluate_effective_seconds(
     counted_watches: set[tuple[str, str]] = set()
     total = 0.0
     any_low = False
+    # prof-batch2 第 2 项：位置冻结 + 单日上限（只影响新判定，历史数据不重算）。
+    # 冻结锚点按 (学生, 会话, video_key) 跟踪：位置推进 >=1 秒或 seek 即复位锚点。
+    _freeze_anchor: dict[tuple[str, str, str], dict[str, float]] = {}
+    # 单日累计按 (学生, 北京时间日) 计，段归属取段终点所在日。
+    _daily_totals: dict[tuple[str, str], float] = {}
 
     for i, (prev, cur) in enumerate(zip(kept, kept[1:])):
         t0 = prev["ts"] if prev["ts"] is not None else float(prev["seq"])
@@ -997,6 +1206,32 @@ def evaluate_effective_seconds(
                     reasons.append(f"{_label}:{_r}")
             if not _passed:
                 counted = False
+
+        # 规则 7：位置冻结 —— playing=1、位置在冻结窗口内推进 <1 秒的段不计。
+        # 位置缺失（None）不适用本条；低监管会话（position 被归零）不适用本条，改走单日上限。
+        _low_sup = cur.get("supervision_mode") == "official_page_low" or prev.get("supervision_mode") == "official_page_low"
+        if counted and cur.get("playing") is True and not _low_sup and prev["position"] is not None and cur["position"] is not None:
+            _fkey = (cur["student_id"], cur["session_id"], cur["video_key"])
+            _advance = float(cur["position"]) - float(prev["position"])
+            if _advance >= 1.0 or cur["seek"]:
+                _freeze_anchor[_fkey] = {"ts": t1, "pos": float(cur["position"])}
+            else:
+                _anchor = _freeze_anchor.get(_fkey)
+                if _anchor is None:
+                    _freeze_anchor[_fkey] = {"ts": t0, "pos": float(prev["position"])}
+                    _anchor = _freeze_anchor[_fkey]
+                if t1 - float(_anchor["ts"]) >= p.position_freeze_window_seconds:
+                    counted = False
+                    reasons.append("position_frozen")
+
+        # 规则 8：单日上限 —— 每学生每北京时间日 accepted 累计超上限的段不计。
+        if counted:
+            _dkey = (cur["student_id"], _beijing_date(t1))
+            if _daily_totals.get(_dkey, 0.0) + delta > p.daily_cap_seconds:
+                counted = False
+                reasons.append("daily_cap")
+            else:
+                _daily_totals[_dkey] = _daily_totals.get(_dkey, 0.0) + delta
 
         if counted:
             counted_watches.add(watch_key)

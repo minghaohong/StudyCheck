@@ -506,7 +506,11 @@ def build_student_tab(app: tk.Misc) -> None:
     app.daily_reminder_title.grid(row=0, column=1, sticky=tk.W)
     app.daily_reminder_label = ttk.Label(app.daily_reminder_box, textvariable=app.daily_reminder_text, style="ReminderNeutralText.TLabel", wraplength=220, justify=tk.LEFT)
     app.daily_reminder_label.grid(row=1, column=1, sticky=tk.EW, pady=(2, 0))
-    ttk.Button(context, text="刷新提醒", style="Secondary.TButton", command=app.start_daily_reminder_check).grid(row=7, column=0, columnspan=2, sticky=tk.W, pady=(10, 0))
+    ttk.Button(context, text="刷新提醒", style="Secondary.TButton", command=app.start_daily_reminder_check).grid(row=7, column=0, sticky=tk.W, pady=(10, 0))
+    # prof-batch2 第 6 项：平台提醒可关闭横幅；有提醒时才显示，关闭后 24 小时内不重复弹。
+    app.dismiss_reminder_button = ttk.Button(context, text="关闭提醒", style="Secondary.TButton", command=app.dismiss_platform_reminder)
+    app.dismiss_reminder_button.grid(row=7, column=1, sticky=tk.E, pady=(10, 0))
+    app.dismiss_reminder_button.grid_remove()
 
     progress_summary = ttk.Frame(context, padding=(12, 12), style="ProgressSummary.TFrame")
     progress_summary.grid(row=8, column=0, columnspan=2, sticky=tk.EW, pady=(18, 0))

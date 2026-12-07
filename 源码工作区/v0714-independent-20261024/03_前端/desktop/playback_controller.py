@@ -201,6 +201,12 @@ class PlaybackController:
                 student_id,
                 record["required_seconds"],
                 assignment_key=record["assignment_key"],
+                # prof-batch2 附 B：video_key + 标题/URL/要求时长随会话创建上报。
+                video_key=str(record.get("video_id") or ""),
+                video_title=str(record.get("title") or ""),
+                video_url=source_url,
+                video_duration_seconds=float(record.get("declared_video_duration_seconds") or 0),
+                learning_day_key=str(record.get("day_key") or ""),
             )
             record["authoritative_timer"] = timer
             self.run_on_ui(self.timer_status_callback, timer)

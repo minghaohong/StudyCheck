@@ -220,7 +220,7 @@ def build_student_dashboard(user, *, assignment_key: str = "") -> dict:
         on_time_rate = None
         risk_keys = sorted({record.assignment_key for record in own_records if record.assignment_key})
 
-    percents = [percent_of(record.score, record.max_score) for record in own_records]
+    percents = [p for p in (percent_of(record.score, record.max_score) for record in own_records) if p is not None]
     days = {
         (record.learning_day_label or record.assignment_name or "").strip()
         for record in own_records
@@ -237,6 +237,8 @@ def build_student_dashboard(user, *, assignment_key: str = "") -> dict:
             "completed_assignment_count": len(done_keys),
             "completion_rate": completion_rate,
             "average_ai_score": round(sum(percents) / len(percents), 1) if percents else None,
+            # prof-batch2：批改器故障待复核的提交不进平均分，另计数。
+            "pending_review_count": len([record for record in own_records if record.score is None]),
             # SC-35-1 / metrics.md §4：逐题对错无落库，正确率无数据可验，返回 None。
             "accuracy_rate": None,
             "on_time_rate": on_time_rate,

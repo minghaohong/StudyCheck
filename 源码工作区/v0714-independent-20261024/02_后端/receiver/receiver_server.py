@@ -150,6 +150,17 @@ class SubmissionConflictError(PayloadValidationError):
     """The same submission ID must never overwrite different content."""
 
 
+class WatchTimeInsufficientError(PayloadValidationError):
+    """提交时长门禁（prof-batch2 第 1 项）：有效观看未达该集要求时长。
+
+    携带与 student_flow.diagnose() 同形的 blocker，调用方直接返回给客户端。
+    """
+
+    def __init__(self, blocker: dict[str, Any]):
+        super().__init__(str(blocker.get("detail") or "watch_time_insufficient"))
+        self.blocker = blocker
+
+
 def now_text() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -226,7 +237,7 @@ def _create_review_results_table(conn: sqlite3.Connection, table_name: str = "re
             source_ip TEXT,
             student_id TEXT NOT NULL,
             student_name TEXT NOT NULL,
-            score REAL NOT NULL,
+            score REAL,
             max_score REAL NOT NULL,
             status TEXT NOT NULL,
             summary TEXT,
@@ -239,6 +250,7 @@ def _create_review_results_table(conn: sqlite3.Connection, table_name: str = "re
             reminder_batch_id TEXT,
             reported_at TEXT,
             report_batch_id TEXT,
+            grade_pending_reason TEXT NOT NULL DEFAULT '',
             UNIQUE(school_name, assignment_key, learning_day_key, student_name)
         )
         """
@@ -335,6 +347,70 @@ def init_db(database_path: Path) -> None:
             """
         )
         _create_review_results_table(conn)
+        # prof-batch2 附 A：评审历史表。重提交先把旧版评审行追加进来再更新当前行，
+        # 当前行仍指向最新版；日报快照不再是唯一还原证据。
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS review_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                review_result_id INTEGER,
+                school_name TEXT NOT NULL DEFAULT '',
+                assignment_key TEXT NOT NULL DEFAULT '',
+                learning_day_key TEXT NOT NULL DEFAULT '',
+                student_name TEXT NOT NULL DEFAULT '',
+                student_id TEXT NOT NULL DEFAULT '',
+                checked_at TEXT NOT NULL DEFAULT '',
+                score REAL,
+                max_score REAL,
+                content_sha256 TEXT NOT NULL DEFAULT '',
+                version INTEGER NOT NULL DEFAULT 0,
+                upload_id TEXT NOT NULL DEFAULT '',
+                archived_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_review_history_student_day
+            ON review_history(school_name, assignment_key, learning_day_key, student_name, version)
+            """
+        )
+        # prof-batch2 第 4 项：老库 score 列是 NOT NULL 时重建为可空（NULL=待复核，
+        # 不是 0 分），数据原样搬过去；grade_pending_reason 列缺失时补上。
+        _result_columns = {row[1]: row for row in conn.execute("PRAGMA table_info(review_results)").fetchall()}
+        if "grade_pending_reason" not in _result_columns:
+            conn.execute("ALTER TABLE review_results ADD COLUMN grade_pending_reason TEXT NOT NULL DEFAULT ''")
+            _result_columns = {row[1]: row for row in conn.execute("PRAGMA table_info(review_results)").fetchall()}
+        if _result_columns.get("score", (None, None, None, 0))[3] == 1:
+            _create_review_results_table(conn, "review_results_nullable")
+            conn.execute(
+                """
+                INSERT INTO review_results_nullable (
+                    id, upload_id, source, schema_version, batch_id, class_name, school_name, assignment_name,
+                    assignment_id, assignment_key, learning_day_key, learning_day_label,
+                    learning_day_index, learning_total_days, is_final_learning_day,
+                    checked_at, task_start_date, task_end_date, source_ip, student_id, student_name, score, max_score, status,
+                    summary, issues_json, extra_json, raw_result_json, created_at, updated_at,
+                    reminded_at, reminder_batch_id, reported_at, report_batch_id, grade_pending_reason
+                )
+                SELECT
+                    id, COALESCE(upload_id, ''), COALESCE(source, ''), COALESCE(schema_version, ''),
+                    COALESCE(batch_id, ''), COALESCE(class_name, ''), COALESCE(school_name, ''),
+                    COALESCE(assignment_name, ''), assignment_id, COALESCE(assignment_key, ''),
+                    COALESCE(learning_day_key, ''), COALESCE(learning_day_label, ''),
+                    COALESCE(learning_day_index, 0), COALESCE(learning_total_days, 0),
+                    COALESCE(is_final_learning_day, 0),
+                    COALESCE(checked_at, ''), task_start_date, task_end_date, source_ip,
+                    COALESCE(student_id, ''), COALESCE(student_name, ''), score,
+                    COALESCE(max_score, 0), COALESCE(status, ''), COALESCE(summary, ''),
+                    COALESCE(issues_json, '[]'), COALESCE(extra_json, '{}'), COALESCE(raw_result_json, '{}'),
+                    COALESCE(created_at, ''), COALESCE(updated_at, ''),
+                    reminded_at, reminder_batch_id, reported_at, report_batch_id, ''
+                FROM review_results
+                """
+            )
+            conn.execute("DROP TABLE review_results")
+            conn.execute("ALTER TABLE review_results_nullable RENAME TO review_results")
         init_device_auth_tables(conn)  # M6(SC-05)
         conn.execute(
             """
@@ -457,6 +533,22 @@ def require_string(payload: dict[str, Any], field: str, parent: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise PayloadValidationError(f"{parent}.{field} must be a non-empty string")
     return value.strip()
+
+
+def _optional_required_seconds(batch: dict[str, Any]) -> float | None:
+    """batch.watch_required_seconds / required_seconds：有则取数，无则 None（不拦）。"""
+    for field in ("watch_required_seconds", "required_seconds"):
+        value = batch.get(field)
+        if value is None or value == "":
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise PayloadValidationError(f"batch.{field} must be a number")
+        if number < 0:
+            raise PayloadValidationError(f"batch.{field} must be >= 0")
+        return number
+    return None
 
 
 def require_number(payload: dict[str, Any], field: str, parent: str) -> float:
@@ -862,6 +954,8 @@ def validate_payload(payload: Any) -> dict[str, Any]:
         "checked_at": require_string(batch, "checked_at", "batch"),
         "task_start_date": str(batch.get("task_start_date") or "").strip(),
         "task_end_date": str(batch.get("task_end_date") or "").strip(),
+        # prof-batch2 第 1 项：该集要求时长（task_config 分集真实时长），老客户端可不传。
+        "watch_required_seconds": _optional_required_seconds(batch),
     }
     normalized_batch["assignment_key"] = assignment_key_from_values(
         normalized_batch["assignment_id"],
@@ -931,7 +1025,9 @@ def validate_payload(payload: Any) -> dict[str, Any]:
             {
                 "student_id": student_id,
                 "student_name": require_string(result, "student_name", f"results[{index}]"),
-                "score": require_number(result, "score", f"results[{index}]"),
+                # prof-batch2 第 4 项：score 允许为 None（批改器故障时前端不带 0 分，
+                # 服务端写 NULL + 待复核；真实 0 分仍是数字 0，不受影响）。
+                "score": None if result.get("score") is None else require_number(result, "score", f"results[{index}]"),
                 "max_score": require_number(result, "max_score", f"results[{index}]"),
                 "status": status,
                 "summary": str(result.get("summary") or "").strip(),
@@ -1184,12 +1280,211 @@ def _record_redo_attempts(
 # ==== v0.7.2 补做次数消费 end ====
 
 
+# ===========================================================================
+# prof-batch2 第 1 项：提交时长门禁 / 第 4 项：批改器故障 0 分改待复核
+# ---------------------------------------------------------------------------
+# 门禁只拦新提交：以 learning_sessions.db 里该（学生、作业）accepted 心跳
+# effective_delta 之和，对比该集 required_seconds（task_config 分集真实时长；
+# 绝不允许 1200 秒全局兜底）。required<=0/未知（文字任务等）不拦；同一
+# （作业、天）已有已出分提交的重提交直接放行；老客户端不传新字段时服务端
+# 仍按心跳表校验，不依赖客户端自报。已出分成绩一律不动。
+# ===========================================================================
+
+def _heartbeat_effective_seconds(
+    learning_db_path: Path | str | None,
+    *,
+    student_id: str,
+    assignment_key: str,
+) -> float:
+    """accepted 心跳 effective_delta 之和；心跳表缺失时回落会话 effective_seconds。"""
+    if not learning_db_path:
+        return 0.0
+    path = Path(learning_db_path)
+    if not path.is_file():
+        return 0.0
+    try:
+        with sqlite3.connect(path) as conn:
+            conn.row_factory = sqlite3.Row
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "learning_sessions" not in tables:
+                return 0.0
+            if "learning_heartbeats" in tables:
+                row = conn.execute(
+                    """
+                    SELECT COALESCE(SUM(h.effective_delta), 0) AS total
+                    FROM learning_heartbeats h
+                    JOIN learning_sessions s ON s.session_id = h.session_id
+                    WHERE s.student_id = ? AND s.assignment_key = ? AND h.accepted = 1
+                    """,
+                    (str(student_id or ""), str(assignment_key or "")),
+                ).fetchone()
+                total = float(row["total"] or 0) if row is not None else 0.0
+                if total > 0:
+                    return total
+            row = conn.execute(
+                "SELECT COALESCE(MAX(effective_seconds), 0) AS total FROM learning_sessions WHERE student_id = ? AND assignment_key = ?",
+                (str(student_id or ""), str(assignment_key or "")),
+            ).fetchone()
+            return float(row["total"] or 0) if row is not None else 0.0
+    except sqlite3.Error:
+        return 0.0
+
+
+def _already_scored(
+    review_db_path: Path | str | None,
+    *,
+    school_name: str,
+    assignment_key: str,
+    learning_day_key: str,
+    student_name: str,
+) -> bool:
+    """同一（作业、天）已有已出分提交（score 非 NULL）→ 重提交已满足过门槛，放行。"""
+    if not review_db_path:
+        return False
+    path = Path(review_db_path)
+    if not path.is_file():
+        return False
+    try:
+        with sqlite3.connect(path) as conn:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) FROM review_results
+                WHERE school_name = ? AND assignment_key = ? AND learning_day_key = ?
+                  AND student_name = ? AND score IS NOT NULL
+                """,
+                (str(school_name or ""), str(assignment_key or ""), str(learning_day_key or ""), str(student_name or "")),
+            ).fetchone()
+            return int(row[0] or 0) > 0
+    except sqlite3.Error:
+        return False
+
+
+def check_watch_time_gate(
+    learning_db_path: Path | str | None,
+    *,
+    student_id: str,
+    student_name: str = "",
+    school_name: str = "",
+    assignment_key: str,
+    learning_day_key: str = "",
+    required_seconds: float | None = None,
+    review_db_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """提交时长门禁判定（纯查，不写库）。返回 met/effective/required/shortfall。
+
+    required 为 0/None/未知时 met=True（文字任务等无观看要求的作业不拦）。
+    """
+    required = float(required_seconds or 0)
+    if required <= 0:
+        return {
+            "met": True, "effective_seconds": 0.0, "required_seconds": 0.0,
+            "shortfall_seconds": 0.0, "reason": "no_watch_requirement",
+        }
+    name = str(student_name or student_id or "")
+    if _already_scored(review_db_path, school_name=school_name, assignment_key=assignment_key,
+                       learning_day_key=learning_day_key, student_name=name):
+        effective = _heartbeat_effective_seconds(learning_db_path, student_id=student_id, assignment_key=assignment_key)
+        return {
+            "met": True, "effective_seconds": round(effective, 1), "required_seconds": required,
+            "shortfall_seconds": 0.0, "reason": "already_scored",
+        }
+    effective = _heartbeat_effective_seconds(learning_db_path, student_id=student_id, assignment_key=assignment_key)
+    shortfall = max(0.0, required - effective)
+    return {
+        "met": effective >= required,
+        "effective_seconds": round(effective, 1),
+        "required_seconds": required,
+        "shortfall_seconds": round(shortfall, 1),
+        "reason": "ok" if effective >= required else "watch_time_insufficient",
+    }
+
+
+def watch_time_blocker(gate: dict[str, Any]) -> dict[str, Any]:
+    """与 student_flow.diagnose() 同形的 blocker（code=watch_time_insufficient）。"""
+    return {
+        "code": "watch_time_insufficient",
+        "level": "block",
+        "title": "有效观看时长还没达到该集要求。",
+        "detail": "已看 %.0f 秒，还需要 %.0f 秒（要求 %.0f 秒）。" % (
+            float(gate.get("effective_seconds") or 0),
+            float(gate.get("shortfall_seconds") or 0),
+            float(gate.get("required_seconds") or 0),
+        ),
+        "fix": {
+            "action": "open_video",
+            "effective_seconds": gate.get("effective_seconds"),
+            "required_seconds": gate.get("required_seconds"),
+            "shortfall_seconds": gate.get("shortfall_seconds"),
+        },
+    }
+
+
+def is_grader_fault(result: dict[str, Any]) -> bool:
+    """批改器故障判定（prof-batch2 第 4 项）：以下任一成立即为故障，不是学生考砸。
+
+    - issues 里有 type=runtime_error；
+    - 自查摘要写明本机 Codex 不可用 / Codex CLI 返回异常；
+    - extra.self_check 明确 passed=false 且耗时为 0（自查根本没跑起来）。
+    真实内容原因的 0 分（如陈文轩 2026-11-12）不带这些信号，不受影响。
+    """
+    summary = str(result.get("summary") or "")
+    for issue in result.get("issues") or []:
+        if isinstance(issue, dict) and str(issue.get("type") or "") == "runtime_error":
+            return True
+    if "Codex 不可用" in summary or "Codex CLI 返回异常" in summary:
+        return True
+    extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
+    self_check = extra.get("self_check") if isinstance(extra, dict) else None
+    if isinstance(self_check, dict):
+        passed = self_check.get("passed")
+        duration = self_check.get("duration_seconds", self_check.get("elapsed_seconds", self_check.get("duration")))
+        try:
+            duration_value = float(duration) if duration is not None else None
+        except (TypeError, ValueError):
+            duration_value = None
+        if passed is False and duration_value == 0.0:
+            return True
+    return False
+
+
+def list_review_history(
+    database_path: Path | str,
+    *,
+    school_name: str,
+    assignment_key: str,
+    learning_day_key: str,
+    student_name: str,
+) -> list[dict[str, Any]]:
+    """按（作业、天、学生）查评审历史（prof-batch2 附 A），新版在前。"""
+    path = Path(database_path)
+    if not path.is_file():
+        return []
+    with sqlite3.connect(path) as conn:
+        conn.row_factory = sqlite3.Row
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "review_history" not in tables:
+            return []
+        rows = conn.execute(
+            """
+            SELECT * FROM review_history
+            WHERE school_name = ? AND assignment_key = ? AND learning_day_key = ? AND student_name = ?
+            ORDER BY version DESC, id DESC
+            """,
+            (str(school_name or ""), str(assignment_key or ""), str(learning_day_key or ""), str(student_name or "")),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def save_payload(
     database_path: Path,
     payload: dict[str, Any],
     source_ip: str = "",
     submission_files_dir: Path | None = None,
     assignment_policy_db_path: Path | None = None,
+    # prof-batch2 第 1 项：传了 learning_db_path 才启用时长门禁（不传=老行为，不拦）。
+    # watch_required_seconds 为 None 时取载荷 batch / 各 result extra 里的同名字段。
+    learning_db_path: Path | None = None,
+    watch_required_seconds: float | None = None,
 ) -> dict[str, Any]:
     normalized = validate_payload(payload)
     batch = normalized["batch"]
@@ -1295,6 +1590,32 @@ def save_payload(
             for result in normalized["results"]:
                 submission_id = str(result.get("submission_id") or "") or f"{normalized['upload_id']}:{result['student_id']}"
                 content_sha256 = str(result.get("content_sha256") or "")
+                # prof-batch2 第 1 项：写评审行之前先过时长门禁（只拦新提交）。
+                if learning_db_path is not None:
+                    _required = watch_required_seconds
+                    if _required is None:
+                        _required = normalized["batch"].get("watch_required_seconds")
+                    if _required is None:
+                        _extra_required = (result.get("extra") or {}).get("watch_required_seconds", (result.get("extra") or {}).get("required_seconds"))
+                        _required = _extra_required
+                    _gate = check_watch_time_gate(
+                        learning_db_path,
+                        student_id=str(result["student_id"]),
+                        student_name=str(result["student_name"]),
+                        school_name=str(batch["school_name"]),
+                        assignment_key=str(batch["assignment_key"]),
+                        learning_day_key=str(batch["learning_day_key"]),
+                        required_seconds=_required,
+                        review_db_path=database_path,
+                    )
+                    if not _gate["met"]:
+                        raise WatchTimeInsufficientError(watch_time_blocker(_gate))
+                # prof-batch2 第 4 项：批改器故障 → score 写 NULL（不是 0），
+                # status=needs_manual_review，grade_pending_reason='grader_fault'。
+                _grader_fault = is_grader_fault(result)
+                _write_score = None if _grader_fault else result["score"]
+                _write_status = "needs_manual_review" if _grader_fault else result["status"]
+                _pending_reason = "grader_fault" if _grader_fault else ""
                 existing_submission = conn.execute(
                     "SELECT * FROM submissions WHERE submission_id = ?",
                     (submission_id,),
@@ -1364,13 +1685,46 @@ def save_payload(
 
                 existing_result = conn.execute(
                 """
-                SELECT id FROM review_results
+                SELECT * FROM review_results
                 WHERE school_name = ? AND assignment_key = ? AND learning_day_key = ? AND student_name = ?
                 """,
                 (batch["school_name"], batch["assignment_key"], batch["learning_day_key"], result["student_name"]),
             ).fetchone()
                 if existing_result:
                     overwritten_count += 1
+                    # prof-batch2 附 A：重提交先把旧版评审行追加进历史表再更新当前行。
+                    _old_version_row = conn.execute(
+                        """
+                        SELECT COALESCE(MAX(version), 0) AS v, COALESCE(MAX(content_sha256), '') AS h
+                        FROM submissions
+                        WHERE school_name = ? AND assignment_key = ? AND learning_day_key = ? AND student_id = ?
+                        """,
+                        (batch["school_name"], batch["assignment_key"], batch["learning_day_key"], result["student_id"]),
+                    ).fetchone()
+                    conn.execute(
+                        """
+                        INSERT INTO review_history (
+                            review_result_id, school_name, assignment_key, learning_day_key,
+                            student_name, student_id, checked_at, score, max_score,
+                            content_sha256, version, upload_id, archived_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            int(existing_result["id"]),
+                            str(existing_result["school_name"] or ""),
+                            str(existing_result["assignment_key"] or ""),
+                            str(existing_result["learning_day_key"] or ""),
+                            str(existing_result["student_name"] or ""),
+                            str(existing_result["student_id"] or ""),
+                            str(existing_result["checked_at"] or ""),
+                            existing_result["score"],
+                            existing_result["max_score"],
+                            str(_old_version_row["h"] or "") if _old_version_row is not None else "",
+                            int(_old_version_row["v"] or 0) if _old_version_row is not None else 0,
+                            str(existing_result["upload_id"] or ""),
+                            now,
+                        ),
+                    )
                     replaced_file_names.extend(
                         str(row[0])
                         for row in conn.execute(
@@ -1386,8 +1740,8 @@ def save_payload(
                     learning_day_index, learning_total_days, is_final_learning_day,
                     checked_at, task_start_date, task_end_date, source_ip, student_id, student_name, score, max_score, status,
                     summary, issues_json, extra_json, raw_result_json, created_at, updated_at,
-                    reported_at, report_batch_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)
+                    reported_at, report_batch_id, grade_pending_reason
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
                 ON CONFLICT(school_name, assignment_key, learning_day_key, student_name) DO UPDATE SET
                     upload_id = excluded.upload_id,
                     source = excluded.source,
@@ -1417,7 +1771,8 @@ def save_payload(
                     raw_result_json = excluded.raw_result_json,
                     updated_at = excluded.updated_at,
                     reported_at = NULL,
-                    report_batch_id = NULL
+                    report_batch_id = NULL,
+                    grade_pending_reason = excluded.grade_pending_reason
                 """,
                 (
                     normalized["upload_id"],
@@ -1440,15 +1795,16 @@ def save_payload(
                     source_ip,
                     result["student_id"],
                     result["student_name"],
-                    result["score"],
+                    _write_score,
                     result["max_score"],
-                    result["status"],
+                    _write_status,
                     result["summary"],
                     json.dumps(result["issues"], ensure_ascii=False),
                     json.dumps(result["extra"], ensure_ascii=False),
                     json.dumps(result["raw"], ensure_ascii=False),
                     now,
                     now,
+                    _pending_reason,
                 ),
                 )
                 review_result = conn.execute(
@@ -2742,9 +3098,19 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 self.request_client_ip(),
                 self.server.config.submission_files_dir,
                 self.server.config.teacher_feedback_db_path,
+                learning_db_path=self._timer_db_path(),
             )
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             self.respond(*make_json_response(HTTPStatus.BAD_REQUEST, {"success": False, "error_code": "INVALID_PAYLOAD", "message": f"invalid JSON: {exc}"}))
+            return
+        except WatchTimeInsufficientError as exc:
+            # prof-batch2 第 1 项：时长不够拒绝提交，返回 diagnose() 同形 blocker。
+            self.respond(
+                *make_json_response(
+                    HTTPStatus.FORBIDDEN,
+                    {"success": False, "error_code": "WATCH_TIME_INSUFFICIENT", "blocker": exc.blocker, "message": str(exc)},
+                )
+            )
             return
         except AssignmentClosedError as exc:
             self.respond(
@@ -3306,6 +3672,29 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             required_seconds=required_seconds,
             assignment_key=assignment_key,
         )
+        # prof-batch2 附 B：会话创建时随带 video_key + 标题/URL/要求时长一起上报注册；
+        # 老客户端只带 video_tasks 列表时用分集 URL 哈希反推。注册失败不阻断建会话。
+        try:
+            _timer_db = self._timer_db_path()
+            _video_key = str(payload.get("video_key") or "").strip()
+            if _video_key:
+                _timer_store.register_video_key(
+                    _timer_db, _video_key,
+                    title=str(payload.get("video_title") or ""),
+                    url=str(payload.get("video_url") or ""),
+                    required_seconds=(float(payload.get("video_duration_seconds")) if payload.get("video_duration_seconds") not in (None, "") else required_seconds),
+                    assignment_key=assignment_key,
+                    learning_day_key=str(payload.get("learning_day_key") or ""),
+                )
+            _video_tasks = payload.get("video_tasks")
+            if isinstance(_video_tasks, list) and _video_tasks:
+                _timer_store.resolve_video_key_by_url(
+                    _timer_db, _video_tasks,
+                    assignment_key=assignment_key,
+                    learning_day_key=str(payload.get("learning_day_key") or ""),
+                )
+        except Exception:
+            pass
         reused = bool(session.pop("reused", False))
         self.respond(*make_json_response(HTTPStatus.OK, {
             "success": True,
@@ -3361,7 +3750,16 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 heartbeat_seq=seq,
                 heartbeat_gap_threshold=gap,
                 clock_skew_tolerance=skew,
+                # prof-batch2 第 2 项：冻结校验需要这几个字段（老客户端不传即 None/默认）。
+                supervision_mode=str(payload.get("supervision_mode") or ""),
+                interaction_ok=payload.get("interaction_ok"),
+                speed=payload.get("speed", payload.get("playback_rate")),
+                seek=bool(payload.get("seek")),
             )
+            # prof-batch2 附 B：未知 key 的心跳记入 unmapped_keys 清单。
+            _hb_key = str(payload.get("video_key") or "").strip()
+            if _hb_key and _timer_store.lookup_video_key(self._timer_db_path(), _hb_key) is None:
+                _timer_store.record_unmapped_key(self._timer_db_path(), _hb_key)
         except _timer_store.TimerSessionNotFound:
             self.respond(*make_json_response(HTTPStatus.NOT_FOUND, {"success": False, "error_code": "SESSION_NOT_FOUND", "message": "learning session not found"}))
             return

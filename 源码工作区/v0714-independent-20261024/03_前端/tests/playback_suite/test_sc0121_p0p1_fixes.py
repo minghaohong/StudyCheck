@@ -100,7 +100,10 @@ class _FakeTimerClient:
     def restore_session(self) -> None:
         return None
 
-    def start_session(self, required_seconds: float) -> dict:
+    def start_session(self, required_seconds: float, **kwargs) -> dict:
+        # prof-batch2 附 B：真实 LearningTimerClient.start_session 新增
+        # video_key/video_title/video_url/video_duration_seconds/learning_day_key
+        # 关键字参数；测试替身须接受同一接口。
         self.session_id = "s-new"
         self.status = "active"
         return {"session_id": "s-new", "status": "active", "effective_seconds": 0, "eligible": False}

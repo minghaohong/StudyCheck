@@ -9,7 +9,39 @@ from tkinter import messagebox
 from typing import Any
 
 from learning import video_items
+from services import learning_recorder
 from workflows import assignment_sync, cloud_submit, codex_setup, course_view, day_submit, submission_bus, submit_review
+
+
+def _null_score_on_grader_fault(result: dict) -> None:
+    """prof-batch2 第 4 项：自查失败是批改器故障时，载荷不带 0 分。
+
+    score 置 None（不是 0），另记 grade_pending_reason='grader_fault'；
+    接收端据此写 NULL + status=needs_manual_review。真实 0 分（内容问题、
+    无故障信号）原样保留。
+    """
+    issues = result.get("issues") or []
+    issue_texts = []
+    for item in issues:
+        if isinstance(item, dict):
+            issue_texts.append(str(item.get("type") or "") + str(item.get("message") or ""))
+        else:
+            issue_texts.append(str(item))
+    summary = str(result.get("summary") or "")
+    extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
+    self_check = extra.get("self_check") if isinstance(extra.get("self_check"), dict) else {}
+    fault = (
+        str(result.get("status") or "").strip().lower() in {"error", "needs_manual_review"}
+        and (
+            any("runtime_error" in text for text in issue_texts)
+            or "Codex 不可用" in summary
+            or "Codex CLI 返回异常" in summary
+            or (self_check.get("passed") is False and float(self_check.get("duration_seconds") or 0) == 0)
+        )
+    ) or str(result.get("status") or "").strip() == "self_check_error"
+    if fault:
+        result["score"] = None
+        result["grade_pending_reason"] = "grader_fault"
 
 
 def _progress_extras(fields: dict[str, str]) -> dict[str, Any]:
@@ -79,6 +111,69 @@ class SubmitController:
                 result.append(item)
         return result
 
+    @staticmethod
+    def watch_shortfalls(course: dict[str, Any], day_key: str, student_id: str) -> list[dict[str, Any]]:
+        """prof-batch2 第 1 项：提交前本地预检——按本地心跳累计 vs 该集要求时长。
+
+        只做预检、服务端是最终裁决。本地 14 天内没有任何心跳记录时直接
+        跳过（不拿“本地没数据”当成“没看过”，避免误拦跨设备观看）。
+        文字任务（required 为 0/未知）不拦。
+        """
+        try:
+            from datetime import date, timedelta
+
+            recorder = learning_recorder.get_recorder(student_id or "anonymous")
+            watched: dict[str, float] = {}
+            seen_any = False
+            today = date.today()
+            for offset in range(14):
+                day = (today - timedelta(days=offset)).isoformat()
+                for row in recorder._read_lines(recorder.file_path(day)):
+                    if not isinstance(row, dict) or row.get("event_type") != "learning_heartbeat":
+                        continue
+                    payload = row.get("payload") or {}
+                    if not isinstance(payload, dict):
+                        continue
+                    key = learning_recorder.video_key_of(payload)
+                    if not key:
+                        continue
+                    seen_any = True
+                    try:
+                        watched[key] = watched.get(key, 0.0) + float(payload.get("interval_seconds") or 0)
+                    except (TypeError, ValueError):
+                        continue
+            if not seen_any:
+                return []
+            shortfalls = []
+            for item in course.get("items") or []:
+                if not isinstance(item, dict) or item.get("no_video"):
+                    continue
+                item_day = str(item.get("day_key") or "")
+                if day_key != video_items.LEARNING_ALL_DAYS_KEY and item_day != day_key:
+                    continue
+                required = 0.0
+                for field in ("required_seconds", "watch_duration_seconds", "video_duration_seconds"):
+                    try:
+                        required = float(item.get(field) or 0)
+                    except (TypeError, ValueError):
+                        required = 0.0
+                    if required > 0:
+                        break
+                if required <= 0:
+                    continue
+                video_key = str(item.get("id") or "")
+                have = watched.get(video_key, 0.0)
+                if have < required:
+                    shortfalls.append({
+                        "title": str(item.get("title") or video_key),
+                        "watched_seconds": round(have, 1),
+                        "required_seconds": required,
+                        "shortfall_seconds": round(required - have, 1),
+                    })
+            return shortfalls
+        except Exception:
+            return []
+
     def _learning_preflight(self, learning_md: Path | None, day_key: str) -> bool:
         if learning_md is None:
             return True
@@ -95,6 +190,20 @@ class SubmitController:
         preview = "\n".join(f"- {name}" for name in names[:8])
         if len(names) > 8:
             preview += f"\n- 另有 {len(names) - 8} 项未完成"
+        # prof-batch2 第 1 项：本地心跳累计 vs 要求时长预检（服务端最终裁决）。
+        student_id = ""
+        try:
+            student_id = str((self.app._student_fields() or {}).get("student_id") or "")
+        except Exception:
+            student_id = ""
+        shortfalls = self.watch_shortfalls(course, day_key, student_id)
+        if shortfalls:
+            lines = "\n".join(
+                f"- {item['title']}：已看 {item['watched_seconds']} 秒 / 要求 {item['required_seconds']} 秒，"
+                f"还差 {item['shortfall_seconds']} 秒"
+                for item in shortfalls[:8]
+            )
+            preview += "\n\n本地计时预检（服务端是最终裁决）：\n" + lines
         self.app._show_warning(
             "还不能自查提交",
             "以下必学内容尚未完成，请观看至服务端计时达标后再提交：\n\n" + preview,
@@ -368,6 +477,8 @@ class SubmitController:
                 result, report_path, upload_json_path = submit_review.save_unavailable_report(
                     submission_id, fields, command_status
                 )
+                # prof-batch2 第 4 项：Codex 不可用是批改器故障，载荷不带 0 分。
+                _null_score_on_grader_fault(result)
                 app._append_log(json.dumps(result, ensure_ascii=False, indent=2))
                 app._append_user_log(f"{user_message} 自查未启动。报告已保存：{report_path}")
                 # BUG-009：默认仍然“不自查不提交”；只有配置显式打开
@@ -429,6 +540,8 @@ class SubmitController:
                 result = submit_review.run_student_codex_check(review_path, fields, cancel_event=self.cancel_event)
             finally:
                 app._stop_formal_codex_timer()
+            # prof-batch2 第 4 项：批改器故障时载荷不带 0 分（score 置 None）。
+            _null_score_on_grader_fault(result)
             if result.get("cancelled"):
                 app._finish_codex_progress("已取消 | 本次自查没有提交。")
                 app._append_log(json.dumps(result, ensure_ascii=False, indent=2))

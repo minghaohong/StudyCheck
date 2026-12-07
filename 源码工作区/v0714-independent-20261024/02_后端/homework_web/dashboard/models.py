@@ -849,3 +849,54 @@ class StudentPurgeLog(models.Model):
 
     def __str__(self):
         return f"{self.student_name} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class GroupRoster(models.Model):
+    """微信群成员名单（prof-batch2 第 7 项·离群比对）。
+
+    只列候选、不删人：这张表是比对的输入（群里都有谁），离群/未登记/
+    提醒候选由 compare_group_roster 命令现算。同一名字在不同学校算两个人。
+    """
+
+    group_name = models.CharField("群名", max_length=120, db_index=True)
+    school_name = models.CharField("学校", max_length=120, db_index=True)
+    student_name = models.CharField("姓名", max_length=80, db_index=True)
+    source = models.CharField("来源", max_length=120, blank=True)
+    spoken_evidence = models.CharField("群发言证据", max_length=240, blank=True)
+    imported_at = models.DateTimeField("导入时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("group_name", "school_name", "student_name")
+        verbose_name = "群成员名单"
+        verbose_name_plural = "群成员名单"
+        unique_together = (("group_name", "school_name", "student_name"),)
+        indexes = [
+            models.Index(fields=("school_name", "student_name"), name="roster_identity_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.group_name} · {self.school_name} · {self.student_name}"
+
+
+class ReminderDismissal(models.Model):
+    """提醒关闭记录（prof-batch2 第 6 项）。
+
+    同一提醒 24 小时内不重复弹：关闭时记一条，提醒接口按
+    （学校、姓名、提醒类型）查最近 24 小时有没有关闭记录。
+    """
+
+    school_name = models.CharField("学校", max_length=120, db_index=True)
+    student_name = models.CharField("姓名", max_length=80, db_index=True)
+    reminder_kind = models.CharField("提醒类型", max_length=40, db_index=True)
+    dismissed_at = models.DateTimeField("关闭时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-dismissed_at", "-id")
+        verbose_name = "提醒关闭记录"
+        verbose_name_plural = "提醒关闭记录"
+        indexes = [
+            models.Index(fields=("school_name", "student_name", "reminder_kind"), name="dismissal_owner_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.school_name} · {self.student_name} · {self.reminder_kind}"

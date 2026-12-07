@@ -139,6 +139,8 @@ def _latest_feedback_for(record, submission):
 
 
 def _score_of(record):
+    if record.score is None:
+        return None
     if not record.max_score:
         return None
     return round(100.0 * float(record.score) / float(record.max_score), 1)

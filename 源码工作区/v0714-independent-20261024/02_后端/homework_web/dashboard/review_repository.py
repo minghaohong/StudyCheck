@@ -69,7 +69,12 @@ def _select_columns(connection: sqlite3.Connection) -> str:
     # 老库可能没有 extra_json 列（更早的收件端版本），缺列时补空串，
     # 这样「学生自评」在历史库上只是不显示，而不是整页 500。
     extra_json = "current.extra_json" if "extra_json" in columns else "'' AS extra_json"
-    return f"{BASE_SELECT_COLUMNS}, {student_id}, {extra_json}"
+    pending_reason = (
+        "current.grade_pending_reason"
+        if "grade_pending_reason" in columns
+        else "'' AS grade_pending_reason"
+    )
+    return f"{BASE_SELECT_COLUMNS}, {student_id}, {extra_json}, {pending_reason}"
 
 
 class ReviewDataError(Exception):
@@ -102,7 +107,8 @@ class ReviewRecord:
     learning_day_label: str
     checked_at: str
     checked_at_display: str
-    score: float
+    # prof-batch2：批改器故障待复核时 score 为 None（不是 0），聚合时排除。
+    score: float | None
     max_score: float
     status: str
     status_label: str
@@ -114,6 +120,8 @@ class ReviewRecord:
     # 学生自评（2026-11-20）：提交前学生自己写的一句判断，存在 extra_json 里。
     # 空串表示学生没写——教师端要显示「未填写」，不能拿 AI 的结论顶替。
     student_self_assessment: str = ""
+    # prof-batch2：待复核原因（如 grader_fault），空串表示无。
+    grade_pending_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -215,7 +223,7 @@ def _record_from_row(
         learning_day_label=learning_day_label or learning_day_key or "未标注学习日",
         checked_at=str(row["checked_at"] or "").strip(),
         checked_at_display=_format_checked_at(row["checked_at"]),
-        score=float(row["score"] or 0),
+        score=None if row["score"] is None else float(row["score"]),
         max_score=float(row["max_score"] or 0),
         status=status,
         status_label=STATUS_LABELS.get(status, "未知状态"),
@@ -225,6 +233,9 @@ def _record_from_row(
         student_id=str(row["student_id"] or "").strip(),
         attachments=attachments,
         student_self_assessment=str(extra.get("student_self_assessment") or "").strip(),
+        grade_pending_reason=str(row["grade_pending_reason"] or "").strip()
+        if "grade_pending_reason" in row.keys()
+        else "",
     )
 
 
@@ -391,6 +402,24 @@ def list_latest_records(database_path: Path | str) -> tuple[ReviewRecord, ...]:
             """
         ).fetchall()
         return tuple(_record_from_row(row) for row in rows)
+
+
+def pending_review_count(database_path: Path | str) -> int:
+    """待人工复核条数（最新评审行里 score IS NULL 的条数）。
+
+    prof-batch2：批改器故障的提交写 NULL 而不是 0，教师端/日报用这个
+    数展示「待复核 N 条」，不进最低分/平均分聚合。
+    """
+    with _readonly_connection(database_path) as connection:
+        row = connection.execute(
+            f"""
+            SELECT COUNT(*) AS n
+            FROM review_results AS current
+            WHERE current.score IS NULL
+              AND {LATEST_RECORD_CONDITION}
+            """
+        ).fetchone()
+        return int(row["n"]) if row is not None else 0
 
 
 def get_record(database_path: Path | str, record_id: int) -> ReviewRecord | None:

@@ -399,8 +399,9 @@ def day_aggregates(selected):
         submitted_by_student.setdefault(identity, set()).add(day_key)
         # ==== v0.7.3 学习日归属归一 end ====
         by_day.setdefault(day_label, set()).add(identity)
-        earned = 100 * record.score / record.max_score if record.max_score else 0
-        by_student.setdefault(identity, []).append(earned)
+        if record.score is not None and record.max_score:
+            earned = 100 * record.score / record.max_score
+            by_student.setdefault(identity, []).append(earned)
     day_columns = [
         {"key": key, "label": label}
         for key, label in sorted(day_labels.items(), key=lambda kv: day_sort_key(kv[0], kv[1]))

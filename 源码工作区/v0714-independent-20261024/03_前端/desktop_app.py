@@ -33,7 +33,7 @@ from learning import file_locator, progress_store, video_items, view_model
 from services.codex_cli_runtime import CodexProcessCancelled
 from services import video_service
 from storage import config_store, runtime_utils, startup_storage_check, submission_store
-from workflows import cloud_status, codex_setup, course_view, import_md, learning_progress, runtime_context, submit_review
+from workflows import cloud_status, codex_setup, course_view, import_md, learning_progress, platform_reminders, runtime_context, submit_review
 
 
 _INSTANCE_LOCK_HANDLE: Any | None = None
@@ -1507,10 +1507,24 @@ class HomeworkDesktopApp(tk.Tk):
         try:
             result = self.fetch_daily_reminders(student_name, school_name)
             result["assignment_name"] = assignment_name
+            # prof-batch2 第 6 项：平台内自动提醒（只返回本人），与每日缺交提醒同框展示。
+            result["platform_reminder"] = platform_reminders.fetch_platform_reminder()
             self.task_runner.call_soon(self.apply_daily_reminder_result, result)
         except Exception as exc:
             error_text = str(exc)
             self.task_runner.call_soon(self.apply_daily_reminder_result, {"ok": False, "error": error_text})
+
+    def dismiss_platform_reminder(self) -> None:
+        """关闭平台提醒横幅：服务端记 24 小时抑制，本地立即隐藏。"""
+        kind = str(getattr(self, "_platform_reminder_kind", "") or "")
+        button = getattr(self, "dismiss_reminder_button", None)
+        if button is not None:
+            button.grid_remove()
+        self._platform_reminder_kind = ""
+        if kind:
+            self.task_runner.run_thread(platform_reminders.dismiss_platform_reminder, kind)
+        self.daily_reminder_text.set("提醒已关闭，24 小时内不再弹出。")
+        self._set_daily_reminder_style("neutral")
 
     def fetch_daily_reminders(self, student_name: str = "", school_name: str = "") -> dict[str, Any]:
         return cloud_status.fetch_daily_reminders(student_name, school_name)
@@ -1525,6 +1539,19 @@ class HomeworkDesktopApp(tk.Tk):
             self._set_daily_reminder_style("neutral")
             self.daily_reminder_text.set("请先填写姓名和学校，客户端才能同步云端进度与教师提醒。")
             return
+        # prof-batch2 第 6 项：平台内自动提醒优先展示（可关闭横幅，文案只含本人情况）。
+        platform_reminder = result.get("platform_reminder")
+        if isinstance(platform_reminder, dict) and str(platform_reminder.get("message") or "").strip():
+            self._platform_reminder_kind = str(platform_reminder.get("kind") or "")
+            self._set_daily_reminder_style("missing")
+            self.daily_reminder_text.set(str(platform_reminder["message"]).strip())
+            button = getattr(self, "dismiss_reminder_button", None)
+            if button is not None:
+                button.grid()
+            return
+        button = getattr(self, "dismiss_reminder_button", None)
+        if button is not None:
+            button.grid_remove()
         if result.get("local_no_assignment"):
             self._set_daily_reminder_style("neutral")
             self.daily_reminder_text.set("请选择学习任务 md；当前作业提交过一次后，后续会自动提醒每日缺交。")

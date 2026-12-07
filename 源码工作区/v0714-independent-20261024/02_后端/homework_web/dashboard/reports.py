@@ -333,7 +333,8 @@ def build_reports(
         key = (_clean(record.school_name), _clean(record.student_name))
         entry = per_student[key]
         percent = percent_of(record.score, record.max_score)
-        entry["percents"].append(percent)
+        if percent is not None:
+            entry["percents"].append(percent)
         entry["days"].add(record.learning_day_key or record.learning_day_label)
         moment = _as_date(getattr(record, "checked_at", "")) or _as_date(getattr(record, "updated_at", ""))
         if moment is not None:
@@ -413,6 +414,8 @@ def build_reports(
         "pass_rate": round(100.0 * len([value for value in ai_scores if value >= LOW_SCORE_LINE]) / len(ai_scores), 1)
         if ai_scores else 0.0,
         "record_count": len(scoped),
+        # prof-batch2：批改器故障待复核的提交不进任何分数聚合，另计数展示。
+        "pending_review_count": len([record for record in scoped if record.score is None]),
         "deviation": {
             "compared": len(deviations),
             "mean_abs": _average([item["abs_delta"] for item in deviations]),
@@ -506,7 +509,7 @@ def build_reports(
         member_records = [record for record in scoped
                           if (_clean(record.school_name), _clean(record.student_name)) in members]
         done = {(_clean(record.school_name), _clean(record.student_name)) for record in member_records}
-        percents = [percent_of(record.score, record.max_score) for record in member_records]
+        percents = [p for p in (percent_of(record.score, record.max_score) for record in member_records) if p is not None]
         group_rows.append({
             "id": group.pk,
             "name": group.name,
@@ -529,7 +532,7 @@ def build_reports(
         rows_of = [record for record in records if record.assignment_key == item.assignment_id]
         scope = audience.identities_for_assignment(item)
         done = {(_clean(record.school_name), _clean(record.student_name)) for record in rows_of}
-        percents = [percent_of(record.score, record.max_score) for record in rows_of]
+        percents = [p for p in (percent_of(record.score, record.max_score) for record in rows_of) if p is not None]
         total = len(scope) or len(done)
         assignment_rows.append({
             "assignment_key": item.assignment_id,

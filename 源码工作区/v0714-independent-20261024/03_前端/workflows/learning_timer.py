@@ -80,7 +80,17 @@ def get_client(student_id: str, *, assignment_key: str = "") -> timer_client_mod
     return _client
 
 
-def on_learning_start(student_id: str, required_seconds: float, *, assignment_key: str = "") -> dict[str, Any]:
+def on_learning_start(
+    student_id: str,
+    required_seconds: float,
+    *,
+    assignment_key: str = "",
+    video_key: str = "",
+    video_title: str = "",
+    video_url: str = "",
+    video_duration_seconds: float = 0.0,
+    learning_day_key: str = "",
+) -> dict[str, Any]:
     """进入学习/播放：恢复已有会话或新建会话。"""
     client = get_client(student_id, assignment_key=assignment_key)
     try:
@@ -88,7 +98,14 @@ def on_learning_start(student_id: str, required_seconds: float, *, assignment_ke
         if restored is not None and client.status == "active":
             _start_heartbeat_loop(client)
             return {"ok": True, "resumed": True, **restored}
-        result = client.start_session(required_seconds)
+        result = client.start_session(
+            required_seconds,
+            video_key=video_key,
+            video_title=video_title,
+            video_url=video_url,
+            video_duration_seconds=video_duration_seconds,
+            learning_day_key=learning_day_key,
+        )
         _start_heartbeat_loop(client)
         return {"ok": True, "resumed": False, **result}
     except timer_client_mod.TimerNetworkError:

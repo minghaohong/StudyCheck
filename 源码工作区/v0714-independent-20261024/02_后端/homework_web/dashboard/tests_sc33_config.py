@@ -116,6 +116,9 @@ class Sc33ParamsApiTests(TestCase):
                 "max_repeat_per_segment": 2,
                 "gap_seconds": 30.0,
                 "missing_field_policy": "conservative",
+                # A 轨新增：单日上限 12 小时 + 位置冻结窗口 120 秒（默认值）。
+                "daily_cap_seconds": 43200.0,
+                "position_freeze_window_seconds": 120.0,
             },
         )
         self.assertEqual(data["config_path"], str(decision_params_path()))

@@ -2,6 +2,7 @@ from django.urls import path, re_path
 
 from . import analytics_bridge, analytics_source, deadlines, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, on_time_dashboard, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, wechat_delivery
 from . import difficulty_views
+from .views import reminder_views
 
 urlpatterns = [
     # Loopback-only source contract consumed by analytics v2.4.1.  Caddy does
@@ -49,6 +50,9 @@ urlpatterns = [
     # 视图与测试已先行通过（见 plans/SC-35-verify.md），主控只落路由。
     path("api/student/learning-dashboard", learning_dashboard_views.student_learning_dashboard, name="student-learning-dashboard"),
     # ==== SC-35 end ====
+    # ==== prof-batch2 第 6 项：平台内自动提醒（只读 + 关闭），DeviceToken 鉴权，只返回本人。
+    path("api/student/reminders", reminder_views.student_reminders, name="student-reminders"),
+    path("api/student/reminders/dismiss", reminder_views.dismiss_reminder, name="student-reminders-dismiss"),
     # ==== Gate 5 / SC-34 begin ====
     # 教师/管理员只读事件可见性：不公开；登录 + 角色，不回传崩溃栈全文。
     path("teacher/api/telemetry-visibility", telemetry_visibility.telemetry_visibility, name="teacher-api-telemetry-visibility"),
