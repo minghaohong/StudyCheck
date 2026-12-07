@@ -1,4 +1,4 @@
-﻿ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
 $PythonCmd = @("py", "-3.14")
