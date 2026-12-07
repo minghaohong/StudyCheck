@@ -3,6 +3,16 @@
 > 每次改动追加一行到表格顶部（最新在最上）。
 > 验证状态只能填：`未构建` / `单测通过` / `联调通过` / `已发版`；纯文档/说明条目填「不适用」
 
+## 0.15.0（进行中，未发布）
+
+- 第二批（教授要的功能）已落盘 `release/0.14.0`（提交 `a97734c`、`d4057ad`）、未部署、未启用；摄像头监测开关默认关。
+- 本节所列改动见顶部表格，最新在最上。
+
+| 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
+|---|---|---|---|---|---|
+| 2026-12-07 18:30 | Muse | 功能 | **0.15.0 第二批 A 轨（服务端，已落盘 `a97734c`）**：①提交时长门禁（接收端按心跳 accepted 之和 vs 该集要求时长，不够 403 + blocker；已出分/文字任务放行）；②心跳位置冻结（120s 窗口推进 <1s 记 position_frozen）+ 单日上限 12h（daily_cap）；③实测重算 `recompute_lineage.py`（写新文件，绝不覆盖 11-28 快照；manual_fill 保留 basis）；④故障 0 分改待复核（score NULL + needs_manual_review + grader_fault；聚合排除 NULL 并显示“待复核 N 条”；贡磊 day01 修复只备脚本、不执行）；⑥平台内自动提醒（现算名单 + GET /v1/reminders 只读 + 关闭 24h 抑制 + 客户端可关闭横幅）；⑦离群比对（GroupRoster 0024 + compare_group_roster 三张表，只列候选、不删人）；附 A 评审历史表 review_history + `review_history` 命令；附 B video_key 注册表 + `lookup_video_key` 命令。真 bug：① live 接收端是 `receiver_server.py` 不是 `receiver_server_current.py`（两文件同改）；② `review_results.score` 原为 NOT NULL，存 NULL 须重建表（COALESCE 兜底保数据）；③ `video_key = sha1(url)[:10]` 生成点已定位；④ `makemigrations --check` 仅剩既有 telemetry 0003 漂移（与本批无关）。迁移 0024_group_roster、0025_reminder_dismissal 已落盘。 | 见补丁 `~/workspace/studycheck-0150/stage/prof-batch2/A-server.patch`（接收端 2 文件 + timer_store + Django 模型/命令/接口 + 前端提交/计时/提醒） `CHANGELOG.md` | 单测通过（接收端新 18 + 旧 18 = 36；Django 新 7；邻近回归 106 全过含 tests_learning_dashboard/learning_record/p1/card_progress/token_scope；前端 playback 45 + recorder/selfcheck 18；verify_all 在 VM 仅剩环境项失败：版本文件缺失、DJANGO_SECRET_KEY 未设） |
+| 2026-12-07 18:00 | Muse | 功能 | **0.15.0 C 轨：摄像头监测（已落盘 `d4057ad`）**：C1 客户端取像 + 同意 + 标识（OpenCV 4.10.0.84 钉死，QCamera 实测不可行：仓库无 PySide6/Qt，壳是 tkinter+pywebview；cv2 5.1 已删 Haar；只在看视频时拍，每 10 分钟一张、拍照前 3 秒提示，连续 2 分钟无面孔提醒 + 停累计，同意可撤回，播放页常驻“正在监测”标识）；C2 服务端接收 + 存储 + 留存（POST /api/v1/watch-evidence 走设备令牌鉴权，照片存独立目录、库里只存索引行，留存 90 天 + 每天清理命令，开关默认关、未同意拒收）；C3 教师复核页 + 开关 + 豁免（仅教师/管理员可见，查看记审计日志，开关变更记审计，豁免通道已实现）；C4 时长显示 + 门禁联动输入（播放页两行实时数字，counted_watch_seconds 供 A 轨门禁调用：开关开 + 无同意/无摄像头/老客户端不上报 → 计 0，偏严档）。VERSION 抬到 0.15.0。 | `02_后端/receiver/watch_evidence.py` `02_后端/receiver/test_watch_evidence.py` `02_后端/receiver/receiver_server_current.py` `02_后端/homework_web/dashboard/models.py` `02_后端/homework_web/dashboard/migrations/0026_watch_camera.py` `02_后端/homework_web/dashboard/watch_review.py` `02_后端/homework_web/dashboard/tests_watch_camera.py` `02_后端/homework_web/dashboard/management/commands/purge_watch_evidence.py` `02_后端/homework_web/dashboard/urls.py` `02_后端/homework_web/dashboard/admin.py` `02_后端/homework_web/templates/dashboard/teacher_watch_evidence.html` `03_前端/learning/watch_monitor.py` `03_前端/learning/watch_client.py` `03_前端/desktop/playback_controller.py` `03_前端/desktop_app.py` `03_前端/services/playback_page_service.py` `03_前端/tests/test_watch_monitor.py` `03_前端/tests/test_playback_watch_monitor.py` `03_前端/requirements.txt` `03_前端/build_exe.ps1` `03_前端/VERSION` `CHANGELOG.md` | 单测通过（C1 18、C1 接线 5、C2 18 含真起 receiver 全程链路、C3 4；邻近回归 test_learning_recorder 14、playback_suite 45、receiver 36、Django 门槛组 85（基线 81 + 新 4）全过） |
+
 ## 0.14.0（进行中，未发布）
 
 - 分支 `release/0.14.0`；本节所列改动见顶部表格，最新在最上。
