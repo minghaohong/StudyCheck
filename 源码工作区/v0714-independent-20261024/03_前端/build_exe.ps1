@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+﻿ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
 $PythonCmd = @("py", "-3.14")
@@ -92,7 +92,6 @@ foreach ($oldExe in @((Join-Path $target "$appName.exe"), (Join-Path $target "$l
   --collect-all "Cryptodome" `
   --collect-all "webview" `
   --collect-all "cv2" `
-
   --hidden-import "websocket" `
   --hidden-import "desktop_app" `
   --hidden-import "web_desktop_app" `
