@@ -138,6 +138,8 @@ class FeedbackTicket(models.Model):
     student_id = models.CharField("匿名学生标识", max_length=64, blank=True, default="", db_index=True)
     category = models.CharField("分类", max_length=32, choices=CATEGORY_CHOICES)
     content = models.TextField("反馈内容", blank=True, default="")
+    # 错误日志反馈（2026-12-06）：教师的处理回复，学生经 my_feedback 看到。
+    reply = models.TextField("处理回复", blank=True, default="")
     context = models.JSONField("上下文", default=dict)
     correlation_id = models.CharField("关联 ID", max_length=64, blank=True, default="", db_index=True)
     status = models.CharField(

@@ -9,6 +9,7 @@
 """
 
 from html import escape
+import json
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
@@ -26,10 +27,11 @@ VALID_TRANSITIONS = {
 }
 
 
-def transition_status(ticket: FeedbackTicket, to_status: str, operator: str = "") -> tuple[bool, str]:
+def transition_status(ticket: FeedbackTicket, to_status: str, operator: str = "", reply=None) -> tuple[bool, str]:
     """推进工单状态并留痕，返回 (是否成功, 错误码)。
 
     供视图直接调用，也可在测试中直接驱动全链流转（无需教师后台路由）。
+    reply 非 None 时一并写入工单回复（错误日志反馈 2026-12-06）。
     """
     if to_status not in FeedbackStatus.values:
         return False, "invalid_status"
@@ -37,7 +39,11 @@ def transition_status(ticket: FeedbackTicket, to_status: str, operator: str = ""
         return False, "invalid_transition"
     from_status = ticket.status
     ticket.status = to_status
-    ticket.save(update_fields=["status", "updated_at"])
+    update_fields = ["status", "updated_at"]
+    if reply is not None:
+        ticket.reply = str(reply)[:5000]
+        update_fields.append("reply")
+    ticket.save(update_fields=update_fields)
     FeedbackStatusLog.objects.create(
         ticket=ticket,
         from_status=from_status,
@@ -87,14 +93,26 @@ def feedback_list(request):
 @login_required
 @require_POST
 def feedback_transition(request, ticket_id):
-    """POST 状态流转：pending→accepted→fixed→replied→closed，留操作人与时间。"""
+    """POST 状态流转：pending→accepted→fixed→replied→closed，留操作人与时间。
+
+    可选 reply（表单字段或 JSON 体）：有值即写入工单回复（错误日志反馈 2026-12-06）。
+    """
     to_status = request.POST.get("to_status", "")
+    reply = request.POST.get("reply", "")
+    if not reply and request.content_type.startswith("application/json"):
+        try:
+            body = json.loads(request.body.decode("utf-8"))
+            if isinstance(body, dict):
+                reply = body.get("reply", "") or ""
+        except (ValueError, UnicodeDecodeError):
+            reply = ""
     try:
         ticket = FeedbackTicket.objects.get(id=ticket_id)
     except FeedbackTicket.DoesNotExist:
         return JsonResponse({"error": "not_found"}, status=404)
     ok, error = transition_status(
-        ticket, to_status, operator=request.user.get_username() or "admin"
+        ticket, to_status, operator=request.user.get_username() or "admin",
+        reply=reply if reply else None,
     )
     if not ok:
         return JsonResponse({"error": error, "from": ticket.status}, status=400)

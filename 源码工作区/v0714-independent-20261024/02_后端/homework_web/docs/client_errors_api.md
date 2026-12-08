@@ -142,3 +142,61 @@ MD 统计以服务端事件为准。本地单日事件文件不超过 2MB，写�
 `GET /teacher/api/learning-records/<student_id>/week-pack?week_start=YYYY-MM-DD`，
 教师/管理员可下载，学生 403，未登录 302，不存在学生 404，非法日期 400。
 包内恒为 7 个 MD，文件名 `学习过程记录{日期}.md`。
+
+## 9. 错误日志反馈（2026-12-06 新增，后端可见性 + 错误转工单）
+
+上报与存储见 §2–§5（0.13.0 已落地）。本节只补管理侧：教师/管理员
+不用先知道标识就能看到错误、把错误转成工单、给工单写回复。
+
+鉴权：以下 4 个接口一律 `dashboard.access.roles_required("teacher", "admin")`
+（与 `teacher/api/telemetry-visibility` 同口径）；未登录 302，学生 403。
+POST 转工单需带 CSRF token（教师浏览器调用，与 `feedback_transition` 一致）。
+
+### `GET /api/telemetry/errors/`
+
+错误日志列表，按 `created_at` 倒序。默认只含 `log` / `crash` / `video_error`
+三类；`event_type=all` 含学习事件。
+
+参数：`event_type`、`fingerprint`、`machine_id`、`student_id`、
+`assignment_id`、`app_version`、`since` / `until`（ISO-8601）、
+`limit`（默认 50，上限 100）、`offset`（默认 0）。
+
+成功 200：`{"items": [...], "total": n, "limit": n, "offset": n}`。
+非法 `event_type` → 400 `invalid_event_type`；非法日期 →
+400 `invalid_since` / `invalid_until`。
+
+每条只回安全子集 payload（`course`、`bvid`、`p`、`failure_reason`、
+`reason_code`、`exception`），不回完整 traceback（崩溃栈含学生本机路径）。
+
+### `GET /api/telemetry/errors/<id>/`
+
+单条详情：`{"event": {...}, "aggregate": {"fingerprint", "count",
+"first_seen", "last_seen"}, "tickets": [...]}`。`tickets` 为
+`correlation_id` 相同的工单（id / category / status / reply / created_at）。
+未知 id → 404 `not_found`。
+
+### `GET /api/telemetry/fingerprints/`
+
+指纹热榜，按 `count` 倒序。参数：`event_type`（可选）、`days`
+（默认 7，1–90，按 `last_seen` 过滤）、`limit`（默认 20，上限 100）。
+成功 200：`{"items": [...], "total": n, "limit": n, "days": n}`。
+
+### `POST /api/telemetry/errors/<id>/ticket/`
+
+从一条错误建工单。JSON 体：`category`（必填，8 类封闭枚举之一），
+`content`（可选；不填则服务端按事件自动生成摘要）。
+
+工单 `student_id` 取事件值，`correlation_id` 原样复制，`context` 注明
+`{"source": "error_log", "event_id", "fingerprint", "event_type",
+"machine_id", "app_version"}`，状态 `pending`，同时写流转留痕。
+同一 `correlation_id` 只建一张：已有则 200
+`{"ticket_id", "status", "existing": true, ...}`，新建则 201
+`{"ticket_id", "status", "existing": false, ...}`。
+非法分类 → 400 `invalid_category`；未知事件 → 404 `not_found`。
+
+### 工单回复
+
+`FeedbackTicket.reply`（2026-12-06 新增字段）：教师在状态流转时可带
+`reply`（`POST teacher/feedback/<id>/transition/` 表单字段或 JSON 体），
+有值即写入；学生经 `GET /api/feedback/mine/?student_id=` 的返回里
+看到 `reply`。

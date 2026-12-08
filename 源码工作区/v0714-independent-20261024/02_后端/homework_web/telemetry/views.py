@@ -331,7 +331,7 @@ def my_feedback(request):
     if not sid:
         return JsonResponse({"error": "missing_student_id"}, status=400)
     rows = FeedbackTicket.objects.filter(student_id=sid).values(
-        "id", "category", "content", "status", "correlation_id", "created_at", "updated_at"
+        "id", "category", "content", "status", "correlation_id", "reply", "created_at", "updated_at"
     )[:100]
     items = []
     for row in rows:
