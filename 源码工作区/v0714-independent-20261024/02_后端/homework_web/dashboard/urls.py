@@ -281,3 +281,13 @@ urlpatterns += [
     path("api/peer-review/<int:review_id>/submit", _peer_review_api.submit_review, name="api-peer-review-submit"),
 ]
 # ==== 0.15.0 L5 生生互评 end ====
+
+# ==== 0.15.0 L6 成绩构成公示 begin ====
+# 权重写 / 权重读 / 学生端成绩构成读：只在文件末尾追加，不动现有任何一行。
+from .views import grade_composition_api as _grade_composition_api
+
+urlpatterns += [
+    path("api/grade-weights/", _grade_composition_api.grade_weights, name="api-grade-weights"),
+    path("api/student/grade-composition/", _grade_composition_api.student_grade_composition, name="api-student-grade-composition"),
+]
+# ==== 0.15.0 L6 成绩构成公示 end ====

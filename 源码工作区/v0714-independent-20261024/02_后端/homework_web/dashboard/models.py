@@ -1048,3 +1048,49 @@ class PeerReviewAssignment(models.Model):
     def __str__(self):
         return f"{self.reviewer_student_id} 评 #{self.target_review_record_id} · {self.get_status_display()}"
 # ==== 0.15.0 L5 生生互评 end ====
+# ==== 0.15.0 L6 成绩构成公示 begin ====
+class GradeWeight(models.Model):
+    """一门课的成绩构成权重（0.15.0 L6 新增）。
+
+    一行 = 一个 LibraryItem 课程包的三项权重（视频完成 / 作业提交 /
+    教师终审）。权重数字是教师 / 管理员填的数据，代码里绝不硬编码任何
+    一门课的权重；权重未配置的课，学生端只显示单项分、不显示总分。
+    三项每项 0~100 的整数、和必须为 100（clean() 与 save() 共用
+    ``grade_composition.validate_weights`` 校验，口径唯一）。
+    调整留痕：每次写入把新权重追加进 change_history（时间 / 操作人 /
+    三项权重 / create 或 update），updated_by / updated_at 同步更新。
+    library_item 一对一：一门课最多一行权重；删课时 PROTECT 拦住，
+    权重配置不会因删课悄悄消失。
+    """
+
+    library_item = models.OneToOneField(LibraryItem, on_delete=models.PROTECT, related_name="grade_weight", verbose_name="课程包")
+    video_weight = models.PositiveSmallIntegerField("视频完成权重(%)", default=0)
+    submission_weight = models.PositiveSmallIntegerField("作业提交权重(%)", default=0)
+    teacher_weight = models.PositiveSmallIntegerField("教师终审权重(%)", default=0)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="grade_weight_updates", verbose_name="最后修改人")
+    change_history = models.JSONField("权重调整记录", default=list, blank=True)
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    updated_at = models.DateTimeField("最后修改时间", auto_now=True)
+
+    class Meta:
+        ordering = ("library_item__course_key",)
+        verbose_name = "成绩构成权重"
+        verbose_name_plural = "成绩构成权重"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from .grade_composition import WeightValidationError, validate_weights
+
+        try:
+            validate_weights(self.video_weight, self.submission_weight, self.teacher_weight)
+        except WeightValidationError as exc:
+            raise DjangoValidationError(str(exc)) from exc
+
+    def save(self, *args, **kwargs):
+        self.full_clean(exclude=("library_item",), validate_unique=False)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.library_item.course_key} · {self.video_weight}/{self.submission_weight}/{self.teacher_weight}"
+# ==== 0.15.0 L6 成绩构成公示 end ====
