@@ -22,6 +22,9 @@
     fillSundayDate: document.getElementById('fillSundayDate'),
     fillSundaySubmit: document.getElementById('fillSundaySubmit'),
     fillSundayStatus: document.getElementById('fillSundayStatus'),
+    smartPlan: document.getElementById('smartPlanContent'),
+    smartPlanBadge: document.getElementById('smartPlanBadge'),
+    smartPlanStatus: document.getElementById('smartPlanStatus'),
   };
 
   let items = [];
@@ -360,10 +363,78 @@
     }
   }));
 
+  /* 智能排档（课表真机 UI）：只读后端按课表排好的任务与时段。
+     时长一律标“估算”——后端给的是推算值，不是承诺。没导入课表时
+     后端排不出东西，这里只显示提示，不编任务。 */
+  function renderSmartPlan(data) {
+    if (!els.smartPlan) return;
+    const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    const plan = Array.isArray(data.plan) ? data.plan : [];
+    const unscheduled = Array.isArray(data.unscheduled) ? data.unscheduled : [];
+    if (!tasks.length && !plan.length) {
+      if (els.smartPlanBadge) els.smartPlanBadge.textContent = '未排档';
+      els.smartPlan.innerHTML = '<div class="empty"><div class="empty-art">◷</div><h3>还没有智能排档</h3><p>老师按你的课表排好任务后会出现在这里。还没导入课表时排不出东西，先去「我的课表」确认课表。</p></div>';
+      return;
+    }
+    if (els.smartPlanBadge) {
+      els.smartPlanBadge.textContent = `已排 ${tasks.length} 项`;
+    }
+    const basisLabel = (task) => {
+      const basis = String(task.estimate_basis || '');
+      if (basis === 'video_duration') return '按视频时长估算';
+      if (basis === 'historical') return '按过往用时估算';
+      if (basis === 'default') return '按默认时长估算';
+      return basis ? `估算（${escapeHtml(basis)}）` : '估算';
+    };
+    const taskRows = tasks.map((task) => {
+      const deadline = task.deadline ? ` · 截止 ${escapeHtml(task.deadline)}` : '';
+      const status = task.status ? ` · ${escapeHtml(task.status)}` : '';
+      return `<div style="padding:8px 0;border-top:1px solid #eef2f7;">
+        <strong style="font-size:13px;">${escapeHtml(task.title || task.course || '未命名任务')}</strong>
+        <div style="color:#64748b;font-size:13px;margin-top:2px;">${Number(task.minutes) || 0} 分钟（${basisLabel(task)}）${deadline}${status}</div>
+      </div>`;
+    }).join('');
+    const planRows = plan.map((day) => {
+      const items = Array.isArray(day.items) ? day.items : [];
+      if (!items.length) return '';
+      const label = day.date || day.weekday || '';
+      return `<div style="padding:8px 0;border-top:1px solid #eef2f7;">
+        <strong style="font-size:13px;">${escapeHtml(label)}</strong>
+        <span style="color:#64748b;font-size:12px;"> · ${Number(day.minutes) || 0} 分钟（估算）</span>
+        <div style="color:#475569;font-size:13px;margin-top:2px;">
+          ${items.map((item) => `${escapeHtml(item.start || '')}${item.end ? `–${escapeHtml(item.end)}` : ''} ${escapeHtml(item.title || '')}`).join('　')}
+        </div>
+      </div>`;
+    }).join('');
+    const unscheduledBlock = unscheduled.length
+      ? `<p style="margin:10px 0 0;color:#b45309;font-size:13px;">没排上的 ${unscheduled.length} 项：${unscheduled.map((item) => `${escapeHtml(item.title || '')}（${escapeHtml(item.reason || '课表里没空')})`).join('；')}</p>`
+      : '';
+    els.smartPlan.innerHTML = `${taskRows}${planRows}${unscheduledBlock}`;
+  }
+
+  async function loadSmartPlan() {
+    if (!els.smartPlan) return;
+    try {
+      const session = new URLSearchParams(window.location.search).get('session') || '';
+      const response = await fetch('/api/student/smart-plan', { headers: { 'X-StudyCheck-Session': session } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        const message = (data && data.error) || '读取智能排档失败。';
+        if (els.smartPlanStatus) els.smartPlanStatus.textContent = typeof message === 'string' ? message : '读取智能排档失败。';
+        return;
+      }
+      renderSmartPlan(data.result || {});
+      if (els.smartPlanStatus) els.smartPlanStatus.textContent = '';
+    } catch (error) {
+      if (els.smartPlanStatus) els.smartPlanStatus.textContent = '离线，暂时读不到智能排档。';
+    }
+  }
+
   nav.addEventListener('click', async () => {
     try {
       await loadToday();
       loadWeek().catch(() => {});
+      loadSmartPlan();
       loadAbsences();
       const summary = await post('upcoming', { days: 7 });
       if (!summary.days || !summary.days.length) {

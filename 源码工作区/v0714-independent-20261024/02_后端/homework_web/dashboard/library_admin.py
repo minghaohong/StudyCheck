@@ -43,13 +43,21 @@ def _parse_int(raw, *, default=None):
 
 
 def _format_calendar_deadline(raw):
-    """日历详情只显示到分钟：2026-12-07T08:42:39.048116+00:00 -> 2026-12-07 08:42。"""
+    """日历详情只显示到分钟的本地时间：2026-12-07T08:42:39.048116+00:00 -> 2026-12-07 16:42。
+
+    必须是本地时间：分组按 ``timezone.localtime``（TIME_ZONE）算日，
+    直接 strftime 一个 UTC 时间会在跨日时段与所在分组差一天（D3）。
+    """
+    from django.utils import timezone
+
     text = str(raw or "").strip()
     if not text:
         return text
     parsed = parse_datetime(text)
     if parsed is None:
         return text
+    if parsed.tzinfo is not None:
+        parsed = timezone.localtime(parsed)
     return parsed.strftime("%Y-%m-%d %H:%M")
 
 

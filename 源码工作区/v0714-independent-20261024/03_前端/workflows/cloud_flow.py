@@ -16,6 +16,27 @@ from workflows.cloud_status import _auth_headers
 from services.http_compat import urlopen as compat_urlopen
 
 
+def _friendly_http_error(exc: Exception) -> dict[str, Any]:
+    """把 urllib 异常翻译成给学生看的中文，不把原文（如
+    ``HTTP Error 404: Not Found``）直接贴到界面上。
+
+    状态码留在 code 里供诊断（NOT_FOUND / UNAUTHORIZED / SERVER_ERROR），
+    界面只显示 message。
+    """
+    import urllib.error
+
+    if isinstance(exc, urllib.error.HTTPError):
+        status = int(exc.code or 0)
+        if status == 404:
+            return {"code": "NOT_FOUND", "message": "这个功能在当前云端还没开通，本地功能不受影响，稍后再试。"}
+        if status in (401, 403):
+            return {"code": "UNAUTHORIZED", "message": "云端身份验证失败，请重新确认身份或联系老师。"}
+        if status >= 500:
+            return {"code": "SERVER_ERROR", "message": "云端服务暂时出了点问题，请稍后再试。"}
+        return {"code": "HTTP_ERROR", "message": "云端返回了一个错误，请稍后再试。"}
+    return {"code": "SERVER_TEMPORARILY_UNAVAILABLE", "message": "连不上云端，请检查网络后重试。"}
+
+
 def _get_json(path: str, params: dict[str, str]) -> dict[str, Any]:
     config = runtime_context.load_config()
     if not config.backend_base_url.strip():
@@ -29,7 +50,7 @@ def _get_json(path: str, params: dict[str, str]) -> dict[str, Any]:
         with compat_urlopen(request, timeout=10) as response:
             payload = json.loads(response.read().decode("utf-8", errors="replace"))
     except Exception as exc:  # 网络不可达 / 超时 / 非 JSON
-        return {"ok": False, "error": {"code": "SERVER_TEMPORARILY_UNAVAILABLE", "message": f"云端暂时无法访问：{exc}"}}
+        return {"ok": False, "error": _friendly_http_error(exc)}
     if not isinstance(payload, dict):
         return {"ok": False, "error": {"code": "INVALID_RESPONSE", "message": "云端返回的内容格式不正确。"}}
     return payload
@@ -90,7 +111,7 @@ def _post_json(path: str, body: dict[str, Any]) -> dict[str, Any]:
         with compat_urlopen(request, timeout=15) as response:
             payload = json.loads(response.read().decode("utf-8", errors="replace"))
     except Exception as exc:  # 网络不可达 / 超时 / 非 JSON
-        return {"ok": False, "error": {"code": "SERVER_TEMPORARILY_UNAVAILABLE", "message": f"云端暂时无法访问：{exc}"}}
+        return {"ok": False, "error": _friendly_http_error(exc)}
     if not isinstance(payload, dict):
         return {"ok": False, "error": {"code": "INVALID_RESPONSE", "message": "云端返回的内容格式不正确。"}}
     return payload

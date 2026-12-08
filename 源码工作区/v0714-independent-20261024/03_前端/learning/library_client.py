@@ -28,6 +28,9 @@ rejects a bare ``YYYY-MM-DD`` date); a date-only value is normalized to
 from __future__ import annotations
 
 import json
+import os
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,6 +39,48 @@ from pathlib import Path
 from typing import Any
 
 from services.http_compat import urlopen as compat_urlopen
+
+
+# D4：学习库缓存的进程内读写锁。单 exe 内多线程并发读写同一份
+# library_cache.json（30 秒自动同步 + 手动刷新 + 日历快照）：Windows 下
+# 读句柄未关时 tmp->json 的 replace 会报 WinError 32。读与写都走同一把
+# 锁；replace 再加退避重试，挡住锁外的其他进程/读者的瞬时占用。
+_CACHE_LOCK = threading.RLock()
+_CACHE_REPLACE_ATTEMPTS = 5
+_CACHE_REPLACE_BASE_DELAY = 0.05
+
+
+def _replace_with_retry(temporary: Path, target: Path) -> None:
+    """tmp->目标原子替换：WinError 32（文件正被占用）时退避重试。"""
+    delay = _CACHE_REPLACE_BASE_DELAY
+    for attempt in range(_CACHE_REPLACE_ATTEMPTS):
+        try:
+            temporary.replace(target)
+            return
+        except PermissionError:
+            if attempt == _CACHE_REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(delay)
+            delay *= 2
+        except OSError:
+            # 非权限类 OSError（如目标盘瞬断）同样值得重试一次口径；
+            # 最后一次原样抛出，调用方按原有错误文案上报。
+            if attempt == _CACHE_REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(delay)
+            delay *= 2
+
+
+def _read_cache_file(path: Path) -> dict:
+    """进程内加锁读一份缓存 JSON；读不到/损坏/非对象时返回 {}。"""
+    if not path or not path.exists():
+        return {}
+    with _CACHE_LOCK:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+    return data if isinstance(data, dict) else {}
 
 
 class LibraryClientError(Exception):
@@ -63,16 +108,24 @@ def _try_json(body: str) -> Any:
         return None
 
 
+def _friendly_http_message(status: int, service_name: str) -> str:
+    """404 不贴原文：学生看到的应是“功能还没开通”，而不是
+    ``HTTP 404``。其他状态码保持原样（调用方靠它排障）。"""
+    if status == 404:
+        return "这个功能在当前云端还没开通，请稍后再试。"
+    return f"{service_name}返回 HTTP {status}"
+
+
 def _error_from_body(body: str, status: int, service_name: str) -> LibraryClientError:
     data = _try_json(body)
     error = data.get("error") if isinstance(data, dict) else None
     if isinstance(error, dict):
         return LibraryClientError(
             str(error.get("code") or "http_error"),
-            str(error.get("message") or f"学习库服务返回 HTTP {status}"),
+            str(error.get("message") or _friendly_http_message(status, "学习库服务")),
             status,
         )
-    return LibraryClientError("http_error", f"{service_name}返回 HTTP {status}", status)
+    return LibraryClientError("http_error", _friendly_http_message(status, service_name), status)
 
 
 class LibraryClient:
@@ -185,6 +238,20 @@ class LibraryClient:
             raise LibraryClientError("bad_json", "学习库服务返回缺少日历数据。")
         return data
 
+    def fetch_timetable(self) -> dict:
+        """GET /api/student/timetable/：已确认课表 + 空闲分析（只读）。"""
+        data = self._get("/api/student/timetable/")
+        if not isinstance(data, dict) or "has_timetable" not in data:
+            raise LibraryClientError("bad_json", "学习库服务返回缺少课表数据。")
+        return data
+
+    def fetch_smart_plan(self) -> dict:
+        """GET /api/student/smart-plan/：按课表排好的学习任务与排档（只读）。"""
+        data = self._get("/api/student/smart-plan/")
+        if not isinstance(data, dict) or "tasks" not in data:
+            raise LibraryClientError("bad_json", "学习库服务返回缺少智能排档数据。")
+        return data
+
 
     # --------------------------------------------------------------- writing
     # Writes require network: offline raises "network" and nothing is queued.
@@ -248,10 +315,11 @@ class LibraryClient:
         """Return the last cached library; raise LibraryCacheMissing if none."""
         if not self.cache_path or not self.cache_path.exists():
             raise LibraryCacheMissing("没有本地学习库缓存。")
-        try:
-            data = json.loads(self.cache_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise LibraryCacheMissing("学习库缓存读取失败或已损坏。") from exc
+        with _CACHE_LOCK:
+            try:
+                data = json.loads(self.cache_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise LibraryCacheMissing("学习库缓存读取失败或已损坏。") from exc
         if not isinstance(data, dict):
             raise LibraryCacheMissing("学习库缓存格式不正确。")
         if self.student_id and str(data.get("student_id") or "").strip() != self.student_id:
@@ -282,9 +350,8 @@ class LibraryClient:
         """读缓存里的日历快照；没有、损坏或属于别人时返回 None（不抛错）。"""
         if not self.cache_path or not self.cache_path.exists():
             return None
-        try:
-            data = json.loads(self.cache_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        data = _read_cache_file(self.cache_path)
+        if not data:
             return None
         if not isinstance(data, dict):
             return None
@@ -298,7 +365,19 @@ class LibraryClient:
     def _write_cache(self, payload: dict) -> None:
         if not self.cache_path:
             return
-        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.cache_path.with_suffix(self.cache_path.suffix + ".tmp")
-        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporary.replace(self.cache_path)
+        # D4：写侧与读侧同一把锁；tmp 文件名带 pid + 线程 id，两个写线程
+        # 不再共用同一个 .tmp；replace 遇 WinError 32 时退避重试。
+        with _CACHE_LOCK:
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.cache_path.with_name(
+                "%s.%s.%s.tmp" % (self.cache_path.name, os.getpid(), threading.get_ident())
+            )
+            try:
+                temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+                _replace_with_retry(temporary, self.cache_path)
+            except OSError:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise

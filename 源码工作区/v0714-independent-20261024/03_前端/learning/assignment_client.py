@@ -47,6 +47,14 @@ def _try_json(body: str) -> Any:
         return None
 
 
+def _friendly_http_message(status: int) -> str:
+    """404 不贴原文：学生看到的应是“功能还没开通”，而不是
+    ``HTTP 404``。其他状态码保持原样（调用方靠它排障）。"""
+    if status == 404:
+        return "这个功能在当前云端还没开通，请稍后再试。"
+    return f"作业服务返回 HTTP {status}"
+
+
 class AssignmentClient:
     def __init__(self, base_url: str, student_id: str, cache_path: str | Path | None = None, timeout: float = 15.0, school_name: str = ""):
         self.base_url = str(base_url or "").strip().rstrip("/")
@@ -72,10 +80,10 @@ class AssignmentClient:
             if isinstance(error, dict):
                 raise AssignmentClientError(
                     str(error.get("code") or "http_error"),
-                    str(error.get("message") or f"作业服务返回 HTTP {exc.code}"),
+                    str(error.get("message") or _friendly_http_message(exc.code)),
                     exc.code,
                 )
-            raise AssignmentClientError("http_error", f"作业服务返回 HTTP {exc.code}", exc.code)
+            raise AssignmentClientError("http_error", _friendly_http_message(exc.code), exc.code)
         except urllib.error.URLError as exc:
             reason = str(getattr(exc, "reason", "") or exc) or type(exc).__name__
             raise AssignmentClientError("network", f"无法连接作业服务：{reason}") from exc

@@ -229,6 +229,9 @@
     gridCount: document.getElementById('scheduleGridCount'),
     prefill: document.getElementById('schedulePrefill'),
     thumbs: document.getElementById('evidenceThumbs'),
+    analysis: document.getElementById('timetableAnalysis'),
+    analysisBadge: document.getElementById('timetableAnalysisBadge'),
+    analysisStatus: document.getElementById('timetableAnalysisStatus'),
   };
 
   let draft = core().createDraft({});
@@ -903,6 +906,84 @@
     setStatus('已删除一节，记得重新确认。', '');
   });
 
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* 空闲分析（课表真机 UI）：只读已确认课表的后端分析结果。
+     has_timetable 为 false 时只显示“未导入课表”，不编任何空闲时段。 */
+  const ANALYSIS_WEEKDAYS = { 1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日' };
+
+  function renderTimetableAnalysis(data) {
+    if (!els.analysis) return;
+    const analysis = (data && data.analysis) || {};
+    if (!data || !data.has_timetable) {
+      if (els.analysisBadge) els.analysisBadge.textContent = '未导入课表';
+      els.analysis.innerHTML = '<div class="empty"><div class="empty-art">▤</div><h3>未导入课表</h3><p>先在上面粘贴课表文本并确认，或者点「从云端读取」拉取已确认的版本，分析才会出现。</p></div>';
+      return;
+    }
+    if (els.analysisBadge) {
+      els.analysisBadge.textContent = data.revision ? `已确认 · 第 ${data.revision} 版` : '已确认';
+    }
+    const days = Array.isArray(analysis.days) ? analysis.days : [];
+    const conflicts = Array.isArray(analysis.conflicts) ? analysis.conflicts : [];
+    const issues = Array.isArray(analysis.issues) ? analysis.issues : [];
+    const fmtMinutes = (value) => {
+      const minutes = Number(value) || 0;
+      const hours = Math.floor(minutes / 60);
+      return hours ? `${hours} 小时 ${minutes % 60} 分钟` : `${minutes} 分钟`;
+    };
+    const dayRows = days.map((day) => {
+      const name = ANALYSIS_WEEKDAYS[Number(day.weekday)] || `第 ${day.weekday} 天`;
+      const classes = Array.isArray(day.classes) ? day.classes : [];
+      const classText = classes.length
+        ? classes.map((entry) => `${escapeHtml(entry.start || '')}–${escapeHtml(entry.end || '')} ${escapeHtml(entry.course || '有课')}`).join('；')
+        : '没课';
+      const free = Array.isArray(day.free) ? day.free : [];
+      const freeText = free.length
+        ? free.map((slot) => `${escapeHtml(slot.start || '')}–${escapeHtml(slot.end || '')}`).join('、')
+        : '无空闲';
+      return `<div style="padding:8px 0;border-top:1px solid #eef2f7;">
+        <strong style="font-size:13px;">${escapeHtml(name)}</strong>
+        <span style="color:#64748b;font-size:12px;"> · 上课 ${fmtMinutes(day.busy_minutes)} · 空闲 ${fmtMinutes(day.free_minutes)}</span>
+        <div style="color:#475569;font-size:13px;margin-top:2px;">${classText}</div>
+        <div style="color:#64748b;font-size:13px;">空闲：${freeText}</div>
+      </div>`;
+    }).join('');
+    const conflictBlock = conflicts.length
+      ? `<p style="margin:10px 0 0;color:#b45309;font-size:13px;">时间冲突 ${conflicts.length} 处：${conflicts.map((item) => escapeHtml(item.message || `${item.weekday || ''} ${item.start || ''}–${item.end || ''}`)).join('；')}</p>`
+      : '';
+    const issueBlock = issues.length
+      ? `<p style="margin:6px 0 0;color:#64748b;font-size:13px;">${issues.map((item) => escapeHtml(item.message || item)).join('；')}</p>`
+      : '';
+    const busiest = analysis.busiest_day ? ` · 最忙 ${escapeHtml(ANALYSIS_WEEKDAYS[Number(analysis.busiest_day)] || analysis.busiest_day)}` : '';
+    const freest = analysis.freest_day ? ` · 最闲 ${escapeHtml(ANALYSIS_WEEKDAYS[Number(analysis.freest_day)] || analysis.freest_day)}` : '';
+    els.analysis.innerHTML = `
+      <p style="margin:0 0 4px;color:#475569;font-size:13px;">每周上课 ${fmtMinutes(analysis.weekly_class_minutes)} · 空闲 ${fmtMinutes(analysis.free_minutes_total)}${busiest}${freest}</p>
+      ${dayRows}
+      ${conflictBlock}
+      ${issueBlock}`;
+  }
+
+  async function loadTimetableAnalysis() {
+    if (!els.analysis) return;
+    try {
+      const session = new URLSearchParams(window.location.search).get('session') || '';
+      const response = await fetch('/api/student/timetable', { headers: { 'X-StudyCheck-Session': session } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        const message = (data && data.error) || '读取课表分析失败。';
+        if (els.analysisStatus) els.analysisStatus.textContent = typeof message === 'string' ? message : '读取课表分析失败。';
+        return;
+      }
+      renderTimetableAnalysis(data.result || {});
+      if (els.analysisStatus) els.analysisStatus.textContent = '';
+    } catch (error) {
+      if (els.analysisStatus) els.analysisStatus.textContent = '离线，暂时读不到课表分析。';
+    }
+  }
+
   async function refreshFromLocal() {
     try {
       const status = await post('status', {});
@@ -947,8 +1028,14 @@
       setStatus(error.message, 'error');
     }
   }
-  nav.addEventListener('click', refreshFromLocal);
-  window.addEventListener('studycheck:cloud-synced', refreshFromLocal);
+  nav.addEventListener('click', () => {
+    refreshFromLocal();
+    loadTimetableAnalysis();
+  });
+  window.addEventListener('studycheck:cloud-synced', () => {
+    refreshFromLocal();
+    loadTimetableAnalysis();
+  });
 
   renderEntries();
 })();

@@ -14,16 +14,25 @@ BACKEND = Path(__file__).resolve().parents[1]
 
 
 class CalendarDeadlineFormatTests(SimpleTestCase):
+    # D3：截止时间应为分钟级本地时间。08:42 UTC 是上海 16:42，
+    # 分组按本地日期算，显示若还贴 08:42 会与所在分组差一天。
     def test_iso_with_microseconds_and_tz(self):
         self.assertEqual(
             _format_calendar_deadline("2026-12-07T08:42:39.048116+00:00"),
-            "2026-12-07 08:42",
+            "2026-12-07 16:42",
         )
 
     def test_iso_without_microseconds(self):
         self.assertEqual(
             _format_calendar_deadline("2026-12-07T08:42:39+00:00"),
-            "2026-12-07 08:42",
+            "2026-12-07 16:42",
+        )
+
+    def test_utc_evening_crosses_to_next_local_day(self):
+        # 12-19 17:53 UTC = 12-20 01:53 CST（E2E 教师日历 12-20 分组实测）。
+        self.assertEqual(
+            _format_calendar_deadline("2026-12-19T17:53:46.953265+00:00"),
+            "2026-12-20 01:53",
         )
 
     def test_empty_and_invalid_pass_through(self):

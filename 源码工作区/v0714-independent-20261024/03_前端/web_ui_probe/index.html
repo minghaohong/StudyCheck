@@ -394,6 +394,16 @@
               偏好会随课表一起上传，老师排期时能看到；不填也不影响使用。
             </p>
           </article>
+
+          <article class="panel" style="margin-top:16px;">
+            <div class="panel-head">
+              <div><p class="eyebrow">ANALYSIS</p><h2>空闲分析</h2></div>
+              <span class="badge" id="timetableAnalysisBadge">未读取</span>
+            </div>
+            <p class="field-hint">按你已确认的课表算出每周空闲，老师就按这个排任务。还没导入课表时这里只会显示「未导入课表」，不会凭空编空闲时段。</p>
+            <div id="timetableAnalysis"><p style="margin:0;color:#64748b;">切到这一页时会自动读取。</p></div>
+            <p id="timetableAnalysisStatus" role="status" style="margin:8px 0 0;color:#64748b;font-size:13px;"></p>
+          </article>
         </div>
 
         <div class="workspace-view" data-page="plan">
@@ -448,6 +458,16 @@
               </div>
               <p id="fillSundayStatus" role="status" style="margin:8px 0 0;color:#64748b;font-size:13px;"></p>
             </div>
+          </article>
+
+          <article class="panel" style="margin-top:16px;">
+            <div class="panel-head">
+              <div><p class="eyebrow">SMART PLAN</p><h2>智能排档</h2></div>
+              <span class="badge" id="smartPlanBadge">未读取</span>
+            </div>
+            <p class="field-hint">老师按你的课表排好的学习任务和时段。时长都是<strong>估算</strong>（按作业量和过往用时推算），不是承诺，做得快慢都正常。还没导入课表时这里排不出东西。</p>
+            <div id="smartPlanContent"><p style="margin:0;color:#64748b;">切到这一页时会自动读取。</p></div>
+            <p id="smartPlanStatus" role="status" style="margin:8px 0 0;color:#64748b;font-size:13px;"></p>
           </article>
         </div>
 

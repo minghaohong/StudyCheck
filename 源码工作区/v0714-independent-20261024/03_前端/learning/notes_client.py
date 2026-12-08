@@ -44,16 +44,24 @@ def _try_json(body: str) -> Any:
         return None
 
 
+def _friendly_http_message(status: int, service_name: str) -> str:
+    """404 不贴原文：学生看到的应是“功能还没开通”，而不是
+    ``HTTP 404``。其他状态码保持原样（调用方靠它排障）。"""
+    if status == 404:
+        return "这个功能在当前云端还没开通，请稍后再试。"
+    return f"{service_name}返回 HTTP {status}"
+
+
 def _error_from_body(body: str, status: int, service_name: str) -> NotesClientError:
     data = _try_json(body)
     error = data.get("error") if isinstance(data, dict) else None
     if isinstance(error, dict):
         return NotesClientError(
             str(error.get("code") or "http_error"),
-            str(error.get("message") or f"笔记服务返回 HTTP {status}"),
+            str(error.get("message") or _friendly_http_message(status, "笔记服务")),
             status,
         )
-    return NotesClientError("http_error", f"{service_name}返回 HTTP {status}", status)
+    return NotesClientError("http_error", _friendly_http_message(status, service_name), status)
 
 
 class NotesClient:

@@ -56,6 +56,8 @@ class WatchClient:
             with compat_urlopen(request, timeout=self.timeout) as response:
                 body = response.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise WatchClientError("这个功能在当前云端还没开通，请稍后再试。") from exc
             try:
                 detail = json.loads(exc.read().decode("utf-8", errors="replace"))
             except (ValueError, OSError):

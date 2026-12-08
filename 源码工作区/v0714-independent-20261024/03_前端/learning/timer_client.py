@@ -88,6 +88,12 @@ class LearningTimerClient:
         try:
             with compat_urlopen(request, timeout=self.timeout) as response:
                 body = response.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            # HTTPError 是 URLError 的子类，必须先接：404 不贴原文。
+            self.online = False
+            if exc.code == 404:
+                raise TimerNetworkError("这个功能在当前云端还没开通，请稍后再试。") from exc
+            raise TimerNetworkError(f"服务端拒绝（HTTP {exc.code}）") from exc
         except urllib.error.URLError as exc:
             self.online = False
             raise TimerNetworkError(str(exc)) from exc

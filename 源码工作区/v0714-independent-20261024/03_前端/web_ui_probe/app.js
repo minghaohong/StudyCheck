@@ -392,7 +392,10 @@ function showInfo(title, content, htmlContent) {
   const node = document.querySelector('#infoDialogContent');
   if (htmlContent) node.innerHTML = htmlContent;
   else node.textContent = content || '暂无内容。';
-  infoDialog.showModal();
+  // D1：其余 showModal 调用点都判了 !dialog.open，这里没判——对话框已开
+  // 时 showModal() 抛 InvalidStateError，一次成功的详情加载会被 catch
+  // 成“课程详情加载失败”。已开时只换内容，不再调 showModal。
+  if (!infoDialog.open) infoDialog.showModal();
 }
 
 /* 附件预览与删除 */
@@ -458,7 +461,10 @@ async function api(path, options = {}, timeoutMs = 30000) {
   catch { throw new Error(response.status >= 500 ? '本地业务层暂时不可用，请稍后重试。' : '服务返回格式异常，请重试。'); }
   if (!response.ok || !payload.ok) {
     const detail = payload.error;
-    const message = typeof detail === 'string' ? detail : detail?.message || `操作失败（HTTP ${response.status}）`;
+    // 404 不贴原文：服务端没给中文说明时，给一句人话；状态码与路径仍挂在
+    // error 对象上供诊断（buildDiagnosticText 会带上），不进界面文案。
+    const fallback = response.status === 404 ? '这个功能找不到了，请稍后再试。' : `操作失败（HTTP ${response.status}）`;
+    const message = typeof detail === 'string' ? detail : detail?.message || fallback;
     // 把错误码、HTTP 状态、请求路径一起带出去：只有一句中文提示时，
     // 学生说不清、老师也查不到，最后只能「再试一次」。
     const failure = new Error(message);
@@ -4464,16 +4470,21 @@ function renderCatalogDetail(data) {
   const selectButton = selected
     ? (claimId ? '<button class="button secondary" type="button" data-catalog-deselect="' + claimId + '" data-title="' + escapeHtml(entry.title || '') + '">取消选课</button>' : '')
     : (entry.library_item_id ? '<button class="button primary" type="button" data-catalog-select="' + escapeHtml(entry.library_item_id) + '" data-title="' + escapeHtml(entry.title || '') + '">选这门课</button>' : '');
+  // D2：认领课没有本地 MD 时 markdownPath 为空，旧代码直接渲染 disabled
+  // 按钮——点 disabled 按钮不发任何事件，看起来就是“死按钮”。有进行中认
+  // 领时改走 start-library：服务端用详情原文物化本地课，再正常开始作业。
   const homeworkButton = markdownPath
     ? '<button class="button primary" type="button" data-catalog-homework="' + escapeHtml(markdownPath) + '">开始作业</button>'
-    : '<button class="button secondary" type="button" disabled title="这门课尚未同步到本机">开始作业</button>';
+    : (claimId
+      ? '<button class="button primary" type="button" data-catalog-start-library="' + key + '">开始作业</button>'
+      : '<button class="button secondary" type="button" disabled title="这门课尚未同步到本机">开始作业</button>');
   let html = '<div class="book-open">' +
     '<div class="book-page book-page-left">' +
     '<div class="book-mini-cover"><div class="book-spine"></div><div class="book-face"><h3>' + escapeHtml(entry.title || '未命名课程') + '</h3>' +
     '<p class="book-meta">' + catalogEntryMeta(entry) + '</p></div></div>' +
     '<div class="catalog-progress"><i style="width:' + Number(entry.progress_percent || 0) + '%"></i></div>' +
     '<p class="muted">进度 ' + Number(entry.progress_percent || 0) + '% · 已下载 ' + (entry.downloaded_count || 0) + '/' + (entry.total_videos || entry.episode_count || 0) + ' 集 · 已占 ' + escapeHtml(entry.downloaded_text || '0 B') + '</p>' +
-    '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + (entry.term_ended ? ' <span class="badge">已结课·复习模式</span>' : '') + (entry.deadline_at ? ' <span class="muted">截止 ' + escapeHtml(entry.deadline_at) + '</span>' : '') + '</p>' +
+    '<p><span class="badge">' + escapeHtml(catalogStatusLabel(entry.status)) + '</span>' + (entry.term_ended ? ' <span class="badge">已结课·复习模式</span>' : '') + (entry.deadline_at ? ' <span class="muted">截止 ' + escapeHtml(formatDateTime(entry.deadline_at)) + '</span>' : '') + '</p>' +
     '<div class="panel-actions">' +
     '<button class="button secondary" type="button" data-catalog-notes="' + key + '">查看笔记</button>' +
     homeworkButton + selectButton +
@@ -4586,6 +4597,21 @@ async function catalogStartHomework(markdownPath) {
   try {
     await api('/api/assignments/activate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: markdownPath})});
     await loadLocalState();
+    showToast('作业已载入，可开始学习。');
+    document.querySelector('.nav-item[data-view="tasks"]').click();
+  } catch (error) {
+    showInfo('作业载入失败', (error && error.message) || '作业载入失败。');
+  }
+}
+
+async function catalogStartLibrary(courseKey) {
+  // D2：认领课的书页“开始作业”——本地没有 MD，先物化再进任务页。
+  // 与 catalogStartHomework 同一成功路径（载入 → 刷新 → 跳任务页）。
+  if (!courseKey) { showToast('这门课尚未同步到本机，作业入口不可用。'); return; }
+  try {
+    await api('/api/catalog/' + encodeURIComponent(courseKey) + '/start-library', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    await loadLocalState();
+    await loadCatalogState();
     showToast('作业已载入，可开始学习。');
     document.querySelector('.nav-item[data-view="tasks"]').click();
   } catch (error) {
@@ -4747,6 +4773,8 @@ function initCatalogPanel() {
     if (notes) { catalogOpenNotes(notes.dataset.catalogNotes); return; }
     const homework = event.target.closest('[data-catalog-homework]');
     if (homework) { catalogStartHomework(homework.dataset.catalogHomework); return; }
+    const startLibrary = event.target.closest('[data-catalog-start-library]');
+    if (startLibrary) { catalogStartLibrary(startLibrary.dataset.catalogStartLibrary); return; }
     const select = event.target.closest('[data-catalog-select]');
     if (select) { catalogSelectBook(select.dataset.catalogSelect, select.dataset.title || ''); return; }
     const deselect = event.target.closest('[data-catalog-deselect]');

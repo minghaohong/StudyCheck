@@ -625,14 +625,14 @@ def _read_device_token() -> str:
 
 
 def _read_library_cache_raw() -> dict:
+    # D4：与 learning.library_client 共用同一把缓存锁读文件，避免写线程
+    # replace 时读到半截文件或撞上 WinError 32。
+    from learning.library_client import _read_cache_file
+
     path = _library_cache_path()
-    if path is None or not path.exists():
+    if path is None:
         return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return _read_cache_file(path)
 
 
 def _library_client() -> tuple[object | None, dict[str, str], str]:
@@ -740,6 +740,44 @@ def _badges_payload() -> dict[str, object]:
         return {"badges": client.fetch_badges(), "online": True}
     except LibraryClientError as exc:
         return {"badges": [], "online": False, "error": exc.message or "读取徽章失败。"}
+
+
+def _timetable_payload() -> dict[str, object]:
+    """GET /api/student/timetable 的只读代理：已确认课表 + 空闲分析。
+
+    无课表时后端返回 has_timetable=False，前端只显示“未导入课表”，
+    不编任何空闲时段。离线返回 online=False 由前端显示提示。
+    """
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        return {"has_timetable": False, "online": False, "error": error or "请联网后再试。"}
+    try:
+        result = client.fetch_timetable()
+        result["online"] = True
+        return result
+    except LibraryClientError as exc:
+        return {"has_timetable": False, "online": False, "error": exc.message or "读取课表失败。"}
+
+
+def _smart_plan_payload() -> dict[str, object]:
+    """GET /api/student/smart-plan 的只读代理：按课表排好的学习任务与排档。
+
+    时长一律是后端给的估算（estimate_basis），前端渲染时标“估算”，
+    不把它写成承诺。离线返回 online=False 由前端显示提示。
+    """
+    from learning.library_client import LibraryClientError
+
+    client, _identity, error = _library_client()
+    if client is None:
+        return {"tasks": [], "plan": [], "online": False, "error": error or "请联网后再试。"}
+    try:
+        result = client.fetch_smart_plan()
+        result["online"] = True
+        return result
+    except LibraryClientError as exc:
+        return {"tasks": [], "plan": [], "online": False, "error": exc.message or "读取智能排档失败。"}
 
 def _calendar_payload() -> dict[str, object]:
     """GET /api/student/calendar 的只读代理：在线拉取并缓存，失败读缓存。"""
@@ -906,6 +944,81 @@ def _catalog_detail_payload(course_key: str) -> dict[str, object]:
     except Exception:
         pass
     return detail
+
+
+def _catalog_start_library_payload(course_key: str) -> dict[str, object]:
+    """POST /api/catalog/<course_key>/start-library：认领课的书页“开始作业”（D2）。
+
+    根因：书库认领不物化成本地 MD/课程记录，``entry.markdown_path`` 恒为空，
+    书页按钮因此恒为 disabled——点 disabled 按钮本来就不发任何事件，看起来
+    就是“死按钮”。这里用学习库详情的学生版 MD 原文在本地物化一份，再走
+    现有 ``initialize_course`` 建本地课程记录，之后书页/任务页都按正常本
+    地课走。只做加法：不改认领、不改同步、不动已有本地课。
+
+    物化复用 ``save_assignment_markdown`` 的同一套保护：内容摘要校验、
+    同名不同内容不覆盖、成品来源 sidecar（跳 Codex、走本地确定性拆卡，
+    与教师下发成品同一口径——学习库 MD 同样经过教师复核才上架）。
+    建课后在进度记录上打 ``library_course_key``，让课程册配对不依赖标题
+    猜测（``_match_local_course`` 优先读这个字段）。
+    """
+    import hashlib
+
+    from learning import assignment_delivery, progress_io
+    from services import course_catalog
+    from workflows import import_md
+
+    items, claims, _progress, _state_payload = _catalog_library_inputs()
+    item = None
+    for candidate in items:
+        if not isinstance(candidate, dict):
+            continue
+        if str(candidate.get("course_key") or "") == course_key or str(candidate.get("library_item_id") or "") == course_key:
+            item = candidate
+            break
+    if item is None:
+        raise ValueError("这门课不在学习库里，请先在学习库认领。")
+    library_item_id = str(item.get("library_item_id") or "").strip()
+    library_course_key = str(item.get("course_key") or library_item_id).strip()
+    claim = course_catalog._active_claim_for_item(claims, library_item_id)
+    if claim is None:
+        raise ValueError("请先在学习库认领这门课，认领后才能开始作业。")
+    detail = _library_item_payload(library_item_id)
+    source_markdown = str(detail.get("source_markdown") or "").strip()
+    if not source_markdown:
+        raise ValueError("这门课的学习库详情里没有课程原文，请联系老师。")
+    filename = str(detail.get("source_filename") or "").strip() or (library_course_key + ".md")
+    sha256 = hashlib.sha256(source_markdown.encode("utf-8")).hexdigest()
+    saved = assignment_delivery.save_assignment_markdown(
+        {
+            "source_markdown": source_markdown,
+            "source_sha256": sha256,
+            "source_filename": filename,
+            "assignment_id": library_item_id,
+        },
+        Path(path_context.IMPORTS_DIR) / "library",
+    )
+    target = Path(str(saved["path"])).resolve()
+    course = import_md.initialize_course(target)
+    try:
+        progress = progress_io.load_progress(import_md.LEARNING_PROGRESS_PATH)
+        courses = progress.get("courses") if isinstance(progress.get("courses"), dict) else {}
+        stamped = False
+        for record in courses.values():
+            if isinstance(record, dict) and str(record.get("markdown_path") or "") == str(target):
+                record["library_course_key"] = library_course_key
+                record["library_item_id"] = library_item_id
+                stamped = True
+        if stamped:
+            progress_io.save_progress(import_md.LEARNING_PROGRESS_PATH, progress)
+    except Exception:
+        # 打标失败不影响开始作业：配对会退回标题匹配，书页仍能进。
+        pass
+    return {
+        "title": str(course.get("title") or detail.get("title") or library_course_key),
+        "path": str(target),
+        "course_key": library_course_key,
+        "library_item_id": library_item_id,
+    }
 
 
 def _catalog_storage_payload() -> dict[str, object]:
@@ -1623,6 +1736,28 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 self._json({"ok": False, "error": str(exc) or "读取徽章失败。"}, 400)
             return
         # ==== 0.15.0 O2 徽章 end ====
+        # ==== 课表真机 UI（D 路）begin ====
+        if route == "/api/student/timetable":
+            # GET /api/student/timetable 只读代理：已确认课表 + 空闲分析。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": _timetable_payload()})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取课表失败。"}, 400)
+            return
+        if route == "/api/student/smart-plan":
+            # GET /api/student/smart-plan 只读代理：按课表排好的学习任务与排档。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                self._json({"ok": True, "result": _smart_plan_payload()})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "读取智能排档失败。"}, 400)
+            return
+        # ==== 课表真机 UI（D 路）end ====
         # ==== 0.14.0 Phase 1 学习库 end ====
         # ==== 0.15.0 L4 逐集笔记 begin ====
         if route == "/api/notes" or route.startswith("/api/notes/"):
@@ -2342,6 +2477,17 @@ class StudyCheckHandler(SimpleHTTPRequestHandler):
                 self._json({"ok": True, "result": _catalog_favorite_payload(route, payload)})
             except Exception as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if route.startswith("/api/catalog/") and route.endswith("/start-library"):
+            # POST /api/catalog/<course_key>/start-library：认领课书页“开始作业”（D2）。
+            if not self._authorized():
+                self._json({"ok": False, "error": "本地会话无效，请重新打开 StudyCheck。"}, 401)
+                return
+            try:
+                course_key = _catalog_course_key_from_route(route)
+                self._json({"ok": True, "result": _catalog_start_library_payload(course_key)})
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc) or "作业载入失败。"}, 400)
             return
         # ==== 课程册一期 end ====
         if route != "/api/task/import":
