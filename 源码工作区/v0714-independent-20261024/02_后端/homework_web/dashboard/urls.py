@@ -265,3 +265,19 @@ urlpatterns += [
     path("api/student/smart-plan/", _timetable_api.student_smart_plan, name="api-student-smart-plan"),
 ]
 # ==== 课表分析 + 智能排档 end ====
+
+# ==== 0.15.0 L5 生生互评 begin ====
+# 互评 5 个端点：只在文件末尾追加，不动现有任何一行。
+# 顺序坑："api/teacher/peer-review/config" 与 "api/teacher/peer-review/allocate"
+# 必须排在 "api/teacher/peer-review/<str:assignment_id>/" 之前，否则会被当成
+# 作业编号吃掉（与 api/library/my-claims/ 必须排在条目详情路由之前的教训相同）。
+from .views import peer_review_api as _peer_review_api
+
+urlpatterns += [
+    path("api/teacher/peer-review/config", _peer_review_api.set_config, name="api-teacher-peer-review-config"),
+    path("api/teacher/peer-review/allocate", _peer_review_api.allocate, name="api-teacher-peer-review-allocate"),
+    path("api/teacher/peer-review/<str:assignment_id>/", _peer_review_api.teacher_reference, name="api-teacher-peer-review-reference"),
+    path("api/peer-review/my-reviews/", _peer_review_api.my_reviews, name="api-peer-review-my-reviews"),
+    path("api/peer-review/<int:review_id>/submit", _peer_review_api.submit_review, name="api-peer-review-submit"),
+]
+# ==== 0.15.0 L5 生生互评 end ====

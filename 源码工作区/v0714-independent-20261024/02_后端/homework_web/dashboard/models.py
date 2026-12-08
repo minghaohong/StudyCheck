@@ -965,3 +965,86 @@ class WatchExemption(models.Model):
     def __str__(self):
         return f"{self.student_id}（{self.school_name or '未填学校'}）· {'生效' if self.active else '已停用'}"
 # ==== 0.15.0 摄像头监测（C 轨） end ====
+
+# ==== 0.15.0 L5 生生互评 begin ====
+class PeerReviewConfig(models.Model):
+    """一份作业的互评开关与规则（0.15.0 L5 新增）。
+
+    只新增：OneToOne 挂在 Assignment 上，不改 Assignment 任何字段。
+    教师发布作业时通过互评配置接口新建/更新本行，才算把这份作业设为
+    互评作业；没有本行的作业（全部历史作业）终审流程一点不动。
+    reviews_per_student：每人评几份（默认 2，分配时按同组循环取）。
+    flag_threshold：互评分与教师终审分的百分制绝对分差达到该值即标 flag
+    （默认 30，staging 暂定规则，落盘/产品方可调，见 DESIGN.md）。
+    """
+
+    assignment = models.OneToOneField(Assignment, on_delete=models.CASCADE, related_name="peer_review_config", verbose_name="作业")
+    enabled = models.BooleanField("启用互评", default=True)
+    reviews_per_student = models.PositiveSmallIntegerField("每人评几份", default=2)
+    flag_threshold = models.PositiveSmallIntegerField("放水标旗阈值（百分制分差）", default=30)
+    allocated_at = models.DateTimeField("最近一次分配时间", null=True, blank=True)
+    allocated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="peer_review_allocations", verbose_name="分配人")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "互评配置"
+        verbose_name_plural = "互评配置"
+
+    def __str__(self):
+        return f"{self.assignment.assignment_id} · 互评{'开' if self.enabled else '关'}"
+
+
+class PeerReviewAssignment(models.Model):
+    """一条互评分配：谁评谁的哪份提交（0.15.0 L5 新增）。
+
+    匿名性：被评人只以 target_review_record_id 锚定评审库里的那行提交；
+    学生侧接口一律不返回被评人姓名/标识，教师侧参考视图才展示真名。
+    target_student_id / target_school_name 只存库内、不下发给互评人。
+    peer_score_percent：互评百分制分（按 rubric 分项合计折算，无量表时
+    直接取学生交的总分）；rubric_scores 存分项原样。
+    flagged：提交时若已有教师终审分且分差达阈值即标 True；教师终审在
+    互评之后才出时，教师参考视图读取时按同一规则刷新本字段（只写本表，
+    不碰 SubmissionFeedback 的任何流程与字段）。
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "待批改"
+        SUBMITTED = "submitted", "已提交"
+
+    config = models.ForeignKey(PeerReviewConfig, on_delete=models.CASCADE, related_name="review_assignments", verbose_name="互评配置")
+    reviewer_student_id = models.CharField("互评人", max_length=128)
+    reviewer_school_name = models.CharField("互评人学校", max_length=120)
+    target_review_record_id = models.PositiveBigIntegerField("被评提交评审记录 ID", db_index=True)
+    target_student_id = models.CharField("被评学生", max_length=128)
+    target_school_name = models.CharField("被评学生学校", max_length=120)
+    target_submission_id = models.CharField("被评提交编号", max_length=128, blank=True)
+    status = models.CharField("状态", max_length=16, choices=Status.choices, default=Status.PENDING)
+    rubric_scores = models.JSONField("互评分项得分", default=list, blank=True)
+    peer_score_percent = models.FloatField("互评百分制分", null=True, blank=True)
+    comment = models.TextField("互评评语", blank=True)
+    flagged = models.BooleanField("分差过大标旗", default=False)
+    flag_reason = models.CharField("标旗原因", max_length=240, blank=True)
+    submitted_at = models.DateTimeField("提交时间", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "互评分配"
+        verbose_name_plural = "互评分配"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("config", "reviewer_student_id", "reviewer_school_name", "target_review_record_id"),
+                name="unique_peer_review_target",
+            )
+        ]
+        indexes = [
+            models.Index(fields=("reviewer_student_id", "reviewer_school_name"), name="peer_review_reviewer_idx"),
+            models.Index(fields=("config", "status"), name="peer_review_config_status_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.reviewer_student_id} 评 #{self.target_review_record_id} · {self.get_status_display()}"
+# ==== 0.15.0 L5 生生互评 end ====
