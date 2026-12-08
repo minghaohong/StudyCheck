@@ -47,17 +47,14 @@ class ResubmitError(ValueError):
 
 
 def _auto_approve_active(now: float | None = None) -> bool:
-    """Return whether the temporary, explicitly configured auto-approval is active."""
-    raw = str(os.environ.get(AUTO_APPROVE_UNTIL_ENV) or "").strip()
-    if not raw:
-        return False
-    try:
-        deadline = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        if deadline.tzinfo is None:
-            deadline = deadline.replace(tzinfo=timezone.utc)
-    except ValueError:
-        return False
-    return float(now if now is not None else time.time()) <= deadline.timestamp()
+    """Auto-approval is permanently enabled (owner policy, 2026-10-31).
+
+    Every new answer-window request is approved automatically, no teacher
+    approval is required, regardless of the requested window length.
+    The old deadline env (STUDYCHECK_RESUBMIT_AUTO_APPROVE_UNTIL) is kept
+    for reference only and no longer gates approval.
+    """
+    return True
 
 
 def identity_key(student_name: str, school_name: str) -> str:
@@ -242,24 +239,23 @@ def create_request(database_path: Path | str, *, student_name: str, school_name:
         """, (identity, md_sha, video, day)).fetchone()
         if pending:
             return _public(pending) or {}
-        active = conn.execute("""
+        approved_rows = conn.execute("""
             SELECT * FROM answer_window_requests
             WHERE identity_key=? AND markdown_sha256=? AND video_id=? AND day_key=? AND status='approved'
-            ORDER BY requested_at DESC LIMIT 1
-        """, (identity, md_sha, video, day)).fetchone()
-        if active:
-            active_state = _effective_grant_state(active, now)
-            if active_state == GRANT_PENDING:
-                # 已经批了但还没领取：不能再开一条申请，否则老师会被重复申请淹没。
-                raise ResubmitError("GRANT_PENDING_PICKUP", "老师已批准的补时还没领取，请先点「开始补时」。")
-            if active_state == GRANT_ACTIVE and float(active["grant_expires_at"] or 0) > now:
+            ORDER BY requested_at DESC
+        """, (identity, md_sha, video, day)).fetchall()
+        for approved_row in approved_rows:
+            approved_state = _effective_grant_state(approved_row, now)
+            # 2026-11-04 owner policy: unpicked grants no longer block new
+            # applications; status/pickup always use the latest grant.
+            if approved_state == GRANT_ACTIVE and float(approved_row["grant_expires_at"] or 0) > now:
                 raise ResubmitError("WINDOW_ACTIVE", "老师批准的补交窗口仍在进行中。")
         request_id = "rq_" + uuid.uuid4().hex
         auto_approved = _auto_approve_active(now)
         status = "approved" if auto_approved else "pending"
         decided_at = datetime.now(timezone.utc).isoformat() if auto_approved else ""
         api_version = CLIENT_API_PICKUP if int(client_api_version or CLIENT_API_LEGACY) >= CLIENT_API_PICKUP else CLIENT_API_LEGACY
-        pickup_mode = auto_approved and api_version >= CLIENT_API_PICKUP
+        pickup_mode = False  # 2026-11-05 owner policy: no pickup step, grants immediately active (frontend unchanged)
         window_index = 0
         if auto_approved:
             previous = conn.execute("""
@@ -373,7 +369,7 @@ def decide_request(database_path: Path | str, *, request_id: str, decision: str,
             index = max(1, int(previous["max_index"] or 1)) + 1
         # 新客户端（申请时声明 v2）走「批准待领取」：先不给起止时间，
         # 学生点「开始补时」再写，避免老师上课时批、学生几小时后回来已经过期。
-        pickup_mode = decision == "approved" and int(row["client_api_version"] or CLIENT_API_LEGACY) >= CLIENT_API_PICKUP
+        pickup_mode = False  # 2026-11-05 owner policy: no pickup step, grants immediately active (frontend unchanged)
         conn.execute("""
             UPDATE answer_window_requests SET status=?, decided_at=?, teacher_note=?, decided_by=?,
                 window_index=?, grant_started_at=?, grant_expires_at=?,
