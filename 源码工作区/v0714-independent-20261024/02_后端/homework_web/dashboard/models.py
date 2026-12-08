@@ -484,6 +484,82 @@ class EpisodeNote(models.Model):
         return f"{self.student_id} · {self.course_key}#{self.episode_number} @{self.position_label}"
 # ==== 0.15.0 L4 逐集笔记 end ====
 
+# ==== 0.15.0 L7 逐集问答 begin ====
+class EpisodeDiscussion(models.Model):
+    """逐集问答：一条记录 = 一个问题或一条回复（0.15.0 L7 新增）。
+
+    只做“锚定到集号的问答”这个窄形态，绝不做全站通用论坛（通用交流在微
+    信群里）：问题挂在 (course_key, episode_number) 下，教师/同学可回，
+    好问题可被教师置顶；讨论得分不计入成绩、不碰任何成绩口径。
+    parent 为空 = 问题，非空 = 回复（只允许回复问题，不允许回复的回复，
+    一层结构）；course_key 是字符串锚点（与 L4 笔记同口径），不设外键，
+    问答不依赖认领关系存在；点赞数是去重后的计数（见 EpisodeDiscussionLike），
+    每次点赞 / 取消在事务里与 like_count 一起改。
+    """
+
+    class AuthorKind(models.TextChoices):
+        STUDENT = "student", "学生"
+        TEACHER = "teacher", "教师"
+
+    course_key = models.CharField("课程包标识", max_length=120)
+    course_title = models.CharField("课程标题", max_length=160, blank=True)
+    episode_number = models.PositiveIntegerField("集号")
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies", verbose_name="父贴（空=问题）")
+    author_kind = models.CharField("作者身份", max_length=16, choices=AuthorKind.choices, default=AuthorKind.STUDENT)
+    author_name = models.CharField("作者显示名", max_length=128)
+    school_name = models.CharField("学校", max_length=120, blank=True)
+    content = models.TextField("内容")
+    like_count = models.PositiveIntegerField("点赞数", default=0)
+    is_pinned = models.BooleanField("教师置顶", default=False)
+    pinned_at = models.DateTimeField("置顶时间", null=True, blank=True)
+    created_at = models.DateTimeField("提问/回复时间", auto_now_add=True)
+    updated_at = models.DateTimeField("最后修改时间", auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "逐集问答"
+        verbose_name_plural = "逐集问答"
+        indexes = [
+            models.Index(fields=("course_key", "episode_number"), name="discuss_episode_idx"),
+            models.Index(fields=("is_pinned", "-created_at"), name="discuss_pinned_idx"),
+        ]
+
+    @property
+    def is_question(self) -> bool:
+        return self.parent_id is None
+
+    def __str__(self):
+        kind = "问" if self.parent_id is None else "答"
+        return f"{kind} · {self.course_key}#{self.episode_number} · {self.author_name}"
+
+
+class EpisodeDiscussionLike(models.Model):
+    """问答点赞：一条记录 = 一个学生给一条问答点了一次赞（0.15.0 L7 新增）。
+
+    唯一约束 (discussion, student_id, school_name) 保证一人一条只计一次；
+    点赞只对学生开放（教师的认可是置顶，不是点赞）；取消点赞即删行，
+    like_count 在同一事务里同步增减。
+    """
+
+    discussion = models.ForeignKey(EpisodeDiscussion, on_delete=models.CASCADE, related_name="likes", verbose_name="问答")
+    student_id = models.CharField("点赞学生", max_length=128)
+    school_name = models.CharField("学校", max_length=120)
+    created_at = models.DateTimeField("点赞时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "问答点赞"
+        verbose_name_plural = "问答点赞"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("discussion", "student_id", "school_name"),
+                name="unique_discussion_like",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student_id} 赞 {self.discussion_id}"
+# ==== 0.15.0 L7 逐集问答 end ====
+
 
 # ==== 0.15.0 O2 徽章 begin ====
 class BadgeDefinition(models.Model):

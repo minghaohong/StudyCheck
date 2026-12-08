@@ -237,6 +237,21 @@ urlpatterns += [
     path("api/notes/<int:note_id>/", _notes_api.note_detail, name="api-note-detail"),
 ]
 # ==== 0.15.0 L4 逐集笔记 end ====
+
+# ==== 0.15.0 L7 逐集问答 begin ====
+# 问答 7 个端点（6 条路由：提问+按集列出 / 单条 / 回复 / 点赞 / 教师置顶 / 教师未答列表）：
+# 只在文件末尾追加，不动现有任何一行。
+from .views import discussion_api as _discussion_api
+
+urlpatterns += [
+    path("api/discussions/", _discussion_api.discussions, name="api-discussions"),
+    path("api/discussions/<int:discussion_id>/", _discussion_api.discussion_detail, name="api-discussion-detail"),
+    path("api/discussions/<int:discussion_id>/replies/", _discussion_api.discussion_replies, name="api-discussion-replies"),
+    path("api/discussions/<int:discussion_id>/like/", _discussion_api.discussion_like, name="api-discussion-like"),
+    path("api/discussions/<int:discussion_id>/pin/", _discussion_api.discussion_pin, name="api-discussion-pin"),
+    path("api/teacher/discussions/unanswered/", _discussion_api.unanswered_list, name="api-teacher-discussions-unanswered"),
+]
+# ==== 0.15.0 L7 逐集问答 end ====
 # ==== 0.15.0 教师端页面 begin ====
 # 徽章管理与学习日历教师页：只在文件末尾追加，不动现有任何一行。
 urlpatterns += [
