@@ -241,6 +241,7 @@
   const status = document.getElementById("teacher-auto-refresh");
   if (!status) return;
   let postInProgress = false;
+  let postSubmitTimer = null;
   let refreshing = false;
   const targets = ["teacher-live-metrics", "teacher-live-operations", "teacher-live-submissions"];
   const isEditing = () => {
@@ -248,11 +249,27 @@
     if (!active) return false;
     return active.matches("input:not([type=hidden]), textarea, select, [contenteditable=true]");
   };
+  const liveRegionHasFocus = () => targets.some((id) => {
+    const region = document.getElementById(id);
+    return region ? region.contains(document.activeElement) : false;
+  });
+  const refreshBlocked = () => postInProgress || isEditing() || liveRegionHasFocus();
   document.addEventListener("submit", (event) => {
-    if ((event.target.getAttribute("method") || "").toLowerCase() === "post") postInProgress = true;
+    if ((event.target.getAttribute("method") || "").toLowerCase() !== "post") return;
+    postInProgress = true;
+    if (postSubmitTimer) window.clearTimeout(postSubmitTimer);
+    // A normal POST navigates away and this timer dies with the page.
+    // If the submit never navigates (prevented or failed), unblock the
+    // timer after 10s and pick up fresh data instead of leaving
+    // auto-refresh disabled for the rest of the page lifetime.
+    postSubmitTimer = window.setTimeout(() => {
+      postSubmitTimer = null;
+      postInProgress = false;
+      syncData();
+    }, 10000);
   }, true);
   async function syncData() {
-    if (refreshing || document.hidden || postInProgress || isEditing()) return;
+    if (refreshing || document.hidden || refreshBlocked()) return;
     refreshing = true;
     status.textContent = "正在同步数据…";
     try {
@@ -263,7 +280,7 @@
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const incoming = new DOMParser().parseFromString(await response.text(), "text/html");
-      if (postInProgress || isEditing()) {
+      if (refreshBlocked()) {
         status.textContent = "编辑中，稍后同步";
         return;
       }

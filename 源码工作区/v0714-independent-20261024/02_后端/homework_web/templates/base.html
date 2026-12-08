@@ -24,24 +24,29 @@
         {% if user.is_authenticated %}
           {% if user.is_staff or user.profile.role == 'teacher' %}
             <a href="{% url 'teacher-today' %}" {% if request.resolver_match.url_name == 'teacher-today' or request.resolver_match.url_name == 'teacher-today-detail' %}aria-current="page"{% endif %}>今日看板</a>
-            <a href="{% url 'teacher-groups' %}" {% if request.resolver_match.url_name == 'teacher-groups' or request.resolver_match.url_name == 'teacher-groups-detail' %}aria-current="page"{% endif %}>分组</a>
             <a href="{% url 'teacher-dashboard' %}" {% if request.resolver_match.url_name == 'teacher-dashboard' %}aria-current="page"{% endif %}>提交管理</a>
             <a href="{% url 'teacher-grading' %}" {% if request.resolver_match.url_name == 'teacher-grading' %}aria-current="page"{% endif %}>批量评分</a>
             <a href="{% url 'teacher-resubmit-requests' %}" {% if request.resolver_match.url_name == 'teacher-resubmit-requests' %}aria-current="page"{% endif %}>补交审批</a>
-            <a href="{% url 'teacher-schedules' %}" {% if request.resolver_match.url_name == 'teacher-schedules' %}aria-current="page"{% endif %}>课表汇总</a>
             <a href="{% url 'teacher-analytics' %}" {% if request.resolver_match.url_name == 'teacher-analytics' or request.resolver_match.url_name == 'teacher-advanced-analytics' %}aria-current="page"{% endif %}>数据看板</a>
-            <a href="{% url 'teacher-homework-progress' %}" {% if request.resolver_match.url_name == 'teacher-homework-progress' %}aria-current="page"{% endif %}>作业进度</a>
-            <a href="{% url 'teacher-v11-group-progress' %}" {% if request.resolver_match.url_name == 'teacher-v11-group-progress' %}aria-current="page"{% endif %}>分组进度</a>
-            <a href="{% url 'teacher-reports' %}" {% if request.resolver_match.url_name == 'teacher-reports' %}aria-current="page"{% endif %}>教学报表</a>
-            <a href="{% url 'teacher-assignments' %}" {% if request.resolver_match.url_name == 'teacher-assignments' %}aria-current="page"{% endif %}>作业管理</a>
-            <a href="{% url 'teacher-students' %}" {% if request.resolver_match.url_name == 'teacher-students' %}aria-current="page"{% endif %}>学生管理</a>
-            <a href="{% url 'teacher-notifications' %}" {% if request.resolver_match.url_name == 'teacher-notifications' or request.resolver_match.url_name == 'teacher-reminders' %}aria-current="page"{% endif %}>提醒与通知</a>
-            <a href="{% url 'teacher-settings' %}" {% if request.resolver_match.url_name == 'teacher-settings' %}aria-current="page"{% endif %}>系统设置</a>
+            <details class="nav-group nav-group--more" id="more-management">
+              <summary id="more-management-button" aria-haspopup="true" aria-expanded="false" aria-controls="more-management-menu">更多管理</summary>
+              <div class="nav-group__menu" id="more-management-menu" role="menu" aria-label="更多管理">
+                <a role="menuitem" href="{% url 'teacher-groups' %}" {% if request.resolver_match.url_name == 'teacher-groups' or request.resolver_match.url_name == 'teacher-groups-detail' %}aria-current="page"{% endif %}>分组</a>
+                <a role="menuitem" href="{% url 'teacher-schedules' %}" {% if request.resolver_match.url_name == 'teacher-schedules' %}aria-current="page"{% endif %}>课表汇总</a>
+                <a role="menuitem" href="{% url 'teacher-homework-progress' %}" {% if request.resolver_match.url_name == 'teacher-homework-progress' %}aria-current="page"{% endif %}>作业进度</a>
+                <a role="menuitem" href="{% url 'teacher-v11-group-progress' %}" {% if request.resolver_match.url_name == 'teacher-v11-group-progress' %}aria-current="page"{% endif %}>分组进度</a>
+                <a role="menuitem" href="{% url 'teacher-reports' %}" {% if request.resolver_match.url_name == 'teacher-reports' %}aria-current="page"{% endif %}>教学报表</a>
+                <a role="menuitem" href="{% url 'teacher-assignments' %}" {% if request.resolver_match.url_name == 'teacher-assignments' %}aria-current="page"{% endif %}>作业管理</a>
+                <a role="menuitem" href="{% url 'teacher-students' %}" {% if request.resolver_match.url_name == 'teacher-students' %}aria-current="page"{% endif %}>学生管理</a>
+                <a role="menuitem" href="{% url 'teacher-notifications' %}" {% if request.resolver_match.url_name == 'teacher-notifications' or request.resolver_match.url_name == 'teacher-reminders' %}aria-current="page"{% endif %}>提醒与通知</a>
+                <a role="menuitem" href="{% url 'teacher-settings' %}" {% if request.resolver_match.url_name == 'teacher-settings' %}aria-current="page"{% endif %}>系统设置</a>
+                {% if user.is_staff %}<a role="menuitem" href="{% url 'account-manage' %}" {% if request.resolver_match.url_name == 'account-manage' %}aria-current="page"{% endif %}>账号管理</a>{% endif %}
+                {% if user.is_staff %}<a role="menuitem" href="{% url 'collaboration-upload' %}" {% if request.resolver_match.url_name == 'collaboration-upload' %}aria-current="page"{% endif %}>协作上传</a>{% endif %}
+              </div>
+            </details>
           {% else %}
             <a href="{% url 'student-dashboard' %}" {% if request.resolver_match.url_name == 'student-dashboard' %}aria-current="page"{% endif %}>我的作业</a>
           {% endif %}
-          {% if user.is_staff %}<a href="{% url 'account-manage' %}" {% if request.resolver_match.url_name == 'account-manage' %}aria-current="page"{% endif %}>账号管理</a>{% endif %}
-          {% if user.is_staff %}<a href="{% url 'collaboration-upload' %}" {% if request.resolver_match.url_name == 'collaboration-upload' %}aria-current="page"{% endif %}>协作上传</a>{% endif %}
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button class="nav-command" type="submit">退出登录</button>
@@ -63,6 +68,56 @@
     {% block content %}{% endblock %}
   </main>
   <script src="{% static 'vendor/tabler/tabler.min.js' %}"></script>
+  <script>
+  // 更多菜单键盘操作：summary 原生支持聚焦与 Enter/Space 开合；
+  // 这里补 Esc 关闭、方向键在菜单项之间移动、点外部/焦点移出关闭、
+  // 以及 aria-expanded 同步。窄屏下菜单由 CSS 改为流内展开。
+  (() => {
+    const group = document.getElementById("more-management");
+    if (!group) return;
+    const summary = document.getElementById("more-management-button");
+    const menu = document.getElementById("more-management-menu");
+    if (!summary || !menu) return;
+    const items = () => Array.from(menu.querySelectorAll("[role='menuitem']"));
+    const syncExpanded = () => summary.setAttribute("aria-expanded", group.open ? "true" : "false");
+    const closeMenu = () => { group.open = false; };
+    group.addEventListener("toggle", syncExpanded);
+    summary.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && group.open) {
+        event.preventDefault();
+        closeMenu();
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        if (!group.open) group.open = true;
+        const first = items()[0];
+        if (first) first.focus();
+      }
+    });
+    menu.addEventListener("keydown", (event) => {
+      const list = items();
+      const index = list.indexOf(document.activeElement);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenu();
+        summary.focus();
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        const next = list[(index + 1) % list.length];
+        if (next) next.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        const prev = list[(index - 1 + list.length) % list.length];
+        if (prev) prev.focus();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (group.open && !group.contains(event.target)) closeMenu();
+    });
+    document.addEventListener("focusin", (event) => {
+      if (group.open && !group.contains(event.target)) closeMenu();
+    });
+  })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

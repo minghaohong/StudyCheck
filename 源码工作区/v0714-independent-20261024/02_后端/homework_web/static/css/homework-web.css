@@ -175,6 +175,7 @@ a:hover {
   box-shadow: 0 14px 30px rgba(25, 44, 52, .16);
 }
 .nav-group__menu a { justify-content: flex-start; width: 100%; }
+.nav-group--more .nav-group__menu { left: auto; right: 0; }
 
 .app-main {
   min-height: calc(100vh - 59px);
@@ -822,6 +823,9 @@ a:hover {
   }
 
   .nav-group__menu { min-width: 160px; }
+  .nav-group { position: static; width: 100%; }
+  .nav-group > summary { width: 100%; }
+  .nav-group--more .nav-group__menu { position: static; width: 100%; min-width: 0; box-shadow: none; }
 
   .app-main,
   .auth-shell,
