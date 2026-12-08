@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import re
 import time
@@ -20,6 +21,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
+
+try:
+    from pypdf import PdfReader
+except Exception:  # pragma: no cover - pypdf missing: PDF import errors out clearly
+    PdfReader = None
 
 from storage import path_context
 
@@ -226,7 +232,7 @@ def _save_papers(papers: list[dict[str, Any]]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 从文件导入论文（docx / txt / md）——纯解析，不碰现有数据
+# 从文件导入论文（docx / txt / md / pdf）——纯解析，不碰现有数据
 # ---------------------------------------------------------------------------
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -266,17 +272,63 @@ def _decode_text(raw: bytes) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
+
+
+_MAX_PDF_PAGES = 100  # 论文通常 < 50 页；12MB 上限 + 60 秒前端超时下，超长 PDF 只提前 100 页
+
+
+def _pdf_to_text(raw: bytes) -> tuple[str, int, bool]:
+    """PDF 提文本：返回 (body, 总页数, 是否截断)。
+
+    用 pypdf（与 services/codex_input_index.extract_pdf_text 同一库、同一风格：
+    可选 import、按页提文本、每页前加 [第 N 页] 标记）。失败一律抛中文
+    ValueError，学生能照着做；扫描版提不到文字时明说要 OCR。
+    """
+    if PdfReader is None:
+        raise ValueError("当前环境缺少 pypdf，PDF 导入暂不可用，请按 requirements.txt 安装依赖后重试。")
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+    except Exception as exc:
+        raise ValueError("这个 PDF 打不开或格式不对，请重新导出一份再试。") from exc
+    if getattr(reader, "is_encrypted", False):
+        try:
+            unlocked = reader.decrypt("")
+        except Exception:
+            unlocked = 0
+        if not unlocked:
+            raise ValueError("这个 PDF 设置了打开密码，请先在阅读器里取消密码保护再导入。")
+    try:
+        pages = list(reader.pages)
+    except Exception as exc:
+        raise ValueError("这个 PDF 打不开或格式不对，请重新导出一份再试。") from exc
+    page_count = len(pages)
+    truncated = page_count > _MAX_PDF_PAGES
+    chunks: list[str] = []
+    try:
+        for page_index, page in enumerate(pages[:_MAX_PDF_PAGES], start=1):
+            text = (page.extract_text() or "").strip()
+            if text:
+                chunks.append(f"\n[第 {page_index} 页]\n{text}")
+    except Exception as exc:
+        raise ValueError("这个 PDF 打不开或格式不对，请重新导出一份再试。") from exc
+    body = "\n".join(chunks).strip()
+    if not body:
+        raise ValueError("没能从这个 PDF 里读出文字：如果是扫描版（图片型）PDF，需要先 OCR 转文字再导入。")
+    return body, page_count, truncated
+
 def _guess_title(body: str, filename: str) -> str:
     """从正文首行猜标题：md 的 # 标题 / 第一行非空文字 / 回退到文件名。"""
     for line in body.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
+        if re.match(r"^\[第 \d+ 页\]$", stripped):
+            continue  # PDF 提文本时每页前的 [第 N 页] 标记不是标题
         cleaned = re.sub(r"^#{1,6}\s*", "", stripped).strip()
         if cleaned and len(cleaned) <= 120:
             return cleaned
         break
-    stem = re.sub(r"\.(docx|txt|md|markdown)$", "", filename, flags=re.I).strip()
+    stem = re.sub(r"\.(docx|txt|md|markdown|pdf)$", "", filename, flags=re.I).strip()
     return stem or "导入的论文"
 
 
@@ -287,9 +339,9 @@ def import_from_file(filename: str, base64_data: str) -> dict[str, Any]:
     """
     name = str(filename or "").strip()
     ext = Path(name).suffix.lower()
-    allowed = {".docx", ".txt", ".md", ".markdown"}
+    allowed = {".docx", ".txt", ".md", ".markdown", ".pdf"}
     if ext not in allowed:
-        raise ValueError("只支持 Word 文档（.docx）和文本（.txt / .md），收到的是 " + (ext or "无扩展名"))
+        raise ValueError("只支持 Word 文档（.docx）、文本（.txt / .md）和 PDF（.pdf），收到的是 " + (ext or "无扩展名"))
     if not base64_data:
         raise ValueError("文件内容为空，请重新选择文件。")
     try:
@@ -301,6 +353,8 @@ def import_from_file(filename: str, base64_data: str) -> dict[str, Any]:
     if len(raw) > 12 * 1024 * 1024:
         raise ValueError("文件太大（超过 12MB），请先精简内容再导入。")
 
+    page_count = 0
+    truncated = False
     if ext == ".docx":
         try:
             body = _docx_to_text(raw)
@@ -308,6 +362,8 @@ def import_from_file(filename: str, base64_data: str) -> dict[str, Any]:
             # 损坏 / 旧版 .doc 改名 / 加密文档都会在这里炸。转成用户能照做的提示，
             # 否则 HTTP 层只会把原始异常抛给前端，学生看到一堆 zipfile 报错。
             raise ValueError("这个 Word 文档打不开或格式不对，请用 WPS / Word 重新另存为 .docx 后再试。") from exc
+    elif ext == ".pdf":
+        body, page_count, truncated = _pdf_to_text(raw)
     else:
         body = _decode_text(raw).strip()
 
@@ -320,6 +376,9 @@ def import_from_file(filename: str, base64_data: str) -> dict[str, Any]:
         "course": "",
         "filename": name,
         "char_count": len(body),
+        "page_count": page_count,
+        "source_format": "pdf" if ext == ".pdf" else "text",
+        "truncated": truncated,
     }
 
 

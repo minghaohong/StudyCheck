@@ -577,8 +577,8 @@
         var file = fileInput.files && fileInput.files[0];
         if (!file) return;
         var ext = (file.name.split('.').pop() || '').toLowerCase();
-        if (['docx', 'txt', 'md', 'markdown'].indexOf(ext) < 0) {
-          window.alert('只支持 Word（.docx）和文本（.txt / .md）文件。');
+        if (['docx', 'txt', 'md', 'markdown', 'pdf'].indexOf(ext) < 0) {
+          window.alert('只支持 Word（.docx）、文本（.txt / .md）和 PDF（.pdf）文件。');
           return;
         }
         importBtn.disabled = true;
@@ -599,8 +599,9 @@
 
           var title = parsed.title || file.name;
           var body = parsed.body;
+          var pageInfo = parsed.page_count ? ('\n页数：' + parsed.page_count + ' 页' + (parsed.truncated ? '（仅提取前 100 页）' : '')) : '';
           var ok = window.confirm(
-            '已读出「' + file.name + '」：\n\n题目：' + title + '\n正文：约 ' + (parsed.char_count || body.length) +
+            '已读出「' + file.name + '」：\n\n题目：' + title + pageInfo + '\n正文：约 ' + (parsed.char_count || body.length) +
             ' 字\n\n确定把它放进论文库开始学习吗？'
           );
           if (!ok) { setImportHint('已取消导入。', false); return; }
