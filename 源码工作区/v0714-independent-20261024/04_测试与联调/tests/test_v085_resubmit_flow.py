@@ -50,8 +50,10 @@ def test_cloud_request_is_idempotent_and_grant_has_absolute_deadline(tmp_path: P
     first = resubmit_store.create_request(database, **values)
     again = resubmit_store.create_request(database, **values)
     assert first["request_id"] == again["request_id"]
-    assert len(resubmit_store.list_requests(database)) == 1
-    approved = resubmit_store.decide_request(database, request_id=first["request_id"], decision="approved", teacher_name="老师")
+    # Option A：申请当场即批，待审批列表为空；已批准列表里恰好一条。
+    assert len(resubmit_store.list_requests(database)) == 0
+    assert len(resubmit_store.list_requests(database, status="approved")) == 1
+    approved = first
     assert approved["window_index"] == 2
     assert 1199 <= approved["grant_expires_at"] - approved["grant_started_at"] <= 1201
     assert resubmit_store.student_status(database, student_name="张三", school_name="示例学校",
@@ -95,9 +97,11 @@ def test_cloud_request_is_idempotent_and_grant_has_absolute_deadline(tmp_path: P
     assert expired["frozen"] and expired["can_request_again"]
 
 
-def test_rejected_request_never_grants(tmp_path: Path) -> None:
+def test_rejected_request_never_grants(tmp_path: Path, monkeypatch) -> None:
     database = tmp_path / "review.sqlite3"
     resubmit_store.init_tables(database)
+    # 关掉自动审批，造出待审批的申请，老师才能驳回（自动审批下申请当场即批，无待驳回状态）。
+    monkeypatch.setattr(resubmit_store, "_auto_approve_active", lambda now=None: False)
     request = resubmit_store.create_request(
         database, student_name="张三", school_name="示例学校", markdown_sha256="b" * 64,
         video_id="L001", day_key="Day01", assignment_key="A-1", window_seconds=1200,
@@ -172,9 +176,10 @@ def test_receiver_http_requires_identity_and_teacher_approval(tmp_path: Path) ->
             post({**base, "action": "status"}, token="wrong")
         assert unauthorized.value.code == 401
         first = post({**base, "action": "create", "client_request_id": "client-1"})["request"]
-        assert first["status"] == "pending"
+        # Option A：HTTP 申请当场即批、立即计时，不再有待审批状态。
+        assert first["status"] == "approved"
+        assert first["window_index"] == 2
         assert post({**base, "action": "create", "client_request_id": "client-1"})["request"]["request_id"] == first["request_id"]
-        resubmit_store.decide_request(database, request_id=first["request_id"], decision="approved", teacher_name="老师")
         approved = post({**base, "action": "status"})["request"]
         assert approved["status"] == "approved"
         assert approved["window_index"] == 2

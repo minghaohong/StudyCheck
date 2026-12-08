@@ -1,7 +1,8 @@
-"""补时「批准待领取」状态机：批准不开始计时，学生领取才计时。
+"""补时自动审批（Option A，2026-10-31 主人策略）：申请即自动批准、立即开始计时，无领取步骤。
 
-覆盖文档 §D 的 P0：旧客户端仍按原语义立即拿到窗口，新客户端拿到待领取，
-激活幂等，领取期限过期后必须重新申请；不重发历史已过期窗口。
+覆盖：v2/旧客户端一律立即拿到可用窗口，激活幂等，过期窗口后可重新申请；
+不重发历史已过期窗口。
+（2026-12-08 改写：旧「批准待领取」语义已废除，见 Django 侧 tests_resubmit_pickup.py 改写。）
 """
 
 from __future__ import annotations
@@ -44,19 +45,19 @@ def _auto_approve_on(monkeypatch) -> None:
     monkeypatch.setenv(resubmit_store.AUTO_APPROVE_UNTIL_ENV, "2999-01-01T00:00:00Z")
 
 
-def test_auto_approval_of_v2_client_does_not_start_the_clock(tmp_path: Path, monkeypatch) -> None:
+def test_auto_approval_of_v2_client_starts_the_clock_immediately(tmp_path: Path, monkeypatch) -> None:
     database = tmp_path / "review.sqlite3"
     resubmit_store.init_tables(database)
     _auto_approve_on(monkeypatch)
 
     approved = _create(database)
     assert approved["status"] == "approved"
-    assert approved["grant_state"] == "pending_pickup"
-    assert approved["needs_activation"] is True
-    # 关键：批准那一刻不写起止时间，所以不会「学生回来时已经过期」。
-    assert approved["grant_started_at"] == 0
-    assert approved["grant_expires_at"] == 0
-    assert approved["grant_pickup_expires_at"] > time.time()
+    assert approved["grant_state"] == "active"
+    assert approved["needs_activation"] is False
+    # Option A：批准即开始计时，起止时间当场写好，不再等学生领取。
+    assert approved["grant_started_at"] > 0
+    assert 1199 <= approved["grant_expires_at"] - approved["grant_started_at"] <= 1201
+    assert approved["grant_pickup_expires_at"] == 0
 
 
 def test_activation_starts_the_clock_once_and_stays_idempotent(tmp_path: Path, monkeypatch) -> None:
@@ -82,17 +83,21 @@ def test_activation_starts_the_clock_once_and_stays_idempotent(tmp_path: Path, m
     assert again["grant_expires_at"] == activated["grant_expires_at"]
 
 
-def test_teacher_approval_of_v2_request_also_waits_for_pickup(tmp_path: Path) -> None:
+def test_teacher_approval_of_v2_request_starts_the_clock_immediately(tmp_path: Path, monkeypatch) -> None:
     database = tmp_path / "review.sqlite3"
     resubmit_store.init_tables(database)
+    # 先关掉自动审批，造出一条待审批的申请，再由老师批。
+    monkeypatch.setattr(resubmit_store, "_auto_approve_active", lambda now=None: False)
     created = _create(database)  # 没有自动审批 → pending
     assert created["status"] == "pending"
     decided = resubmit_store.decide_request(
         database, request_id=created["request_id"], decision="approved", teacher_name="李老师",
     )
     assert decided["status"] == "approved"
-    assert decided["grant_state"] == "pending_pickup"
-    assert decided["grant_started_at"] == 0
+    assert decided["grant_state"] == "active"
+    assert decided["needs_activation"] is False
+    assert decided["grant_started_at"] > 0
+    assert 1199 <= decided["grant_expires_at"] - decided["grant_started_at"] <= 1201
 
 
 def test_legacy_client_keeps_the_old_immediate_window(tmp_path: Path, monkeypatch) -> None:
@@ -106,17 +111,17 @@ def test_legacy_client_keeps_the_old_immediate_window(tmp_path: Path, monkeypatc
     assert 1199 <= legacy["grant_expires_at"] - legacy["grant_started_at"] <= 1201
 
 
-def test_pending_pickup_blocks_duplicate_requests(tmp_path: Path, monkeypatch) -> None:
+def test_active_grant_blocks_duplicate_requests(tmp_path: Path, monkeypatch) -> None:
     database = tmp_path / "review.sqlite3"
     resubmit_store.init_tables(database)
     _auto_approve_on(monkeypatch)
     _create(database)
     with pytest.raises(resubmit_store.ResubmitError) as excinfo:
         _create(database, client_id="c-2")
-    assert excinfo.value.code == "GRANT_PENDING_PICKUP"
+    assert excinfo.value.code == "WINDOW_ACTIVE"
 
 
-def test_expired_pickup_must_be_requested_again(tmp_path: Path, monkeypatch) -> None:
+def test_expired_window_allows_a_fresh_request(tmp_path: Path, monkeypatch) -> None:
     database = tmp_path / "review.sqlite3"
     resubmit_store.init_tables(database)
     _auto_approve_on(monkeypatch)
@@ -124,9 +129,10 @@ def test_expired_pickup_must_be_requested_again(tmp_path: Path, monkeypatch) -> 
 
     with sqlite3.connect(database) as conn:
         conn.execute(
-            "UPDATE answer_window_requests SET grant_pickup_expires_at=? WHERE request_id=?",
+            "UPDATE answer_window_requests SET grant_expires_at=? WHERE request_id=?",
             (time.time() - 60, approved["request_id"]),
         )
+    # 窗口已过期：激活拒绝，学生状态为 expired。
     with pytest.raises(resubmit_store.ResubmitError) as excinfo:
         resubmit_store.activate_grant(
             database, request_id=approved["request_id"], student_name="张三", school_name="示例学校",
@@ -138,7 +144,7 @@ def test_expired_pickup_must_be_requested_again(tmp_path: Path, monkeypatch) -> 
         video_id="V1", day_key="Day01",
     )
     assert status["grant_state"] == "expired"
-    # 领取过期后允许重新申请，而不是把学生永久锁死。
+    # 过期窗口不再拦新申请，而不是把学生永久锁死。
     fresh = _create(database, client_id="c-retry")
     assert fresh["request_id"] != approved["request_id"]
 
@@ -213,8 +219,8 @@ def test_client_does_not_unlock_on_pending_grant(tmp_path: Path, monkeypatch) ->
     assert after["frozen"] is False
 
 
-def test_receiver_http_pickup_flow_end_to_end(tmp_path: Path, monkeypatch) -> None:
-    """真实 HTTP：申请 → 老师批 → 待领取 → 学生激活 → 客户端拿到可用的窗口。"""
+def test_receiver_http_immediate_flow_end_to_end(tmp_path: Path, monkeypatch) -> None:
+    """真实 HTTP：申请 → 自动批准、立即计时 → 激活幂等 → 客户端拿到可用的窗口。"""
     import threading
     import urllib.request
 
@@ -260,18 +266,23 @@ def test_receiver_http_pickup_flow_end_to_end(tmp_path: Path, monkeypatch) -> No
         created = post("/api/resubmit-request", {
             **base, "action": "create", "client_request_id": "cr-1", "client_api_version": 2,
         })["request"]
-        assert created["status"] == "pending"
+        # Option A：申请当场即批、立即计时，不再有待领取状态。
+        assert created["status"] == "approved"
+        assert created["grant_state"] == "active"
+        assert created["needs_activation"] is False
+        assert created["grant_started_at"] > 0
 
-        resubmit_store.decide_request(database, request_id=created["request_id"],
-                                      decision="approved", teacher_name="老师")
         approved = post("/api/resubmit-request", {**base, "action": "status"})["request"]
-        assert approved["needs_activation"] is True
-        assert approved["grant_started_at"] == 0
+        assert approved["status"] == "approved"
+        assert approved["grant_state"] == "active"
+        assert approved["needs_activation"] is False
+        assert approved["grant_started_at"] == created["grant_started_at"]
 
         activated = post("/api/resubmit-request", {
             **base, "action": "activate", "request_id": created["request_id"],
         })["request"]
         assert activated["grant_state"] == "active"
+        assert activated["grant_started_at"] == created["grant_started_at"]
         assert 1199 <= activated["grant_expires_at"] - activated["grant_started_at"] <= 1201
 
         repeat = post("/api/resubmit-request", {

@@ -73,8 +73,8 @@ def test_concurrent_duplicate_requests_create_one_row(db: Path) -> None:
     assert not errors
 
 
-def test_concurrent_distinct_requests_only_one_pending(db: Path) -> None:
-    """学生连点申请（不同 client_request_id）也只能留一条待审批。"""
+def test_concurrent_distinct_requests_only_one_grant(db: Path) -> None:
+    """学生连点申请（不同 client_request_id）也只能落成一条已批准的窗口，其余报 WINDOW_ACTIVE。"""
     outcomes: list[str] = []
     lock = threading.Lock()
 
@@ -98,15 +98,19 @@ def test_concurrent_distinct_requests_only_one_pending(db: Path) -> None:
             "SELECT count(*) FROM answer_window_requests WHERE status='pending'"
         ).fetchone()[0]
         total = conn.execute("SELECT count(*) FROM answer_window_requests").fetchone()[0]
-    assert pending == 1, f"出现了 {pending} 条待审批"
+        approved = conn.execute(
+            "SELECT count(*) FROM answer_window_requests WHERE status='approved'"
+        ).fetchone()[0]
+    assert pending == 0, f"出现了 {pending} 条待审批"
     assert total == 1, f"出现了 {total} 条申请（其余应被去重或拒绝）"
+    assert approved == 1, "应恰好一条已批准"
+    assert outcomes.count("approved") == 1, f"应恰好一次批准：{outcomes}"
+    assert outcomes.count("ERR:WINDOW_ACTIVE") == 5, f"其余应报 WINDOW_ACTIVE：{outcomes}"
 
 
 def test_concurrent_activation_keeps_single_window(db: Path) -> None:
-    request = create(db, client_id="c-act")
-    approved = resubmit_store.decide_request(
-        db, request_id=request["request_id"], decision="approved", teacher_name="老师",
-    )
+    # Option A：创建当场即批、立即计时，不再经过老师审批。
+    approved = create(db, client_id="c-act")
     stamps: list[float] = []
     lock = threading.Lock()
 
@@ -130,7 +134,9 @@ def test_concurrent_activation_keeps_single_window(db: Path) -> None:
     assert stamps and len(set(stamps)) == 1, f"并发激活产生了多个开始时间：{stamps}"
 
 
-def test_decide_twice_is_rejected(db: Path) -> None:
+def test_decide_twice_is_rejected(db: Path, monkeypatch) -> None:
+    # 关掉自动审批，造出待审批的申请，老师批一次后，再批即拒。
+    monkeypatch.setattr(resubmit_store, "_auto_approve_active", lambda now=None: False)
     request = create(db, client_id="c-decide", api=1)
     resubmit_store.decide_request(db, request_id=request["request_id"], decision="approved", teacher_name="老师")
     with pytest.raises(resubmit_store.ResubmitError) as excinfo:
@@ -149,12 +155,13 @@ def test_activation_by_another_student_is_blocked(db: Path, monkeypatch) -> None
     assert excinfo.value.code == "NOT_FOUND"
 
 
-def test_pickup_expiry_boundary(db: Path, monkeypatch) -> None:
+def test_expired_window_activation_is_refused(db: Path, monkeypatch) -> None:
+    """已过期的窗口：激活拒绝，学生状态为 expired（无领取步骤后，过期即窗口过期）。"""
     monkeypatch.setenv(resubmit_store.AUTO_APPROVE_UNTIL_ENV, "2999-01-01T00:00:00Z")
     approved = create(db, client_id="c-edge")
     with sqlite3.connect(db) as conn:
         conn.execute(
-            "UPDATE answer_window_requests SET grant_pickup_expires_at=? WHERE request_id=?",
+            "UPDATE answer_window_requests SET grant_expires_at=? WHERE request_id=?",
             (time.time() - 1, approved["request_id"]),
         )
     with pytest.raises(resubmit_store.ResubmitError) as excinfo:
@@ -163,6 +170,11 @@ def test_pickup_expiry_boundary(db: Path, monkeypatch) -> None:
             markdown_sha256=MD, video_id="V1", day_key="Day01",
         )
     assert excinfo.value.code == "PICKUP_EXPIRED"
+    status = resubmit_store.student_status(
+        db, student_name="张三", school_name="示例学校", markdown_sha256=MD,
+        video_id="V1", day_key="Day01",
+    )
+    assert status["grant_state"] == "expired"
 
 
 def test_window_expiring_exactly_now_is_still_usable(db: Path, monkeypatch) -> None:
