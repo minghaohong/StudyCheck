@@ -1127,13 +1127,25 @@ class BoardNotificationTests(_ReviewBase):
                 max_score=100,
             )
             with closing(sqlite3.connect(self.review_db)) as conn:
+                # _ReviewBase 的 submissions 表是旧版最小结构，没有
+                # student_name / learning_day_key 两列；collect_boards
+                # 的 submissions 查询要这两列（查不到时 _read 静默返回
+                # []，提交会凭空消失）。先补列，再插行。
+                for _col in ("student_name TEXT NOT NULL DEFAULT ''",
+                             "learning_day_key TEXT NOT NULL DEFAULT ''"):
+                    try:
+                        conn.execute(f"ALTER TABLE submissions ADD COLUMN {_col}")
+                    except sqlite3.OperationalError:
+                        pass
                 conn.execute(
                     "INSERT INTO submissions (submission_id, version,"
                     " parent_submission_id, content_sha256, status, received_at,"
-                    " review_result_id, school_name, assignment_key, student_id)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    " review_result_id, school_name, student_name, assignment_key,"
+                    " learning_day_key, student_id)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     (f"sub-{name}", 1, "", "0" * 64, "submitted", received,
-                     record_id, BOARD_SCHOOL, "stm32-board-01", f"id-{name}"),
+                     record_id, BOARD_SCHOOL, name, "stm32-board-01",
+                     BOARD_DAY_KEY, f"id-{name}"),
                 )
                 conn.commit()
         # 一个测试板：标题判测试，不应进下拉。
@@ -1322,3 +1334,4 @@ class BoardNotificationTests(_ReviewBase):
             self.assertEqual(resp.status_code, 200)
         row.refresh_from_db()
         self.assertIsNotNone(row.delivered_at)
+

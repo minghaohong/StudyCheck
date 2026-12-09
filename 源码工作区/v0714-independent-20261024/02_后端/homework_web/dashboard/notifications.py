@@ -152,7 +152,7 @@ def formal_board_options() -> list:
     for board in boards:
         if not board.is_formal or board.archived:
             continue
-        schools = "、".join(board.schools())
+        schools = "、".join(board.schools)
         options.append({
             "key": BOARD_KEY_PREFIX + board.key,
             "title": board.title + (f"（{board.day_label}）" if board.day_label else ""),
