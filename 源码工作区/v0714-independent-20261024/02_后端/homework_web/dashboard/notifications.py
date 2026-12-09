@@ -8,11 +8,13 @@
 
 - **收件人**由 :mod:`dashboard.audience` 统一计算，与发布作业向导、
   数据看板同一个口径，不会再出现"名单里混进别的学校"。
-- **发送范围**支持单个学生 / 勾选学生 / 按分组 / 全校 / 全体 / 未完成学生。
-- **去重**沿用原来的"日期 + 作业 + 学校 + 姓名 + 内容指纹"键，
-  同一天同一作业同一句话不会重复刷屏。
+- **关联作业**除教师向导创建的 ``Assignment`` 行外，还支持今日看板的
+  正式课程（键形如 ``board:<看板键>``）：正式课程从不进
+  ``dashboard_assignment`` 表（生产 15 行里 14 行是测试标题），只走
+  看板才能选到。测试标题的 ``Assignment`` 行与测试看板不进下拉。
 - **送达与已读**：学生客户端拉取即标记 ``delivered_at``，点开即
-  ``read_at``；教师端按 待送达 / 已送达 / 已读 三态统计。
+  ``read_at``；教师端按 待送达 / 已送达 / 已读 三态统计。标记函数见
+  :func:`mark_delivered` / :func:`mark_read`（学生拉取入口与已读端点调用）。
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.db import transaction
 from django.utils import timezone as django_timezone
@@ -27,6 +30,9 @@ from django.utils import timezone as django_timezone
 from accounts.models import Profile
 from . import audience
 from .models import Assignment, StudentNotification, StudentGroup
+
+# 今日看板正式课程的关联键前缀（与 Assignment.assignment_id 区分）。
+BOARD_KEY_PREFIX = "board:"
 
 AUDIENCE_SINGLE = "single"
 AUDIENCE_SELECTED = "selected"
@@ -64,11 +70,137 @@ def _assignment_or_none(assignment_key: str) -> Assignment | None:
     return assignment
 
 
+def _board_or_none(board_key: str):
+    """按 ``board:<看板键>`` 取今日看板对象；不是看板键或找不着返回 None。
+
+    看板来自 :func:`dashboard.today_board.collect_boards`（与今日看板页
+    同一份计算），只认正式、未归档的板。collect_boards 读评审库 + 名单表，
+    失败时返回空列表，这里同样返回 None、不抛异常。
+    """
+    from . import today_board
+
+    key = str(board_key or "").strip()
+    if not key.startswith(BOARD_KEY_PREFIX):
+        return None
+    want = key[len(BOARD_KEY_PREFIX):]
+    if not want:
+        return None
+    try:
+        boards, _, _ = today_board.collect_boards()
+    except Exception:
+        return None
+    for board in boards:
+        if board.key == want and board.is_formal and not board.archived:
+            return board
+    return None
+
+
+def _board_scope_students(board):
+    """看板的目标学生（与 today_board 的应交口径一致）。
+
+    有名单时取名单（roster）；没名单时取看板全部学生（cohort：已提交者 +
+    云端档案里领了这份作业的人）。返回 Profile 形态的 SimpleNamespace，
+    供 audience.identity / student_key 直接用。
+    """
+    roster = list(board.roster)
+    pool = roster if roster else list(board.students.values())
+    return [
+        SimpleNamespace(school_name=(item.school or "").strip(),
+                        student_name=(item.name or "").strip())
+        for item in pool
+        if (item.name or "").strip()
+    ]
+
+
+def _board_completed_identities(board) -> set:
+    """看板上已提交的（学校, 姓名）集合：state 为已交/迟交即算已交。"""
+    return {
+        ((item.school or "").strip(), (item.name or "").strip())
+        for item in board.students.values()
+        if item.submitted_at
+    }
+
+
+def _resolve_target(assignment_key: str):
+    """关联目标解析：返回 (assignment, board)，两者至多其一非 None。
+
+    - ``Assignment`` 行：assignment 非 None；
+    - ``board:<看板键>``：board 非 None；
+    - 其他：两者皆 None。
+    """
+    key = str(assignment_key or "").strip()
+    if not key:
+        return None, None
+    if key.startswith(BOARD_KEY_PREFIX):
+        return None, _board_or_none(key)
+    return _assignment_or_none(key), None
+
+
+def formal_board_options() -> list:
+    """下拉框里的正式课程（今日看板来源）。
+
+    只列正式、未归档的板；测试板不进。每一项带 kind_label 供模板展示。
+    看板计算失败时返回 []（下拉退回只有 Assignment 行，不炸页面）。
+    """
+    from . import today_board
+
+    try:
+        boards, _, _ = today_board.collect_boards()
+    except Exception:
+        return []
+    options = []
+    for board in boards:
+        if not board.is_formal or board.archived:
+            continue
+        schools = "、".join(board.schools())
+        options.append({
+            "key": BOARD_KEY_PREFIX + board.key,
+            "title": board.title + (f"（{board.day_label}）" if board.day_label else ""),
+            "school": schools,
+            "kind": "formal",
+            "kind_label": "正式作业",
+            "due_total": board.total,
+            "due_missing": board.missing,
+        })
+    return options
+
+
+def _is_formal_assignment_title(title: str) -> bool:
+    """Assignment 行标题是否正式课程：复用今日看板的分类规则。"""
+    from .today_board import _default_kind
+    from .models import BoardSetting
+
+    return _default_kind(title) == BoardSetting.Kind.FORMAL
+
+
+def formal_assignment_options() -> list:
+    """下拉框里的正式课程（Assignment 行来源）。
+
+    只列标题按看板规则判为正式的行；“111”“测试b”这类测试行不进下拉。
+    """
+    options = []
+    for item in Assignment.objects.all().order_by("-updated_at")[:200]:
+        if not item.assignment_id:
+            continue
+        if not _is_formal_assignment_title(item.title or ""):
+            continue
+        options.append({
+            "key": item.assignment_id,
+            "title": item.title,
+            "school": item.school_name,
+            "kind": "formal",
+            "kind_label": "正式作业",
+        })
+    return options
+
+
 def completed_identities(assignment_key: str) -> set:
     """该作业已有提交记录的（学校, 姓名）集合。
 
     未完成提醒要发的人 = 目标范围 - 已完成。已完成口径与教师提交列表一致：
     每个学生取最新一次记录，同一次作业重复提交不重复计数。
+    看板键（``board:`` 开头）：直接读看板上已交状态，不按评审库的
+    assignment_key 匹配（看板键与评审库的指纹键不是同一个键）。
     """
     from django.conf import settings
     from .review_repository import ReviewDataError, list_latest_records
@@ -76,6 +208,11 @@ def completed_identities(assignment_key: str) -> set:
     key = str(assignment_key or "").strip()
     if not key:
         return set()
+    if key.startswith(BOARD_KEY_PREFIX):
+        board = _board_or_none(key)
+        if board is None:
+            return set()
+        return _board_completed_identities(board)
     try:
         records = list_latest_records(settings.REVIEW_DATABASE_PATH)
     except ReviewDataError:
@@ -96,8 +233,8 @@ def resolve_recipients(
 ) -> dict:
     """算出通知收件人，并说明口径。"""
     key = str(assignment_key or "").strip()
-    assignment = _assignment_or_none(key)
-    if assignment is None:
+    assignment, board = _resolve_target(key)
+    if assignment is None and board is None:
         return {
             "ok": False,
             "error": "请选择有效作业后再发送通知。",
@@ -107,7 +244,16 @@ def resolve_recipients(
             "scope_note": "作业未匹配到发布记录。",
         }
 
-    scope = audience.resolve_for_assignment(assignment)
+    if board is not None:
+        scope = {
+            "students": _board_scope_students(board),
+            "scope_note": (
+                f"今日看板「{board.title}」"
+                f"（{board.day_label or board.day_key}），应交 {board.total} 人"
+            ),
+        }
+    else:
+        scope = audience.resolve_for_assignment(assignment)
     selected_keys = [str(item) for item in (selected_keys or [])]
     group_ids = [str(item) for item in (group_ids or [])]
 
@@ -127,13 +273,14 @@ def resolve_recipients(
         # teacher must still be able to send a follow-up to one group in that
         # school.  Resolve the selected groups from the canonical group table,
         # then intersect their members with the assignment audience below.
-        picked_groups = list(
-            StudentGroup.objects.filter(
-                pk__in=[int(item) for item in wanted if item.isdigit()],
-                is_active=True,
-                school_name=assignment.school_name,
-            ).prefetch_related("members")
+        # 看板目标没有单一 school_name，不按学校过滤分组，只按成员取交集。
+        group_qs = StudentGroup.objects.filter(
+            pk__in=[int(item) for item in wanted if item.isdigit()],
+            is_active=True,
         )
+        if assignment is not None:
+            group_qs = group_qs.filter(school_name=assignment.school_name)
+        picked_groups = list(group_qs.prefetch_related("members"))
         picked = [
             {
                 "id": group.pk,
@@ -161,14 +308,22 @@ def resolve_recipients(
         hit = [(name, count) for name, count in detail if count]
         label = "按分组：" + "、".join(f"{name}（{count} 人）" for name, count in (hit or detail))
     elif audience_type == AUDIENCE_SCHOOL:
-        school = (assignment.school_name or "").strip()
-        recipients = [item for item in scope["students"] if (item.school_name or "").strip() == school]
-        label = f"全校（{school or '未填学校'}）"
+        if board is not None:
+            # 看板本身就是一门课的 cohort，全校即看板全部学校。
+            recipients = list(scope["students"])
+            label = "全校（看板全部学校）"
+        else:
+            school = (assignment.school_name or "").strip()
+            recipients = [item for item in scope["students"] if (item.school_name or "").strip() == school]
+            label = f"全校（{school or '未填学校'}）"
     elif audience_type == AUDIENCE_ALL:
         recipients = list(scope["students"])
         label = "全体目标学生"
     else:
-        done = completed_identities(assignment.assignment_id)
+        if board is not None:
+            done = _board_completed_identities(board)
+        else:
+            done = completed_identities(assignment.assignment_id)
         recipients = [item for item in scope["students"] if audience.identity(item) not in done]
         label = "未完成学生"
 
@@ -219,7 +374,12 @@ def send(
     if len(resolved["recipients"]) > MAX_BATCH:
         return {"ok": False, "error": f"单次最多发送 {MAX_BATCH} 人，请分批或用分组。", "created": 0, "skipped": 0}
 
-    assignment = _assignment_or_none(assignment_key)
+    assignment, board = _resolve_target(assignment_key)
+    if assignment is None and board is None:
+        return {"ok": False, "error": "请选择有效作业后再发送通知。",
+                "created": 0, "skipped": 0}
+    stored_key = (BOARD_KEY_PREFIX + board.key) if board is not None else assignment.assignment_id
+    stored_name = board.title if board is not None else assignment.title
     fingerprint = hashlib.sha256(text.encode("utf-8")).hexdigest()
     today = (day or django_timezone.localdate()).isoformat()
     picked_groups = [str(item) for item in (group_ids or [])]
@@ -227,7 +387,7 @@ def send(
     created = 0
     with transaction.atomic():
         for item in resolved["recipients"]:
-            raw_key = f"{today}|{assignment.assignment_id}|{item['school']}|{item['name']}|{fingerprint}"
+            raw_key = f"{today}|{stored_key}|{item['school']}|{item['name']}|{fingerprint}"
             dedupe_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
             _, was_created = StudentNotification.objects.get_or_create(
                 dedupe_key=dedupe_key,
@@ -235,8 +395,8 @@ def send(
                     "notification_id": "N-" + uuid.uuid4().hex[:20],
                     "target_school_name": item["school"],
                     "target_student_name": item["name"],
-                    "assignment_key": assignment.assignment_id,
-                    "assignment_name": assignment.title,
+                    "assignment_key": stored_key,
+                    "assignment_name": stored_name,
                     "message": text,
                     "created_by": user,
                     "audience": audience_type or AUDIENCE_SINGLE,
@@ -280,7 +440,10 @@ def center(
         queryset = queryset.filter(target_student_name__icontains=keyword)
 
     items = list(queryset.order_by("-created_at", "-id")[: max(1, min(int(limit or 200), 500))])
-    assignments = list(Assignment.objects.all().order_by("-updated_at")[:200])
+    # 下拉只列正式课程：今日看板的正式板在前，Assignment 行只留标题判正式的。
+    # 测试标题（"111"/"测试b"等）与测试板不进下拉；已发给测试作业的旧记录
+    # 仍在列表里（"全部作业"可见），只是不能再选测试作业新发。
+    options = formal_board_options() + formal_assignment_options()
 
     total = StudentNotification.objects.count()
     return {
@@ -309,10 +472,7 @@ def center(
             "pending": StudentNotification.objects.filter(delivered_at__isnull=True).count(),
         },
         "options": {
-            "assignments": [
-                {"key": item.assignment_id, "title": item.title, "school": item.school_name}
-                for item in assignments if item.assignment_id
-            ],
+            "assignments": options,
             "audiences": [
                 {"value": value, "label": label}
                 for value, label in AUDIENCE_CHOICES
@@ -325,6 +485,51 @@ def center(
             "keyword": keyword,
         },
     }
+
+
+def mark_delivered(school: str, name: str) -> int:
+    """学生端拉取时，把该学生待送达的通知标为已送达。
+
+    只写该学生自己的行、只写 ``delivered_at`` 为空的行（已送达的不重写，
+    不改 ``read_at``）。返回本次标为已送达的条数。
+    调用方：学生拉取提醒入口（``reminder_views.student_reminders``）。
+    """
+    school = (school or "").strip()
+    name = (name or "").strip()
+    if not school or not name:
+        return 0
+    now = django_timezone.now()
+    return StudentNotification.objects.filter(
+        target_school_name=school,
+        target_student_name=name,
+        delivered_at__isnull=True,
+    ).update(delivered_at=now)
+
+
+def mark_read(notification_id: str, school: str, name: str) -> bool:
+    """学生点开一条通知时标为已读。
+
+    只认编号 + 本人（学校 + 姓名）都对得上的行；已读过的不重写时间。
+    找不到或不属于该学生返回 False，不抛异常。
+    """
+    notification_id = str(notification_id or "").strip()
+    school = (school or "").strip()
+    name = (name or "").strip()
+    if not notification_id or not school or not name:
+        return False
+    item = StudentNotification.objects.filter(
+        notification_id=notification_id,
+        target_school_name=school,
+        target_student_name=name,
+    ).first()
+    if item is None:
+        return False
+    if item.read_at is None:
+        item.read_at = django_timezone.now()
+        if item.delivered_at is None:
+            item.delivered_at = item.read_at
+        item.save(update_fields=("read_at", "delivered_at"))
+    return True
 
 
 def assignment_summary(assignment_key: str) -> dict:

@@ -21,6 +21,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import Profile
+from .. import notifications as notification_center
 from ..learning_dashboard_views import _authenticate_token
 from ..models import ReminderDismissal
 from ..personal_lineage import _load_manifest
@@ -106,6 +107,9 @@ def student_reminders(request):
     school_name, student_name, own, error = _own_reminder(request)
     if error is not None:
         return error
+    # 客户端拉取即送达：把该学生待送达的通知中心消息标为已送达
+    #（只写 delivered_at 为空的行，已送达的不重写；见 notifications.mark_delivered）。
+    notification_center.mark_delivered(school_name, student_name)
     if own is None:
         return _api_json({"ok": True, "reminder": None, "data_date": timezone.localdate().isoformat()})
     dismissed = ReminderDismissal.objects.filter(
@@ -117,6 +121,27 @@ def student_reminders(request):
         return _api_json({"ok": True, "reminder": None, "suppressed": True,
                           "data_date": timezone.localdate().isoformat()})
     return _api_json({"ok": True, "reminder": own, "data_date": timezone.localdate().isoformat()})
+
+
+@csrf_exempt
+@require_POST
+def student_notifications_read(request):
+    """学生点开一条通知中心消息时标为已读（DeviceToken 鉴权，只认本人）。
+
+    客户端在展示通知详情时调一次；编号 + 本人对不上返回 404，不泄露
+    他人通知是否存在。已读过的不重写时间。
+    """
+    school_name, student_name, _own, error = _own_reminder(request)
+    if error is not None:
+        return error
+    body = _json_body(request)
+    notification_id = str(body.get("notification_id") or "").strip()
+    if not notification_id:
+        return _api_error("no_notification", "缺少通知编号。", 400)
+    ok = notification_center.mark_read(notification_id, school_name, student_name)
+    if not ok:
+        return _api_error("not_found", "找不到这条通知，或不属于你。", 404)
+    return _api_json({"ok": True, "notification_id": notification_id, "read": True})
 
 
 @csrf_exempt

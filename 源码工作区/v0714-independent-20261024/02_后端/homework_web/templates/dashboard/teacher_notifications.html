@@ -40,7 +40,7 @@
             <label for="notif-assignment">关联作业</label>
             <select class="form-select" id="notif-assignment">
               <option value="">选择作业…</option>
-              {% for item in options.assignments %}<option value="{{ item.key }}" {% if item.key == filters.assignment_key %}selected{% endif %}>{{ item.title }}（{{ item.school }}）</option>{% endfor %}
+              {% for item in options.assignments %}<option value="{{ item.key }}" {% if item.key == filters.assignment_key %}selected{% endif %}>{{ item.title }}（{{ item.school }} · {{ item.kind_label }}）</option>{% endfor %}
             </select>
             <small>切换作业会同时刷新候选学生列表与记录筛选。</small>
           </div>

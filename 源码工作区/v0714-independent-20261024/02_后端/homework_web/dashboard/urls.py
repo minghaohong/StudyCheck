@@ -53,6 +53,8 @@ urlpatterns = [
     # ==== prof-batch2 第 6 项：平台内自动提醒（只读 + 关闭），DeviceToken 鉴权，只返回本人。
     path("api/student/reminders", reminder_views.student_reminders, name="student-reminders"),
     path("api/student/reminders/dismiss", reminder_views.dismiss_reminder, name="student-reminders-dismiss"),
+    # ==== I07/I09 通知中心送达/已读链路：点开通知中心消息时标已读（只认本人）。
+    path("api/student/notifications/read", reminder_views.student_notifications_read, name="student-notifications-read"),
     # ==== Gate 5 / SC-34 begin ====
     # 教师/管理员只读事件可见性：不公开；登录 + 角色，不回传崩溃栈全文。
     path("teacher/api/telemetry-visibility", telemetry_visibility.telemetry_visibility, name="teacher-api-telemetry-visibility"),

@@ -11,19 +11,21 @@ tests_v060.py 已覆盖的视图层外，这里不再重复）。
 """
 
 import hashlib
+import json
 import sqlite3
 import tempfile
 from contextlib import closing
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone as django_timezone
 
-from accounts.models import Profile
-from dashboard import audience, grading, notifications, student_view, versions, wizard
+from accounts.models import DeviceToken, Profile
+from dashboard import assignment_names, audience, grading, notifications, student_view, versions, wizard
 from dashboard.models import (
+    BoardStudent,
     Assignment,
     AssignmentVersion,
     StudentGroup,
@@ -1082,3 +1084,241 @@ class GradingBatchDecisionTests(_ReviewBase):
         self.assertEqual(notice.target_student_name, "张三")
         self.assertEqual(notice.target_school_name, "示例学校")
         self.assertIn("请尽快补交作业", notice.message)
+
+
+# ---------------------------------------------------------------------------
+# notifications.py：正式课程（今日看板）+ 送达/已读链路（I07/I09）
+# ---------------------------------------------------------------------------
+
+BOARD_TITLE = "STM32 板载开发 day01"
+BOARD_DAY_KEY = "day01"
+BOARD_SCHOOL = "示例学校"
+
+
+def _board_key_for(title=BOARD_TITLE, day_key=BOARD_DAY_KEY):
+    return f"{assignment_names.normalize_assignment_name(title)}|{day_key}"
+
+
+class BoardNotificationTests(_ReviewBase):
+    """通知中心修正式课程选择：下拉、收件人、发送、送达/已读全链路。
+
+    正式课程只存在于今日看板（评审库 assignment_key + 归并分类），
+    dashboard_assignment 表里没有；测试标题不进下拉。
+    """
+
+    def _seed_board(self, *, submitted=("张三",), roster=("张三", "李四", "王五")):
+        """看板场景：roster 3 人，submitted 里的人已交（评审 + 提交行）。"""
+        days_ago = 5
+        moment = datetime.now() - timedelta(days=days_ago)
+        checked = moment.strftime("%Y-%m-%dT%H:%M:%S+08:00")
+        received = moment.strftime("%Y-%m-%d %H:%M:%S")
+        for name in submitted:
+            record_id = add_review(
+                self.review_db,
+                school_name=BOARD_SCHOOL,
+                student_name=name,
+                assignment_name=BOARD_TITLE,
+                assignment_key="stm32-board-01",
+                learning_day_key=BOARD_DAY_KEY,
+                learning_day_label="第 1 天",
+                checked_at=checked,
+                updated_at=checked,
+                score=90,
+                max_score=100,
+            )
+            with closing(sqlite3.connect(self.review_db)) as conn:
+                conn.execute(
+                    "INSERT INTO submissions (submission_id, version,"
+                    " parent_submission_id, content_sha256, status, received_at,"
+                    " review_result_id, school_name, assignment_key, student_id)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (f"sub-{name}", 1, "", "0" * 64, "submitted", received,
+                     record_id, BOARD_SCHOOL, "stm32-board-01", f"id-{name}"),
+                )
+                conn.commit()
+        # 一个测试板：标题判测试，不应进下拉。
+        add_review(
+            self.review_db,
+            school_name=BOARD_SCHOOL,
+            student_name="张三",
+            assignment_name="测试b",
+            assignment_key="test-b-01",
+            learning_day_key=BOARD_DAY_KEY,
+            learning_day_label="第 1 天",
+            checked_at=checked,
+            updated_at=checked,
+            score=100,
+            max_score=100,
+        )
+        for name in roster:
+            BoardStudent.objects.create(
+                board_key=_board_key_for(), student_name=name,
+                school_name=BOARD_SCHOOL)
+        return notifications.BOARD_KEY_PREFIX + _board_key_for()
+
+    def test_board_missing_resolves_only_unsubmitted(self):
+        key = self._seed_board()
+        result = notifications.resolve_recipients(
+            assignment_key=key, audience_type=notifications.AUDIENCE_MISSING)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["count"], 2)
+        self.assertEqual({item["name"] for item in result["recipients"]},
+                         {"李四", "王五"})
+        self.assertIn("今日看板", result["scope_note"])
+
+    def test_board_all_and_single_audience(self):
+        key = self._seed_board()
+        all_result = notifications.resolve_recipients(
+            assignment_key=key, audience_type=notifications.AUDIENCE_ALL)
+        self.assertEqual(all_result["count"], 3)
+        single = notifications.resolve_recipients(
+            assignment_key=key, audience_type=notifications.AUDIENCE_SINGLE,
+            selected_keys=["示例学校|||李四"])
+        self.assertEqual(single["recipients"],
+                         [{"school": "示例学校", "name": "李四"}])
+
+    def test_unknown_board_key_rejected(self):
+        result = notifications.resolve_recipients(
+            assignment_key="board:n:不存在的课|day01")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["count"], 0)
+
+    def test_send_board_missing_creates_and_dedupes(self):
+        key = self._seed_board()
+        first = notifications.send(
+            assignment_key=key, message="请尽快提交",
+            audience_type=notifications.AUDIENCE_MISSING,
+            user=self.teacher)
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["created"], 2)
+        rows = list(StudentNotification.objects.all())
+        self.assertEqual({r.target_student_name for r in rows}, {"李四", "王五"})
+        self.assertTrue(all(r.assignment_key == key for r in rows))
+        self.assertTrue(all(r.assignment_name == BOARD_TITLE for r in rows))
+        again = notifications.send(
+            assignment_key=key, message="请尽快提交",
+            audience_type=notifications.AUDIENCE_MISSING,
+            user=self.teacher)
+        self.assertEqual(again["created"], 0)
+        self.assertEqual(again["skipped"], 2)
+        self.assertEqual(StudentNotification.objects.count(), 2)
+
+    def test_center_options_list_formal_only(self):
+        key = self._seed_board()
+        Assignment.objects.create(
+            title="测试b", school_name="示例学校",
+            status=Assignment.Status.PUBLISHED, created_by=self.teacher)
+        data = notifications.center()
+        keys = [item["key"] for item in data["options"]["assignments"]]
+        self.assertIn(key, keys)
+        # 向导建的正式作业行（光学作业）在列；测试标题的行与测试板不在列。
+        self.assertIn(self.assignment.assignment_id, keys)
+        self.assertNotIn("测试b", [item["title"] for item in data["options"]["assignments"]])
+        self.assertTrue(all(item.get("kind_label") == "正式作业"
+                            for item in data["options"]["assignments"]))
+
+    def test_delivery_chain_pending_delivered_read(self):
+        key = self._seed_board()
+        sent = notifications.send(
+            assignment_key=key, message="请尽快提交",
+            audience_type=notifications.AUDIENCE_MISSING,
+            user=self.teacher)
+        self.assertTrue(sent["ok"])
+        self.assertEqual(notifications.center()["stats"],
+                         {"total": 2, "delivered": 0, "read": 0, "pending": 2})
+        # 李四拉取客户端 → 已送达 1 条；再拉不重复写。
+        self.assertEqual(notifications.mark_delivered("示例学校", "李四"), 1)
+        self.assertEqual(notifications.mark_delivered("示例学校", "李四"), 0)
+        self.assertEqual(notifications.center()["stats"],
+                         {"total": 2, "delivered": 1, "read": 0, "pending": 1})
+        # 李四点开 → 已读；别人的行点不开。
+        row = StudentNotification.objects.get(target_student_name="李四")
+        self.assertTrue(notifications.mark_read(row.notification_id, "示例学校", "李四"))
+        self.assertFalse(notifications.mark_read(row.notification_id, "示例学校", "王五"))
+        self.assertEqual(notifications.center()["stats"],
+                         {"total": 2, "delivered": 1, "read": 1, "pending": 1})
+        delivered = notifications.center(state="delivered")
+        self.assertEqual([item["name"] for item in delivered["items"]], [])
+        read = notifications.center(state="read")
+        self.assertEqual([item["name"] for item in read["items"]], ["李四"])
+
+    def _issue_student_token(self, user):
+        _, raw = DeviceToken.issue(
+            user=user, device_id="dev-board-test",
+            auth_mode=DeviceToken.AuthMode.PASSWORD)
+        return raw
+
+    def _write_manifest(self, names):
+        manifest = Path(self.tmp.name) / "personal_episode_lineage.json"
+        students = [{
+            "lineage_id": f"L-{idx}",
+            "student_id": f"s-{idx}",
+            "school": BOARD_SCHOOL,
+            "name": name,
+            "group": "产品经理学习小组",
+            "target_count": 44,
+            "basis": "none",
+            "baseline_count": 0,
+            "episodes": [],
+        } for idx, name in enumerate(names)]
+        manifest.write_text(json.dumps(
+            {"schema": 1, "students": students}, ensure_ascii=False),
+            encoding="utf-8")
+        return manifest
+
+    def test_read_endpoint_marks_own_notification_only(self):
+        key = self._seed_board()
+        notifications.send(
+            assignment_key=key, message="请尽快提交",
+            audience_type=notifications.AUDIENCE_MISSING,
+            user=self.teacher)
+        row = StudentNotification.objects.get(target_student_name="李四")
+        manifest = self._write_manifest(["李四", "王五"])
+        raw = self._issue_student_token(self.student_b)
+        with self.settings(PERSONAL_LINEAGE_MANIFEST_PATH=manifest):
+            resp = self.client.post(
+                "/api/student/notifications/read",
+                data=json.dumps({"notification_id": row.notification_id}),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {raw}",
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertTrue(resp.json()["ok"])
+            row.refresh_from_db()
+            self.assertIsNotNone(row.read_at)
+            self.assertIsNotNone(row.delivered_at)
+            # 王五的行，李四点不开。
+            other = StudentNotification.objects.get(target_student_name="王五")
+            resp2 = self.client.post(
+                "/api/student/notifications/read",
+                data=json.dumps({"notification_id": other.notification_id}),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {raw}",
+            )
+            self.assertEqual(resp2.status_code, 404)
+            # 没令牌 401。
+            resp3 = self.client.post(
+                "/api/student/notifications/read",
+                data=json.dumps({"notification_id": row.notification_id}),
+                content_type="application/json",
+            )
+            self.assertEqual(resp3.status_code, 401)
+
+    def test_pull_marks_delivered(self):
+        key = self._seed_board()
+        notifications.send(
+            assignment_key=key, message="请尽快提交",
+            audience_type=notifications.AUDIENCE_MISSING,
+            user=self.teacher)
+        row = StudentNotification.objects.get(target_student_name="李四")
+        self.assertIsNone(row.delivered_at)
+        manifest = self._write_manifest(["李四"])
+        raw = self._issue_student_token(self.student_b)
+        with self.settings(PERSONAL_LINEAGE_MANIFEST_PATH=manifest):
+            resp = self.client.get(
+                "/api/student/reminders",
+                HTTP_AUTHORIZATION=f"Bearer {raw}",
+            )
+            self.assertEqual(resp.status_code, 200)
+        row.refresh_from_db()
+        self.assertIsNotNone(row.delivered_at)
