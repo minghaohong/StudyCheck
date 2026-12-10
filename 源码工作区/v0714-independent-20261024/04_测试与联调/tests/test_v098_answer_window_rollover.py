@@ -38,8 +38,8 @@ MD_TEXT = """# 第1天 Codex 功能课
 
 
 def _yesterday_ts() -> float:
-    """昨天同一时刻（保证跨自然日），返回时间戳。"""
-    return (datetime.now() - timedelta(days=1)).timestamp()
+    """昨天中午 12:00 固定时刻，离午夜足够远，任何时刻跑都保证跨自然日且窗口已过期。"""
+    return (datetime.now() - timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0).timestamp()
 
 
 def _sessions(tmp_path: Path, rows: dict[str, dict]) -> Path:

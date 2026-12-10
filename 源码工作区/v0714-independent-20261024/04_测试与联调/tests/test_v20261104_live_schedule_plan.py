@@ -193,11 +193,9 @@ def test_study_plan_sync_and_mark_round_trip(client_sandbox: Path, live_receiver
 
     database = live_receiver["database"]
     today = date.today()
-    # 起点固定到「下一个周一」，不用「明天」：下面 preferences 是 weekend_ok=False，
-    # 若今天是周四/周五，明天起的两天窗口就只剩周末，planner 会正确地给出
-    # 「排期窗口内没有可排日期」，于是这条测同步链路的用例在周末附近必红。
-    # 测的是「发布→同步→回写」，不该由"今天是周几"决定红绿。
-    start = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+    # 起点固定到本周一（周一跑时就是今天），排期窗口恒在本周内，不随今天是周几漂移；
+    # 测的是发布→同步→回写，不该由今天是周几决定红绿。
+    start = today - timedelta(days=today.weekday())
     schedule = {
         "schema_version": "1.0",
         "semester": {"name": "2026 秋", "start_date": start.isoformat(), "weeks": 18},
@@ -229,7 +227,8 @@ def test_study_plan_sync_and_mark_round_trip(client_sandbox: Path, live_receiver
     assert cached["synced_at"], "本地缓存没有记录同步时间"
 
     # 今日/未来计划可读（课程时间安排落到本地）。
-    upcoming = study_plan_service.upcoming(days=7)
+    # 窗口锚到排期起点 start（本周一）：默认从今天起算，排期已过去会返回空。
+    upcoming = study_plan_service.upcoming(days=7, start=start.isoformat())
     assert upcoming, "未来计划为空"
 
     # 回写完成状态 → 云端确实变成 done，本地缓存也跟着变。
