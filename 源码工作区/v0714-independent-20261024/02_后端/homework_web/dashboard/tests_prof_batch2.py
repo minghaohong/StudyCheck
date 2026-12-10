@@ -173,6 +173,66 @@ class RemindersComputeTests(TestCase):
         self.assertEqual(stale["days_inactive"], 20)
 
 
+class RemindersMixedTimezoneTests(TestCase):
+    """混合时区回归（2026-12-10 生产提醒接口 500）。
+
+    生产 review_results：checked_at 1828/1828 带时区后缀（+08:00 与 +00:00
+    混用），updated_at/created_at 0/1828 带时区。旧代码在 last_activity_for
+    里 max() 混用 naive/aware 直接抛 TypeError；自带 fixture 全是统一
+    无时区串，所以 179 个测试全过也没拦住。
+    """
+
+    def _mixed_student(self, name="混合时区", student_id="s-mixed"):
+        return _manifest_student(name=name, student_id=student_id, target=44,
+                                 baseline_keys=["BV1test0:P1"])
+
+    def _mixed_review(self, *, name="混合时区", checked_at, updated_at, created_at=None):
+        return {"student_name": name, "school_name": SCHOOL, "assignment_name": "作业",
+                "learning_day_key": "day01", "checked_at": checked_at,
+                "updated_at": updated_at,
+                "created_at": updated_at if created_at is None else created_at,
+                "extra_json": "{}"}
+
+    def test_mixed_aware_checked_at_and_naive_updated_at(self):
+        """checked_at +08:00、updated_at/created_at 无时区：不崩，正常算出 20 天未动。"""
+        students = [self._mixed_student()]
+        reviews = [self._mixed_review(
+            checked_at=_stamp(20).replace(" ", "T") + "+08:00",
+            updated_at=_stamp(20))]
+        result = compute_reminders(students, reviews, {}, date.today())
+        self.assertEqual([item["name"] for item in result], ["混合时区"])
+        self.assertEqual(result[0]["kind"], "inactive")
+        self.assertEqual(result[0]["days_inactive"], 20)
+
+    def test_utc_offset_converted_to_shanghai_not_stripped(self):
+        """+00:00 的 20:00 = 北京时间次日 04:00；只 strip 会把最后动态
+        算早 8 小时、days_inactive 多算一天（20 而不是 19）。"""
+        day20 = date.today() - timedelta(days=20)
+        day19 = date.today() - timedelta(days=19)
+        students = [self._mixed_student()]
+        reviews = [self._mixed_review(
+            checked_at=day20.isoformat() + "T20:00:00+00:00",
+            updated_at=day20.isoformat() + " 10:00:00")]
+        result = compute_reminders(students, reviews, {}, date.today())
+        self.assertEqual(result[0]["days_inactive"], 19)
+        self.assertTrue(result[0]["last_activity"].startswith(day19.isoformat()))
+
+    def test_aware_heartbeat_mixed_with_naive_reviews(self):
+        """心跳是 aware（+00:00）、评审行是 naive：不崩，且心跳换算后取最晚。"""
+        from datetime import datetime, timezone as dt_timezone
+
+        day20 = date.today() - timedelta(days=20)
+        day19 = date.today() - timedelta(days=19)
+        students = [self._mixed_student()]
+        reviews = [self._mixed_review(
+            checked_at=_stamp(20), updated_at=_stamp(20))]
+        heartbeat = {"s-mixed": datetime(
+            day19.year, day19.month, day19.day, 4, 0, 0, tzinfo=dt_timezone.utc)}
+        result = compute_reminders(students, reviews, heartbeat, date.today())
+        self.assertEqual(result[0]["days_inactive"], 19)
+        self.assertTrue(result[0]["last_activity"].startswith(day19.isoformat()))
+
+
 @override_settings(ROOT_URLCONF="dashboard.tests_prof_batch2")
 class RemindersEndpointTests(TestCase):
     def setUp(self):
@@ -234,6 +294,19 @@ class RemindersEndpointTests(TestCase):
         resp2 = self.client.get("/api/student/reminders", HTTP_AUTHORIZATION=f"Bearer {self.raw_a}")
         self.assertIsNone(resp2.json()["reminder"])
         self.assertTrue(resp2.json().get("suppressed"))
+
+    def test_mixed_timezone_review_rows_return_200(self):
+        """生产混合格式回归：checked_at +08:00、updated_at 无时区，旧代码 500。"""
+        add_review(self.review_db, student_name="张三",
+                   checked_at=_stamp(20).replace(" ", "T") + "+08:00",
+                   updated_at=_stamp(20))
+        resp = self.client.get("/api/student/reminders", HTTP_AUTHORIZATION=f"Bearer {self.raw_a}")
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertTrue(payload["ok"])
+        self.assertIsNotNone(payload["reminder"])
+        self.assertEqual(payload["reminder"]["name"], "张三")
+        self.assertEqual(payload["reminder"]["days_inactive"], 20)
 
     def test_no_token_401(self):
         self.assertEqual(self.client.get("/api/student/reminders").status_code, 401)

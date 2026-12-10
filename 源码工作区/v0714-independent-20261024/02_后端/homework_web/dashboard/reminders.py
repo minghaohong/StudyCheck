@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from .course_lineage import summarize_student_lineage
 
@@ -24,6 +25,24 @@ DISMISS_SUPPRESS_HOURS = 24
 KIND_INACTIVE = "inactive"
 KIND_NO_BASELINE = "no_baseline"
 
+_SHANGHAI = ZoneInfo("Asia/Shanghai")
+
+
+def _normalize_dt(value: datetime | None) -> datetime | None:
+    """归一化为无时区的北京时间。
+
+    生产 review_results 里 checked_at 带时区后缀（+08:00 与 +00:00 混用），
+    updated_at/created_at 是无时区串；直接 max() 会抛
+    "can't compare offset-naive and offset-aware datetimes"（2026-12-10
+    生产提醒接口 500）。有时区的先转 Asia/Shanghai 再去 tzinfo——
+    只 strip 会把 +00:00 的行读早 8 小时；无时区的按原样当北京时间。
+    """
+    if value is None or not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(_SHANGHAI).replace(tzinfo=None)
+
 
 def _parse_dt(value) -> datetime | None:
     text = str(value or "").strip()
@@ -31,11 +50,11 @@ def _parse_dt(value) -> datetime | None:
         return None
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
         try:
-            return datetime.strptime(text, fmt)
+            return _normalize_dt(datetime.strptime(text, fmt))
         except ValueError:
             continue
     try:
-        return datetime.fromisoformat(text)
+        return _normalize_dt(datetime.fromisoformat(text))
     except ValueError:
         return None
 
@@ -56,7 +75,7 @@ def last_activity_for(student: dict, reviews: list[dict], heartbeat_by_student_i
                 candidates.append(parsed)
     heartbeat = heartbeat_by_student_id.get(str(student.get("student_id") or ""))
     if heartbeat is not None:
-        candidates.append(heartbeat)
+        candidates.append(_normalize_dt(heartbeat))
     return max(candidates) if candidates else None
 
 
