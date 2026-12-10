@@ -48,6 +48,10 @@
 - **谁消费**：教师端按时率 KPI（学习罗盘下区域，样式由冯思语负责、本表只供数据）；只读聚合接口 `GET /api/assignments/insights/`（待端点确认后对接）；H2 / SC-34 的按时率派生视图；SC-23 金标准测试中完成率与按时率同值断言。
 - **反例**：视频看完但 `received_at` 晚于有效截止就算按时——错：须两条件同时满足；原截止 12-03、grant 窗口 12-04~12-06、12-07 提交仍按 `grant_expires_at=12-06` 判按时——错：窗口外回退 12-03，判未按时；用客户端 `position_seconds` 自报比例判视频完成——错：以服务端 `accepted=1` 记录为准；把 `pass_rate`（分子 = 自查分 ≥ 60 人数 / 分母 = 有自查分人数）当按时率——错：那是及格率。
 
+- **日报代理口径（I10-20261208，认领级代理按时率，仅日报用）**：日报 `sc31.on_time_rate_claims` 用的代理口径，不是本节上述真按时率。公式：分母 `due` = 截止日早于日报日的认领数（取 `deadline_at` 的日期部分）；分子 `completed` = 其中状态为已完成的认领数；`pct = round(100 × completed ÷ due, 1)`。无已过截止的认领时返回 `available: False`，不编数字（2026-12-07 干跑即如此：当日认领全为 0，按时率不可用）。
+- **代理口径的缺口（须如实标出）**：`ClaimRecord` 没有 `completed_at`（完成时刻）字段，只有 `claimed_at` / `start_at` / `deadline_at` / `withdrawn_at`——截止后才完成的认领也计入分子，分不出“按时完成”和“逾期后补完”。真按时率要等 `ClaimRecord` 补 `completed_at` 字段（后续步骤，非本批）或作业级截止数据。作业级目前算不出来：`dashboard_assignment` 仅 5/15 行有 `deadline_at` 且全是 10 月测试数据，评审 `assignment_key` 与 `dashboard_assignment.assignment_id` 对不上（E2E 除外）。
+- **反例**：把本代理口径的数字写进教师端按时率 KPI 或当成本节真按时率展示——错：两者定义不同，代理口径只在日报里标明“代理口径”后使用；无已过截止认领时写一个 0% 或 100%——错：须写不可用、不编数字。
+
 ## 3. 有效时长（effective_seconds / effective_duration）
 
 - **名称**：有效学习时长（英文键 `effective_seconds`；比例口径 `effective_watch_ratio`）。
