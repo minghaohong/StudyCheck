@@ -406,6 +406,108 @@ class RecomputeLineageTests(TestCase):
         self.assertEqual(by_name["陈钰莹"]["measured_completed"], 1)
         self.assertFalse((base / "personal_episode_lineage.json").read_text(encoding="utf-8") == out_path.read_text(encoding="utf-8"))
 
+    def test_watch_join_by_name(self):
+        """I01-20261210：观看按谱系 name 精确匹配计时 student_id；
+        谱系编码（26-XH-004）与杂码（A）都不产生观看；unmapped 只记
+        已达要求时长却对不上谱系的集。"""
+        from dashboard.management.commands.recompute_lineage import (
+            _watched_seconds,
+        )
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        review_db = base / "review_results.db"
+        learning_db = base / "learning_sessions.db"
+        create_review_database(review_db)
+        with closing(sqlite3.connect(review_db)) as conn:
+            conn.execute("ALTER TABLE review_results ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'")
+            conn.execute("ALTER TABLE review_results ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+            conn.commit()
+
+        def vkey(idx):
+            url = f"https://www.bilibili.com/video/BV1test{idx}?p=1"
+            return hashlib.sha1(url.encode()).hexdigest()[:10]
+
+        other_key = hashlib.sha1(b"https://www.bilibili.com/video/BV1other?p=1").hexdigest()[:10]
+        other_key2 = hashlib.sha1(b"https://www.bilibili.com/video/BV1other2?p=1").hexdigest()[:10]
+        with closing(sqlite3.connect(learning_db)) as conn:
+            conn.execute(
+                "CREATE TABLE learning_sessions (session_id TEXT PRIMARY KEY, student_id TEXT NOT NULL,"
+                " assignment_key TEXT NOT NULL DEFAULT '', required_seconds REAL NOT NULL,"
+                " server_started_at TEXT NOT NULL, effective_seconds REAL NOT NULL DEFAULT 0,"
+                " last_heartbeat_at TEXT, last_heartbeat_seq INTEGER, status TEXT NOT NULL DEFAULT 'active',"
+                " last_server_epoch REAL, last_client_epoch REAL, last_foreground INTEGER,"
+                " last_playing INTEGER, created_at TEXT NOT NULL)")
+            conn.execute(
+                "CREATE TABLE learning_heartbeats (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                " session_id TEXT NOT NULL, received_at TEXT NOT NULL, server_epoch REAL NOT NULL,"
+                " client_timestamp REAL NOT NULL, heartbeat_seq INTEGER NOT NULL,"
+                " video_key TEXT NOT NULL DEFAULT '', position_seconds REAL NOT NULL DEFAULT 0,"
+                " foreground INTEGER NOT NULL, playing INTEGER NOT NULL, accepted INTEGER NOT NULL,"
+                " reason TEXT NOT NULL DEFAULT '', effective_delta REAL NOT NULL DEFAULT 0,"
+                " UNIQUE(session_id, heartbeat_seq))")
+            conn.execute(
+                "CREATE TABLE video_key_map (video_key TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',"
+                " url TEXT NOT NULL DEFAULT '', required_seconds REAL, assignment_key TEXT NOT NULL DEFAULT '',"
+                " learning_day_key TEXT NOT NULL DEFAULT '', first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL)")
+            # 林思名：会话 student_id 就是姓名，3×50 秒 ≥ 要求 100 秒，第 1 集算观看完成。
+            conn.execute(
+                "INSERT INTO learning_sessions VALUES ('sess-simin', '林思名', 'visual-01', 100,"
+                " '2026-12-03 00:00:00', 0, '2026-12-03 19:48:00', 100, 'active', 0, 0, 1, 1, '2026-12-03 00:00:00')")
+            # 林佩兰：会话 student_id 是杂码 A，不猜。
+            conn.execute(
+                "INSERT INTO learning_sessions VALUES ('sess-peilan', 'A', 'visual-01', 100,"
+                " '2026-12-03 00:00:00', 0, '2026-12-03 19:48:00', 100, 'active', 0, 0, 1, 1, '2026-12-03 00:00:00')")
+            # 陈钰莹：会话 student_id 是谱系编码，不 join（这正是旧 bug 的键）。
+            conn.execute(
+                "INSERT INTO learning_sessions VALUES ('sess-yuying', '26-XH-006', 'visual-01', 100,"
+                " '2026-12-03 00:00:00', 0, '2026-12-03 19:48:00', 100, 'active', 0, 0, 1, 1, '2026-12-03 00:00:00')")
+            rows = []
+            seq = 0
+            for sess, vk, n in (("sess-simin", vkey(1), 3), ("sess-simin", other_key, 1),
+                                ("sess-simin", other_key2, 3), ("sess-peilan", vkey(1), 3),
+                                ("sess-yuying", vkey(1), 3)):
+                for _ in range(n):
+                    seq += 1
+                    rows.append((sess, "2026-12-03 10:00:00", 1000 + seq * 5, 1000 + seq * 5,
+                                 seq, vk, 10.0, 1, 1, 1, "", 50.0))
+            conn.executemany(
+                "INSERT INTO learning_heartbeats (session_id, received_at, server_epoch, client_timestamp,"
+                " heartbeat_seq, video_key, position_seconds, foreground, playing, accepted, reason,"
+                " effective_delta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                rows,
+            )
+            conn.commit()
+        students = [
+            _manifest_student(name="林思名", student_id="26-XH-004", target=2),
+            _manifest_student(name="林佩兰", student_id="26-XH-005", target=2),
+            _manifest_student(name="陈钰莹", student_id="26-XH-006", target=2),
+        ]
+        # _watched_seconds 本身仍按计时 student_id 原样汇总（不改口径），
+        # 姓名映射只发生在命令的 handle 里。
+        watched = _watched_seconds(learning_db)
+        self.assertEqual(watched["林思名"][vkey(1)], 150.0)
+        self.assertEqual(watched["A"][vkey(1)], 150.0)
+        self.assertEqual(watched["26-XH-006"][vkey(1)], 150.0)
+        manifest = base / "personal_episode_lineage.json"
+        manifest.write_text(json.dumps({"schema": 1, "students": students}, ensure_ascii=False), encoding="utf-8")
+        out_path = base / "personal_episode_lineage_recomputed.json"
+        with override_settings(REVIEW_DATABASE_PATH=review_db, PERSONAL_LINEAGE_MANIFEST_PATH=manifest):
+            call_command("recompute_lineage", "--output", str(out_path))
+        data = json.loads(out_path.read_text(encoding="utf-8"))
+        by_name = {row["name"]: row for row in data["students"]}
+        self.assertEqual(by_name["林思名"]["watch_completed"], 1)
+        self.assertEqual(by_name["林思名"]["measured_completed"], 1)
+        self.assertEqual(by_name["林思名"]["remaining_video_count"], 1)
+        self.assertEqual(by_name["林佩兰"]["watch_completed"], 0)
+        self.assertEqual(by_name["林佩兰"]["measured_completed"], 0)
+        self.assertEqual(by_name["陈钰莹"]["watch_completed"], 0)
+        self.assertEqual(by_name["陈钰莹"]["measured_completed"], 0)
+        # unmapped 只记已达标的 other_key2（150 秒），未达标的 other_key（50 秒）不列入。
+        unmapped_keys = {row["video_key"] for row in data["unmapped"]}
+        self.assertEqual(unmapped_keys, {other_key2})
+
 
 class GroupRosterCompareTests(TestCase):
     def test_three_tables_and_same_name_different_school(self):
