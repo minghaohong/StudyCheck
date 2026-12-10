@@ -15,10 +15,14 @@ fixture 口径（计划 §2）：
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import gc
 import hashlib
+import json
+import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -468,6 +472,93 @@ class VideoKeyMapTests(unittest.TestCase):
             self.assertEqual(len(listed), 1)
             self.assertEqual(listed[0]["video_key"], "deadbeef01")
             self.assertEqual(listed[0]["heartbeat_count"], 2)
+
+
+class FixGongleiHistorySchemaTests(unittest.TestCase):
+    """A17 补丁：fix_gonglei_day01_staging.py 的 INSERT 列须与已部署的
+    review_history 表一致。2026-12-10 生产执行曾因脚本写 assignment_name
+    （该表没有此列，只有 assignment_key）而失败、生产零改动；修正为
+    assignment_key 后先在备份库验过、再在生产跑通（id 7398 已归档）。
+    表结构口径一律从同目录 receiver_server.py 的 CREATE TABLE 现读，不假设。"""
+
+    @staticmethod
+    def _deployed_create(table):
+        src = (_HERE / "receiver_server.py").read_text(encoding="utf-8")
+        m = re.search(
+            r"CREATE TABLE IF NOT EXISTS " + re.escape(table) + r" \((.*?)\)",
+            src, re.S)
+        assert m, f"receiver_server.py 里找不到 {table} 建表"
+        return "CREATE TABLE IF NOT EXISTS " + table + " (" + m.group(1) + ")"
+
+    @staticmethod
+    def _deployed_columns(table):
+        ddl = FixGongleiHistorySchemaTests._deployed_create(table)
+        inner = ddl[ddl.index("(") + 1:ddl.rindex(")")]
+        return [line.strip().split()[0] for line in inner.splitlines()
+                if line.strip()]
+
+    def test_insert_columns_match_deployed_history_schema(self):
+        deployed = self._deployed_columns("review_history")
+        self.assertIn("assignment_key", deployed)
+        self.assertNotIn("assignment_name", deployed)
+        # INSERT 是多行相邻字面量拼接，须先经 ast 合并再取列名，
+        # 直接对源码正则会把引号/换行也切进列名。
+        tree = ast.parse((_HERE / "fix_gonglei_day01_staging.py").read_text(encoding="utf-8"))
+        insert_sql = next(
+            node.value for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            and "INSERT INTO review_history" in node.value)
+        m = re.search(r"INSERT INTO review_history \((.*?)\)", insert_sql, re.S)
+        assert m, "脚本里找不到 INSERT INTO review_history"
+        for col in [c.strip() for c in m.group(1).split(",") if c.strip()]:
+            self.assertIn(col, deployed, f"脚本 INSERT 列 {col} 不在已部署 review_history 表里")
+
+    def test_confirm_archives_with_assignment_key(self):
+        # 端到端：按已部署口径建 review_history + submissions 表，
+        # 放一行贡磊 day01 故障 0 分，跑脚本 --confirm。
+        with _tempdir() as d:
+            db = Path(d) / "review_results.db"
+            with closing(sqlite3.connect(db)) as conn:
+                conn.execute(self._deployed_create("review_history"))
+                conn.execute(self._deployed_create("submissions"))
+                conn.execute(
+                    "CREATE TABLE review_results (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    " school_name TEXT NOT NULL, student_name TEXT NOT NULL,"
+                    " assignment_name TEXT NOT NULL, assignment_key TEXT NOT NULL,"
+                    " learning_day_key TEXT NOT NULL, learning_day_label TEXT NOT NULL,"
+                    " checked_at TEXT NOT NULL, score REAL, max_score REAL NOT NULL,"
+                    " status TEXT NOT NULL, summary TEXT, issues_json TEXT NOT NULL,"
+                    " student_id TEXT NOT NULL DEFAULT '', upload_id TEXT NOT NULL DEFAULT '',"
+                    " grade_pending_reason TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)")
+                conn.execute(
+                    "INSERT INTO review_results (school_name, student_name, assignment_name,"
+                    " assignment_key, learning_day_key, learning_day_label, checked_at, score,"
+                    " max_score, status, summary, issues_json, student_id, upload_id, updated_at)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    ("示例学校", "贡磊", "视觉学习第一期", "visual-01", "day01", "第 1 天",
+                     "2026-12-06 16:27:28", 0, 100, "needs_manual_review",
+                     "本机 Codex 不可用，已跳过 AI 自查提交，等待老师人工复核。",
+                     json.dumps([{"type": "runtime_error", "message": "Codex CLI 返回异常。"}],
+                                ensure_ascii=False), "stu-gonglei", "up-gonglei-day01",
+                     "2026-12-06 16:27:28"))
+                conn.commit()
+            script = _HERE / "fix_gonglei_day01_staging.py"
+            proc = subprocess.run(
+                [sys.executable, str(script), str(db), "--confirm"],
+                capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=60,
+            )
+            self.assertEqual(
+                proc.returncode, 0,
+                f"rc={proc.returncode} out={proc.stdout!r} err={proc.stderr!r}")
+            row = _row(db, "SELECT score, status, grade_pending_reason FROM review_results"
+                           " WHERE student_name = '贡磊'")
+            self.assertIsNone(row["score"])
+            self.assertEqual(row["status"], "needs_manual_review")
+            self.assertEqual(row["grade_pending_reason"], "grader_fault")
+            hist = _row(db, "SELECT assignment_key, score, version FROM review_history")
+            self.assertEqual(hist["assignment_key"], "visual-01")
+            self.assertEqual(hist["score"], 0)
 
 
 if __name__ == "__main__":

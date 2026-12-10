@@ -67,10 +67,10 @@ def main() -> int:
         content = f"{row['assignment_name']}|{row['learning_day_key']}|{row['student_name']}|{row['checked_at']}|0"
         sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
         conn.execute(
-            "INSERT INTO review_history (review_result_id, school_name, assignment_name,"
+            "INSERT INTO review_history (review_result_id, school_name, assignment_key,"
             " learning_day_key, student_name, student_id, checked_at, score, max_score,"
             " content_sha256, version, upload_id, archived_at)"
-            " SELECT id, school_name, assignment_name, learning_day_key, student_name,"
+            " SELECT id, school_name, assignment_key, learning_day_key, student_name,"
             " student_id, checked_at, score, max_score, ?,"
             " COALESCE((SELECT MAX(version) FROM submissions"
             " WHERE school_name = review_results.school_name"
