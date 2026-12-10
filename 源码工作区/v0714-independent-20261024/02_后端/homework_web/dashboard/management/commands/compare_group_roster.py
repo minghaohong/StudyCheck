@@ -49,6 +49,10 @@ class Command(BaseCommand):
         # exited 的行不参与比对：退群/退课的人不进离群候选,也不占"在群不在日报"名额。
         roster = {(str(row.school_name).strip(), str(row.student_name).strip()): row
                   for row in roster_qs if str(row.status) != "exited"}
+        # prof-20261208 item 27: exited 行被上面滤出 roster 映射后，谱系循环里
+        # row is None 会误进 departed。单独记下 exited 键，departed/stale 分支再拦。
+        exited_keys = {(str(row.school_name).strip(), str(row.student_name).strip())
+                       for row in roster_qs if str(row.status) == "exited"}
         with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
             columns = _review_columns(connection, [
                 "student_name", "school_name", "assignment_name", "learning_day_key",
@@ -80,7 +84,11 @@ class Command(BaseCommand):
                 "spoken_evidence": row.spoken_evidence if row else "",
                 "in_group": row.group_name if row else "",
             }
-            if row is None:
+            # prof-20261208 item 27: 已退出成员不进离群/提醒候选，只进下面的
+            # inactive_30d 移出候选（报老师逐人确认，永不自动删）。
+            if (school, name) in exited_keys:
+                pass
+            elif row is None:
                 departed.append(evidence)
             elif days is not None and days > INACTIVITY_DAYS:
                 stale.append(evidence)
