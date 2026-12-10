@@ -1290,6 +1290,30 @@ def _record_redo_attempts(
 # 仍按心跳表校验，不依赖客户端自报。已出分成绩一律不动。
 # ===========================================================================
 
+# ===========================================================================
+# prof-20261208 I04: 防刷三件套(只转人工,不静默扣分、不删已出分)
+# ---------------------------------------------------------------------------
+# 推荐阈值(待铭浩定,见 REPORT 待定 D-I04):
+#   BURST_WINDOW_MINUTES=10、BURST_FULL_MARKS=4:同一学生 10 分钟内满分
+#     达到 4 个之后的新满分转人工。校准:12-07 陈跃欣 7 个/95 秒、
+#     谢文海 7 个/5 分 34 秒触发;曾岳阳 3 满分 + 1 个 88.33 不触发。
+#   MIN_ANSWER_SECONDS=60:单集作答 < 60 秒出满分转人工。作答时长由
+#     客户端随提交带 answer_seconds(新可选字段);老客户端不带时不判。
+#   ZERO_WATCH:当天心跳增量严格为 0 秒却出分转人工(0.15.0 时长门禁
+#     部署后新提交会被门禁拦;本条抓老客户端/门禁未覆盖的提交)。
+#     注意:不是"四舍五入 0.0h"(不足 3 分钟也舍成 0.0h):黄深濠 66.5 秒、
+#     陈汝涛 162.2 秒都有实测观看,只是显示舍成 0.0h,不能按 0 观看处理。
+#     日报"异常出分"区的 0.0h 名单是展示口径(四舍五入),只列出来给人看,
+#     不自动转人工;接收端这条只拦严格 0 秒。
+# 转人工 = score 写 NULL + status='needs_manual_review' +
+# grade_pending_reason=<原因>,沿用第 4 项故障 0 分的同一写法;人工复核
+# 后由教师在后台改回分数,不自动恢复。
+# ===========================================================================
+BURST_WINDOW_MINUTES = 10
+BURST_FULL_MARKS = 4
+MIN_ANSWER_SECONDS = 60
+
+
 def _heartbeat_effective_seconds(
     learning_db_path: Path | str | None,
     *,
@@ -1475,6 +1499,153 @@ def list_review_history(
     return [dict(row) for row in rows]
 
 
+def _parse_checked_at(value: Any) -> datetime | None:
+    """出分/提交时间串 -> naive CST datetime;解析失败返回 None。"""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone(timedelta(hours=8))).replace(tzinfo=None)
+    return parsed
+
+
+def _full_mark_count_recent(
+    review_db_path: Path | str | None,
+    *,
+    student_id: str,
+    school_name: str,
+    since_text: str,
+    until_text: str,
+) -> int:
+    """review_results 里该学生在 [since, until] 内满分(score == max_score,
+    score 非 NULL)的条数。库文件不存在/表不存在/查询失败返回 0(不拦,
+    只影响防刷判定,不影响提交本身)。"""
+    if review_db_path is None:
+        return 0
+    path = Path(review_db_path)
+    if not path.exists():
+        return 0
+    try:
+        with sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM review_results "
+                "WHERE student_id = ? AND school_name = ? "
+                "AND score IS NOT NULL AND max_score IS NOT NULL "
+                "AND score = max_score AND checked_at >= ? AND checked_at <= ?",
+                (str(student_id), str(school_name), since_text, until_text),
+            ).fetchone()
+    except sqlite3.Error:
+        return 0
+    return int(row[0] or 0) if row else 0
+
+
+def check_score_burst(
+    review_db_path: Path | str | None,
+    *,
+    student_id: str,
+    school_name: str,
+    checked_at: str = "",
+    prior_in_payload: int = 0,
+    window_minutes: int = BURST_WINDOW_MINUTES,
+    limit: int = BURST_FULL_MARKS,
+) -> dict[str, Any]:
+    """满分突发判定(纯查,不写库)。
+
+    prior_count = 库里窗口内满分数 + 同一载荷里已通过的同学生满分数。
+    prior_count >= limit 时 burst=True(即第 limit+1 个满分起转人工)。
+    checked_at 为空时按当前时间算窗口。
+    """
+    now = _parse_checked_at(checked_at) or datetime.now()
+    start = now - timedelta(minutes=int(window_minutes))
+    fmt = "%Y-%m-%d %H:%M:%S"
+    db_count = _full_mark_count_recent(
+        review_db_path, student_id=student_id, school_name=school_name,
+        since_text=start.strftime(fmt), until_text=now.strftime(fmt),
+    )
+    prior = db_count + int(prior_in_payload or 0)
+    return {
+        "burst": prior >= int(limit),
+        "prior_count": prior,
+        "db_count": db_count,
+        "prior_in_payload": int(prior_in_payload or 0),
+        "window_minutes": int(window_minutes),
+        "limit": int(limit),
+    }
+
+
+def _day_heartbeat_delta_seconds(
+    learning_db_path: Path | str | None,
+    *,
+    student_id: str,
+    day_text: str,
+) -> float | None:
+    """该学生某 CST 日 accepted 心跳 effective_delta 之和(秒)。
+    库文件不存在/表不存在返回 None(不判)。day_text 为 'YYYY-MM-DD'(CST 日);
+    UTC 窗口为 [前一日 16:00, 当日 16:00)。"""
+    if learning_db_path is None:
+        return None
+    path = Path(learning_db_path)
+    if not path.exists():
+        return None
+    try:
+        day = date.fromisoformat(str(day_text)[:10])
+    except ValueError:
+        return None
+    start = (day - timedelta(days=1)).isoformat() + "T16:00:00+00:00"
+    end = day.isoformat() + "T16:00:00+00:00"
+    try:
+        with sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5) as conn:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(h.effective_delta), 0) FROM learning_heartbeats h "
+                "JOIN learning_sessions s ON s.session_id = h.session_id "
+                "WHERE h.accepted = 1 AND s.student_id = ? "
+                "AND h.received_at >= ? AND h.received_at < ?",
+                (str(student_id), start, end),
+            ).fetchone()
+    except sqlite3.Error:
+        return None
+    return float(row[0] or 0) if row else 0.0
+
+
+def check_zero_watch(
+    learning_db_path: Path | str | None,
+    *,
+    student_id: str,
+    checked_at: str = "",
+) -> dict[str, Any]:
+    """当天 0 观看出分判定(纯查,不写库)。当天心跳增量严格为 0 秒且出分
+    -> zero_watch=True。不足 3 分钟的增量显示上舍成 0.0h,但不是 0 观看,
+    不拦(黄深濠 66.5 秒、陈汝涛 162.2 秒就是这种情况)。学习库缺失时
+    zero_watch=False(不判,老链路不受影响)。"""
+    moment = _parse_checked_at(checked_at)
+    if moment is None:
+        return {"zero_watch": False, "hb_delta_seconds": None}
+    delta = _day_heartbeat_delta_seconds(
+        learning_db_path, student_id=student_id, day_text=moment.date().isoformat())
+    if delta is None:
+        return {"zero_watch": False, "hb_delta_seconds": None}
+    return {"zero_watch": delta == 0.0,
+            "hb_delta_seconds": round(delta, 1)}
+
+
+def _answer_seconds_of(result: dict[str, Any]) -> float | None:
+    """单集作答时长(秒):result['answer_seconds'] 或 extra['answer_seconds']。
+    缺失/非法 -> None(老客户端不判)。客户端尚未发送该字段,先接后验。"""
+    raw = result.get("answer_seconds")
+    if raw is None:
+        extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
+        raw = extra.get("answer_seconds")
+    try:
+        value = float(raw) if raw is not None else None
+    except (TypeError, ValueError):
+        return None
+    return value if value is not None and value >= 0 else None
+
+
 def save_payload(
     database_path: Path,
     payload: dict[str, Any],
@@ -1585,6 +1756,7 @@ def save_payload(
                 storage_root.mkdir(parents=True, exist_ok=True)
 
             receipts: list[dict[str, Any]] = []
+            _burst_seen: dict[str, int] = {}  # prof-20261208 I04: 同载荷内已通过的满分数
             accepted_count = 0
             duplicate_count = 0
             for result in normalized["results"]:
@@ -1612,10 +1784,49 @@ def save_payload(
                         raise WatchTimeInsufficientError(watch_time_blocker(_gate))
                 # prof-batch2 第 4 项：批改器故障 → score 写 NULL（不是 0），
                 # status=needs_manual_review，grade_pending_reason='grader_fault'。
+                # prof-20261208 I04：防刷三件套（只转人工，不拦提交、不改已出分）。
+                # 顺序：故障 0 分 > 突发满分 > 0 观看出分 > 短作答满分；先触发的
+                # 原因写进 grade_pending_reason；人工复核后由教师改回分数。
                 _grader_fault = is_grader_fault(result)
                 _write_score = None if _grader_fault else result["score"]
                 _write_status = "needs_manual_review" if _grader_fault else result["status"]
                 _pending_reason = "grader_fault" if _grader_fault else ""
+                _score_is_full = (
+                    result.get("score") is not None
+                    and result.get("max_score")
+                    and float(result["score"]) == float(result["max_score"])
+                )
+                if not _grader_fault:
+                    if _score_is_full:
+                        _burst = check_score_burst(
+                            database_path,
+                            student_id=str(result["student_id"]),
+                            school_name=str(batch["school_name"]),
+                            checked_at=str(batch.get("checked_at") or ""),
+                            prior_in_payload=_burst_seen.get(str(result["student_id"]), 0),
+                        )
+                        if _burst["burst"]:
+                            _write_score = None
+                            _write_status = "needs_manual_review"
+                            _pending_reason = "burst_full_marks"
+                    if not _pending_reason and learning_db_path is not None and result.get("score") is not None:
+                        _zw = check_zero_watch(
+                            learning_db_path,
+                            student_id=str(result["student_id"]),
+                            checked_at=str(batch.get("checked_at") or ""),
+                        )
+                        if _zw["zero_watch"]:
+                            _write_score = None
+                            _write_status = "needs_manual_review"
+                            _pending_reason = "zero_watch_scored"
+                    if not _pending_reason and _score_is_full:
+                        _ans = _answer_seconds_of(result)
+                        if _ans is not None and _ans < MIN_ANSWER_SECONDS:
+                            _write_score = None
+                            _write_status = "needs_manual_review"
+                            _pending_reason = "short_answer_full_mark"
+                if _score_is_full and not _pending_reason:
+                    _burst_seen[str(result["student_id"])] = _burst_seen.get(str(result["student_id"]), 0) + 1
                 existing_submission = conn.execute(
                     "SELECT * FROM submissions WHERE submission_id = ?",
                     (submission_id,),

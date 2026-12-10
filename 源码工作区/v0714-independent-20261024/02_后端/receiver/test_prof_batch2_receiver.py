@@ -63,7 +63,7 @@ def _hb(t, *, pos, student="造数据甲", session="sess-1", vkey="v1",
 def _payload(*, upload_id, student_id="stu-1", student_name="造数据甲",
              school="示例学校", assignment="视觉学习第一期", day="day01",
              score=90, status="passed", summary="自查通过",
-             issues=None, extra=None):
+             issues=None, extra=None, checked_at="2026-12-06 18:00:00"):
     result = {
         "student_id": student_id,
         "student_name": student_name,
@@ -84,7 +84,7 @@ def _payload(*, upload_id, student_id="stu-1", student_name="造数据甲",
             "batch_id": "batch-001",
             "assignment_name": assignment,
             "assignment_id": assignment,
-            "checked_at": "2026-12-06 18:00:00",
+            "checked_at": checked_at,
             "school_name": school,
             "learning_day_key": day,
         },
@@ -468,6 +468,170 @@ class VideoKeyMapTests(unittest.TestCase):
             self.assertEqual(len(listed), 1)
             self.assertEqual(listed[0]["video_key"], "deadbeef01")
             self.assertEqual(listed[0]["heartbeat_count"], 2)
+
+
+class BurstTests(unittest.TestCase):
+    """prof-20261208 I04:10 分钟内满分超过 4 个转人工(第 5 个起 hold)。"""
+
+    def _seed_full_marks(self, review_db, times):
+        # 评审行按(作业,天,学生)唯一:每天一集,对应真实形态(day01-day07 各 1 集)。
+        for i, t in enumerate(times):
+            rsc.save_payload(review_db, _payload(
+                upload_id=f"up-burst-{i}", score=100, status="passed",
+                day=f"day0{i + 1}", checked_at=t, summary="自查通过。"))
+
+    def _all_rows(self, review_db):
+        with closing(sqlite3.connect(review_db)) as conn:
+            return conn.execute(
+                "SELECT score, status, grade_pending_reason FROM review_results "
+                "ORDER BY id").fetchall()
+
+    def test_fifth_full_mark_in_10min_held(self):
+        # 12-07 实测形态:陈跃欣 7 个/95 秒、谢文海 7 个/5 分 34 秒。
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            self._seed_full_marks(review_db, [
+                "2026-12-06 18:00:00", "2026-12-06 18:02:00",
+                "2026-12-06 18:04:00", "2026-12-06 18:06:00",
+            ])
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-burst-5", score=100, status="passed",
+                day="day05", checked_at="2026-12-06 18:08:00", summary="自查通过。"))
+            rows = self._all_rows(review_db)
+            self.assertEqual(len(rows), 5)
+            for score, status, reason in rows[:4]:
+                self.assertEqual(score, 100)
+                self.assertEqual(status, "passed")
+                self.assertEqual(reason, "")
+            self.assertIsNone(rows[4][0])
+            self.assertEqual(rows[4][1], "needs_manual_review")
+            self.assertEqual(rows[4][2], "burst_full_marks")
+
+    def test_fourth_full_mark_passes_and_window_expires(self):
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            self._seed_full_marks(review_db, [
+                "2026-12-06 18:00:00", "2026-12-06 18:02:00",
+                "2026-12-06 18:04:00",
+            ])
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-burst-4", score=100, status="passed",
+                day="day04", checked_at="2026-12-06 18:06:00", summary="自查通过。"))
+            rows = self._all_rows(review_db)
+            self.assertEqual(len(rows), 4)
+            self.assertEqual(rows[3][0], 100)
+            self.assertEqual(rows[3][2], "")
+            # 11 分钟前的满分已出窗口:再来 1 个也不触发。
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-burst-late", score=100, status="passed",
+                day="day05", checked_at="2026-12-06 18:20:00", summary="自查通过。"))
+            rows = self._all_rows(review_db)
+            self.assertEqual(rows[4][0], 100)
+            self.assertEqual(rows[4][2], "")
+
+    def test_non_full_marks_do_not_count(self):
+        # 曾岳阳形态:3 满分 + 1 个 88.33,不触发。
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            for i, (t, s) in enumerate([
+                    ("2026-12-06 18:00:00", 100), ("2026-12-06 18:02:00", 100),
+                    ("2026-12-06 18:04:00", 100), ("2026-12-06 18:06:00", 88.33)]):
+                rsc.save_payload(review_db, _payload(
+                    upload_id=f"up-mix-{i}", score=s, status="passed",
+                    day=f"day0{i + 1}", checked_at=t, summary="自查通过。"))
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-mix-5", score=100, status="passed",
+                day="day05", checked_at="2026-12-06 18:08:00", summary="自查通过。"))
+            rows = self._all_rows(review_db)
+            self.assertEqual(rows[4][0], 100)
+            self.assertEqual(rows[4][2], "")
+
+
+class ZeroWatchTests(unittest.TestCase):
+    """prof-20261208 I04:当天 0 观看出分转人工。"""
+
+    def test_no_heartbeat_that_day_held(self):
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            db = Path(d) / "learning_sessions.db"
+            ts.create_session(db, student_id="stu-1", required_seconds=1505,
+                              assignment_key="视觉学习第一期")
+            rsc.save_payload(
+                review_db, _payload(upload_id="up-zw", score=90),
+                learning_db_path=db,
+            )
+            row = _row(review_db, "SELECT score, status, grade_pending_reason FROM review_results")
+            self.assertIsNone(row["score"])
+            self.assertEqual(row["status"], "needs_manual_review")
+            self.assertEqual(row["grade_pending_reason"], "zero_watch_scored")
+
+    def test_with_watch_passes_and_no_learning_db_skips(self):
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            db = Path(d) / "learning_sessions.db"
+            session = ts.create_session(db, student_id="stu-1", required_seconds=1505,
+                                        assignment_key="视觉学习第一期")
+            from datetime import datetime as _dt, timezone as _tz
+            base = _dt(2026, 12, 6, 10, 0, tzinfo=_tz.utc).timestamp()
+            for i in range(21):
+                ts.apply_heartbeat(
+                    db, session["session_id"], student_id="stu-1",
+                    video_key="v1", position_seconds=float(i * 5),
+                    foreground=True, playing=True, client_timestamp=float(base + i * 5),
+                    heartbeat_seq=i + 1, interaction_ok=True, speed=1.0,
+                    now=float(base + i * 5),
+                )
+            rsc.save_payload(
+                review_db, _payload(upload_id="up-zw-ok", score=90),
+                learning_db_path=db,
+            )
+            row = _row(review_db, "SELECT score, grade_pending_reason FROM review_results")
+            self.assertEqual(row["score"], 90)
+            self.assertEqual(row["grade_pending_reason"], "")
+            # 不传 learning_db_path:不判,直接过(换天,避免同一评审行 upsert)。
+            rsc.save_payload(review_db, _payload(upload_id="up-zw-skip", score=90, day="day02"))
+            rows = _row(review_db, "SELECT COUNT(*) c FROM review_results")
+            self.assertEqual(rows["c"], 2)
+
+
+class ShortAnswerTests(unittest.TestCase):
+    """prof-20261208 I04:单集作答 < 60 秒出满分转人工(字段缺失不判)。"""
+
+    def test_short_answer_full_mark_held(self):
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-sa", score=100, status="passed",
+                extra={"answer_seconds": 30}))
+            row = _row(review_db, "SELECT score, status, grade_pending_reason FROM review_results")
+            self.assertIsNone(row["score"])
+            self.assertEqual(row["status"], "needs_manual_review")
+            self.assertEqual(row["grade_pending_reason"], "short_answer_full_mark")
+
+    def test_long_answer_and_missing_field_pass(self):
+        with _tempdir() as d:
+            review_db = Path(d) / "review_results.db"
+            rsc.init_db(review_db)
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-sa-ok", score=100, status="passed", day="day01",
+                extra={"answer_seconds": 300}))
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-sa-missing", score=100, status="passed", day="day02"))
+            rsc.save_payload(review_db, _payload(
+                upload_id="up-sa-nonfull", score=90, status="passed", day="day03",
+                extra={"answer_seconds": 30}))
+            with closing(sqlite3.connect(review_db)) as conn:
+                rows = conn.execute(
+                    "SELECT score, grade_pending_reason FROM review_results "
+                    "ORDER BY id").fetchall()
+            self.assertEqual([r[0] for r in rows], [100, 100, 90])
+            self.assertTrue(all(r[1] == "" for r in rows))
 
 
 if __name__ == "__main__":
