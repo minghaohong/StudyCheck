@@ -935,13 +935,23 @@ class GroupRoster(models.Model):
 
     只列候选、不删人：这张表是比对的输入（群里都有谁），离群/未登记/
     提醒候选由 compare_group_roster 命令现算。同一名字在不同学校算两个人。
+    status（prof-20261208 I06）：在学 active / 暂停 paused / 已退出 exited。
+    exited 的行不参与比对（比对命令直接跳过），30 天无动态的只进移出候选表、
+    报老师逐人确认，永不自动删。
     """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "在学"
+        PAUSED = "paused", "暂停"
+        EXITED = "exited", "已退出"
 
     group_name = models.CharField("群名", max_length=120, db_index=True)
     school_name = models.CharField("学校", max_length=120, db_index=True)
     student_name = models.CharField("姓名", max_length=80, db_index=True)
     source = models.CharField("来源", max_length=120, blank=True)
     spoken_evidence = models.CharField("群发言证据", max_length=240, blank=True)
+    status = models.CharField("在学状态", max_length=16, choices=Status.choices,
+                              default=Status.ACTIVE, db_index=True)
     imported_at = models.DateTimeField("导入时间", auto_now_add=True)
 
     class Meta:

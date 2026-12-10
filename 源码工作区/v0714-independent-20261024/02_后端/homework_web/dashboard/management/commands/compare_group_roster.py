@@ -46,8 +46,9 @@ class Command(BaseCommand):
         roster_qs = GroupRoster.objects.all()
         if options["group"]:
             roster_qs = roster_qs.filter(group_name=options["group"])
+        # exited 的行不参与比对：退群/退课的人不进离群候选,也不占"在群不在日报"名额。
         roster = {(str(row.school_name).strip(), str(row.student_name).strip()): row
-                  for row in roster_qs}
+                  for row in roster_qs if str(row.status) != "exited"}
         with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
             columns = _review_columns(connection, [
                 "student_name", "school_name", "assignment_name", "learning_day_key",
@@ -59,7 +60,7 @@ class Command(BaseCommand):
         heartbeat: dict = {}
         today = date.today()
         lineage_keys = set()
-        departed, unregistered, stale = [], [], []
+        departed, unregistered, stale, inactive_30d = [], [], [], []
         for student in students:
             school = str(student.get("school") or "").strip()
             name = str(student.get("name") or "").strip()
@@ -83,6 +84,9 @@ class Command(BaseCommand):
                 departed.append(evidence)
             elif days is not None and days > INACTIVITY_DAYS:
                 stale.append(evidence)
+            if days is not None and days > 30:
+                # 30 天无动态 = 移出候选:只报老师逐人确认,永不自动删。
+                inactive_30d.append(evidence)
         for (school, name), row in roster.items():
             if (school, name) not in lineage_keys:
                 unregistered.append({
@@ -92,10 +96,11 @@ class Command(BaseCommand):
                     "spoken_evidence": row.spoken_evidence, "in_group": row.group_name,
                 })
         result = {"departed_candidates": departed, "unregistered": unregistered,
-                  "stale_candidates": stale}
+                  "stale_candidates": stale,
+                  "inactive_30d_candidates": inactive_30d}
         self.stdout.write(
             f"离群候选 {len(departed)} 人，未登记 {len(unregistered)} 人，"
-            f"提醒候选 {len(stale)} 人。")
+            f"提醒候选 {len(stale)} 人，30 天无动态 {len(inactive_30d)} 人。")
         if options["output"]:
             from pathlib import Path
             Path(options["output"]).write_text(
