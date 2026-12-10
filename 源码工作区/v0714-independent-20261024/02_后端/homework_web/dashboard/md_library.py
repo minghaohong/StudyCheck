@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import Profile
-from . import audience
+from . import audience, selectors
 from .access import roles_required
 from .models import Assignment, MarkdownLibraryItem, StudentGroup
 
@@ -344,7 +344,8 @@ def library(request):
         return redirect("teacher-md-library")
     return render(request, "dashboard/teacher_md_library.html", {
         "items": MarkdownLibraryItem.objects.select_related("created_by"),
-        "students": Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True).order_by("school_name", "student_name"),
+        # [exclusions] 学习库学生名单改走统一口径。
+        "students": selectors.active_students(),
         "groups": StudentGroup.objects.filter(is_active=True).order_by("school_name", "name"),
     })
 

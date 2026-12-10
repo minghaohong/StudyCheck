@@ -42,8 +42,12 @@ MAX_PREVIEW_NAMES = 24
 
 def active_students():
     """在读学生基础查询集。所有范围解析都从这里出发。"""
+    # [exclusions] 第二份 active_students 拷贝，同样排除（C §1 根因 2）。
+    from .exclusions import excluded_q
+
     return (
         Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
+        .exclude(excluded_q())
         .select_related("user")
         .order_by("school_name", "student_name", "user__username")
     )
@@ -122,6 +126,8 @@ def resolve(
     if group_ids:
         queryset = StudentGroup.objects.filter(pk__in=group_ids, is_active=True).prefetch_related("members")
         for group in queryset:
+            from .exclusions import is_excluded as _is_excluded
+
             members = [
                 member
                 for member in group.members.all()
@@ -129,6 +135,7 @@ def resolve(
                 and member.user_id
                 and member.user.is_active
                 and (not school or (member.school_name or "").strip() == school)
+                and not _is_excluded(member.school_name, member.student_name)
             ]
             identity_map = _by_identity(members)
             group_union.update(identity_map)
@@ -157,6 +164,11 @@ def resolve(
         selected = _by_identity(students)
 
     dropped = {key: selected.pop(key) for key in list(selected) if key in excluded_keys}
+    # [exclusions] 全局排除名单：发布/提醒目标人群不再含他们（身份级过滤）。
+    from .exclusions import is_excluded as _is_excluded
+
+    selected = {key: item for key, item in selected.items()
+                if not _is_excluded(key[0], key[1])}
 
     final = sorted(selected.values(), key=lambda item: (item.school_name or "", item.student_name or ""))
     if not final:

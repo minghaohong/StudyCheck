@@ -53,8 +53,12 @@ def _build(request, *, selected_group_override=None, selected_name_override=None
         else request.GET.get("name") or ""
     ).strip()
     allowed = None if role_for_user(request.user) == Profile.Role.ADMIN else _managed_identities(request.user)
+    # [exclusions] 个人谱系页：manifest 学生先按身份过滤，再算 summary。
+    from .exclusions import is_excluded as _is_excluded
+
     students = [student for student in manifest["students"]
-                if (not selected_group or student.get("group") == selected_group)
+                if not _is_excluded(student.get("school"), student.get("name"))
+                and (not selected_group or student.get("group") == selected_group)
                 and (not selected_name or student.get("name") == selected_name)
                 and (allowed is None or (student.get("school"), student.get("name")) in allowed)]
     manifest_group = {

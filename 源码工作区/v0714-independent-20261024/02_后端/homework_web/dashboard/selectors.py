@@ -55,8 +55,12 @@ def active_students():
     全平台只有这一处定义「什么算在册学生」：教师端名单、欠交名单、
     排名都从这里取，避免某个页面多算一个已停用账号。
     """
+    # [exclusions] 全局排除名单（11 人，与日报 EX 同构）：在册学生分母不再含他们。
+    from .exclusions import excluded_q
+
     return list(
         Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
+        .exclude(excluded_q())
         .select_related("user")
         .order_by("school_name", "student_name", "user__username")
     )
@@ -384,6 +388,15 @@ def day_aggregates(selected):
     if not selected:
         return completed_names, day_columns, day_rows, rankings, submitted_by_student
 
+    # [exclusions] 排名/日行按评审记录算：先去掉被排除者的记录，否则他们
+    # 的提交会计入排名源（C §2 页 2）。过滤必须放在上面的空选中早返
+    # 之后——selected 可能为 None，dict(None) 会抛 TypeError（2026-12-10
+    # 落盘轮实测：9 个教师页测试因此 500）。
+    from .exclusions import is_excluded as _is_excluded
+
+    selected = dict(selected)
+    selected["records"] = [r for r in selected["records"]
+                           if not _is_excluded(r.school_name, r.student_name)]
     by_day = {}
     by_student = {}
     day_labels = {}

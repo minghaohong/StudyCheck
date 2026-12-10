@@ -299,7 +299,10 @@ def build_reports(
     targets = {item for item in targets if item[1]}
     if not targets:
         # 没有学生档案时退化成"有提交记录的人"，至少让报表可用
-        targets = {(_clean(record.school_name), _clean(record.student_name)) for record in records}
+        # [exclusions] 退化分支先过滤。
+        from .exclusions import exclude_identities as _exclude_identities
+
+        targets = _exclude_identities({(_clean(record.school_name), _clean(record.student_name)) for record in records})
 
     def in_scope(record) -> bool:
         key = (_clean(record.school_name), _clean(record.student_name))

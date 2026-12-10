@@ -29,6 +29,7 @@ from django.utils.dateparse import parse_datetime
 
 from accounts.models import Profile
 from . import audience, student_view
+from .exclusions import excluded_q
 from .models import Assignment, AssignmentVersion, StudentGroup
 
 WIZARD_STEPS = [
@@ -254,7 +255,7 @@ def bootstrap(*, school_name: str = "") -> dict:
                     "school": item.school_name,
                     "member_count": item.members.filter(
                         role=Profile.Role.STUDENT, user__is_active=True
-                    ).count(),
+                    ).exclude(excluded_q()).count(),
                 }
                 for item in groups
             ],

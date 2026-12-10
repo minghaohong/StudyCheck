@@ -303,7 +303,10 @@ def students(request, course_id: str):
     item = Assignment.objects.filter(assignment_id=assignment_id).first()
     if entry is not None:
         class_id = str(request.GET.get("class_id") or "").strip()
-        identities = set(entry["identities"])
+        # [exclusions] 内部 analytics-source：catalog 分支先过滤。
+        from dashboard.exclusions import exclude_identities as _exclude_identities
+
+        identities = _exclude_identities(set(entry["identities"]))
         if class_id:
             group = StudentGroup.objects.filter(pk=class_id, is_active=True).prefetch_related("members").first()
             members = {(x.school_name.strip(), x.student_name.strip()) for x in group.members.all()} if group else set()

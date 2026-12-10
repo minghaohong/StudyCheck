@@ -322,11 +322,18 @@ def _roster_students(connection, filters: dict, columns: set[str]) -> set[tuple[
         """,
         params,
     ).fetchall()
-    return {(str(r["school_name"] or "").strip(), str(r["student_name"] or "").strip()) for r in rows}
+    # [exclusions] 成绩统计名册：评审去重身份先过滤。
+    from dashboard.exclusions import exclude_identities as _exclude_identities
+
+    return _exclude_identities({(str(r["school_name"] or "").strip(), str(r["student_name"] or "").strip()) for r in rows})
 
 
 def build_summary(database_path: Path | str, filters: dict) -> StatisticsSummary:
     rows, enriched = _load(database_path, filters)
+    # [exclusions] 成绩统计行数/均分：被排除者的评审行不计入。
+    from dashboard.exclusions import exclude_records as _exclude_records
+
+    rows = _exclude_records(rows)
 
     bucket_filter = filters.get("final_status", "")
     if bucket_filter in FINAL_BUCKETS:

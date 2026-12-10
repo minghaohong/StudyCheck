@@ -89,7 +89,12 @@ def v11_roster_progress(request):
         return JsonResponse({"ok": False, "error": "invalid_cohort"}, status=400)
     role = role_for_user(request.user)
     managed = _managed_identities(request.user) if role != Profile.Role.ADMIN else None
-    names = {name for _number, _cohort, name in ROSTER}
+    # [exclusions] V11 名单只有（编号，班级，姓名），没有学校：用姓名匹配
+    # （只适用于这份 14 人已确认名单；龙静怡、萧诗琪、梁文铨 3 人被去掉）。
+    # ROSTER 常量本身不动（它是已确认名单的历史快照），过滤放读取侧。
+    from .exclusions import EXCLUDED_NAMES as _EXCLUDED_NAMES
+
+    names = {name for _number, _cohort, name in ROSTER} - _EXCLUDED_NAMES
     try:
         with _readonly_connection(settings.REVIEW_DATABASE_PATH) as connection:
             placeholders = ",".join("?" for _ in names)

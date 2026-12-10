@@ -654,6 +654,11 @@ def collect_boards(reference: date_cls | None = None) -> tuple[list[Board], list
             board = _match_course(boards, str(course_key), str(course.get("title") or ""))
             if board is None:
                 continue
+            # [exclusions] 被排除者的提交不建看板行（也不进 out_of_roster）。
+            from dashboard.exclusions import is_excluded as _is_excluded
+
+            if _is_excluded(row["school_name"], row["student_name"]):
+                continue
             student = board.ensure(row["student_name"], row["school_name"])
             done, total = _course_progress(course, board.day_key)
             if total > student.total or (total == student.total and done > student.done):
@@ -681,6 +686,11 @@ def collect_boards(reference: date_cls | None = None) -> tuple[list[Board], list
         if roster:
             board.roster_source = "roster"
             for name, entry in roster.items():
+                # [exclusions] 看板名单行先过滤（名单本身不动，只是不显示/不计入）。
+                from dashboard.exclusions import is_excluded as _is_excluded
+
+                if _is_excluded(entry.school_name, name):
+                    continue
                 student = board.ensure(name, entry.school_name)
                 student.in_roster = True
                 if entry.school_name:

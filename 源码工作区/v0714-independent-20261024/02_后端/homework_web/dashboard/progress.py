@@ -708,9 +708,12 @@ def imported_homework_progress(request):
     # 有本地进度但服务端没有提交的学生也要能进这张表：教师需要在同一页同时看到
     # 「实时完成」和「正式提交」两个维度，否则「做了没交」的人等于隐形。
     profile_names = {key[1] for key in submission_keys} | {entry["student_name"] for entry in profile_only}
-    profiles = {(item.school_name, item.student_name): item for item in Profile.objects.filter(
+    # [exclusions] 导入进度：按名取档案时先过滤。
+    from .exclusions import exclude_profiles as _exclude_profiles
+
+    profiles = {(item.school_name, item.student_name): item for item in _exclude_profiles(Profile.objects.filter(
         role=Profile.Role.STUDENT, student_name__in=profile_names
-    )}
+    ))}
     feedback = {}
     for item in TeacherFeedback.objects.filter(assignment_key__in=keys).order_by("-created_at", "-id"):
         feedback.setdefault((item.school_name, item.student_name, item.assignment_key), item)
@@ -854,7 +857,10 @@ def teacher_homework_progress(request):
     if role != Profile.Role.ADMIN and any(item.created_by_id != request.user.pk for item in assignments):
         return JsonResponse({"ok": False, "error": "forbidden_scope"}, status=403)
 
-    students = Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True).select_related("user")
+    # [exclusions] 作业进度页内联 Profile 查询改走统一口径。
+    from .exclusions import exclude_profiles
+
+    students = exclude_profiles(Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True).select_related("user"))
     if student_ids is not None:
         if students.filter(pk__in=student_ids).count() != len(student_ids):
             return JsonResponse({"ok": False, "error": "student_not_found"}, status=404)
@@ -1521,6 +1527,12 @@ def _card_progress_payload(user, school="", assignment_name="", student_name="",
     markers = _latest_progress_markers(path, {school} if school else set(), assignment_name)
     students = []
     for row in rows:
+        # [exclusions] 逐卡进度：云档案行先按身份过滤（盘梓茵无 Profile，
+        # 只改 Profile 查询会漏掉她——见 C §6 风险 3）。
+        from .exclusions import is_excluded as _is_excluded
+
+        if _is_excluded(row["school_name"], row["student_name"]):
+            continue
         identity = (str(row["school_name"] or "").strip(), str(row["student_name"] or "").strip())
         if visible is not None and not _school_in_scope(identity[0], visible):
             continue

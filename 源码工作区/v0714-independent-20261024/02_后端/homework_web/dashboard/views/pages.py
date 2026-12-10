@@ -117,7 +117,10 @@ def teacher_assignments(request):
         return redirect("teacher-assignments")
     assignments = Assignment.objects.select_related("created_by").prefetch_related("versions", "target_groups").all()
     groups = StudentGroup.objects.prefetch_related("members").all()
-    students = Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True).order_by("school_name", "student_name")
+    # [exclusions] 作业列表页 metrics 的 students 查询改走统一口径。
+    from dashboard.selectors import active_students as _active_students
+
+    students = _active_students()
     return render(request, "dashboard/teacher_assignments.html", {
         "form": form,
         "assignments": assignments,
@@ -125,7 +128,10 @@ def teacher_assignments(request):
         "student_groups": groups,
         "student_profiles": students,
         "dashboard_metrics": {
-            "students": students.count(),
+            # [exclusions] students 现为 list（_active_students() 返回 list），
+            # QuerySet 的 .count() 在此会抛 TypeError（2026-12-10 落盘轮实测：
+            # 4 个教师页测试因此 500）。len() 与原计数含义一致。
+            "students": len(students),
             "groups": groups.count(),
             "published": assignments.filter(status=Assignment.Status.PUBLISHED).count(),
             "memberships": sum(group.members.count() for group in groups),
@@ -135,7 +141,11 @@ def teacher_assignments(request):
 
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def teacher_students(request):
-    students = Profile.objects.filter(role=Profile.Role.STUDENT).select_related("user").order_by("school_name", "student_name", "user__username")
+    # [exclusions] 学生管理页：加全局排除（并保留原有“连停用账号都列出”的行为，
+    # 是否顺手补 user__is_active=True 须铭浩确认，见 C §8 D3——本次不改）。
+    from dashboard.exclusions import exclude_profiles
+
+    students = exclude_profiles(Profile.objects.filter(role=Profile.Role.STUDENT).select_related("user").order_by("school_name", "student_name", "user__username"))
     school = str(request.GET.get("school") or "").strip()[:120]
     if school:
         students = students.filter(school_name__icontains=school)
@@ -222,7 +232,10 @@ def teacher_dashboard(request):
 
 def _teacher_overview_metrics(records):
     """Return stable, teacher-facing counts from the same latest-row rule as the list."""
-    records = tuple(records)
+    # [exclusions] 教师首页总览：最新记录先过滤，否则分母含被排除者。
+    from dashboard.exclusions import exclude_records
+
+    records = tuple(exclude_records(records))
     students = {(item.school_name, item.student_name) for item in records}
     assignments = {item.assignment_key or item.assignment_name for item in records}
     passed = sum(item.status in {"passed", "self_check_passed", "teacher_approved"} for item in records)

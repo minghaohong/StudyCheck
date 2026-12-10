@@ -30,11 +30,14 @@ def build_group_learning_analytics(request, *, selected_group_id=""):
 
     groups = list(StudentGroup.objects.filter(is_active=True).prefetch_related("members").order_by("school_name", "name"))
     for group in groups:
-        identities = {
+        # [exclusions] 学习小组区块：分组成员行先过滤。
+        from .exclusions import exclude_identities as _exclude_identities
+
+        identities = _exclude_identities({
             (str(member.school_name or "").strip(), str(member.student_name or "").strip())
             for member in group.members.all()
             if str(member.student_name or "").strip()
-        }
+        })
         rows = [by_identity[key] for key in identities if key in by_identity]
         assigned.update(_identity(row) for row in rows)
         if str(group.pk) == str(selected_group_id or ""):
@@ -51,7 +54,10 @@ def build_group_learning_analytics(request, *, selected_group_id=""):
     for name, rows in sorted(legacy.items()):
         group_rows.append(_summarize_group(f"legacy:{name}", name, "待同步成员关系", rows, len(rows)))
 
-    visible = students
+    # [exclusions] 谱系侧学生行同样过滤（6 人全在谱系内）。
+    from .exclusions import is_excluded as _is_excluded
+
+    visible = [row for row in students if not _is_excluded(row.get("school"), row.get("name"))]
     if selected_identities is not None:
         visible = [row for row in students if _identity(row) in selected_identities]
     for row in visible:

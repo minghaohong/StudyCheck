@@ -124,6 +124,10 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
         result = {(item["school_name"].strip(), item["student_name"].strip())
                   for item in students if item["school_name"].strip() in schools}
         result.update((record.school_name.strip(), record.student_name.strip()) for record in matching)
+        # [exclusions] local_targets 不再把提交者无条件并回（C §2 页 3）。
+        from .exclusions import exclude_identities as _exclude_identities
+
+        result = _exclude_identities(result)
         return {identity for identity in result if identity[1]}
 
     def in_scope(record) -> bool:
@@ -157,9 +161,13 @@ def build_analytics(*, school_name: str = "", assignment_key: str = "", group_id
                    if item["school_name"].strip() == school_name}
     else:
         targets = {(record.school_name.strip(), record.student_name.strip()) for record in records}
+    # [exclusions] 默认分支与退化分支的记录身份集合先过滤。
+    from .exclusions import exclude_identities as _exclude_identities
+
+    targets = _exclude_identities(targets)
     targets = {item for item in targets if item[1]}
     if not targets:
-        targets = {(record.school_name.strip(), record.student_name.strip()) for record in scoped}
+        targets = _exclude_identities({(record.school_name.strip(), record.student_name.strip()) for record in scoped})
 
     # 作业或分组筛选启用时，所有统计口径都必须先限制在同一目标名单。
     # 否则历史上误收进来的提交会继续污染记录数、学习日与薄弱点统计，

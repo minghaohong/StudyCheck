@@ -768,12 +768,16 @@ def teacher_api_reports_reassign(request):
             "error": {"code": "NO_TARGET", "message": "选中的学生都不在这个薄弱点的候选范围内。"},
         }, status=400)
 
+    # [exclusions] 薄弱点候选名单：被排除者不进候选。
+    from dashboard.exclusions import is_excluded as _is_excluded
+
     profiles = [
         profile for profile in Profile.objects.filter(
             role=Profile.Role.STUDENT, user__is_active=True,
             school_name__in=sorted({item[0] for item in allowed}),
         ).select_related("user")
         if ((profile.school_name or "").strip(), (profile.student_name or "").strip()) in allowed
+        and not _is_excluded(profile.school_name, profile.student_name)
     ]
     if not profiles:
         return JsonResponse({
