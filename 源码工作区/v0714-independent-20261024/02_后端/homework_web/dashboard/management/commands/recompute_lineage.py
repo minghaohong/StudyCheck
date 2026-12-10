@@ -8,6 +8,12 @@
 manual_fill 的人保留 basis 原值，另设 measured_completed（实测完成数）。
 对不上的集记入 unmapped 清单，不猜。
 
+观看 join（I01-20261210 修）：计时库 learning_sessions.student_id 是
+人名/杂码，与谱系 student_id 编码（26-XH-004 等）交集为 0，故按谱系
+name 精确匹配计时 student_id；谱系人名无重名，映射无歧义；不是
+谱系人名的计时 id 一律忽略，不猜。unmapped 只记已达要求时长却对
+不上谱系的集（未达标的观看本来也不计完成，不列入）。
+
 只手动跑（先 --dry-run），不自动进 pipeline。
 """
 
@@ -173,6 +179,16 @@ class Command(BaseCommand):
         reviews = _review_rows(review_db)
         watched = _watched_seconds(learning_db)
         required = _required_seconds(learning_db)
+        # [I01-20261210] 观看按姓名 join：计时 student_id 是人名/杂码，
+        # 与谱系 student_id 编码交集为 0。精确相等才算同一人；谱系
+        # 117 个人名无重名故无歧义；非谱系人名的计时 id 一律忽略，不猜。
+        lineage_names = {
+            str(s.get("name") or "") for s in manifest["students"] if s.get("name")
+        }
+        watched_by_name: dict[str, dict[str, float]] = {}
+        for timing_id, per_video in watched.items():
+            if timing_id in lineage_names:
+                watched_by_name[timing_id] = per_video
 
         students_out = []
         unmapped: list[dict] = []
@@ -190,14 +206,18 @@ class Command(BaseCommand):
             scored = _scored_episodes(student, reviews)
             student_id = str(student.get("student_id") or "")
             watched_keys: set[str] = set()
-            for video_key, seconds in watched.get(student_id, {}).items():
+            for video_key, seconds in watched_by_name.get(str(student.get("name") or ""), {}).items():
                 episode_key = key_by_video.get(video_key)
                 if episode_key is None:
-                    unmapped.append({
-                        "school": student.get("school"), "name": student.get("name"),
-                        "video_key": video_key, "watched_seconds": round(seconds, 1),
-                        "reason": "video_key 未在谱系里找到对应集",
-                    })
+                    # 只记已达要求时长却对不上谱系的集：未达标的观看
+                    # 本来也不计完成，列入 unmapped 只会淹没真缺口。
+                    need = required.get(video_key, 0)
+                    if need and seconds >= need:
+                        unmapped.append({
+                            "school": student.get("school"), "name": student.get("name"),
+                            "video_key": video_key, "watched_seconds": round(seconds, 1),
+                            "reason": "video_key 未在谱系里找到对应集",
+                        })
                     continue
                 need = required.get(video_key, 0)
                 if need and seconds >= need:
