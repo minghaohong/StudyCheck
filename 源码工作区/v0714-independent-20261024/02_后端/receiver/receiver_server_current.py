@@ -53,6 +53,13 @@ try:
     import timer_store as _timer_store
 except Exception:  # pragma: no cover - timer_store 缺失时静默降级，不影响既有链路
     _timer_store = None
+
+# ==== prof-20261208 SC-36 begin ====
+try:
+    import review_rules as _review_rules
+except Exception:  # pragma: no cover - 缺失时复核规则不启用，旧链路不受影响
+    _review_rules = None
+# ==== prof-20261208 SC-36 end ====
 # ==== doubao authoritative_timer end ====
 
 # ==== 0.15.0 摄像头监测（C 轨） begin ====
@@ -1796,6 +1803,41 @@ def save_payload(
                     duplicate_count += 1
                     continue
 
+                # prof-20261208 SC-36: 任务书复核规则（规则自动通过 + 10% 随机抽检）。
+                # 只路由到人工复核，不拦提交、不改已出分；每次判定都把规则版本写进
+                # extra["review_rule"]，自动通过也能查到版本。已有 hold（故障/I04）
+                # 时不覆盖原因，只补记判定。非 passing 提交不路由，记 not_applicable。
+                _sc36 = None
+                if _review_rules is not None:
+                    _sc36 = _review_rules.evaluate_for_payload(
+                        conn,
+                        result=result,
+                        batch=batch,
+                        upload_id=str(normalized["upload_id"]),
+                        prior_hold_reason=_pending_reason,
+                    )
+                    _sc36_extra = result.get("extra")
+                    if not isinstance(_sc36_extra, dict):
+                        _sc36_extra = {}
+                        result["extra"] = _sc36_extra
+                    _sc36_decision = _sc36["decision"]
+                    if str(result.get("status") or "") != "passed":
+                        _sc36_decision = "not_applicable"
+                    _sc36_extra["review_rule"] = {
+                        "version": _sc36["rule_version"],
+                        "decision": _sc36_decision,
+                        "reasons": list(_sc36["reasons"]),
+                        "sampled": bool(_sc36["sampled"]),
+                        "prior_hold_reason": _sc36["prior_hold_reason"],
+                    }
+                    if (
+                        _sc36_decision == "manual_review"
+                        and not _pending_reason
+                        and _sc36["reasons"]
+                    ):
+                        _write_score = None
+                        _write_status = "needs_manual_review"
+                        _pending_reason = _sc36["reasons"][0]
                 version_row = conn.execute(
                     """
                     SELECT COALESCE(MAX(version), 0) AS current_version
