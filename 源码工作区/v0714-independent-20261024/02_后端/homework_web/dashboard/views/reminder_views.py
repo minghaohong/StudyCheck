@@ -23,7 +23,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.models import Profile
 from .. import notifications as notification_center
 from ..learning_dashboard_views import _authenticate_token
-from ..models import ReminderDismissal
+from ..models import ReminderDismissal, ReminderSendLog
 from ..personal_lineage import _load_manifest
 from ..reminders import DISMISS_SUPPRESS_HOURS, compute_reminders, last_activity_for
 from ..review_repository import ReviewDataError, _readonly_connection
@@ -118,8 +118,18 @@ def student_reminders(request):
         dismissed_at__gte=timezone.now() - timedelta(hours=DISMISS_SUPPRESS_HOURS),
     ).exists()
     if dismissed:
+        ReminderSendLog.objects.get_or_create(
+            school_name=school_name, student_name=student_name,
+            reminder_kind=own["kind"], data_date=timezone.localdate(),
+            status=ReminderSendLog.Status.SUPPRESSED,
+            defaults={"message": own["message"]})
         return _api_json({"ok": True, "reminder": None, "suppressed": True,
                           "data_date": timezone.localdate().isoformat()})
+    ReminderSendLog.objects.get_or_create(
+        school_name=school_name, student_name=student_name,
+        reminder_kind=own["kind"], data_date=timezone.localdate(),
+        status=ReminderSendLog.Status.SHOWN,
+        defaults={"message": own["message"]})
     return _api_json({"ok": True, "reminder": own, "data_date": timezone.localdate().isoformat()})
 
 

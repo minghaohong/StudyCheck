@@ -990,6 +990,45 @@ class ReminderDismissal(models.Model):
     def __str__(self):
         return f"{self.school_name} · {self.student_name} · {self.reminder_kind}"
 
+
+class ReminderSendLog(models.Model):
+    """提醒发送记录（prof-20261208 I09：发送结果入库 + 日报统计）。
+
+    每天 21:30 前 record_daily_reminders 为每人写一条 due 行（应发）；
+    学生打开横幅时 student_reminders 写 shown 行，被 24h 抑制时写
+    suppressed 行；微信版发送失败写 failed 行。每个 (学生、类型、
+    数据日期、状态）只一行：只插不改，命令与接口没有先后依赖。
+    日报 reminders_today 从这张表按日统计；表不存在时 digest 降级
+    为 0 + 说明，不报错。
+    """
+
+    class Status(models.TextChoices):
+        DUE = "due", "应发"
+        SHOWN = "shown", "已展示"
+        SUPPRESSED = "suppressed", "被抑制"
+        FAILED = "failed", "发送失败"
+
+    school_name = models.CharField("学校", max_length=120, db_index=True)
+    student_name = models.CharField("姓名", max_length=80, db_index=True)
+    reminder_kind = models.CharField("提醒类型", max_length=40, db_index=True)
+    status = models.CharField("状态", max_length=16, choices=Status.choices,
+                              default=Status.DUE, db_index=True)
+    data_date = models.DateField("数据日期", db_index=True)
+    message = models.TextField("提醒文案", blank=True)
+    created_at = models.DateTimeField("记录时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-data_date", "-created_at", "-id")
+        verbose_name = "提醒发送记录"
+        verbose_name_plural = "提醒发送记录"
+        indexes = [
+            models.Index(fields=("school_name", "student_name", "reminder_kind", "data_date"),
+                         name="reminder_send_owner_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.school_name} · {self.student_name} · {self.reminder_kind} · {self.status}"
+
 # ==== 0.15.0 摄像头监测（C 轨） begin ====
 # 证据照片本身不在 Django 库里：索引行与照片文件由 receiver 的
 # watch_evidence.db + watch_evidence/ 目录持有，Django 只读复核。
