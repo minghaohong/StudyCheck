@@ -557,6 +557,7 @@
         if (course) course.value = '';
         if (deadline) deadline.value = '';
         render();
+        refreshStatsOnly();
         await loadAnalyses();
       } catch (e) { window.alert('添加失败：' + e.message); }
       finally { addBtn.disabled = false; }
@@ -622,6 +623,7 @@
             currentId = newId;
             currentAnalysis = null;
             render();
+            refreshStatsOnly();
             await loadAnalyses();
             setImportHint('已导入「' + file.name + '」，正文约 ' + (parsed.char_count || body.length) + ' 字，已自动填入正文框。', false);
           }
@@ -655,6 +657,7 @@
         currentId = papers.length ? papers[0].id : null;
         currentAnalysis = null;
         render();
+        refreshStatsOnly();
         await loadAnalyses();
       } catch (e) { window.alert('删除失败：' + e.message); }
       finally { delBtn.disabled = false; }

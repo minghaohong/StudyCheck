@@ -8,6 +8,7 @@
 - 本节所列改动见顶部表格，最新在最上。
 | 时间 | 工具 | 类型 | 摘要 | 涉及文件 | 验证状态 |
 |---|---|---|---|---|---|
+| 2026-12-11 05:04 | Muse | 修复 | **论文计数刷新（E7，release 074）**：后端 /api/thesis/list 的 stats 一直正确（total 与 papers 长度一致），前端 thesis.js 在添加/删除/导入后只刷新列表、不刷新 stats，重进页面也不刷新；三处 render() 后补 refreshStatsOnly()（添加/删除/文件导入分支）；新增 test_thesis_stats_refresh（node 探针：添加后 #statTotal 立即 +1、删除后立即 −1）。 | `03_前端/web_ui_probe/thesis.js` `03_前端/tests/test_thesis_stats_refresh.py` `03_前端/tests/test_thesis_stats_refresh.cjs` `CHANGELOG.md` | 单测通过（前端全量 651 passed、3 skipped；新测 17 全过；邻近回归 70 全过；论文计数探针 2 全过） |
 | 2026-12-11 04:54 | Muse | 发布 | **0.15.1 樊浩轩补丁发布版（release 074）**：VERSION 0.15.0→0.15.1；其余内容见 0.15.0 节 2026-12-11 00:11 行。 | `03_前端/VERSION` `CHANGELOG.md` | 单测通过（前端全量 649 passed、3 skipped；新测 17 全过；邻近回归 70 全过） |
 
 ## 0.15.0（进行中，未发布）
