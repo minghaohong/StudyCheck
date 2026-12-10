@@ -20,9 +20,9 @@ Django 侧与独立运行的 digest 脚本都能 import 同一个文件。
 “还剩什么”），本轮不擅自改网站数字。
 
 分母口径（推荐值，待铭浩定，见 REPORT 待定 D-I03）：
-  统一分母 = 113（谱系在册总人数，lineage_rows_kept）。
-  理由：113 是唯一不依赖“有没有平台账号”的全量口径；风险分组、
-  剩余分布、应学/已完成本来就按 113 算；完成率沿用 85 会让“已完成
+  统一分母 = 谱系在册总人数（lineage_rows_kept，程序算出，永不写死）。
+  理由：谱系在册是唯一不依赖“有没有平台账号”的全量口径；风险分组、
+  剩余分布、应学/已完成本来就按谱系在册算；完成率沿用 85 会让“已完成
   21 人”和“完成率分子 19”永远对不上。旧口径 19/85 保留在
   caliber['completion_matched_old'] 里作过渡对照，正文不再使用。
 
@@ -141,14 +141,14 @@ def build_caliber_table(s):
         "equation": "总人数 = 应学 + 已完成 + 暂停/退出",
         "equation_holds": total == studying + done + paused,
         "completion": {"done": done, "total": total, "pct": comp_pct,
-                       "note": "完成率统一分母 113（谱系在册）；分子 = 已完成人数。"},
+                       "note": "完成率统一分母 %s（谱系在册）；分子 = 已完成人数。" % total},
         "completion_matched_old": {
             "done": old.get("done"), "total": old.get("total"),
             "pct": old.get("pct"),
             "note": "旧口径 19/85（有平台账号才计）：过渡期保留对照，正文不再使用。"
                     "差的 2 人是无平台账号的余子熙、苏愈东。"},
         "risk_total": risk_total,
-        "risk_note": "风险分组总人数 = 113，与完成率分母一致（此前分母 85 vs 113）。",
+        "risk_note": "风险分组总人数 = %s，与完成率分母一致（此前分母 85 vs 113）。" % risk_total,
         "hb": {"all_scope_count": hb_all,
                "lineage_count": hb_lin,
                "active_unified_count": active,
@@ -342,10 +342,10 @@ def render_caliber_lines(s):
     hb = c.get("hb") or {}
     split = c.get("done_split") or {}
     lines = [
-        "口径表（统一分母 113 人，谱系在册）：总人数 %s = 应学 %s + 已完成 %s "
+        "口径表（统一分母 %s 人，谱系在册）：总人数 %s = 应学 %s + 已完成 %s "
         "+ 暂停/退出 %s；完成率 %s/%s = %s%%（分子 = 已完成人数）；"
         "风险分组总人数 %s，与完成率分母一致。"
-        % (c.get("total"), c.get("studying"), c.get("done"),
+        % (c.get("total"), c.get("total"), c.get("studying"), c.get("done"),
            c.get("paused_exited"), comp.get("done"), comp.get("total"),
            comp.get("pct"), c.get("risk_total")),
         "已完成分两栏：实测完成 %s 人（%s）/ 补满认定 %s 人。"
