@@ -634,5 +634,57 @@ class ShortAnswerTests(unittest.TestCase):
             self.assertTrue(all(r[1] == "" for r in rows))
 
 
+
+
+# ---------------------------------------------------------------------------
+# prof-20261208 I05：close_idle_sessions 测试（接在 __main__ 块之后，
+# 与 P-I04 的测试互不重叠，两个补丁可独立 apply）。
+# ---------------------------------------------------------------------------
+
+class IdleCloseTests(unittest.TestCase):
+    """空闲超 30 分钟无心跳的 active 会话自动 finished。"""
+
+    def test_idle_session_finished_and_fresh_kept(self):
+        with _tempdir() as d:
+            db = Path(d) / "learning_sessions.db"
+            base = 1796500000.0
+            old = ts.create_session(db, student_id="stu-1", required_seconds=1505,
+                                    assignment_key="视觉学习第一期", now=base)
+            fresh = ts.create_session(db, student_id="stu-1", required_seconds=1505,
+                                      assignment_key="视觉学习第一期", now=base + 3600)
+            # old 会话最后心跳 31 分钟前，fresh 会话 29 分钟前。
+            for session, t in ((old, base + 3600 - 31 * 60),
+                               (fresh, base + 3600 - 29 * 60)):
+                ts.apply_heartbeat(
+                    db, session["session_id"], student_id="stu-1",
+                    video_key="v1", position_seconds=10.0,
+                    foreground=True, playing=True, client_timestamp=t,
+                    heartbeat_seq=1, interaction_ok=True, speed=1.0, now=t)
+            done = ts.close_idle_sessions(db, idle_minutes=30, now=base + 3600)
+            self.assertEqual(done, [old["session_id"]])
+            self.assertEqual(ts.get_session(db, old["session_id"], admin=True)["status"], "finished")
+            self.assertEqual(ts.get_session(db, fresh["session_id"], admin=True)["status"], "active")
+
+    def test_never_heartbeated_uses_started_at(self):
+        with _tempdir() as d:
+            db = Path(d) / "learning_sessions.db"
+            base = 1796500000.0
+            session = ts.create_session(db, student_id="stu-1", required_seconds=1505,
+                                        assignment_key="视觉学习第一期", now=base)
+            done = ts.close_idle_sessions(db, idle_minutes=30, now=base + 31 * 60)
+            self.assertEqual(done, [session["session_id"]])
+
+    def test_unparseable_timestamp_skipped_not_killed(self):
+        with _tempdir() as d:
+            db = Path(d) / "learning_sessions.db"
+            session = ts.create_session(db, student_id="stu-1", required_seconds=1505,
+                                        assignment_key="视觉学习第一期", now=1796500000.0)
+            with closing(sqlite3.connect(db)) as conn:
+                conn.execute("UPDATE learning_sessions SET server_started_at = 'bad-ts'"
+                             " WHERE session_id = ?", (session["session_id"],))
+                conn.commit()
+            done = ts.close_idle_sessions(db, idle_minutes=30, now=1796500000.0 + 3600)
+            self.assertEqual(done, [])
+
 if __name__ == "__main__":
     unittest.main()

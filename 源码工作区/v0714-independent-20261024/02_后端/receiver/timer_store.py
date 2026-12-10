@@ -682,6 +682,46 @@ def finish_session(
     return _view(fresh)
 
 
+def close_idle_sessions(
+    db_path: Path | str,
+    *,
+    idle_minutes: float = 30.0,
+    now: float | None = None,
+) -> list[str]:
+    """prof-20261208 I05：把空闲超 idle_minutes 无心跳的 active 会话标 finished。
+
+    判定基准：last_heartbeat_at（有心跳的）；从未心跳过的用
+    server_started_at。只改 status，不删行、不动 effective_seconds
+    （冻结位置的时长仍按 SC-33 规则由心跳重算；日报里冻结段不计入
+    是展示口径，不在这里扣时长）。
+    推荐 idle_minutes=30：与 SC-33 空档阈值 30 秒不同，这是会话级空闲，
+    半小时没心跳基本等于人走了；小于 30 分钟会误杀短暂切后台。
+    返回本次 finished 的 session_id 清单。调用方（定时巡检）每天跑一次即可。
+    """
+    server_now = time.time() if now is None else float(now)
+    cutoff = server_now - float(idle_minutes) * 60.0
+    finished: list[str] = []
+    with _connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT session_id, last_heartbeat_at, server_started_at"
+            " FROM learning_sessions WHERE status = 'active'"
+        ).fetchall()
+        for row in rows:
+            last = row["last_heartbeat_at"] or row["server_started_at"]
+            try:
+                last_epoch = datetime.fromisoformat(str(last)).timestamp()
+            except (TypeError, ValueError):
+                continue
+            if last_epoch <= cutoff:
+                conn.execute(
+                    "UPDATE learning_sessions SET status = 'finished' WHERE session_id = ?",
+                    (row["session_id"],),
+                )
+                finished.append(str(row["session_id"]))
+        conn.commit()
+    return finished
+
+
 # ===========================================================================
 # prof-batch2 附 B：video_key 注册表
 # ---------------------------------------------------------------------------
