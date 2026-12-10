@@ -148,6 +148,28 @@ def test_expired_window_allows_a_fresh_request(tmp_path: Path, monkeypatch) -> N
     fresh = _create(database, client_id="c-retry")
     assert fresh["request_id"] != approved["request_id"]
 
+    # legacy 行覆盖：旧 pickup 机制留下的 pending_pickup 行（领取已过期），
+    # 激活仍应报 PICKUP_EXPIRED，而不是被当成可用窗口。
+    past = time.time() - 7200
+    with sqlite3.connect(database) as conn:
+        conn.execute("""
+            INSERT INTO answer_window_requests
+            (request_id, client_request_id, identity_key, student_name, school_name,
+             markdown_sha256, video_id, day_key, assignment_key, window_seconds,
+             reason, status, requested_at, decided_at, window_index,
+             grant_started_at, grant_expires_at, grant_state, grant_pickup_expires_at,
+             client_api_version)
+            VALUES ('rq_legacy','c_legacy',?,'张三','示例学校',?,'V1','Day01','A-1',1200,
+                    '旧领取','approved','2026-10-29T00:00:00+00:00','2026-10-29T00:00:00+00:00',3,0,0,
+                    'pending_pickup',?,2)
+        """, (resubmit_store.identity_key("张三", "示例学校"), MD, past))
+    with pytest.raises(resubmit_store.ResubmitError) as legacy_excinfo:
+        resubmit_store.activate_grant(
+            database, request_id="rq_legacy", student_name="张三", school_name="示例学校",
+            markdown_sha256=MD, video_id="V1", day_key="Day01",
+        )
+    assert legacy_excinfo.value.code == "PICKUP_EXPIRED"
+
 
 def test_history_rows_are_marked_but_never_reissued(tmp_path: Path) -> None:
     database = tmp_path / "review.sqlite3"

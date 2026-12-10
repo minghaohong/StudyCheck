@@ -176,6 +176,28 @@ def test_expired_window_activation_is_refused(db: Path, monkeypatch) -> None:
     )
     assert status["grant_state"] == "expired"
 
+    # legacy 行覆盖：旧 pickup 机制留下的 pending_pickup 行（领取已过期 1 秒），
+    # 激活仍应报 PICKUP_EXPIRED，边界精确到过期即拒。
+    pickup_expired_at = time.time() - 1
+    with sqlite3.connect(db) as conn:
+        conn.execute("""
+            INSERT INTO answer_window_requests
+            (request_id, client_request_id, identity_key, student_name, school_name,
+             markdown_sha256, video_id, day_key, assignment_key, window_seconds,
+             reason, status, requested_at, decided_at, window_index,
+             grant_started_at, grant_expires_at, grant_state, grant_pickup_expires_at,
+             client_api_version)
+            VALUES ('rq_legacy','c_legacy',?,'张三','示例学校',?,'V1','Day01','A-1',1200,
+                    '旧领取','approved','2026-10-29T00:00:00+00:00','2026-10-29T00:00:00+00:00',3,0,0,
+                    'pending_pickup',?,2)
+        """, (resubmit_store.identity_key("张三", "示例学校"), MD, pickup_expired_at))
+    with pytest.raises(resubmit_store.ResubmitError) as legacy_excinfo:
+        resubmit_store.activate_grant(
+            db, request_id="rq_legacy", student_name="张三", school_name="示例学校",
+            markdown_sha256=MD, video_id="V1", day_key="Day01",
+        )
+    assert legacy_excinfo.value.code == "PICKUP_EXPIRED"
+
 
 def test_window_expiring_exactly_now_is_still_usable(db: Path, monkeypatch) -> None:
     """窗口在「上一秒」结束时才算过期；正好等于当前时刻不该突然失效。"""

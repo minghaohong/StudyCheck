@@ -160,7 +160,7 @@ class FeedbackTicket(models.Model):
 class FeedbackStatusLog(models.Model):
     """状态流转留痕：操作人与时间。"""
 
-    ticket = models.ForeignKey(FeedbackTicket, on_delete=models.CASCADE, related_name="status_logs")
+    ticket = models.ForeignKey(FeedbackTicket, on_delete=models.CASCADE, related_name="status_logs", verbose_name="工单")
     from_status = models.CharField("原状态", max_length=16, blank=True, default="")
     to_status = models.CharField("新状态", max_length=16)
     operator = models.CharField("操作人", max_length=80, blank=True, default="")
