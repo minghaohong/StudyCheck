@@ -54,8 +54,13 @@ EXCLUDED_NAMES = frozenset(name for _school, name in EXCLUDED_IDENTITIES)
 
 # 已知学校别名（normalize_school 压不掉的真实别名；"1" 不在此列，
 # 它不是学校名，见模块 docstring 的残留说明）。
+# S3 数据清理（2026-12-11）：评审库里真实出现的 "新华"（24 行）、
+# "广州新华"（翁群杰云档案）都是广州新华学院的写法，归一后才能对上排除名单
+# 与分母；"广州新华学院、" 由 _norm_key 先剥首尾标点，已覆盖。
 SCHOOL_ALIASES = {
     "新华学院": "广州新华学院",
+    "新华": "广州新华学院",
+    "广州新华": "广州新华学院",
 }
 
 

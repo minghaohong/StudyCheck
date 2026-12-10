@@ -62,7 +62,8 @@ def build_group_learning_analytics(request, *, selected_group_id=""):
         visible = [row for row in students if _identity(row) in selected_identities]
     for row in visible:
         target = int(row.get("target_video_count") or 0)
-        done = int(row.get("recognized_unique_count") or 0)
+        # A6：个人完成率同样只认有单集证据的卡，与组汇总同一口径。
+        done = _evidence_count(row)
         # SC-23：完成率唯一实现见 selectors.completion_rate()，分母 0 返回 None。
         row["learning_completion_rate"] = completion_rate(done, target)
         behind = int((row.get("pacing") or {}).get("behind_count") or 0)
@@ -72,21 +73,35 @@ def build_group_learning_analytics(request, *, selected_group_id=""):
     return {"ok": True, "groups": group_rows, "students": visible, "summary": totals}
 
 
+def _evidence_count(row):
+    """有单集证据的完成卡数；老行没有该字段时退回规划进度。"""
+    value = row.get("evidence_unique_count")
+    if value is None:
+        return int(row.get("recognized_unique_count") or 0)
+    return int(value or 0)
+
+
 def _summarize_group(group_id, name, school, rows, member_count):
     target = sum(int(row.get("target_video_count") or 0) for row in rows)
-    completed = sum(int(row.get("recognized_unique_count") or 0) for row in rows)
-    remaining = sum(int(row.get("remaining_video_count") or 0) for row in rows)
+    # A6：「已完成」只认有单集证据的卡（自报/云端基线、观看、作答、提交）。
+    # 老师表校准数（无单集证据）不进已完成，单独记 calibrated_completed。
+    completed = sum(_evidence_count(row) for row in rows)
+    calibrated = sum(
+        max(0, int(row.get("recognized_unique_count") or 0) - _evidence_count(row))
+        for row in rows)
+    remaining = max(0, target - completed)
     watched = sum(int(row.get("measured_watch_count") or 0) for row in rows)
     filled = sum(int(row.get("filled_count") or 0) for row in rows)
     submitted = sum(int(row.get("submitted_video_count") or 0) for row in rows)
     at_risk = sum(
         1 for row in rows
         if int((row.get("pacing") or {}).get("behind_count") or 0) > 0
-        or (int(row.get("target_video_count") or 0) and int(row.get("recognized_unique_count") or 0) / int(row.get("target_video_count") or 1) < .6)
+        or (int(row.get("target_video_count") or 0) and _evidence_count(row) / int(row.get("target_video_count") or 1) < .6)
     )
     return {
         "id": group_id, "name": name, "school": school, "member_count": member_count,
         "tracked_count": len(rows), "target": target, "completed": completed,
+        "calibrated_completed": calibrated,
         "remaining": remaining, "watched": watched, "filled": filled,
         "submitted": submitted, "at_risk": at_risk,
         "completion_rate": completion_rate(completed, target),

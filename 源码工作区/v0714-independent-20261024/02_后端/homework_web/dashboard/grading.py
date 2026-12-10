@@ -16,7 +16,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from datetime import datetime, time, timedelta, timezone
 
 from django.conf import settings
@@ -196,35 +195,33 @@ def build_queue(
         }
 
     # Options must come from the unfiltered review ledger: locally imported MD
-    # assignments have no Django Assignment row.
-    assignment_labels = {}
-    for item in records:
-        key = item.assignment_key.strip()
-        if not key:
-            continue
-        title = (item.assignment_name or key).strip()
-        entry = assignment_labels.setdefault(title, {"keys": set(), "schools": set()})
-        entry["keys"].add(key)
-        if item.school_name.strip():
-            entry["schools"].add(item.school_name.strip())
+    # assignments have no Django Assignment row. Grouping reuses
+    # logical_assignment (same rule as analytics/selectors): one row per
+    # normalized title, so hash variants of one work do not list twice.
+    from . import logical_assignment
+
+    labels = logical_assignment.group_by_title(records)
     assignment_options = sorted(
-        ((next(iter(value["keys"])) if len(value["keys"]) == 1
-          else "name:" + hashlib.sha256(title.encode("utf-8")).hexdigest()),
-         title, next(iter(value["schools"])) if len(value["schools"]) == 1 else "多校")
-        for title, value in assignment_labels.items()
+        (logical_assignment.logical_key(title, entry["keys"]),
+         title, next(iter(entry["schools"])) if len(entry["schools"]) == 1 else "多校")
+        for title, entry in labels.items()
     )
     school_options = sorted({item.school_name for item in records if item.school_name})
 
     if filters["school"]:
         records = [item for item in records if item.school_name.strip() == filters["school"]]
     if filters["assignment"]:
-        if filters["assignment"].startswith("name:"):
-            digest = filters["assignment"][5:]
-            records = [item for item in records if hashlib.sha256(
-                (item.assignment_name or item.assignment_key).strip().encode("utf-8")
-            ).hexdigest() == digest]
+        # Group-aware resolution first: an old raw-title key minted from one
+        # variant title still selects the whole merged group (see resolve()).
+        # matches() alone is per-record and cannot see the other variants.
+        resolved = logical_assignment.resolve(labels, filters["assignment"])
+        if resolved is None:
+            records = [item for item in records
+                       if logical_assignment.matches(item, filters["assignment"])]
         else:
-            records = [item for item in records if item.assignment_key == filters["assignment"]]
+            _selected_title, entry = resolved
+            _wanted = {id(item) for item in entry["records"]}
+            records = [item for item in records if id(item) in _wanted]
     if filters["student"]:
         records = [item for item in records if filters["student"] in item.student_name]
 

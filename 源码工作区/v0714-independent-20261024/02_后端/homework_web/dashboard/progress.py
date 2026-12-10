@@ -11,9 +11,10 @@ from django.test import RequestFactory
 from django.views.decorators.http import require_GET
 
 from accounts.models import Profile, role_for_user
-from . import assignment_names, audience, school_identity
+from . import assignment_names, audience, school_identity, today_board
 from .access import roles_required
-from .models import Assignment, StudentGroup, TeacherFeedback
+from .exclusions import exclude_profiles
+from .models import Assignment, BoardSetting, StudentGroup, TeacherFeedback
 from .review_repository import ReviewDataError, _readonly_connection, list_latest_records
 
 
@@ -59,6 +60,36 @@ def _school_matches(candidate, requested):
     return bool(school_identity.match_strength(text, target))
 
 
+def _imported_options(rows, school, visible_schools, test_norms):
+    """作业下拉选项：按归并键去重 + 去掉测试作业（S3 数据清理）。
+
+    ``rows`` 是 ``(school_name, assignment_name, latest)`` 行（已按 latest
+    倒序）；同一份作业的多种写法（内容 hash 相同）只留一行，显示最短的
+    那个写法；看板已归档为 test 的、或按命名规则判为测试的，不进下拉。
+    纯函数，便于单测；不碰数据库（test_norms 由调用方一次查好）。
+    """
+    grouped: dict[str, dict] = {}
+    for row in rows:
+        if not (_school_matches(row[0], school)
+                and _school_in_scope(str(row[0]), visible_schools)):
+            continue
+        raw = str(row[1])
+        norm = assignment_names.normalize_assignment_name(raw)
+        entry = grouped.setdefault(norm, {"names": {}, "latest": ""})
+        entry["names"][raw] = entry["names"].get(raw, 0) + 1
+        latest = str(row[2] or "")
+        if latest > entry["latest"]:
+            entry["latest"] = latest
+    deduped = []
+    for norm, entry in grouped.items():
+        display = assignment_names.pick_display_title(entry["names"])
+        if norm in test_norms or today_board.is_test_title(display):
+            continue
+        deduped.append((entry["latest"], display))
+    deduped.sort(key=lambda item: item[0], reverse=True)
+    return [display for _, display in deduped[:200]]
+
+
 @require_GET
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def homework_progress_page(request):
@@ -83,9 +114,13 @@ def homework_progress_page(request):
                 "SELECT school_name, assignment_name, MAX(checked_at) AS latest FROM review_results "
                 "WHERE assignment_name <> '' GROUP BY school_name, assignment_name ORDER BY latest DESC"
             )
-            imported_options = list(dict.fromkeys(str(row[1]) for row in options
-                if _school_matches(row[0], school)
-                and _school_in_scope(str(row[0]), visible_schools)))[:200]
+            # S3 数据清理：下拉按归并键去重（同一份作业的 4 种写法只留一行，
+            # 显示最短的那个写法），并去掉测试作业（看板已归档为 test 的，
+            # 或按命名规则判为测试的），只剩正式课程。
+            test_norms = {str(key).split("|", 1)[0] for key in BoardSetting.objects.filter(
+                kind=BoardSetting.Kind.TEST).values_list("board_key", flat=True)}
+            imported_options = _imported_options(
+                list(options), school, visible_schools, test_norms)
     except ReviewDataError as error:
         source_error = error.code
     selected_name = (request.GET.get("assignment_name") or "").strip()
@@ -99,7 +134,9 @@ def homework_progress_page(request):
         # 同一教师可以在不同学校分别发布同一课程，进度查询要能一起选中。
         assignment_options = assignment_options.filter(created_by=request.user)
     assignment_options = assignment_options.order_by("-id")[:200]
-    student_options = Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
+    # [exclusions] 学生下拉不再含退出/停用的 11 人（与在册分母同一口径）。
+    student_options = exclude_profiles(
+        Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True))
     group_options = StudentGroup.objects.filter(is_active=True)
     if role != Profile.Role.ADMIN:
         group_options = group_options.filter(created_by=request.user)

@@ -78,6 +78,41 @@ def looks_safe(name: object) -> bool:
     return len(str(name or "").strip()) >= MIN_SAFE_LENGTH
 
 
+def pick_display_title(counts) -> str:
+    """同一份作业多个写法时选展示名：出现最多者优先，平局取最短。
+
+    ``counts`` 是 {写法: 出现次数}。最常见的写法就是学生实际在用的那份，
+    比「最短」更可信（最短可能是截断残名，如「…逐视频三-…」）。
+    """
+    items = [(str(t).strip(), int(n)) for t, n in dict(counts).items()
+             if str(t or "").strip()]
+    return sorted(items, key=lambda item: (-item[1], len(item[0]), item[0]))[0][0]
+
+
+# 下发拦截用的强测试标记（SC-26，2026-12-11）：只拦基本不可能是正式课的
+# 写法。刻意比看板默认分类更严——宽口径含「示例」「测试」子串，会把
+# 「示例课」「软件测试技术」这类正式名误拦；这里只拦强标记 + 已观测到的
+# 测试名 + 纯数字名。
+_PUBLISH_BLOCK_MARKERS = (
+    "联测", "自检", "e2e", "哈哈", "测试用",
+    "v0.3.", "v0.4.", "v0.5.", "0.5.0", "抖音全流程", "空作业",
+)
+_PUBLISH_BLOCKED_EXACT = frozenset({"1", "111", "哈哈哈", "测试b", "测试", "任务"})
+
+
+def looks_like_test_name(name: object) -> bool:
+    """MD 库下发时是否应拦截的测试名。"""
+    text = str(name or "").strip()
+    if not text:
+        return True
+    if text in _PUBLISH_BLOCKED_EXACT:
+        return True
+    if re.fullmatch(r"\d+", text):
+        return True
+    lowered = text.casefold()
+    return any(marker in lowered for marker in _PUBLISH_BLOCK_MARKERS)
+
+
 def variants_for(name: object, pool) -> list[str]:
     """在给定作业名池里，找出与本名归并后相同的所有写法。
 

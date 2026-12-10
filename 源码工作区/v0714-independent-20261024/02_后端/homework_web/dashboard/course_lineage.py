@@ -152,6 +152,10 @@ def summarize_student_lineage(student: dict[str, Any], profile: dict[str, Any], 
         if not matched:
             unmatched_receipts += 1
     recognized = baseline | watched | filled | submitted
+    # 证据口径：真正落到具体集上的完成（自报/云端基线、观看、作答、提交）。
+    # 注意 baseline 里混着 calibrated（老师表校准数按顺序硬贴到前 N 集，
+    # 没有单集证据），所以证据集只取 proposed_baseline，不取 baseline。
+    evidence_unique = proposed_baseline | watched | filled | submitted
     # The teacher-calibrated count is a separate, protected floor.  Keep it in
     # the displayed planning progress even when old per-episode flags are
     # incomplete; never present it as a measured submission count.
@@ -179,6 +183,10 @@ def summarize_student_lineage(student: dict[str, Any], profile: dict[str, Any], 
         "submitted_video_count": len(submitted),
         "unmatched_submission_count": unmatched_receipts,
         "recognized_unique_count": planning_count,
+        # A6：规划进度里含老师表校准数（无单集证据），「已完成」展示只认
+        # evidence_unique_count；两者之差在 group_learning_analytics 里
+        # 以 calibrated_completed 单独列出，不混进已完成。
+        "evidence_unique_count": len(evidence_unique),
         "remaining_video_count": target_count - planning_count,
         "unmatched_video_keys": sorted(valid - recognized),
         "submitted_day_keys": sorted(submitted_days),

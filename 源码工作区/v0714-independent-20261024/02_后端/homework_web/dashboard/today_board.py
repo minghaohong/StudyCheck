@@ -91,7 +91,7 @@ REVIEW_STATUS_LABELS = {
 # 不进今日看板；教师可以在看板页手动改回正式作业。
 _TEST_HINTS = (
     "测试", "自检", "联测", "e2e", "test", "demo", "样例", "示例",
-    "v0.4.", "v0.5.", "0.5.0", "抖音全流程", "哈哈", "空作业",
+    "v0.3.", "v0.4.", "v0.5.", "0.5.0", "抖音全流程", "哈哈", "空作业",
 )
 
 # 真实课程作业特征：命中即视为正式作业，优先级高于测试特征
@@ -145,6 +145,24 @@ def _clean_title(name: object) -> str:
     return text.strip() or str(name or "").strip()
 
 
+_DAY_KEY_RE = re.compile(r"^day(\d+)$")
+
+
+def display_day_label(day_key: object, raw_label: object = "") -> str:
+    """学习日统一显示：第 N 天。
+
+    同一个 day_key 在客户端上报里有 6 种写法（「第 1 天」「第1天」
+    「第1周周一」「第 1 天（自动分配，共 8 天）」…），根子是同一天。
+    day_key（day01…day35）才是规范键：有它就按它显示「第 N 天」，
+    没有它才退回客户端原标签。只改显示，不写回评审库（原始上报是证据）。
+    """
+    text = str(day_key or "").strip().lower()
+    matched = _DAY_KEY_RE.match(text)
+    if matched:
+        return f"第 {int(matched.group(1))} 天"
+    return str(raw_label or "").strip()
+
+
 def _hash_tokens(text: object) -> set[str]:
     return {token.lower() for token in re.findall(r"[0-9a-f]{10,16}", str(text or ""), re.IGNORECASE)}
 
@@ -158,6 +176,15 @@ def _default_kind(title: str) -> str:
     if any(hint in lowered for hint in _TEST_HINTS):
         return BoardSetting.Kind.TEST
     return BoardSetting.Kind.FORMAL
+
+
+def is_test_title(title: object) -> bool:
+    """作业名是否应按测试作业处理（SC-26 命名校验共用口径）。
+
+    与看板默认分类同一规则：正式特征优先，命中测试特征或过短即测试。
+    MD 库下发与作业下拉都走这里，改规则只改一处。
+    """
+    return _default_kind(title) == BoardSetting.Kind.TEST
 
 
 def board_id_for(board_key: str) -> str:
@@ -571,11 +598,12 @@ def collect_boards(reference: date_cls | None = None) -> tuple[list[Board], list
         board_key = f"{norm}|{day}"
         board = boards.get(board_key)
         if board is None:
-            board = Board(key=board_key, title=_clean_title(raw_name), day_key=day, day_label=day_label or "")
+            board = Board(key=board_key, title=_clean_title(raw_name), day_key=day,
+                          day_label=display_day_label(day, day_label))
             boards[board_key] = board
         if raw_name:
             board.raw_names.add(str(raw_name))
-        if day_label and not board.day_label:
+        if not board.day_label and day_label:
             board.day_label = str(day_label)
         return board
 

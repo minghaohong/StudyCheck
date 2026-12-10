@@ -385,6 +385,14 @@ def publish(request, item_id: int):
     if not school or (not students and not groups) or len(students) != len(set(student_ids)) or len(groups) != len(set(group_ids)):
         messages.error(request, "请选定学校及该校的有效学生或分组。")
         return redirect("teacher-md-library")
+    # SC-26 命名校验：测试名不许在正式服下发。只拦基本不可能是正式课的
+    # 写法（强标记 +  observed 测试名 + 纯数字名），不用看板宽口径——
+    # 宽口径会把「示例课」「软件测试技术」这类正式名也误拦。
+    from .assignment_names import looks_like_test_name
+
+    if looks_like_test_name(item.title):
+        messages.error(request, f"《{item.title}》疑似测试作业名，不能在正式服下发；请改名后重新发布。")
+        return redirect("teacher-md-library")
     with transaction.atomic():
         assignment = Assignment.objects.create(
             title=item.title, school_name=school, created_by=request.user,

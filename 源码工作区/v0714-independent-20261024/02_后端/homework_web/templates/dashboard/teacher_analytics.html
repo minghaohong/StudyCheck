@@ -60,7 +60,7 @@
     <div class="analytics-kpis">
       <div class="analytics-kpi"><small>纳入统计学生</small><strong>{{ learning_groups.summary.tracked_count }}</strong><span>当前学校与分组范围</span></div>
       <div class="analytics-kpi"><small>应完成作业卡</small><strong>{{ learning_groups.summary.target }}</strong><span>个人目标汇总</span></div>
-      <div class="analytics-kpi"><small>已识别完成</small><strong>{{ learning_groups.summary.completed }}</strong><span>观看、作答或提交证据归并</span></div>
+      <div class="analytics-kpi"><small>已识别完成</small><strong>{{ learning_groups.summary.completed }}</strong><span>观看、作答或提交证据归并{% if learning_groups.summary.calibrated_completed %}；另有校准 {{ learning_groups.summary.calibrated_completed }} 卡未计入已完成{% endif %}</span></div>
       <div class="analytics-kpi"><small>组总进度</small><strong>{% if learning_groups.summary.completion_rate is not None %}{{ learning_groups.summary.completion_rate }}{% else %}—{% endif %}%</strong><span>已完成 / 应完成</span></div>
       <div class="analytics-kpi"><small>仍需完成</small><strong>{{ learning_groups.summary.remaining }}</strong><span>不会把不同组任务混算</span></div>
       <div class="analytics-kpi"><small>风险学生</small><strong>{{ learning_groups.summary.at_risk }}</strong><span>落后计划或完成率低于 60%</span></div>
@@ -72,7 +72,7 @@
           <tr{% if item.id|stringformat:"s" == filters.group_id %} style="background:#f5f7ff"{% endif %}>
             <td>{% if 'legacy:' not in item.id %}<a href="?group={{ item.id }}{% if filters.assignment_key %}&assignment={{ filters.assignment_key }}{% endif %}">{{ item.name }}</a>{% else %}{{ item.name }} <span class="analytics-tag">待同步成员</span>{% endif %}</td>
             <td>{{ item.school }}</td><td class="num">{{ item.member_count }} / {{ item.tracked_count }}</td>
-            <td class="num">{{ item.target }}</td><td class="num">{{ item.completed }}</td><td class="num">{{ item.watched }}</td><td class="num">{{ item.filled }}</td><td class="num">{{ item.submitted }}</td>
+            <td class="num">{{ item.target }}</td><td class="num">{{ item.completed }}{% if item.calibrated_completed %} <small>（+校准 {{ item.calibrated_completed }} 卡）</small>{% endif %}</td><td class="num">{{ item.watched }}</td><td class="num">{{ item.filled }}</td><td class="num">{{ item.submitted }}</td>
             <td><div class="analytics-bar{% if item.completion_rate < 60 %} warn{% endif %}"><i style="width:{% if item.completion_rate is not None %}{{ item.completion_rate }}{% else %}0{% endif %}%"></i></div><small>{% if item.completion_rate is not None %}{{ item.completion_rate }}%{% else %}未设置{% endif %}</small></td>
             <td class="num">{{ item.at_risk }}</td>
           </tr>{% endfor %}</tbody>
@@ -88,7 +88,7 @@
       <thead><tr><th>学生</th><th>学校</th><th>学习组</th><th class="num">目标</th><th class="num">已识别</th><th class="num">观看</th><th class="num">作答</th><th class="num">提交</th><th>进度</th><th>风险</th></tr></thead>
       <tbody>{% for item in learning_groups.students %}<tr>
         <td>{{ item.name }}</td><td>{{ item.school }}</td><td>{{ item.group }}</td>
-        <td class="num">{{ item.target_video_count }}</td><td class="num">{{ item.recognized_unique_count }}</td><td class="num">{{ item.measured_watch_count }}</td><td class="num">{{ item.filled_count }}</td><td class="num">{{ item.submitted_video_count }}</td>
+        <td class="num">{{ item.target_video_count }}</td><td class="num">{% if item.evidence_unique_count is not None %}{{ item.evidence_unique_count }}{% else %}{{ item.recognized_unique_count }}{% endif %}</td><td class="num">{{ item.measured_watch_count }}</td><td class="num">{{ item.filled_count }}</td><td class="num">{{ item.submitted_video_count }}</td>
         <td><div class="analytics-bar{% if item.learning_completion_rate < 60 %} warn{% endif %}"><i style="width:{{ item.learning_completion_rate }}%"></i></div><small>{{ item.learning_completion_rate }}%</small></td>
         <td><span class="analytics-tag">{{ item.learning_risk }}</span></td>
       </tr>{% endfor %}</tbody>
