@@ -348,6 +348,8 @@ class LibraryItem(models.Model):
     即设计里的 source_md_id。course_key 唯一：同一包禁重复建条目。
     default_days 只接受 7/14/21/28（save() 里校验，非法直接拒掉）。
     status 默认下架（fail closed：必须显式上架才可认领）。
+    start_at（prof-20261208 I08）：课程开始时间；fixed_deadline 是课程截止。
+    个人截止在认领记录 ClaimRecord.deadline_at 上，不在这里。
     sequential_unlock（0.15.0 L2）：闯关模式开关，默认关闭；教师上架时勾选开启。
     """
 
@@ -373,6 +375,7 @@ class LibraryItem(models.Model):
     audience_text = models.TextField("适用人群", blank=True)
     defense_note = models.TextField("答辩说明", blank=True)
     default_days = models.PositiveSmallIntegerField("默认期限（天）", choices=DAY_CHOICES, default=14)
+    start_at = models.DateTimeField("课程开始时间", null=True, blank=True)
     fixed_deadline = models.DateTimeField("固定截止", null=True, blank=True)
     max_active_claims = models.PositiveSmallIntegerField("同时可领上限", default=3)
     visibility_school = models.CharField("可见学校", max_length=120, blank=True)
