@@ -1314,10 +1314,12 @@ def _field_label(field: dict[str, Any]) -> str:
     return str(field.get("label") or field.get("key") or "").strip()
 
 
-# S07 自查守卫（services/codex_input_index.py）只认三种题号：`第 N 题`、
+# S07 自查守卫（services/codex_input_index.py）认四种题号：`第 N 题`、
 # `STUDENT_ANSWER_START/END:Tnnn` 标记、STUDYCHECK_EVAL_V1 评分块里的
-# task_id。提交 MD 以前三者一个都没有（只有“第 N 讲”与“视频 N”），自查在
-# 调 Codex 之前就以 incomplete_input_index 失败（2026-12-01 真机 S07）。
+# task_id，以及 Markdown 标题里的 P 编号（`# P001`，2026-12-10 樊浩轩
+# 报告补上：单条任务作业 MD 只有 P 编号标题）。提交 MD 以前四者一个都
+# 没有（只有“第 N 讲”与“视频 N”），自查在调 Codex 之前就以
+# incomplete_input_index 失败（2026-12-01 真机 S07）。
 # 这里按索引器的原样格式补齐前两种：题面行带“第 N 题”（有 T 卡号时前缀
 # T 编号），答案包进 STUDENT_ANSWER 标记。评分块不补：生成器手里没有评分
 # 口径（task_config 刻意不含 STUDYCHECK_EVAL_V1 载荷，见

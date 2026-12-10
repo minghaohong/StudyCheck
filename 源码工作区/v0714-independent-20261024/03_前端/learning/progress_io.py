@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from storage import path_context
 from storage.file_lock import exclusive_file_lock
 
 
@@ -377,6 +378,72 @@ def _merge_duration_state(current_item: dict[str, Any], outgoing_item: dict[str,
     outgoing_item["video_duration_seconds"] = current_item.get("video_duration_seconds")
 
 
+# 与 services.video_service.MIN_MEDIA_BYTES 同值（32 KB）：下载被打断会留下
+# 0 字节空壳或几 KB 半截文件，旧判据只看“存在”会把它们当成已下载，永远
+# 不重下、点开黑屏（2026-11-20 刘家志/廖奕桢现场）。这里不直接 import
+# video_service：它经 progress_store 反向依赖本模块，顶层 import 会成环。
+_MIN_PLAYABLE_MEDIA_BYTES = 32 * 1024
+# 与 learning.file_locator.VIDEO_EXTENSIONS 同值（同上，不直接 import：file_locator
+# 经 progress_store 反向依赖本模块）。
+_VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".flv", ".ts"}
+
+
+def _existing_local_file(raw_path: Any) -> bool:
+    """本地定位字段指向的文件是否真实存在且能用。
+
+    视频文件沿用 video_service.is_non_empty_media_file 的口径：只存在不够，
+    还得 ≥32 KB，否则 0 字节空壳/几 KB 半截文件会被当成已下载复活——自查修
+    复（learning/self_repair.unplayable_media）刚清掉的坏登记，转头就被合
+    并补回来（2026-12-10 回归）。非视频文件只看存在。
+    """
+    try:
+        path = path_context.normalize_runtime_path(str(raw_path))
+    except (OSError, RuntimeError, ValueError):
+        return False
+    try:
+        if not path.is_file():
+            return False
+        if path.suffix.lower() in _VIDEO_EXTENSIONS:
+            return path.stat().st_size >= _MIN_PLAYABLE_MEDIA_BYTES
+        return True
+    except OSError:
+        return False
+
+
+def _merge_local_locator_state(current_item: dict[str, Any], outgoing_item: dict[str, Any]) -> None:
+    """本地定位防抹除：出方向缺失时，从磁盘补回已验证的 files/task_dir。
+
+    2026-12-10 樊浩轩报告（v0.12.1）：云端快照为控体积不带本机字段
+    （task_dir / files / task_config），课程级合并只补了课程字段，卡级
+    合并没有补——云端形态保存一次，就把磁盘上已有的 files/task_dir 抹掉，
+    课程页随后对已下载视频显示“先下载这条”。
+
+    只补出方向缺失/为空的字段，不动出方向已有的值；只补磁盘上真实存在
+    且能用的文件/目录，不复活已删的陈旧路径，也不复活 0 字节空壳/几 KB
+    半截视频（见 _existing_local_file）。已清理的卡由清理分支提前跳过，
+    不会走到这里，所以不会把用户已清理的任务恢复回来。
+    """
+    for key in ("files", "asset_files"):
+        if outgoing_item.get(key):
+            continue
+        current_value = current_item.get(key)
+        if not isinstance(current_value, list):
+            continue
+        kept = [entry for entry in current_value if _existing_local_file(entry)]
+        if kept:
+            outgoing_item[key] = kept
+    if str(outgoing_item.get("task_dir") or "").strip():
+        return
+    current_dir = str(current_item.get("task_dir") or "").strip()
+    if not current_dir:
+        return
+    try:
+        if path_context.normalize_runtime_path(current_dir).is_dir():
+            outgoing_item["task_dir"] = current_item.get("task_dir")
+    except (OSError, RuntimeError, ValueError):
+        return
+
+
 def _merge_current_item_state(
     progress_path: Path, progress: dict[str, Any], *, preserve_completed: bool,
     prefer_existing_course_on_content_conflict: bool = False,
@@ -448,6 +515,8 @@ def _merge_current_item_state(
             _merge_duration_state(current_item, outgoing_item)
             if _merge_cleanup_state(current_item, outgoing_item):
                 continue
+            # 本地定位防抹除必须在清理分支之后：已清理/待清理的卡不恢复定位。
+            _merge_local_locator_state(current_item, outgoing_item)
             _merge_completion_state(current_item, outgoing_item, preserve_completed)
             _merge_watch_state(current_item, outgoing_item)
             _merge_homework_state(current_item, outgoing_item)

@@ -96,6 +96,14 @@ PER_FILE_MAX_CHARS = 20000
 
 QUESTION_NUMBER_RE = re.compile(r"第\s*(\d+)\s*题")
 
+# P 编号标题（2026-12-10 樊浩轩报告，黑马 C 语言 157 题，v0.12.1）：
+# 单条任务作业 MD 由 learning/homework_store.py 生成，标题行是
+# ``# P001 关键字``、字段行是 ``## <label>``，既无“第 N 题”、也无 T 编号、
+# 也无评分块，旧守卫报 no_recognizable_question_ids，自查在调 Codex 之前
+# 就以 incomplete_input_index 失败。只认 Markdown 标题（``^#{1,6}``）：
+# 正文里顺便提到 P001 不是题目，不能凭空生成题号。
+P_HEADING_RE = re.compile(r"^#{1,6}\s+P(\d+)\b", re.MULTILINE)
+
 # 逐集 MD（P001/T001 格式）：每题以 STUDENT_ANSWER_START/END:Tnnn 标记答案
 # 区，并在题后附一个 STUDYCHECK_EVAL_V1 评分块（urlsafe base64 的 JSON，
 # 内含 task_id:"Tnnn"）。这类 MD 一个“第 N 题”都没有，旧守卫只数第 N 题，
@@ -110,6 +118,15 @@ EVAL_PAYLOAD_RE = re.compile(r"STUDYCHECK_EVAL_V1:([A-Za-z0-9_=\-]+?)(?=-->|\s|$
 def extract_question_numbers(text: str) -> list[int]:
     """Return sorted question numbers (第 N 题) found in ``text``."""
     return sorted({int(match) for match in QUESTION_NUMBER_RE.findall(text or "")})
+
+
+def extract_p_question_numbers(text: str) -> list[int]:
+    """Return sorted P numbers (``# P001`` headings) found in ``text``.
+
+    Only Markdown headings count: a bare ``P001`` mention in body text is
+    not a question and must not create a phantom id.
+    """
+    return sorted({int(match) for match in P_HEADING_RE.findall(text or "")})
 
 
 def _task_id_sort_key(task_id: str) -> tuple[int, str]:
@@ -211,10 +228,11 @@ def check_index_completeness(
     numbers in the task/episode scopes above it are requirements, not
     evidence that the answers were included.
 
-    Question identity is recognised by any of three schemes, unioned:
+    Question identity is recognised by any of four schemes, unioned:
     ``第 N 题`` numbers, ``Tnnn`` task ids (STUDENT_ANSWER markers and/or
-    the task_id inside STUDYCHECK_EVAL_V1 blocks), and — when no ids can
-    be extracted at all — the raw count of STUDYCHECK_EVAL_V1 blocks.
+    the task_id inside STUDYCHECK_EVAL_V1 blocks), ``# P001`` Markdown
+    headings, and — when no ids can be extracted at all — the raw count
+    of STUDYCHECK_EVAL_V1 blocks.
     A scheme only judges completeness if the source MDs actually use it.
 
     Conservative rule: when the submission MDs carry no recognisable
@@ -228,6 +246,7 @@ def check_index_completeness(
     excerpt = index_text.split("## 可读文本摘录", 1)[1] if "## 可读文本摘录" in index_text else ""
     source_questions: set[int] = set()
     source_task_ids: set[str] = set()
+    source_p_questions: set[int] = set()
     source_eval_blocks = 0
     submission_md_total_chars = 0
     for md_path in _submission_markdown_files(meta, files):
@@ -235,18 +254,22 @@ def check_index_completeness(
         submission_md_total_chars += len(full_text)
         source_questions.update(extract_question_numbers(full_text))
         source_task_ids.update(extract_task_ids(full_text))
+        source_p_questions.update(extract_p_question_numbers(full_text))
         source_eval_blocks += count_eval_blocks(full_text)
     excerpt_questions = set(extract_question_numbers(excerpt))
     excerpt_task_ids = set(extract_task_ids(excerpt))
+    excerpt_p_questions = set(extract_p_question_numbers(excerpt))
     excerpt_eval_blocks = count_eval_blocks(excerpt)
     missing = sorted(source_questions - excerpt_questions)
     missing_task_ids = sorted(source_task_ids - excerpt_task_ids, key=_task_id_sort_key)
+    missing_p_questions = sorted(source_p_questions - excerpt_p_questions)
     missing_eval_blocks = max(0, source_eval_blocks - excerpt_eval_blocks)
     detected_schemes = [
         scheme
         for scheme, present in (
             ("question_number", bool(source_questions)),
             ("task_id", bool(source_task_ids)),
+            ("p_heading", bool(source_p_questions)),
             ("eval_block", source_eval_blocks > 0),
         )
         if present
@@ -255,6 +278,8 @@ def check_index_completeness(
         incomplete_reason = "missing_questions"
     elif missing_task_ids:
         incomplete_reason = "missing_task_ids"
+    elif missing_p_questions:
+        incomplete_reason = "missing_p_questions"
     elif not source_task_ids and source_eval_blocks and missing_eval_blocks:
         incomplete_reason = "missing_eval_blocks"
     elif not detected_schemes and submission_md_total_chars > 0:
@@ -269,6 +294,9 @@ def check_index_completeness(
         "excerpt_task_ids": sorted(excerpt_task_ids, key=_task_id_sort_key),
         "missing_task_ids": missing_task_ids,
         "missing_task_id_ranges": format_task_id_ranges(missing_task_ids),
+        "source_p_questions": sorted(source_p_questions),
+        "excerpt_p_questions": sorted(excerpt_p_questions),
+        "missing_p_questions": missing_p_questions,
         "source_eval_blocks": source_eval_blocks,
         "excerpt_eval_blocks": excerpt_eval_blocks,
         "missing_eval_blocks": missing_eval_blocks,

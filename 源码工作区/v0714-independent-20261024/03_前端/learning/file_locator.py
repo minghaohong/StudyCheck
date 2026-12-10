@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +42,80 @@ def first_existing_video_file(item: dict[str, Any]) -> Path | None:
     return candidates[0] if candidates else None
 
 
+def _newest_nonempty_video(directory: Path) -> Path | None:
+    """目录里最新、最大的非空视频；没有返回 None。"""
+    try:
+        if not directory.is_dir():
+            return None
+        candidates = sorted(
+            (path for path in directory.rglob("*") if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS),
+            key=lambda path: (path.stat().st_mtime, path.stat().st_size),
+            reverse=True,
+        )
+    except (OSError, RuntimeError):
+        return None
+    for path in candidates:
+        try:
+            if path.stat().st_size > 0:
+                return path
+        except OSError:
+            continue
+    return None
+
+
+def _sibling_task_dir_matches(item: dict[str, Any], candidate: Path) -> bool:
+    """同名任务目录的 task.json 身份校验：有就核对，没有不拦。
+
+    task.json 里有 url/video_id 且卡上也有时必须一致，否则这个目录属于
+    别的任务，不能把它的视频算到这张卡头上。
+    """
+    task_json = candidate / "task.json"
+    try:
+        if not task_json.is_file():
+            return True
+        payload = json.loads(task_json.read_text(encoding="utf-8-sig", errors="replace"))
+    except (OSError, ValueError):
+        return True
+    if not isinstance(payload, dict):
+        return True
+    for key in ("video_id", "url"):
+        want = str(item.get(key) or "").strip()
+        got = str(payload.get(key) or "").strip()
+        if want and got and want != got:
+            return False
+    return True
+
+
+def _unique_sibling_video(day_dir: Path, number: int, item: dict[str, Any], exclude: Path | None) -> Path | None:
+    """标题改过导致规范目录名对不上的兜底：同天目录下找 VideoNNN_* 同名目录。
+
+    只认编号相同、含非空视频、且 task.json 身份不冲突的目录；恰好一个才
+    返回，多个时不猜（宁可显示待下载，也别把别的任务视频算进来）。
+    """
+    try:
+        if not day_dir.is_dir():
+            return None
+        siblings = [
+            path for path in day_dir.iterdir()
+            if path.is_dir() and re.fullmatch(rf"Video{number:03d}(?:_.*)?", path.name)
+        ]
+    except (OSError, RuntimeError):
+        return None
+    if exclude is not None:
+        try:
+            siblings = [path for path in siblings if path.resolve() != exclude.resolve()]
+        except (OSError, RuntimeError):
+            pass
+    found: list[Path] = []
+    for sibling in sorted(siblings, key=lambda path: path.name):
+        if not _sibling_task_dir_matches(item, sibling):
+            continue
+        video = _newest_nonempty_video(sibling)
+        if video is not None:
+            found.append(video)
+    return found[0] if len(found) == 1 else None
+
+
 def first_existing_video_file_in_rebuilt_dir(item: dict[str, Any], download_dir: Path) -> Path | None:
     """在按当前下载根重建的规范任务目录里找视频。
 
@@ -76,31 +152,21 @@ def first_existing_video_file_in_rebuilt_dir(item: dict[str, Any], download_dir:
     except (TypeError, ValueError, OSError):
         return None
     # 与已登记的 task_dir 是同一目录时不用重复扫 —— first_existing_video_file
-    # 已经扫过它了，再扫一遍只是浪费一次 rglob。
+    # 已经扫过它了，再扫一遍只是浪费一次 rglob；但同名目录仍可能有视频
+    # （标题改过），所以这时只跳过精确目录、不跳过同名目录兜底。
     recorded = str(item.get("task_dir") or "").strip()
     if recorded:
         try:
             if rebuilt.resolve() == path_context.normalize_runtime_path(recorded).resolve():
-                return None
+                return _unique_sibling_video(rebuilt.parent, number, item, exclude=rebuilt)
         except (OSError, RuntimeError):
             pass
-    try:
-        if not rebuilt.is_dir():
-            return None
-        candidates = sorted(
-            (path for path in rebuilt.rglob("*") if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS),
-            key=lambda path: (path.stat().st_mtime, path.stat().st_size),
-            reverse=True,
-        )
-    except (OSError, RuntimeError):
-        return None
-    for path in candidates:
-        try:
-            if path.stat().st_size > 0:
-                return path
-        except OSError:
-            continue
-    return None
+    found = _newest_nonempty_video(rebuilt)
+    if found is not None:
+        return found
+    # 标题被重新解析改过：规范目录名对不上，磁盘目录仍是旧标题。按编号在
+    # 同天目录里找唯一的同名任务目录（2026-12-10 樊浩轩报告）。
+    return _unique_sibling_video(rebuilt.parent, number, item, exclude=rebuilt)
 
 
 def homework_dir_for_item(markdown_path: Path, item: dict[str, Any]) -> Path | None:

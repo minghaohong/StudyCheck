@@ -431,6 +431,7 @@ def _index_stats(input_index: dict[str, Any]) -> dict[str, Any]:
     missing = completeness.get("missing_questions") or []
     missing_task_ids = completeness.get("missing_task_ids") or []
     missing_task_ranges = completeness.get("missing_task_id_ranges") or ""
+    missing_p_questions = completeness.get("missing_p_questions") or []
     missing_eval_blocks = int(completeness.get("missing_eval_blocks") or 0)
     incomplete_reason = str(completeness.get("incomplete_reason") or "")
     coverage_text = f"索引摘录 {excerpt_chars} 字 / 提交 MD {total_chars} 字"
@@ -441,6 +442,8 @@ def _index_stats(input_index: dict[str, Any]) -> dict[str, Any]:
             f"；缺 {missing_task_ranges or '、'.join(str(t) for t in missing_task_ids)}"
             f"（{len(missing_task_ids)} 题）"
         )
+    elif missing_p_questions:
+        coverage_text += f"；缺 P{', '.join(f'{n:03d}' for n in missing_p_questions)} 题"
     elif missing_eval_blocks:
         coverage_text += f"；缺 {missing_eval_blocks} 个评分块"
     elif incomplete_reason == "no_recognizable_question_ids":
@@ -458,6 +461,7 @@ def _index_stats(input_index: dict[str, Any]) -> dict[str, Any]:
         "missing_questions": missing,
         "missing_task_ids": missing_task_ids,
         "missing_task_id_ranges": missing_task_ranges,
+        "missing_p_questions": missing_p_questions,
         "missing_eval_blocks": missing_eval_blocks,
         "incomplete_reason": incomplete_reason,
         "coverage_text": coverage_text,
@@ -489,25 +493,30 @@ def call_codex(
         # P1-1：索引不完整——提交 MD 里的题号在摘录里对不上，缺题就直接报错，
         # 别让 Codex 拿半份材料判 failed。题号口径见
         # codex_input_index.check_index_completeness（第 N 题 / T 编号 /
-        # STUDYCHECK_EVAL_V1 块三路并集；无任何可识别题号时按保守原则拦下）。
+        # P 编号标题 / STUDYCHECK_EVAL_V1 块四路并集；无任何可识别题号时
+        # 按保守原则拦下）。
         missing = completeness.get("missing_questions") or []
         missing_task_ids = completeness.get("missing_task_ids") or []
         missing_task_ranges = completeness.get("missing_task_id_ranges") or ""
+        missing_p_questions = completeness.get("missing_p_questions") or []
         missing_eval_blocks = int(completeness.get("missing_eval_blocks") or 0)
         incomplete_reason = str(completeness.get("incomplete_reason") or "")
         source_total = (
             len(completeness.get("source_questions") or [])
             or len(completeness.get("source_task_ids") or [])
+            or len(completeness.get("source_p_questions") or [])
             or int(completeness.get("source_eval_blocks") or 0)
         )
         if missing_task_ids:
             missing_text = f"缺 {missing_task_ranges}（{len(missing_task_ids)} 题）"
         elif missing:
             missing_text = f"缺第 {', '.join(str(n) for n in missing)} 题"
+        elif missing_p_questions:
+            missing_text = f"缺 P{', '.join(f'{n:03d}' for n in missing_p_questions)} 题"
         elif missing_eval_blocks:
             missing_text = f"缺 {missing_eval_blocks} 个评分块"
         elif incomplete_reason == "no_recognizable_question_ids":
-            missing_text = "提交 MD 无可识别题号（既无“第 N 题”，也无 T 编号/评分块），无法确认摘录是否含全部题目"
+            missing_text = "提交 MD 无可识别题号（既无“第 N 题”，也无 T 编号/P 编号标题/评分块），无法确认摘录是否含全部题目"
         else:
             missing_text = "摘录不完整"
         excerpt_chars = int(input_index.get("excerpt_chars") or 0)
