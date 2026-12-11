@@ -55,6 +55,22 @@
       {% endif %}
     </section>
 
+    <section class="detail-band" aria-labelledby="submission-answers-title">
+      <div><p class="section-kicker">学生作答</p><h2 id="submission-answers-title">答案原文</h2></div>
+      {% if record.answers %}
+        {% for video in record.answers %}
+          <h3>{{ video.video_number|default:"" }}{% if video.video_number %} · {% endif %}{{ video.title|default:video.video_id }}</h3>
+          <dl class="answer-list">
+            {% for item in video.items %}
+              <div><dt>{{ item.question_id }}</dt><dd>{{ item.text|default:"（空答案）"|linebreaksbr }}</dd></div>
+            {% endfor %}
+          </dl>
+        {% endfor %}
+      {% else %}
+        <p class="muted-state">本次提交没有记录答案原文（老客户端或非逐题提交）。</p>
+      {% endif %}
+    </section>
+
     <!-- 学生自评（2026-11-20）：放在 AI 初评之前。
          教师先看到学生自己怎么判断这次作业，再看模型说了什么；
          学生没写就直说「未填写」，不拿模型的话冒充学生。 -->
@@ -109,6 +125,24 @@
         </ol>
       {% else %}
         <p class="muted-state">这是兼容旧版的提交，尚无云端版本台账。</p>
+      {% endif %}
+    </section>
+
+    <section class="detail-band" aria-labelledby="grade-history-title">
+      <div><p class="section-kicker">分数版本</p><h2 id="grade-history-title">分数历史（按版本）</h2></div>
+      <p class="muted-state">分数按提交版本显示：当前行是最新版，下表是被覆盖的旧版（只新增、不覆盖）。当前得分 {{ record.score|floatformat:"-2" }} / {{ record.max_score|floatformat:"-2" }}。</p>
+      {% if grade_history %}
+        <ol class="feedback-history">
+          {% for change in grade_history %}
+            <li>
+              <strong>第 {{ change.version }} 版 · {{ change.score|floatformat:"-2" }} / {{ change.max_score|floatformat:"-2" }}</strong>
+              <span> · 归档 {{ change.archived_at }}</span>
+              <p>操作人：{{ change.changed_by|default:"未记录" }}；原因：{{ change.change_reason|default:"未记录（2026-12-11 前归档的行无操作人/原因字段）" }}</p>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted-state">本条评审没有被覆盖过的旧版分数。</p>
       {% endif %}
     </section>
 

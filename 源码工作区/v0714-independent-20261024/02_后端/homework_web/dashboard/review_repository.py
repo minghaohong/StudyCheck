@@ -97,6 +97,39 @@ class ReviewAttachment:
 
 
 @dataclass(frozen=True)
+class ReviewAnswerItem:
+    question_id: str
+    text: str
+
+
+@dataclass(frozen=True)
+class ReviewAnswerVideo:
+    video_id: str
+    video_number: int | None
+    title: str
+    items: tuple[ReviewAnswerItem, ...]
+
+
+@dataclass(frozen=True)
+class ReviewGradeChange:
+    """review_history 的一行：一次被覆盖的旧版分数。
+
+    changed_by / change_reason 只有新归档的行才有值（S4 补丁后接收端
+    写入）；老行这两项为空串，页面如实显示“未记录”，不补编。
+    """
+    id: int
+    review_result_id: int
+    student_name: str
+    score: float | None
+    max_score: float | None
+    version: int
+    content_sha256: str
+    archived_at: str
+    changed_by: str = ""
+    change_reason: str = ""
+
+
+@dataclass(frozen=True)
 class ReviewRecord:
     id: int
     school_name: str
@@ -122,6 +155,8 @@ class ReviewRecord:
     student_self_assessment: str = ""
     # prof-batch2：待复核原因（如 grader_fault），空串表示无。
     grade_pending_reason: str = ""
+    # S4/A5：答案原文（extra_json.answers 解析后），无答案时为空元组。
+    answers: tuple[ReviewAnswerVideo, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -205,6 +240,41 @@ def _parse_extra(row: sqlite3.Row) -> dict:
     return decoded if isinstance(decoded, dict) else {}
 
 
+def _parse_answers(extra: dict) -> tuple[ReviewAnswerVideo, ...]:
+    """A5：把 extra_json.answers 解析成按视频/题号排好的答案原文。
+
+    结构（生产库实测，id 7467）：answers 是 {video_key: {video_number,
+    title, answers: {题号: 文本}, attachments}}。脏数据只跳过该视频，
+    不让整页打不开；空文本保留原样（教师要看到“学生交了空答案”）。
+    """
+    raw = extra.get("answers")
+    if not isinstance(raw, dict):
+        return ()
+    videos: list[ReviewAnswerVideo] = []
+    for video_id, entry in raw.items():
+        if not isinstance(entry, dict):
+            continue
+        inner = entry.get("answers")
+        if not isinstance(inner, dict):
+            continue
+        items = tuple(
+            ReviewAnswerItem(question_id=str(qid), text=str(text or ""))
+            for qid, text in sorted(inner.items(), key=lambda kv: str(kv[0]))
+        )
+        try:
+            number = int(entry.get("video_number"))
+        except (TypeError, ValueError):
+            number = None
+        videos.append(ReviewAnswerVideo(
+            video_id=str(video_id),
+            video_number=number,
+            title=str(entry.get("title") or "").strip(),
+            items=items,
+        ))
+    videos.sort(key=lambda v: (v.video_number is None, v.video_number or 0, v.video_id))
+    return tuple(videos)
+
+
 def _record_from_row(
     row: sqlite3.Row,
     attachments: tuple[ReviewAttachment, ...] = (),
@@ -233,6 +303,7 @@ def _record_from_row(
         student_id=str(row["student_id"] or "").strip(),
         attachments=attachments,
         student_self_assessment=str(extra.get("student_self_assessment") or "").strip(),
+        answers=_parse_answers(extra),
         grade_pending_reason=str(row["grade_pending_reason"] or "").strip()
         if "grade_pending_reason" in row.keys()
         else "",
@@ -571,3 +642,52 @@ def list_submission_versions(
             (school_name.strip(), assignment_key.strip(), student_id.strip()),
         ).fetchall()
     return tuple(_submission_version_from_row(row) for row in rows)
+
+
+def list_review_history(
+    database_path: Path | str,
+    record_id: int,
+) -> tuple[ReviewGradeChange, ...]:
+    """A7：读 review_history 里该评审行的旧版分数（只新增不覆盖的证据）。
+
+    表不存在（老库）返回空元组；changed_by/change_reason 两列不存在
+    的老表同样返回空串，不报错。按归档时间排序。
+    """
+    with _readonly_connection(database_path) as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_history'"
+        ).fetchone()
+        if not exists:
+            return ()
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(review_history)").fetchall()}
+        extra_cols = ""
+        if "changed_by" in columns:
+            extra_cols += ", changed_by"
+        if "change_reason" in columns:
+            extra_cols += ", change_reason"
+        rows = connection.execute(
+            f"""
+            SELECT id, review_result_id, student_name, score, max_score,
+                   version, content_sha256, archived_at{extra_cols}
+            FROM review_history
+            WHERE review_result_id = ?
+            ORDER BY archived_at, id
+            """,
+            (int(record_id),),
+        ).fetchall()
+    changes: list[ReviewGradeChange] = []
+    for row in rows:
+        data = dict(row)
+        changes.append(ReviewGradeChange(
+            id=int(data["id"]),
+            review_result_id=int(data["review_result_id"]),
+            student_name=str(data.get("student_name") or ""),
+            score=None if data.get("score") is None else float(data["score"]),
+            max_score=None if data.get("max_score") is None else float(data["max_score"]),
+            version=int(data.get("version") or 0),
+            content_sha256=str(data.get("content_sha256") or ""),
+            archived_at=str(data.get("archived_at") or ""),
+            changed_by=str(data.get("changed_by") or ""),
+            change_reason=str(data.get("change_reason") or ""),
+        ))
+    return tuple(changes)

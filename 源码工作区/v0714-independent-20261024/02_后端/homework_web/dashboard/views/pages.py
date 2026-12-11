@@ -49,6 +49,7 @@ from ..review_repository import (
     get_attachment,
     get_record,
     get_submission_record,
+    list_review_history,
     list_submission_versions,
     list_latest_records,
     list_student_records,
@@ -189,6 +190,74 @@ def student_dashboard(request):
     return render(request, "dashboard/student_dashboard.html", context)
 
 
+def _teacher_today_focus(records, today=None):
+    """S4/A8 老师首页“今日关注”：今日谁没学、哪些分数可疑、与昨天对比。
+
+    只用教师端已加载的 latest_records（同一最新行规则），不另读库；
+    “逾期”不在此列（认领/截止数据在今日看板，不在此重复算）。
+    可疑 = 同一学生 10 分钟内满分 >= 4 个（与 I04 突发规则同值）。
+    """
+    from datetime import date as _date
+    if today is None:
+        today = django_timezone.localdate()
+    yesterday = today - timedelta(days=1)
+    today_s = today.isoformat()
+    yday_s = yesterday.isoformat()
+    today_rows = [r for r in records if (r.checked_at or "")[:10] == today_s]
+    yday_rows = [r for r in records if (r.checked_at or "")[:10] == yday_s]
+    studied_today = {(r.school_name, r.student_name) for r in today_rows}
+    all_students = {(r.school_name, r.student_name) for r in records}
+    not_studied = sorted(n for (s, n) in all_students - studied_today)
+    full_today = {}
+    for r in today_rows:
+        if r.score is not None and r.max_score and r.score == r.max_score:
+            full_today.setdefault(r.student_name, []).append(r)
+    suspicious = []
+    for name, rows_ in sorted(full_today.items()):
+        times = sorted(_parse_focus_dt(r.checked_at) for r in rows_)
+        times = [t for t in times if t is not None]
+        best = 0
+        win = None
+        for i, t in enumerate(times):
+            j = i
+            while j < len(times) and (times[j] - t) <= timedelta(minutes=10):
+                j += 1
+            if j - i > best:
+                best = j - i
+                win = (times[i], times[j - 1])
+        if best >= 4:
+            suspicious.append({
+                "student": name,
+                "count_in_window": best,
+                "window_start": win[0].strftime("%H:%M"),
+                "window_end": win[1].strftime("%H:%M"),
+                "total_full_day": len(rows_),
+            })
+    return {
+        "today": today_s,
+        "not_studied_count": len(not_studied),
+        "not_studied": not_studied,
+        "suspicious": suspicious,
+        "today_counts": {
+            "rows": len(today_rows),
+            "students": len(studied_today),
+            "full": sum(len(v) for v in full_today.values()),
+        },
+        "yesterday_counts": {
+            "rows": len(yday_rows),
+            "students": len({(r.school_name, r.student_name) for r in yday_rows}),
+            "full": sum(1 for r in yday_rows if r.score is not None and r.max_score and r.score == r.max_score),
+        },
+    }
+
+
+def _parse_focus_dt(value):
+    try:
+        return datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def teacher_dashboard(request):
     filters = {
@@ -224,6 +293,7 @@ def teacher_dashboard(request):
             selected_assignment=str(request.GET.get("overview_assignment") or "").strip(),
         )
         context["overview_metrics"] = _teacher_overview_metrics(latest_records)
+        context["today_focus"] = _teacher_today_focus(latest_records)
     except ReviewDataError as error:
         logger.warning("Review data query failed: %s", error.code)
         context["data_error"] = True
@@ -324,6 +394,10 @@ def submission_detail(request, submission_id):
         if role_for_user(request.user) in {Profile.Role.TEACHER, Profile.Role.ADMIN}
         else None
     )
+    try:
+        grade_history = list_review_history(settings.REVIEW_DATABASE_PATH, record.id)
+    except Exception:
+        grade_history = ()
     return render(
         request,
         "dashboard/submission_detail.html",
@@ -331,6 +405,7 @@ def submission_detail(request, submission_id):
             "record": record,
             "data_error": False,
             "versions": versions,
+            "grade_history": grade_history,
             "feedback_history": feedback_history,
             "feedback_form": feedback_form,
             "rubric_items": rubric_items,

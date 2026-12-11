@@ -991,6 +991,30 @@ def _scoped(board: Board, visible: set[str] | None) -> Board:
     return board
 
 
+def _cached_boards_for(reference):
+    """S4/A8 今日看板缓存：boards_for 的重算结果缓存 5 分钟。
+
+    只缓存未按教师可见范围过滤的原始数据；每次取回后 deepcopy 再按
+    人过滤（_scoped 会原地 pop 学生，直接缓存对象会被污染）。缓存
+    未命中或后端不可用时直接重算，不让看板打不开。
+    """
+    from copy import deepcopy
+    from django.core.cache import cache
+    key = "today-board:%s" % (reference.isoformat() if reference else "today")
+    try:
+        cached = cache.get(key)
+    except Exception:
+        cached = None
+    if cached is None:
+        cached = boards_for(reference, include_test=False)
+        try:
+            cache.set(key, cached, 300)
+        except Exception:
+            pass
+        return deepcopy(cached)
+    return deepcopy(cached)
+
+
 @require_GET
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def today_board_page(request):
@@ -1005,7 +1029,7 @@ def today_board_page(request):
             reference = None
     include_test = request.GET.get("show_test") == "1"
 
-    data = boards_for(reference, include_test=False)
+    data = _cached_boards_for(reference)
     data["boards"] = [_scoped(board, visible) for board in data["boards"]]
     data["formal_boards"] = [_scoped(board, visible) for board in data["formal_boards"]]
     tests = [_scoped(board, visible) for board in data["test_boards"]] if include_test else []

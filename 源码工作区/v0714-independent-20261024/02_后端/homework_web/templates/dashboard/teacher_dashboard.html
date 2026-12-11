@@ -41,6 +41,21 @@
 
   <section class="ops-dashboard" id="teacher-live-operations" aria-labelledby="ops-dashboard-title">
     <div class="section-heading ops-dashboard__heading">
+      <div><p class="section-kicker">今日关注</p><h2 id="today-focus-title">今日关注</h2></div>
+      {% if today_focus %}
+        <p>今日（{{ today_focus.today }}）出分 {{ today_focus.today_counts.rows }} 条、{{ today_focus.today_counts.students }} 人、满分 {{ today_focus.today_counts.full }} 条；昨日出分 {{ today_focus.yesterday_counts.rows }} 条、{{ today_focus.yesterday_counts.students }} 人、满分 {{ today_focus.yesterday_counts.full }} 条。逾期见今日看板。</p>
+        <p>今日没学 {{ today_focus.not_studied_count }} 人：{% if today_focus.not_studied %}{{ today_focus.not_studied|join:"、" }}{% else %}无{% endif %}</p>
+        {% if today_focus.suspicious %}
+          <p>可疑分数（10 分钟内满分 ≥ 4 个，转人工复核）：</p>
+          <ul>
+            {% for item in today_focus.suspicious %}
+              <li>{{ item.student }}：{{ item.window_start }}–{{ item.window_end }} 内满分 {{ item.count_in_window }} 个（当日共 {{ item.total_full_day }} 个）</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>今日无触发突发规则的可疑分数。</p>
+        {% endif %}
+      {% endif %}
       <div><p class="section-kicker">教学运营</p><h2 id="ops-dashboard-title">完成情况、排名与提醒</h2></div>
       {% if operations.selected_key %}
         <div class="button-row">

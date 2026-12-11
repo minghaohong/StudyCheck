@@ -170,6 +170,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         # D2：分母未知时库里留 NULL，绝不写 0（0 会被当成“真实的 0 秒片长”）。
         ("duration_seconds", "REAL"),
         ("duration_unknown", "INTEGER NOT NULL DEFAULT 0"),
+        ("client_version", "TEXT NOT NULL DEFAULT ''"),
     ):
         _ensure_column(conn, "learning_sessions", column, ddl)
     for column, ddl in (
@@ -181,6 +182,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         ("sc33_watch_id", "TEXT NOT NULL DEFAULT '0'"),
         ("supervision_mode", "TEXT NOT NULL DEFAULT ''"),
         ("sc33_audit", "TEXT NOT NULL DEFAULT ''"),
+        ("client_version", "TEXT NOT NULL DEFAULT ''"),
     ):
         _ensure_column(conn, "learning_heartbeats", column, ddl)
 
@@ -422,6 +424,7 @@ def apply_heartbeat(
     clock_skew_tolerance: float = DEFAULT_CLOCK_SKEW_TOLERANCE,
     now: float | None = None,
     # ---- SC-33 / D1-D3 扩展参数（老客户端不传，保持向后兼容）----
+    client_version: str = "",
     supervision_mode: str = "",
     interaction_ok: bool | None = None,
     speed: float | None = None,
@@ -539,7 +542,8 @@ def apply_heartbeat(
                 last_server_epoch = ?,
                 last_client_epoch = ?,
                 last_foreground = ?,
-                last_playing = ?
+                last_playing = ?,
+                client_version = ?
             WHERE session_id = ?
             """,
             (
@@ -549,6 +553,7 @@ def apply_heartbeat(
                 float(client_timestamp),
                 foreground_b,
                 playing_b,
+                str(client_version or ""),
                 session_id,
             ),
         )
@@ -559,8 +564,8 @@ def apply_heartbeat(
                 heartbeat_seq, video_key, position_seconds, foreground, playing,
                 accepted, reason, effective_delta,
                 sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
-                sc33_segment_id, sc33_watch_id, supervision_mode
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                sc33_segment_id, sc33_watch_id, supervision_mode, client_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 session_id, iso_now(server_now), server_now, float(client_timestamp),
@@ -569,6 +574,7 @@ def apply_heartbeat(
                 1 if reason == "accepted" else 0, reason, delta,
                 interaction_b, speed_value, seek_b, str(window_id or ""),
                 str(segment_id or ""), str(watch_id or "0"), str(supervision_mode or ""),
+                str(client_version or ""),
             ),
         )
         # ---- SC-33 接线：整段重算并覆盖 effective_seconds（约 30 行量级）----
@@ -680,6 +686,19 @@ def finish_session(
             "SELECT * FROM learning_sessions WHERE session_id = ?", (session_id,)
         ).fetchone()
     return _view(fresh)
+
+
+def set_session_client_version(db_path: Path | str, session_id: str, version: str) -> None:
+    """S4/A8：会话建好后补记客户端版本（列不存在的老库先补列）。"""
+    if not str(session_id or "").strip():
+        return
+    with _connect(db_path) as conn:
+        _ensure_column(conn, "learning_sessions", "client_version", "TEXT NOT NULL DEFAULT ''")
+        conn.execute(
+            "UPDATE learning_sessions SET client_version = ? WHERE session_id = ?",
+            (str(version or "").strip(), str(session_id)),
+        )
+        conn.commit()
 
 
 def close_idle_sessions(

@@ -110,6 +110,33 @@ MAX_ATTACHMENT_SIZE_BYTES = 20 * 1024 * 1024
 MAX_ATTACHMENTS_TOTAL_BYTES = 80 * 1024 * 1024
 MAX_REQUEST_BODY_BYTES = 110 * 1024 * 1024
 
+# S4/A8：客户端最低版本（教授建议）。低于它只提示升级，不拦截、不丢心跳。
+MIN_CLIENT_VERSION = "0.12.1"
+
+
+def client_version_upgrade_hint(version: str) -> dict[str, Any]:
+    """S4/A8：最低版本校验（只提示、不拦截）。
+
+    低于 0.12.1 的客户端（0.12.0 的心跳基本是坏的）在心跳响应里收到
+    upgrade_required=true + 最低版本；老客户端忽略未知字段，不断连、
+    不丢心跳。版本号解析失败时当作未知，不提示（不误伤）。
+    """
+    current = str(version or "").strip().lstrip("vV")
+    if not current:
+        return {"min_client_version": MIN_CLIENT_VERSION, "upgrade_required": False}
+    try:
+        parts = tuple(int(p) for p in current.split("."))
+        minimum = tuple(int(p) for p in MIN_CLIENT_VERSION.split("."))
+    except ValueError:
+        return {"min_client_version": MIN_CLIENT_VERSION, "upgrade_required": False}
+    if parts < minimum:
+        return {
+            "min_client_version": MIN_CLIENT_VERSION,
+            "upgrade_required": True,
+            "upgrade_message": "当前客户端版本 %s 低于最低版本 %s，请升级后继续学习（旧版本心跳可能被拒，学习时长记不全）。" % (current, MIN_CLIENT_VERSION),
+        }
+    return {"min_client_version": MIN_CLIENT_VERSION, "upgrade_required": False}
+
 
 @dataclass(frozen=True)
 class ReceiverConfig:
@@ -121,6 +148,10 @@ class ReceiverConfig:
     auto_close_after_final: bool
     auto_close_time: str
     auto_close_check_interval_seconds: int
+    # S4/I05：空闲会话自动 finished 的开关与参数（默认开，30 分钟，15 分钟一轮）。
+    idle_close_enabled: bool = True
+    idle_close_minutes: float = 30.0
+    idle_close_interval_seconds: int = 900
     submission_files_dir: Path | None = None
     teacher_feedback_db_path: Path | None = None
     # ==== doubao authoritative_timer begin ====
@@ -207,6 +238,9 @@ def load_config(path: Path) -> ReceiverConfig:
         auto_close_after_final=raw.get("auto_close_after_final") is not False,
         auto_close_time=str(raw.get("auto_close_time") or "10:00"),
         auto_close_check_interval_seconds=max(60, int(raw.get("auto_close_check_interval_seconds") or 300)),
+        idle_close_enabled=raw.get("idle_close_enabled") is not False,
+        idle_close_minutes=float(raw.get("idle_close_minutes") or 30.0),
+        idle_close_interval_seconds=max(60, int(raw.get("idle_close_interval_seconds") or 900)),
         submission_files_dir=submission_files_dir,
         teacher_feedback_db_path=teacher_feedback_db_path,
         # ==== doubao authoritative_timer begin ====
@@ -372,7 +406,9 @@ def init_db(database_path: Path) -> None:
                 content_sha256 TEXT NOT NULL DEFAULT '',
                 version INTEGER NOT NULL DEFAULT 0,
                 upload_id TEXT NOT NULL DEFAULT '',
-                archived_at TEXT NOT NULL
+                archived_at TEXT NOT NULL,
+                changed_by TEXT NOT NULL DEFAULT '',
+                change_reason TEXT NOT NULL DEFAULT ''
             )
             """
         )
@@ -382,6 +418,13 @@ def init_db(database_path: Path) -> None:
             ON review_history(school_name, assignment_key, learning_day_key, student_name, version)
             """
         )
+        # S4/A7：改分记录的操作人/原因列。老库在启动时补列（与
+        # grade_pending_reason 同款做法），新库建表即带这两列。
+        _history_columns = {row[1] for row in conn.execute("PRAGMA table_info(review_history)").fetchall()}
+        if "changed_by" not in _history_columns:
+            conn.execute("ALTER TABLE review_history ADD COLUMN changed_by TEXT NOT NULL DEFAULT ''")
+        if "change_reason" not in _history_columns:
+            conn.execute("ALTER TABLE review_history ADD COLUMN change_reason TEXT NOT NULL DEFAULT ''")
         # prof-batch2 第 4 项：老库 score 列是 NOT NULL 时重建为可空（NULL=待复核，
         # 不是 0 分），数据原样搬过去；grade_pending_reason 列缺失时补上。
         _result_columns = {row[1]: row for row in conn.execute("PRAGMA table_info(review_results)").fetchall()}
@@ -458,7 +501,8 @@ def init_db(database_path: Path) -> None:
                 upload_id TEXT NOT NULL,
                 review_result_id INTEGER,
                 received_at TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                client_version TEXT NOT NULL DEFAULT ''
             )
             """
         )
@@ -474,6 +518,9 @@ def init_db(database_path: Path) -> None:
             ON submissions(upload_id)
             """
         )
+        _sub_columns = {row[1] for row in conn.execute("PRAGMA table_info(submissions)").fetchall()}
+        if "client_version" not in _sub_columns:
+            conn.execute("ALTER TABLE submissions ADD COLUMN client_version TEXT NOT NULL DEFAULT ''")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS assignment_state (
@@ -925,6 +972,28 @@ def run_auto_close_loop(config: ReceiverConfig) -> None:
         time.sleep(config.auto_close_check_interval_seconds)
 
 
+def run_idle_close_loop(config: ReceiverConfig) -> None:
+    """S4/I05：定期把空闲超 idle_close_minutes 无心跳的 active 会话标 finished。
+
+    只改 status，不删行、不动 effective_seconds；首轮会一次 finished
+    数百个历史遗留会话（2026-12-10 干跑：653 个 active 里 644 个），
+    这是预期行为（挂机判定规则定稿），不是误删。循环里任何异常只打印，
+    不让接收端主进程退出；间隔可配，默认 15 分钟。
+    """
+    timer_db = Path(config.database_path).parent / "learning_sessions.db"
+    while True:
+        try:
+            finished = _timer_store.close_idle_sessions(
+                timer_db,
+                idle_minutes=config.idle_close_minutes,
+            )
+            if finished:
+                print(f"[{now_text()}] Idle-close finished {len(finished)} session(s).")
+        except Exception as exc:
+            print(f"[{now_text()}] Idle-close check failed: {exc}")
+        time.sleep(config.idle_close_interval_seconds)
+
+
 def validate_payload(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise PayloadValidationError("payload must be a JSON object")
@@ -1125,6 +1194,7 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     return {
         "upload_id": upload_id,
         "source": source,
+        "client_version": str(payload.get("client_version") or "").strip(),
         "schema_version": schema_version,
         "batch": normalized_batch,
         "results": normalized_results,
@@ -1959,8 +2029,9 @@ def save_payload(
                         INSERT INTO review_history (
                             review_result_id, school_name, assignment_key, learning_day_key,
                             student_name, student_id, checked_at, score, max_score,
-                            content_sha256, version, upload_id, archived_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            content_sha256, version, upload_id, archived_at,
+                            changed_by, change_reason
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             int(existing_result["id"]),
@@ -1976,6 +2047,8 @@ def save_payload(
                             int(_old_version_row["v"] or 0) if _old_version_row is not None else 0,
                             str(existing_result["upload_id"] or ""),
                             now,
+                            "system:resubmission",
+                            "学生重交新版，旧版分数归档（第 %d 版）" % (int(_old_version_row["v"] or 0) if _old_version_row is not None else 0),
                         ),
                     )
                     replaced_file_names.extend(
@@ -2100,8 +2173,9 @@ def save_payload(
                     INSERT INTO submissions (
                         submission_id, school_name, assignment_key, learning_day_key,
                         student_id, student_name, content_sha256, version, parent_submission_id,
-                        status, upload_id, review_result_id, received_at, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        status, upload_id, review_result_id, received_at, created_at,
+                        client_version
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         submission_id,
@@ -2118,6 +2192,7 @@ def save_payload(
                         review_result_id,
                         now,
                         now,
+                        str(normalized.get("client_version") or ""),
                     ),
                 )
                 receipts.append(
@@ -3925,6 +4000,17 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             required_seconds=required_seconds,
             assignment_key=assignment_key,
         )
+        # S4/A8：会话记客户端版本（老客户端不传即空串，不阻断建会话）。
+        _session_client_version = str(payload.get("client_version") or "").strip()
+        if _session_client_version:
+            try:
+                _timer_store.set_session_client_version(
+                    self._timer_db_path(),
+                    str(session.get("session_id") or ""),
+                    _session_client_version,
+                )
+            except Exception:
+                pass
         # prof-batch2 附 B：会话创建时随带 video_key + 标题/URL/要求时长一起上报注册；
         # 老客户端只带 video_tasks 列表时用分集 URL 哈希反推。注册失败不阻断建会话。
         try:
@@ -4008,6 +4094,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 interaction_ok=payload.get("interaction_ok"),
                 speed=payload.get("speed", payload.get("playback_rate")),
                 seek=bool(payload.get("seek")),
+                client_version=str(payload.get("client_version") or ""),
             )
             # prof-batch2 附 B：未知 key 的心跳记入 unmapped_keys 清单。
             _hb_key = str(payload.get("video_key") or "").strip()
@@ -4019,7 +4106,9 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         except _timer_store.TimerOwnershipError:
             self.respond(*make_json_response(HTTPStatus.FORBIDDEN, {"success": False, "error_code": "FORBIDDEN", "message": "student_id does not own this session"}))
             return
-        self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "heartbeat accepted"}))
+        _cv = str(payload.get("client_version") or "").strip()
+        _upgrade = client_version_upgrade_hint(_cv)
+        self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "heartbeat accepted", **_upgrade}))
 
     def _timer_finish(self, session_id: str) -> None:
         if not self._timer_any_authorized():
@@ -4469,6 +4558,10 @@ def main() -> int:
         thread = threading.Thread(target=run_auto_close_loop, args=(config,), daemon=True)
         thread.start()
         print(f"Auto close enabled: task_end_date + 1 at {config.auto_close_time}, delete_results=false.")
+    if config.idle_close_enabled:
+        idle_thread = threading.Thread(target=run_idle_close_loop, args=(config,), daemon=True)
+        idle_thread.start()
+        print(f"Idle close enabled: idle > {config.idle_close_minutes} min -> finished, every {config.idle_close_interval_seconds}s.")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
