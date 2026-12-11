@@ -22,22 +22,26 @@ def _rows_for_day(database_path, day):
             """
             SELECT id, school_name, assignment_key, learning_day_key,
                    student_id, student_name, checked_at, score, max_score,
-                   content_sha256, version, upload_id, extra_json
+                   upload_id, extra_json
             FROM review_results
             WHERE substr(checked_at, 1, 10) = ?
             ORDER BY checked_at
             """,
             (day,),
         ).fetchall()
-        history = conn.execute(
-            """
-            SELECT review_result_id, score
-            FROM review_history
-            WHERE substr(archived_at, 1, 10) = ?
-            ORDER BY archived_at
-            """,
-            (day,),
-        ).fetchall()
+        try:
+            history = conn.execute(
+                """
+                SELECT review_result_id, score
+                FROM review_history
+                WHERE substr(archived_at, 1, 10) = ?
+                ORDER BY archived_at
+                """,
+                (day,),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            # 老库还没有 review_history 表：无归档历史，不报错。
+            history = []
     finally:
         conn.close()
     hist_by_id = {}
@@ -54,13 +58,16 @@ def _rows_for_day(database_path, day):
         out.append({
             "id": row["id"],
             "student": row["student_name"],
+            "student_id": row["student_id"],
             "school": row["school_name"],
             "assignment": row["assignment_key"],
             "day": row["learning_day_key"],
             "checked_at": row["checked_at"],
             "score": row["score"],
             "max_score": row["max_score"],
-            "version": row["version"],
+            # review_results 没有 version/content_sha256 列（那是
+            # review_history 的列）；版本号在 extra_json.submission_version。
+            "version": extra.get("submission_version"),
             "answer_seconds": extra.get("answer_seconds"),
             "history_count": len(prev),
             "prev_score": prev[-1] if prev else None,
@@ -90,6 +97,18 @@ def _hb_delta_by_student(timer_db, day):
     return {row[0]: float(row[1]) for row in rows}
 
 
+def _attach_hb_delta(records, hb):
+    """把当日心跳增量挂到评审行上。计时库按 student_id 分组，
+    评审行的 student 是姓名——先按 student_id 查、姓名兜底，
+    查不到才是严格 0 秒。"""
+    for record in records:
+        if record.get("student_id") in hb:
+            record["hb_delta_sec"] = hb[record["student_id"]]
+        else:
+            record["hb_delta_sec"] = hb.get(record.get("student"), 0.0)
+    return records
+
+
 class Command(BaseCommand):
     help = "挑当日可疑评审行（S4/A7：每天系统挑可疑 10 条抽查）。"
 
@@ -105,8 +124,7 @@ class Command(BaseCommand):
         if hb is None:
             self.stdout.write("注意：未给计时库，0 观看出分信号不可用。")
         else:
-            for record in records:
-                record["hb_delta_sec"] = hb.get(record["student"], 0.0)
+            _attach_hb_delta(records, hb)
         picked = pick_daily_suspicious(records, day)
         self.stdout.write("当日评审 %d 条，挑出 %d 条：" % (len(records), len(picked)))
         for row in picked:

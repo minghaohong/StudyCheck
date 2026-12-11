@@ -201,3 +201,86 @@ class TeacherTodayFocusTests(unittest.TestCase):
         self.assertEqual(focus["suspicious"][0]["count_in_window"], 5)
         self.assertEqual(focus["today_counts"]["students"], 2)
         self.assertEqual(focus["yesterday_counts"]["students"], 1)
+
+
+class DailyPickCommandSqlTests(unittest.TestCase):
+    """Regression: _rows_for_day must run against the real review_results
+    schema, which has no version/content_sha256 columns (those belong to
+    review_history; the version lives in extra_json.submission_version).
+    """
+
+    # Real column list (production-backup PRAGMA, 2026-12-11).
+    REAL_COLS = (
+        "id INTEGER PRIMARY KEY, upload_id TEXT, source TEXT, "
+        "schema_version TEXT, batch_id TEXT, class_name TEXT, "
+        "school_name TEXT, assignment_name TEXT, assignment_id TEXT, "
+        "assignment_key TEXT, learning_day_key TEXT, "
+        "learning_day_label TEXT, learning_day_index INTEGER, "
+        "learning_total_days INTEGER, is_final_learning_day INTEGER, "
+        "checked_at TEXT, task_start_date TEXT, task_end_date TEXT, "
+        "source_ip TEXT, student_id TEXT, student_name TEXT, "
+        "score REAL, max_score REAL, status TEXT, summary TEXT, "
+        "issues_json TEXT, extra_json TEXT, raw_result_json TEXT, "
+        "created_at TEXT, updated_at TEXT, grade_pending_reason TEXT"
+    )
+
+    def _make_db(self, with_history):
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        conn = sqlite3.connect(tmp.name)
+        conn.execute("CREATE TABLE review_results (%s)" % self.REAL_COLS)
+        conn.execute(
+            "INSERT INTO review_results (id, school_name, assignment_key,"
+            " learning_day_key, student_id, student_name, checked_at,"
+            " score, max_score, upload_id, extra_json) VALUES"
+            " (1, 'S', 'A15-01', 'day01', 'stu-001', 'Alice',"
+            "  '2026-12-07T14:43:17+08:00', 100.0, 100.0, 'up1',"
+            "  '{\"submission_version\": 7, \"answer_seconds\": 30}')"
+        )
+        if with_history:
+            conn.execute(
+                "CREATE TABLE review_history (id INTEGER PRIMARY KEY,"
+                " review_result_id INTEGER, score REAL, archived_at TEXT)"
+            )
+            conn.execute(
+                "INSERT INTO review_history"
+                " (review_result_id, score, archived_at) VALUES"
+                " (1, 92.0, '2026-12-07T10:00:00+08:00')"
+            )
+        conn.commit()
+        conn.close()
+        return tmp.name
+
+    def test_rows_for_day_real_schema(self):
+        from dashboard.management.commands.pick_daily_suspicious import (
+            _rows_for_day,
+        )
+        rows = _rows_for_day(self._make_db(with_history=True), DAY)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["student"], "Alice")
+        self.assertEqual(rows[0]["student_id"], "stu-001")
+        self.assertEqual(rows[0]["version"], 7)
+        self.assertEqual(rows[0]["answer_seconds"], 30)
+        self.assertEqual(rows[0]["history_count"], 1)
+        self.assertEqual(rows[0]["prev_score"], 92.0)
+
+    def test_rows_for_day_without_history_table(self):
+        from dashboard.management.commands.pick_daily_suspicious import (
+            _rows_for_day,
+        )
+        rows = _rows_for_day(self._make_db(with_history=False), DAY)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["history_count"], 0)
+        self.assertIsNone(rows[0]["prev_score"])
+
+    def test_attach_hb_delta_keys_by_student_id(self):
+        from dashboard.management.commands.pick_daily_suspicious import (
+            _attach_hb_delta,
+        )
+        records = [
+            {"student": "Alice", "student_id": "stu-001"},
+            {"student": "Bob", "student_id": "stu-002"},
+        ]
+        _attach_hb_delta(records, {"stu-001": 3600.0})
+        self.assertEqual(records[0]["hb_delta_sec"], 3600.0)
+        self.assertEqual(records[1]["hb_delta_sec"], 0.0)
