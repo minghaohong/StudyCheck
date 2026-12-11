@@ -6,6 +6,7 @@
 <div class="workspace-shell error-page">
   <p class="error-code">403</p>
   <h1>无权访问</h1>
+  {% if exception %}<p>{{ exception }}</p>{% endif %}
   {% if user.is_staff or user.profile.role == 'teacher' %}<a class="btn btn-primary" href="{% url 'teacher-dashboard' %}">返回教师工作台</a>{% else %}<a class="btn btn-primary" href="{% url 'student-dashboard' %}">返回学生工作台</a>{% endif %}
 </div>
 {% endblock %}

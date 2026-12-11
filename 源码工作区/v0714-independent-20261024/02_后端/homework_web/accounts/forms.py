@@ -87,7 +87,7 @@ class AccountManagementForm(forms.Form):
     )
     role = forms.ChoiceField(
         label="身份",
-        choices=Profile.Role.choices[:2],
+        choices=[choice for choice in Profile.Role.choices if choice[0] != Profile.Role.ADMIN],
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     school_name = forms.CharField(
@@ -121,7 +121,7 @@ class AccountManagementForm(forms.Form):
             profile = user_instance.profile
             self.initial.update(
                 username=user_instance.username,
-                role=profile.role if profile.role in {Profile.Role.STUDENT, Profile.Role.TEACHER} else Profile.Role.TEACHER,
+                role=profile.role if profile.role in {Profile.Role.STUDENT, Profile.Role.TEACHER, Profile.Role.READONLY_TEACHER} else Profile.Role.TEACHER,
                 school_name=profile.school_name,
                 student_name=profile.student_name,
                 is_active=user_instance.is_active,

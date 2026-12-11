@@ -111,7 +111,7 @@ def collaboration_login(request):
             if user is None:
                 error = "协作账号尚未建立，请联系管理员。"
             else:
-                login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+                login(request, user, backend="accounts.backends.LockoutBackend")
                 return redirect("collaboration-upload")
     return render(request, "dashboard/collaboration_login.html", {
         "allowed_names": sorted(settings.COLLAB_ALLOWED_UPLOADERS),

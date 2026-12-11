@@ -930,6 +930,44 @@ class StudentPurgeLog(models.Model):
         return f"{self.student_name} · {self.created_at:%Y-%m-%d %H:%M}"
 
 
+class AdminActionLog(models.Model):
+    """管理员高危操作统一日志（SC-01b）。
+
+    开除、账号修改、批量评分、发通知/发提醒成功执行后各记一条；
+    只读账号的写拦截也记一条。只追加、不修改、不删除。
+    """
+
+    class Action(models.TextChoices):
+        PURGE_STUDENT = "purge_student", "开除学生"
+        ACCOUNT_CHANGE = "account_change", "账号修改"
+        BATCH_GRADING = "batch_grading", "批量评分"
+        SEND_NOTIFICATION = "send_notification", "发通知"
+        REMINDER_SEND = "reminder_send", "发提醒"
+        READONLY_WRITE_DENIED = "readonly_write_denied", "只读写拦截"
+
+    action = models.CharField("操作", max_length=32, choices=Action.choices, db_index=True)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="admin_action_logs", verbose_name="操作人",
+    )
+    target_label = models.CharField("对象", max_length=240, blank=True)
+    reason = models.CharField("原因", max_length=240, blank=True)
+    detail = models.JSONField("明细", default=dict, blank=True)
+    ip_address = models.GenericIPAddressField("来源 IP", null=True, blank=True)
+    created_at = models.DateTimeField("操作时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "管理员操作日志"
+        verbose_name_plural = "管理员操作日志"
+        indexes = [
+            models.Index(fields=("action", "created_at"), name="admin_log_action_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_action_display()} · {self.target_label} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
 class GroupRoster(models.Model):
     """微信群成员名单（prof-batch2 第 7 项·离群比对）。
 

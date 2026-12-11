@@ -13,6 +13,7 @@ class Profile(models.Model):
     class Role(models.TextChoices):
         STUDENT = "student", "学生"
         TEACHER = "teacher", "教师"
+        READONLY_TEACHER = "readonly_teacher", "只读教师"
         ADMIN = "admin", "管理员"
 
     user = models.OneToOneField(
@@ -51,6 +52,16 @@ def role_for_user(user) -> str:
         return Profile.Role.ADMIN
     profile, _ = Profile.objects.get_or_create(user=user)
     return profile.role
+
+
+def is_readonly_teacher(user) -> bool:
+    """是否为只读教师：非 staff、非 superuser，且 Profile.role 为只读教师。"""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if user.is_superuser or user.is_staff:
+        return False
+    profile, _ = Profile.objects.get_or_create(user=user)
+    return profile.role == Profile.Role.READONLY_TEACHER
 
 
 # ---------------------------------------------------------------------------
@@ -187,3 +198,26 @@ class ActivationCode(models.Model):
     def mark_used(self) -> None:
         self.used_at = timezone.now()
         self.save(update_fields=("used_at",))
+
+
+class LoginFailure(models.Model):
+    """一次登录失败记录（SC-01b，django-axes 等效实现）。
+
+    只存账号 + IP + 时间，不存密码。连续 5 次失败（同账号同 IP、15 分钟内）
+    即锁定，成功登录清零；锁定期间的失败不重复记，锁定期不无限延长。
+    """
+
+    username = models.CharField("账号", max_length=150, db_index=True)
+    ip_address = models.GenericIPAddressField("来源 IP", null=True, blank=True)
+    attempted_at = models.DateTimeField("失败时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-attempted_at", "-id")
+        verbose_name = "登录失败记录"
+        verbose_name_plural = "登录失败记录"
+        indexes = [
+            models.Index(fields=("username", "ip_address", "attempted_at"), name="login_fail_user_ip_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.username} · {self.ip_address or '-'} · {self.attempted_at:%Y-%m-%d %H:%M}"

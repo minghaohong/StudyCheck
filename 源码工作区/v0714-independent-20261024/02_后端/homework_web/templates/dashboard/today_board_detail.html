@@ -159,7 +159,7 @@
                   <span class="td-sub">{{ item.progress_label }}</span>
                 {% else %}<span class="td-sub">无档案</span>{% endif %}
               </td>
-              <td><div style="display:flex;gap:6px;">{% if item.record_id %}<a class="td-btn td-btn--mini" href="{% url 'submission-detail' item.record_id %}">看提交</a>{% elif item.row_id %}<span class="td-sub">待生成评审记录</span>{% endif %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a></div></td>
+              <td><div style="display:flex;gap:6px;">{% if item.record_id %}<a class="td-btn td-btn--mini" href="{% url 'submission-detail' item.record_id %}">看提交</a>{% elif item.row_id %}<span class="td-sub">待生成评审记录</span>{% endif %}{% if not is_readonly_teacher %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>{% endif %}</div></td>
             </tr>
           {% endfor %}
           </tbody>
@@ -191,7 +191,7 @@
                   <span class="td-sub">{{ item.progress_label }}</span>
                 {% else %}<span class="td-sub">无档案</span>{% endif %}
               </td>
-              <td><div style="display:flex;gap:6px;">{% if item.record_id %}<a class="td-btn td-btn--mini" href="{% url 'submission-detail' item.record_id %}">看提交</a>{% elif item.row_id %}<span class="td-sub">待生成评审记录</span>{% endif %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a></div></td>
+              <td><div style="display:flex;gap:6px;">{% if item.record_id %}<a class="td-btn td-btn--mini" href="{% url 'submission-detail' item.record_id %}">看提交</a>{% elif item.row_id %}<span class="td-sub">待生成评审记录</span>{% endif %}{% if not is_readonly_teacher %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>{% endif %}</div></td>
             </tr>
           {% endfor %}
           </tbody>
@@ -231,7 +231,7 @@
                     <button class="td-btn td-btn--mini" type="submit">取消请假</button>
                   </form>
                 {% endif %}
-                <a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>
+                {% if not is_readonly_teacher %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>{% endif %}
               </td>
             </tr>
           {% endfor %}
@@ -309,7 +309,7 @@
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                     <button class="td-btn td-btn--mini" type="submit">移出名单</button>
                   </form>
-                  <a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>
+                  {% if not is_readonly_teacher %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>{% endif %}
                 </div>
               </td>
             </tr>
@@ -345,7 +345,7 @@
                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
                 <button class="td-btn td-btn--mini" type="submit">加入名单</button>
               </form>
-              <a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>
+              {% if not is_readonly_teacher %}<a class="td-btn td-btn--mini td-btn--danger" href="{% url 'teacher-today-purge' board.board_id item.name %}">开除</a>{% endif %}
             </td>
           </tr>
         {% endfor %}

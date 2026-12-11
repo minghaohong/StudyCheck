@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}操作日志 | 作业管理{% endblock %}
+
+{% block content %}
+<div class="workspace-shell page-stack">
+  <header class="teacher-hero">
+    <div class="teacher-hero__copy">
+      <p class="section-kicker">StudyCheck · 管理员操作日志</p>
+      <h1>操作日志</h1>
+      <p>开除、账号修改、批量评分、发通知与发提醒的操作记录，以及只读账号的写拦截记录。只读查看，不可修改。</p>
+    </div>
+  </header>
+
+  <form method="get" class="filter-bar">
+    <label>操作类型
+      <select name="action">
+        <option value="">全部</option>
+        {% for value, label in action_choices %}
+        <option value="{{ value }}" {% if action_filter == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>操作人
+      <input type="text" name="operator" value="{{ operator_filter }}" placeholder="登录账号">
+    </label>
+    <button class="btn btn-primary" type="submit">筛选</button>
+    <a class="btn btn-light" href="{% url 'teacher-admin-action-log' %}">清空</a>
+  </form>
+
+  <table class="data-table">
+    <thead>
+      <tr><th>操作时间</th><th>操作</th><th>操作人</th><th>对象</th><th>原因</th><th>来源 IP</th></tr>
+    </thead>
+    <tbody>
+      {% for log in page_obj %}
+      <tr>
+        <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ log.get_action_display }}</td>
+        <td>{{ log.operator.username|default:"—" }}</td>
+        <td>{{ log.target_label|default:"—" }}</td>
+        <td>{{ log.reason|default:"—" }}</td>
+        <td>{{ log.ip_address|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6">暂无操作记录。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="pagination">
+    {% if page_obj.has_previous %}
+    <a class="btn btn-light" href="?action={{ action_filter }}&amp;operator={{ operator_filter }}&amp;page={{ page_obj.previous_page_number }}">上一页</a>
+    {% endif %}
+    <span>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，共 {{ page_obj.paginator.count }} 条</span>
+    {% if page_obj.has_next %}
+    <a class="btn btn-light" href="?action={{ action_filter }}&amp;operator={{ operator_filter }}&amp;page={{ page_obj.next_page_number }}">下一页</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

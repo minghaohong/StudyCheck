@@ -4,6 +4,9 @@
 
 {% block content %}
 <div class="workspace-shell page-stack">
+  {% if is_readonly_teacher %}
+  <div class="app-message app-message--info" role="status">只读模式：仅可查看进度、分数与日报，不能评分、发通知或修改数据。<a href="{% url 'teacher-admin-action-log' %}">查看操作日志</a></div>
+  {% endif %}
   <header class="teacher-hero">
     <div class="teacher-hero__copy">
       <p class="section-kicker">StudyCheck · 教师工作台</p>

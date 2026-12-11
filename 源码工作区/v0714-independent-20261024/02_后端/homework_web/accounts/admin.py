@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ActivationCode, DeviceToken, Profile
+from .models import ActivationCode, DeviceToken, LoginFailure, Profile
 
 
 @admin.register(Profile)
@@ -26,3 +26,18 @@ class ActivationCodeAdmin(admin.ModelAdmin):
     list_filter = ("used_at",)
     search_fields = ("user__username",)
     readonly_fields = ("code_hash", "created_at", "used_at")
+
+
+# SC-01b：登录失败记录只读展示，禁增禁删。
+@admin.register(LoginFailure)
+class LoginFailureAdmin(admin.ModelAdmin):
+    list_display = ("username", "ip_address", "attempted_at")
+    list_filter = ("attempted_at",)
+    search_fields = ("username", "ip_address")
+    readonly_fields = ("username", "ip_address", "attempted_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

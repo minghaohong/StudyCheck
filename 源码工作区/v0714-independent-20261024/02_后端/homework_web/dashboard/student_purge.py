@@ -286,6 +286,16 @@ def purge_student(student_name: str, school_name: str, operator=None, reason: st
             reason=reason[:240],
             operator=operator if getattr(operator, "pk", None) else None,
         )
+        # SC-01b：同一事件进统一操作日志（StudentPurgeLog 是开除专项明细）。
+        from .admin_audit import log_admin_action
+
+        log_admin_action(
+            operator=operator,
+            action="purge_student",
+            target_label=f"学生：{plan.student_name} / {school_name}",
+            reason=reason,
+            detail={"counts": plan.counts, "total": plan.total, "backup_path": str(backup_path)},
+        )
     return plan, backup_path
 
 

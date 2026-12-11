@@ -160,6 +160,17 @@ def teacher_reminder_send(request):
             created += int(was_created)
     duplicate = len(targets) - created
     if created:
+        # SC-01b：发提醒成功记一条操作日志。
+        from ..admin_audit import log_admin_action
+
+        log_admin_action(
+            operator=request.user,
+            action="reminder_send",
+            target_label=f"提醒：{operations['selected_name']}",
+            reason="",
+            detail={"created": created, "duplicate": duplicate, "assignment": assignment_key},
+            request=request,
+        )
         messages.success(request, f"已向 {created} 名学生发送客户端提醒。")
     if duplicate:
         messages.info(request, f"另有 {duplicate} 名学生今天已经提醒过，未重复发送。")

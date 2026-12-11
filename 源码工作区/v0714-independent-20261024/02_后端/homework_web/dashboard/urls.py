@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import analytics_bridge, analytics_source, deadlines, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, on_time_dashboard, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, watch_review, wechat_delivery
+from . import admin_audit, analytics_bridge, analytics_source, deadlines, error_dashboard, group_admin, learning_dashboard_views, learning_record_views, md_library, on_time_dashboard, personal_lineage, progress, roster_progress, sc33_config, student_purge, telemetry_visibility, today_board, updates, views, watch_review, wechat_delivery
 from . import difficulty_views
 from .views import reminder_views
 
@@ -136,6 +136,7 @@ urlpatterns = [
     path("teacher/reminders/", views.teacher_reminders, name="teacher-reminders"),
     path("teacher/reminders/send/", views.teacher_reminder_send, name="teacher-reminder-send"),
     path("teacher/settings/", views.teacher_settings, name="teacher-settings"),
+    path("teacher/admin-action-log/", admin_audit.admin_action_log, name="teacher-admin-action-log"),
     # ==== v0.7.4 分组管理 begin ====
     path("teacher/groups/", group_admin.groups_page, name="teacher-groups"),
     path("teacher/groups/new/", group_admin.group_create, name="teacher-groups-create"),

@@ -684,6 +684,22 @@ def teacher_api_notifications_send(request):
         group_ids=payload.get("group_ids") or [],
         user=request.user,
     )
+    if result.get("ok"):
+        # SC-01b：发通知成功记一条操作日志。
+        from ..admin_audit import log_admin_action
+
+        log_admin_action(
+            operator=request.user,
+            action="send_notification",
+            target_label=f"通知：{str(payload.get('assignment') or '').strip()}",
+            reason="",
+            detail={
+                "assignment": str(payload.get("assignment") or "").strip(),
+                "created": result.get("created"),
+                "skipped": result.get("skipped"),
+            },
+            request=request,
+        )
     status = 200 if result.get("ok") else 400
     return JsonResponse(result, status=status)
 
@@ -879,6 +895,18 @@ def teacher_api_grading_batch(request):
     if isinstance(ids, str):
         ids = [item for item in ids.split(",") if item.strip()]
     result = grading.batch_decide(submission_ids=ids, payload=payload, user=request.user)
+    if result.get("ok"):
+        # SC-01b：批量评分成功记一条操作日志。
+        from ..admin_audit import log_admin_action
+
+        log_admin_action(
+            operator=request.user,
+            action="batch_grading",
+            target_label=f"批量评分：{result.get('succeeded', 0)} 份提交",
+            reason="",
+            detail={"succeeded": result.get("succeeded"), "failed": result.get("failed")},
+            request=request,
+        )
     status = 200 if result.get("ok") else 400
     return JsonResponse(result, status=status)
 
@@ -895,5 +923,17 @@ def teacher_api_grading_remind(request):
         message=str(payload.get("message") or "").strip(),
         user=request.user,
     )
+    if result.get("ok"):
+        # SC-01b：批量提醒成功记一条操作日志（与发通知同一类）。
+        from ..admin_audit import log_admin_action
+
+        log_admin_action(
+            operator=request.user,
+            action="send_notification",
+            target_label=f"批量提醒：{result.get('sent', 0)} 人",
+            reason="",
+            detail={"sent": result.get("sent")},
+            request=request,
+        )
     status = 200 if result.get("ok") else 400
     return JsonResponse(result, status=status)
