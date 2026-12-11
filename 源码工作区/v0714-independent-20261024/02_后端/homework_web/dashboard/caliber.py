@@ -1,32 +1,26 @@
 #!/usr/bin/env python3
-"""I03 口径统一 + 生成前自检（教授验收清单 I03）.
+"""I03 口径统一 + 生成前自检（教授验收清单 I03，2026-12-08 C 路）.
 
-服务端统一计算模块：网站和日报读同一份口径结果时，以本模块为准。
-纯函数，不读库、不写库、不发消息，只算 digest 摘要 dict；无 Django 依赖，
-Django 侧与独立运行的 digest 脚本都能 import 同一个文件。
-
+纯函数模块，不读库、不写库、不发消息，只算 digest 摘要 dict。
 调用方：
-  - digest_daily.py（digest staging 对，与本文件同目录部署）：算完 summary
-    后调 build_caliber_table() 写入 summary['caliber']，再调
-    validate_consistency()；不通过则 exit(2)，不写 digest JSON
-    （日报发不出去，不发错数）。
+  - digest_daily.py（服务器 /tmp）：算完 summary 后调 build_caliber_table()
+    写入 summary['caliber']，再调 validate_consistency()；不通过则
+    exit(2)，不写 /tmp/digest_daily.json（日报发不出去，不发错数）。
   - build_send_2130_YYYYMMDD.py（VM）：读 digest_current.json 后先调
     validate_consistency()；不通过则 exit(2)，不写发送版 MD。
-  - dashboard/tests_caliber_i03.py：仓库内测试，用合成摘要断言口径与自检。
+  - test_caliber.py：用 digest_current_20261207.json 干跑验证。
 
-注意：本文件与 digest staging 对里的 caliber.py 须保持内容一致
-（部署时以仓库版为准复制）；网站端各页面（reports.py / selectors.py）
-改读本模块是下一步，须先定分母口径的谱系来源（见 12-diary-notify.md
-“还剩什么”），本轮不擅自改网站数字。
+分母口径（2026-12-10 32 项全批后落地，digest-caliber 轮）：
+  统一分母 = lineage_rows_kept（谱系在册、EX 排除后的人数，程序算出，
+  永不写死）。I06 六人排除落地前它是 113，落地后是 107（117 行谱系
+  - 10 名在谱系内的 EX 人员；洪铭浩不在谱系内）；完成率 = 已完成人数
+  / lineage_rows_kept。理由：该口径唯一不依赖“有没有平台账号”；
+  风险分组、剩余分布、应学/已完成本来就按它算；完成率沿用“有平台
+  账号才计”会让“已完成 21 人”和“完成率分子 19”永远对不上。
+  旧口径（matched）保留在 caliber['completion_matched_old'] 里作过渡
+  对照，正文不再使用。
 
-分母口径（推荐值，待铭浩定，见 REPORT 待定 D-I03）：
-  统一分母 = 谱系在册总人数（lineage_rows_kept，程序算出，永不写死）。
-  理由：谱系在册是唯一不依赖“有没有平台账号”的全量口径；风险分组、
-  剩余分布、应学/已完成本来就按谱系在册算；完成率沿用 85 会让“已完成
-  21 人”和“完成率分子 19”永远对不上。旧口径 19/85 保留在
-  caliber['completion_matched_old'] 里作过渡对照，正文不再使用。
-
-推荐阈值（待铭浩定，见 REPORT 待定 D-I04）：
+定稿阈值（2026-12-11 S4，防刷三阈值定稿；校准依据见各条）：
   BURST_N = 4：10 分钟内满分 >= 4 个转人工复核。
     校准依据（12-07 实测）：陈跃欣 7 个/95 秒、谢文海 7 个/5 分 34 秒
     触发；曾岳阳 3 个满分 + 1 个 88.33（7 分 27 秒）不触发。
@@ -35,18 +29,22 @@ Django 侧与独立运行的 digest 脚本都能 import 同一个文件。
     当天出分但当天心跳增量四舍五入为 0.0h。注意这不是“0 观看”：不足
     3 分钟的增量也会舍成 0.0h。接收端自动转人工只拦严格 0 秒（见 P-I04
     的 check_zero_watch），两者别混。谱系外学生不判（本表无其增量）。
-  MIN_ANSWER_SECONDS = 60：单集作答 < 60 秒出满分转人工（作答时长
-    字段由 receiver 补丁在入库时记，digest 里目前没有该字段）。
+  MIN_ANSWER_SECONDS = 60：单集作答 < 60 秒出满分转人工（与接收端
+    check_score_burst 同值；digest 侧 answer_seconds 字段仍缺，
+    见 detect_anomalies 的 min_answer_gap）。
+  复核规则（2026-12-11 S4，教授 12-08 改口为准）：每天系统挑可疑
+    10 条抽查（dashboard.suspicious_pick.pick_daily_suspicious），
+    任务书口径（规则自动通过 + 10% 随机抽检）不采用。
 """
 from datetime import datetime, timedelta
 
-# --- 推荐阈值（待定，见模块 docstring） ---
+# --- 定稿阈值（2026-12-11 S4，见模块 docstring） ---
 BURST_N = 4
 BURST_MINUTES = 10
 MIN_ANSWER_SECONDS = 60
 
-# 5 名排除人员（与 digest_daily.py 的 EX 一致），口径表里不出现。
-EXCLUDED_COUNT = 5
+# 11 名排除人员（与 digest_daily.py 的 EX 一致），口径表里不出现。
+EXCLUDED_COUNT = 11
 
 
 def _rows(s):
@@ -133,6 +131,24 @@ def build_caliber_table(s):
                         "重算结果，本表分子分母自动改用实测。")
     split = _done_split(s)
     review = _review_hours(s)
+    hb_reject = s.get("hb_reject") or {}
+    if hb_reject:
+        _reasons = "、".join("%s %s 条" % (k, v)
+                             for k, v in (hb_reject.get("by_reason") or {}).items())
+        hb_reject_note = ("当日心跳拒收率：接受 %s 条、拒收 %s 条（拒收率 %s%%）。"
+                          "拒收原因：%s。"
+                          % (hb_reject.get("accepted"), hb_reject.get("rejected"),
+                             hb_reject.get("rate_pct"), _reasons or "无"))
+    else:
+        hb_reject_note = "当日心跳拒收率未统计（digest 未升级）。"
+    risk_note = ("风险分组总人数 = %s，与完成率分母一致。" % total
+                 + "口径说明：蔡乐怡同时被标“连续低分”和“完成 100%、稳”不是数据错，"
+                   "是两套标记口径不同——“连续低分”看最近两次自查分（11-29 两次 40/10，"
+                   "均 <60），“完成 100%、稳”看谱系完成率（她在 18 人补满名单内）。")
+    demoted = (s.get("sc31") or {}).get("learning_risk_demoted_under_5h") or []
+    if demoted:
+        risk_note += ("累计有效 <5 小时由稳组降为中组 %d 人（%s）。"
+                      % (len(demoted), "、".join(demoted)))
     comp_pct = round(100.0 * done / total, 1) if total else None
     old_active = s.get("active_today_count", 0)  # 旧口径：只计未完成者
     return {
@@ -141,14 +157,16 @@ def build_caliber_table(s):
         "equation": "总人数 = 应学 + 已完成 + 暂停/退出",
         "equation_holds": total == studying + done + paused,
         "completion": {"done": done, "total": total, "pct": comp_pct,
-                       "note": "完成率统一分母 %s（谱系在册）；分子 = 已完成人数。" % total},
+                       "note": "完成率统一分母 = 谱系在册（EX 排除后，lineage_rows_kept）；"
+                       "分子 = 已完成人数。"},
         "completion_matched_old": {
             "done": old.get("done"), "total": old.get("total"),
             "pct": old.get("pct"),
-            "note": "旧口径 19/85（有平台账号才计）：过渡期保留对照，正文不再使用。"
-                    "差的 2 人是无平台账号的余子熙、苏愈东。"},
+            "note": ("旧口径 %s/%s（有平台账号才计）：过渡期保留对照，正文不再使用。"
+                    "已完成差 2 人是无平台账号的余子熙、苏愈东（C 路 12-07 核实）。"
+                    % (old.get("done"), old.get("total")))},
         "risk_total": risk_total,
-        "risk_note": "风险分组总人数 = %s，与完成率分母一致（此前分母 85 vs 113）。" % risk_total,
+        "risk_note": risk_note,
         "hb": {"all_scope_count": hb_all,
                "lineage_count": hb_lin,
                "active_unified_count": active,
@@ -166,6 +184,9 @@ def build_caliber_table(s):
                              " 35.8h、林思名 40.2h），不代表当天真学了那么久。"
                              "本名单随扫描截止时刻变化（21:27 快照 6 人、全日 5 人），"
                              "以当次生成数据为准。",
+        "hb_reject": hb_reject,
+        "hb_reject_note": hb_reject_note,
+        "grade_changes": s.get("grade_changes") or {},
         "done_split": split,
         "done_split_note": "已完成分两栏：实测完成 %d 人（%s）/ 补满认定 %d 人"
                            "（manual_fill，依据见谱系 basis）。"
@@ -245,7 +266,7 @@ def validate_consistency(s):
     if not c.get("equation_holds"):
         errors.append(
             "口径等式不成立：总人数 %s != 应学 %s + 已完成 %s + 暂停/退出 %s"
-            % (c.get("total"), c.get("studying"), c.get("done"),
+            % (c.get("total"), c.get("total"), c.get("studying"), c.get("done"),
                c.get("paused_exited")))
     if c.get("done") != (c.get("completion") or {}).get("done"):
         errors.append("已完成人数 %s != 完成率分子 %s"
@@ -273,13 +294,17 @@ def detect_anomalies(s, burst_n=BURST_N, burst_minutes=BURST_MINUTES):
     """I04 日报“异常出分”区的数据（只算，不入库、不扣分）。
 
     规则：
-      burst：同一人 10 分钟内满分 >= 4 个（推荐值，待定）。
+      burst：同一人 10 分钟内满分 >= 4 个（定稿值，2026-12-11 S4）。
       zero_watch：当天出分但当天心跳增量为 0（0.15.0 时长门禁部署后
         新提交会被拦；本条抓的是门禁部署前的历史/老客户端提交）。
       min_answer：作答时长字段 digest 里没有，返回缺口说明。
+      resubmitted_after_scored：当日 review_history 归档行对应的
+        当前评审（归档即代表已出分后又重交）。
+      score_changed：归档旧分与当前分不同（分数被修改）。
     """
     out = {"burst": [], "zero_watch": [], "outside_lineage_scored": [],
            "min_answer_gap": None,
+           "resubmitted_after_scored": [], "score_changed": [],
            "full_marks_day": 0, "rev_day_total": 0}
     detail = s.get("rev_day_detail", []) or []
     out["rev_day_total"] = len(detail)
@@ -323,6 +348,24 @@ def detect_anomalies(s, burst_n=BURST_N, burst_minutes=BURST_MINUTES):
         "作答时长字段缺失：digest 只有出分时间，没有单集作答时长；"
         "receiver 补丁（I04）在入库时记 answer_seconds，"
         "digest 侧再接“作答 < %d 秒出满分转人工”规则。" % MIN_ANSWER_SECONDS)
+    # [S4/A7-20261211] 交后又改 / 分数被修改（review_history 当日归档行）。
+    # 每条归档行本身就是一次“已出分后又重交”：接收端只在旧版已出分时
+    # 才归档（save_payload 的 existing_result 分支）。分数被修改 =
+    # 归档旧分与当前分不同（两分都非空才比；当前分空是作废，如贡磊）。
+    for gc in (s.get("grade_changes") or {}).get("rows", []):
+        old_score = gc.get("old_score")
+        cur_score = gc.get("cur_score")
+        if gc.get("cur_checked_at") is not None:
+            out["resubmitted_after_scored"].append({
+                "student": gc.get("student"), "version": gc.get("version"),
+                "old_score": old_score, "cur_score": cur_score,
+                "archived_at": gc.get("archived_at")})
+        if (old_score is not None and cur_score is not None
+                and float(old_score) != float(cur_score)):
+            out["score_changed"].append({
+                "student": gc.get("student"), "version": gc.get("version"),
+                "old_score": old_score, "cur_score": cur_score,
+                "archived_at": gc.get("archived_at")})
     return out
 
 
@@ -341,6 +384,9 @@ def render_caliber_lines(s):
     comp = c.get("completion") or {}
     hb = c.get("hb") or {}
     split = c.get("done_split") or {}
+    review = c.get("review_hours") or {}
+    hb_reject = c.get("hb_reject") or {}
+    grade_changes = c.get("grade_changes") or {}
     lines = [
         "口径表（统一分母 %s 人，谱系在册）：总人数 %s = 应学 %s + 已完成 %s "
         "+ 暂停/退出 %s；完成率 %s/%s = %s%%（分子 = 已完成人数）；"
@@ -351,11 +397,19 @@ def render_caliber_lines(s):
         "已完成分两栏：实测完成 %s 人（%s）/ 补满认定 %s 人。"
         % (split.get("measured_count"), "、".join(split.get("measured_names", [])),
            split.get("manual_count")),
+        "复习时长单列：已完成人员累计复习时长 %s 小时、当天 %s 小时（不计入学习时长）。"
+        % (review.get("review_hours_total"), review.get("review_hours_day")),
         "有心跳 %s 人（全口径，含谱系外）、谱系内有心跳 %s 人、有动态 %s 人"
         "（谱系内有心跳/提交/出分任一者）；同口径下有动态 >= 有心跳。"
         % (hb.get("all_scope_count"), hb.get("lineage_count"),
            hb.get("active_unified_count")),
     ]
+    if hb_reject:
+        lines.append("心跳拒收率（当日）：接受 %s 条、拒收 %s 条，拒收率 %s%%。"
+                     % (hb_reject.get("accepted"), hb_reject.get("rejected"),
+                        hb_reject.get("rate_pct")))
+    if grade_changes.get("available"):
+        lines.append("改分记录（当日）：%s 条。" % grade_changes.get("count"))
     zero = c.get("hb_zero_hour") or []
     if zero:
         lines.append("有心跳但当天有效 0.0h（%s）：%s。"
@@ -380,10 +434,21 @@ def render_anomaly_lines(s):
     for z in a.get("zero_watch", []):
         lines.append("- %s：%s（当天心跳增量 %s 秒）。" % (z["student"], z["rule"],
                                                         z.get("hb_delta_sec")))
+    for r in a.get("resubmitted_after_scored", []):
+        _cur = r["cur_score"] if r["cur_score"] is not None else "已作废（空）"
+        lines.append("- %s：交后又改（第 %s 版旧分 %s，现分 %s；归档 %s）。"
+                     % (r["student"], r["version"], r["old_score"], _cur,
+                        r["archived_at"]))
+    for r in a.get("score_changed", []):
+        lines.append("- %s：分数被修改（第 %s 版 %s -> 现分 %s；归档 %s）。"
+                     % (r["student"], r["version"], r["old_score"], r["cur_score"],
+                        r["archived_at"]))
     if a.get("outside_lineage_scored"):
         lines.append("- 谱系外出分（不判 0 观看，只记一笔）：%s。"
                      % "、".join(a["outside_lineage_scored"]))
-    if not a.get("burst") and not a.get("zero_watch"):
+    if (not a.get("burst") and not a.get("zero_watch")
+            and not a.get("resubmitted_after_scored")
+            and not a.get("score_changed")):
         lines.append("- 当日无触发规则的记录。")
     lines.append("- 注：%s" % a.get("min_answer_gap", ""))
     return lines
