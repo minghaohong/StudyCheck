@@ -81,6 +81,28 @@
         </select>
         <noscript><button class="btn btn-outline-secondary" type="submit">查看</button></noscript>
       </form>
+      {# 学习通卡片：一份作业一张卡；当前选中作业封面条显示已完成/应完成，其余点卡切换查看。 #}
+      <div class="xx-grid" style="margin:6px 0 22px;">
+        {% for item in operations.assignment_options %}
+        <article class="xx-card" data-xx-search="{{ item.name }}">
+          <a class="xx-cover xx-cover--{% cycle '1' '2' '3' '4' '5' '6' %}" href="?overview_assignment={{ item.key|urlencode }}" aria-label="查看 {{ item.name }} 完成情况">
+            <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <span class="xx-cover__glyph">{{ item.name|slice:":1" }}</span>
+            {% if item.key == operations.selected_key %}
+            <span class="xx-cover__bar">
+              <span>整体完成率 · 已完成 {{ operations.completed|length }} 人</span>
+              <span class="xx-bar"><span class="xx-bar__fill" style="width:{% if operations.day_matrix.completion_rate is not None %}{{ operations.day_matrix.completion_rate|floatformat:1 }}{% else %}0{% endif %}%"></span></span>
+              <span>{% if operations.day_matrix.completion_rate is not None %}{{ operations.day_matrix.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</span>
+            </span>
+            {% endif %}
+          </a>
+          <div class="xx-card__body">
+            <h3 class="xx-card__title"><a href="?overview_assignment={{ item.key|urlencode }}">{{ item.name }}</a></h3>
+            <div class="xx-card__meta">{% if item.key == operations.selected_key %}正在查看 · 已完成 {{ operations.completed|length }} 人 · 待完成 {{ operations.missing|length }} 人{% else %}点击查看完成情况{% endif %}</div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
       <div class="ops-summary-grid">
         <article class="ops-metric ops-metric--complete"><span>已完成学生</span><strong>{{ operations.completed|length }}</strong><small>至少完成一个学习日</small></article>
         <article class="ops-metric ops-metric--missing"><span>待完成学生</span><strong>{{ operations.missing|length }}</strong><small>可导出为提醒执行清单</small></article>

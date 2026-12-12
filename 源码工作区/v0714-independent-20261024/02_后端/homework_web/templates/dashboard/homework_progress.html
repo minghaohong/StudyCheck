@@ -3,7 +3,7 @@
 {% block content %}
 <style>
   .progress-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
-  .progress-card{padding:16px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+  .progress-card{padding:16px;border:1px solid #e6e9f2;border-top:3px solid #2f7de1;border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(31,45,74,.05)}
   .progress-card small{display:block;color:#667085}.progress-card strong{display:block;font-size:25px;margin-top:4px}
   .progress-note{padding:14px 16px;border:1px solid #f0d89b;border-radius:12px;background:#fff9e8;color:#604b1b}
   .progress-note p{margin:5px 0 0}.progress-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
@@ -89,6 +89,15 @@
       <div class="progress-card"><small>未提交作业</small><strong>{{ payload.summary.missing }}</strong></div>
       {% endif %}
     </div>
+    {% if payload.summary.required %}
+    <div style="margin:16px 0 4px;">
+      <div style="display:flex;justify-content:space-between;color:#5b6577;font-size:13px;margin-bottom:6px;">
+        <span>整体提交进度: {{ payload.summary.submitted }}/{{ payload.summary.required }}</span>
+        <span>{% widthratio payload.summary.submitted payload.summary.required 100 %}%</span>
+      </div>
+      <div class="xx-bar xx-bar--light" style="height:10px;"><span class="xx-bar__fill" style="width:{% widthratio payload.summary.submitted payload.summary.required 100 %}%"></span></div>
+    </div>
+    {% endif %}
     {% if mode == 'assigned' and payload.school_summaries %}
     <div class="result-table-wrap"><table class="result-table progress-table">
       <thead><tr><th scope="col">学校</th><th scope="col">学生</th><th scope="col">应完成</th><th scope="col">已提交</th><th scope="col">未提交</th><th scope="col">待批改</th><th scope="col">需修改</th><th scope="col">已通过</th></tr></thead>
@@ -101,7 +110,7 @@
       <tbody>{% for row in payload.school_summaries %}<tr><td class="result-table__primary">{{ row.school_name|default:'未填写学校' }}</td><td>{{ row.student_count }}</td><td>{{ row.submitted }}</td><td>{{ row.submission_attempts }}</td><td>{{ row.video_synced_students }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
-    <p class="progress-muted">视频进度取自个人账号最后一次同步，按 V11 自由安排版 121 条必看视频计算；12 条候选视频不计入。已填写作业不等于正式提交；无同步档案时显示未知。</p>
+    <p class="progress-muted">视频进度取自个人云档案里与所选作业同名的课程（最后一次同步）；V11 自由安排版按 121 条必看视频计算、12 条候选视频不计入，其它课程按该课程卡片总数计算。已填写作业不等于正式提交；没有匹配档案时显示无数据并说明原因。</p>
     <p class="progress-muted">要看每张卡分别做到哪一步（看完 / 作业保存 / 自查 / 提交），打开
       <a href="{% url 'teacher-card-progress' %}{% if school %}?school_name={{ school|urlencode }}{% endif %}{% if selected_name %}{% if school %}&amp;{% else %}?{% endif %}assignment_name={{ selected_name|urlencode }}{% endif %}">逐卡明细</a>。</p>
     {% if payload.items %}
@@ -110,7 +119,7 @@
       <th scope="col">学生</th><th scope="col">学习进度（学生端看到）</th><th scope="col">提交进度（服务端实收）</th>
       <th scope="col">最近学习与同步</th><th scope="col">批改状态</th>
     </tr></thead><tbody>
-      {% for item in payload.items %}<tr>
+      {% for item in payload.items %}<tr data-xx-search="{{ item.student_name }} {{ item.school_name }}">
         <td><strong>{{ item.student_name }}</strong><small>{{ item.school_name }}{% if item.school_aliases and item.school_aliases|length > 1 %}（另见 {{ item.school_aliases|join:"、" }}）{% endif %}</small></td>
         <td>
           {% if item.progress_seen.percent is not None %}
@@ -120,7 +129,7 @@
           {% if item.progress_seen.basis == 'latest_uploaded_card' %}
           <small>按最新上传卡：第 {{ item.progress_seen.done }} 张{% if item.progress_seen.marker.day_label %} · {{ item.progress_seen.marker.day_label }}{% endif %}{% if item.progress_seen.marker.card_title %} · {{ item.progress_seen.marker.card_title }}{% endif %}</small>
           {% endif %}
-          {% else %}<strong>无数据</strong><small>尚无匹配的个人云档案</small>{% endif %}
+          {% else %}<strong>无数据</strong><small>尚无匹配的个人云档案：该生还没同步这门课，或档案里没有这门课。让学生在客户端联网打开本课程同步一次后再刷新；交没交看右列提交进度。</small>{% endif %}
         </td>
         <td>
           <span class="progress-count">{{ item.progress_submitted.percent }}%</span>
@@ -139,7 +148,7 @@
     <div class="result-table-wrap"><table class="result-table progress-table"><thead><tr>
       <th scope="col">学生</th><th scope="col">学习进度（学生端看到）</th><th scope="col">提交进度（服务端实收）</th><th scope="col">作业明细</th>
     </tr></thead><tbody>
-      {% for item in payload.items %}<tr>
+      {% for item in payload.items %}<tr data-xx-search="{{ item.student_name }} {{ item.school_name }}">
         <td><strong>{{ item.student_name }}</strong><small>{{ item.school_name }}{% if item.groups %} · {% for group in item.groups %}{{ group.name }}{% if not forloop.last %}、{% endif %}{% endfor %}{% endif %}</small></td>
         <td>
           {% if item.progress_seen.percent is not None %}

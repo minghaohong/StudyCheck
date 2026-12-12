@@ -10,84 +10,216 @@
   <link rel="stylesheet" href="{% static 'vendor/tabler/tabler.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/homework-web.css' %}">
   <style>
-    /* 教师导航五组（2026-12-13）：窄屏下每组菜单流内展开，不用浮层。
-       桌面样式复用 homework-web.css 的 .nav-group 下拉。 */
-    @media (max-width: 640px) {
+    /* 学习通模式外壳（2026-12-13）：左侧深色导航 + 顶部搜索 + 卡片网格。
+       只改展示：导航分组、链接、id、aria 与旧版一致，接口/路由不动。 */
+    :root{
+      --xx-side:#2e3a56; --xx-side-dark:#212b42; --xx-side-text:#c3cbdd;
+      --xx-accent:#2f7de1; --xx-progress:#4a9be8; --xx-ink:#1f2733;
+      --xx-muted:#8a94a6; --xx-border:#e6eaf0; --xx-page:#f6f7f9;
+    }
+    body{background:var(--xx-page);}
+    /* ---- 左侧导航 ---- */
+    .xx-shell{display:flex;min-height:100vh;}
+    .xx-side{position:fixed;inset:0 auto 0 0;width:212px;z-index:40;display:flex;flex-direction:column;
+      background:linear-gradient(180deg,#33415f 0%,var(--xx-side) 42%,#28334d 100%);color:var(--xx-side-text);
+      overflow-y:auto;scrollbar-width:thin;}
+    .xx-side__user{display:flex;align-items:center;gap:11px;padding:20px 18px 16px;}
+    .xx-side__avatar{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+      background:linear-gradient(135deg,#5aa0e8,#2f6fd0);color:#fff;font-size:18px;font-weight:700;
+      box-shadow:0 0 0 2px rgba(255,255,255,.25);}
+    .xx-side__who{min-width:0;display:grid;gap:1px;}
+    .xx-side__who strong{color:#fff;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .xx-side__who small{font-size:11px;color:#93a1bb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .xx-side__brand{display:flex;align-items:center;gap:8px;padding:0 18px 14px;color:#93a1bb;font-size:11px;letter-spacing:.04em;}
+    .xx-side__brand img{width:18px;height:18px;border-radius:5px;}
+    .xx-nav{flex:1;padding:2px 10px 14px;display:flex;flex-direction:column;gap:2px;}
+    .xx-nav__item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;
+      color:var(--xx-side-text);text-decoration:none;font-size:14.5px;line-height:1.2;}
+    .xx-nav__item:hover{background:rgba(255,255,255,.08);color:#fff;text-decoration:none;}
+    .xx-nav__item[aria-current="page"]{background:var(--xx-side-dark);color:#fff;font-weight:600;
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);}
+    .xx-nav__icon{flex:0 0 auto;width:18px;height:18px;display:grid;place-items:center;opacity:.9;}
+    .xx-nav__icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .xx-side .nav-group{position:static;}
+    .xx-side .nav-group>summary{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;
+      color:var(--xx-side-text);font-size:14.5px;line-height:1.2;cursor:pointer;list-style:none;}
+    .xx-side .nav-group>summary::-webkit-details-marker{display:none;}
+    .xx-side .nav-group>summary::after{content:"▾";margin-left:auto;font-size:11px;opacity:.65;transition:transform .15s;}
+    .xx-side .nav-group:not([open])>summary::after{transform:rotate(-90deg);}
+    .xx-side .nav-group>summary:hover{background:rgba(255,255,255,.08);color:#fff;}
+    .xx-side .nav-group:has(a[aria-current="page"])>summary{color:#fff;font-weight:600;}
+    .xx-side .nav-group__menu{position:static;width:auto;min-width:0;margin:1px 0 5px;padding:0;
+      background:transparent;border:0;box-shadow:none;display:flex;flex-direction:column;gap:1px;}
+    .xx-side .nav-group__menu a{display:flex;align-items:center;padding:8px 12px 8px 40px;border-radius:8px;
+      color:#aeb9cf;text-decoration:none;font-size:13.5px;line-height:1.25;width:auto;justify-content:flex-start;}
+    .xx-side .nav-group__menu a:hover{background:rgba(255,255,255,.08);color:#fff;}
+    .xx-side .nav-group__menu a[aria-current="page"]{background:var(--xx-side-dark);color:#fff;font-weight:600;}
+    .xx-side__foot{padding:12px 10px 18px;border-top:1px solid rgba(255,255,255,.09);}
+    .xx-side__foot form{margin:0;}
+    .xx-side__logout{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-radius:9px;
+      background:transparent;color:var(--xx-side-text);font-size:14.5px;cursor:pointer;text-align:left;}
+    .xx-side__logout:hover{background:rgba(255,255,255,.08);color:#fff;}
+    /* ---- 主区 ---- */
+    .xx-main{flex:1;min-width:0;margin-left:212px;display:flex;flex-direction:column;min-height:100vh;}
+    .xx-topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;
+      padding:12px 30px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+      border-bottom:1px solid var(--xx-border);}
+    .xx-search{flex:0 1 430px;display:flex;align-items:center;gap:8px;padding:8px 14px;
+      border:1px solid var(--xx-border);border-radius:999px;background:#fff;}
+    .xx-search svg{flex:0 0 auto;width:16px;height:16px;fill:none;stroke:var(--xx-muted);stroke-width:2;stroke-linecap:round;}
+    .xx-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:14px;color:var(--xx-ink);}
+    .xx-search input::placeholder{color:#b3bccb;}
+    .xx-topbar__hint{margin-left:auto;color:var(--xx-muted);font-size:12.5px;white-space:nowrap;}
+    .xx-main .app-main{flex:1;padding:26px 30px 56px;}
+    .xx-main .workspace-shell{max-width:1240px;margin:0 auto;width:100%;}
+    .xx-main .message-stack{margin-bottom:16px;}
+    /* ---- 学习通卡片 ---- */
+    .xx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:26px 30px;}
+    .xx-card{display:flex;flex-direction:column;background:transparent;min-width:0;}
+    .xx-cover{position:relative;aspect-ratio:16/8.6;border-radius:10px;overflow:hidden;color:#fff;
+      display:flex;align-items:flex-end;text-decoration:none;box-shadow:0 6px 18px rgba(31,45,74,.14);}
+    a.xx-cover:hover{color:#fff;text-decoration:none;filter:brightness(1.05);}
+    .xx-cover__glyph{position:absolute;right:14px;top:8px;font-size:64px;font-weight:800;line-height:1;
+      color:rgba(255,255,255,.28);user-select:none;}
+    .xx-cover__book{position:absolute;left:18px;top:16px;width:44px;height:44px;opacity:.9;}
+    .xx-cover__book svg{width:100%;height:100%;fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+    .xx-cover--1{background:linear-gradient(128deg,#2b63c4,#5aa0e8);}
+    .xx-cover--2{background:linear-gradient(128deg,#0f7d7a,#3bb3a6);}
+    .xx-cover--3{background:linear-gradient(128deg,#6a4fc4,#9a7fe0);}
+    .xx-cover--4{background:linear-gradient(128deg,#c96a1e,#eda14f);}
+    .xx-cover--5{background:linear-gradient(128deg,#2e7d46,#63b578);}
+    .xx-cover--6{background:linear-gradient(128deg,#b23a5e,#e06a8c);}
+    .xx-cover__bar{position:relative;z-index:1;width:100%;display:flex;align-items:center;gap:10px;
+      padding:7px 12px;background:rgba(18,26,42,.46);font-size:12.5px;}
+    .xx-cover__bar .xx-bar{flex:1;}
+    .xx-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.35);overflow:hidden;}
+    .xx-bar__fill{display:block;height:100%;border-radius:999px;background:var(--xx-progress);}
+    .xx-bar--light{background:#e8edf4;}
+    .xx-card__body{padding:13px 2px 0;display:flex;flex-direction:column;gap:5px;min-width:0;}
+    .xx-card__title{margin:0;font-size:16.5px;font-weight:700;line-height:1.45;color:var(--xx-ink);
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+    .xx-card__title a{color:inherit;text-decoration:none;}
+    .xx-card__title a:hover{color:var(--xx-accent);}
+    .xx-card__meta{color:var(--xx-muted);font-size:13px;line-height:1.55;}
+    .xx-card__stats{display:flex;flex-wrap:wrap;gap:5px 14px;color:#5b6577;font-size:13px;line-height:1.6;}
+    .xx-card__stats b{color:var(--xx-ink);font-weight:700;}
+    .xx-badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;line-height:1.7;
+      background:#eef3fb;color:#2f5da8;}
+    .xx-badge--overdue{background:#fdecea;color:#c62828;font-weight:700;}
+    .xx-badge--done{background:#e6f4ea;color:#1e7a3c;}
+    .xx-section-title{font-size:19px;font-weight:700;color:var(--xx-ink);margin:0 0 4px;}
+    .xx-section-sub{color:var(--xx-muted);font-size:13.5px;margin:0 0 18px;}
+    .xx-hidden{display:none !important;}
+    @media (max-width: 900px){
+      .xx-side{position:static;width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;overflow:visible;}
+      .xx-shell{flex-direction:column;}
+      .xx-main{margin-left:0;}
+      .xx-side__user{padding:12px 14px;}
+      .xx-side__brand{display:none;}
+      .xx-nav{flex-direction:row;flex-wrap:wrap;padding:6px 10px;}
       .nav-group__menu { position: static; width: 100%; min-width: 0; box-shadow: none; }
+      .xx-side .nav-group__menu a{padding-left:12px;}
+      .xx-side__foot{border-top:0;margin-left:auto;padding:6px 10px;}
+      .xx-topbar{padding:10px 16px;}
+      .xx-topbar__hint{display:none;}
+      .xx-main .app-main{padding:18px 16px 44px;}
+      .xx-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px;}
     }
   </style>
 </head>
 <body>
+  {% if user.is_authenticated %}
+  <div class="xx-shell">
+    <aside class="xx-side">
+      <div class="xx-side__user">
+        <span class="xx-side__avatar" aria-hidden="true">{{ user.profile.student_name|default:user.get_full_name|default:user.username|slice:":1" }}</span>
+        <span class="xx-side__who">
+          <strong>{{ user.profile.student_name|default:user.get_full_name|default:user.username }}</strong>
+          <small>{% if user.is_staff or user.profile.role == 'teacher' or user.profile.role == 'readonly_teacher' or user.profile.role == 'admin' %}教师{% else %}{{ user.profile.school_name|default:"学生" }}{% endif %}</small>
+        </span>
+      </div>
+      <div class="xx-side__brand"><img src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span>StudyCheck · 教学管理中心</span></div>
+      <nav class="xx-nav" aria-label="主导航">
+        {% if user.is_staff or user.profile.role == 'teacher' or user.profile.role == 'readonly_teacher' or user.profile.role == 'admin' %}
+          <a class="xx-nav__item" href="{% url 'teacher-dashboard' %}" {% if request.resolver_match.url_name == 'teacher-dashboard' %}aria-current="page"{% endif %}>
+            <span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>首页</a>
+          {# 教师导航五组（2026-12-13 收拢）：作业/学生/批改/数据/设置，只改展示分组。 #}
+          <details class="nav-group" id="nav-group-homework" open>
+            <summary id="nav-group-homework-button" aria-haspopup="true" aria-expanded="true" aria-controls="nav-group-homework-menu"><span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>作业</summary>
+            <div class="nav-group__menu" id="nav-group-homework-menu" role="menu" aria-label="作业">
+              <a role="menuitem" href="{% url 'teacher-assignments' %}" {% if request.resolver_match.url_name == 'teacher-assignments' %}aria-current="page"{% endif %}>作业管理</a>
+              <a role="menuitem" href="{% url 'teacher-homework-progress' %}" {% if request.resolver_match.url_name == 'teacher-homework-progress' %}aria-current="page"{% endif %}>作业进度</a>
+              <a role="menuitem" href="{% url 'teacher-library-progress' %}" {% if request.resolver_match.url_name == 'teacher-library-progress' or request.resolver_match.url_name == 'teacher-library-progress-detail' or request.resolver_match.url_name == 'teacher-library-progress-direct-detail' %}aria-current="page"{% endif %}>申领进度</a>
+              {% if user.is_staff %}<a role="menuitem" href="{% url 'collaboration-upload' %}" {% if request.resolver_match.url_name == 'collaboration-upload' %}aria-current="page"{% endif %}>协作上传</a>{% endif %}
+            </div>
+          </details>
+          <details class="nav-group" id="nav-group-students" open>
+            <summary id="nav-group-students-button" aria-haspopup="true" aria-expanded="true" aria-controls="nav-group-students-menu"><span class="xx-nav__icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.3c2 .7 3.3 2.3 3.8 4.7"/></svg></span>学生</summary>
+            <div class="nav-group__menu" id="nav-group-students-menu" role="menu" aria-label="学生">
+              <a role="menuitem" href="{% url 'teacher-students' %}" {% if request.resolver_match.url_name == 'teacher-students' %}aria-current="page"{% endif %}>学生管理</a>
+              <a role="menuitem" href="{% url 'teacher-groups' %}" {% if request.resolver_match.url_name == 'teacher-groups' or request.resolver_match.url_name == 'teacher-groups-detail' %}aria-current="page"{% endif %}>分组</a>
+              <a role="menuitem" href="{% url 'teacher-v11-group-progress' %}" {% if request.resolver_match.url_name == 'teacher-v11-group-progress' %}aria-current="page"{% endif %}>分组进度</a>
+              <a role="menuitem" href="{% url 'teacher-schedules' %}" {% if request.resolver_match.url_name == 'teacher-schedules' %}aria-current="page"{% endif %}>课表汇总</a>
+              <a role="menuitem" href="{% url 'teacher-notifications' %}" {% if request.resolver_match.url_name == 'teacher-notifications' or request.resolver_match.url_name == 'teacher-reminders' %}aria-current="page"{% endif %}>提醒与通知</a>
+            </div>
+          </details>
+          <details class="nav-group" id="nav-group-grading" open>
+            <summary id="nav-group-grading-button" aria-haspopup="true" aria-expanded="true" aria-controls="nav-group-grading-menu"><span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>批改</summary>
+            <div class="nav-group__menu" id="nav-group-grading-menu" role="menu" aria-label="批改">
+              <a role="menuitem" href="{% url 'teacher-dashboard' %}">提交管理</a>
+              <a role="menuitem" href="{% url 'teacher-grading' %}" {% if request.resolver_match.url_name == 'teacher-grading' %}aria-current="page"{% endif %}>批量评分</a>
+              <a role="menuitem" href="{% url 'teacher-resubmit-requests' %}" {% if request.resolver_match.url_name == 'teacher-resubmit-requests' %}aria-current="page"{% endif %}>补交审批</a>
+            </div>
+          </details>
+          <details class="nav-group" id="nav-group-data" open>
+            <summary id="nav-group-data-button" aria-haspopup="true" aria-expanded="true" aria-controls="nav-group-data-menu"><span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>数据</summary>
+            <div class="nav-group__menu" id="nav-group-data-menu" role="menu" aria-label="数据">
+              <a role="menuitem" href="{% url 'teacher-today' %}" {% if request.resolver_match.url_name == 'teacher-today' or request.resolver_match.url_name == 'teacher-today-detail' %}aria-current="page"{% endif %}>今日看板</a>
+              <a role="menuitem" href="{% url 'teacher-analytics' %}" {% if request.resolver_match.url_name == 'teacher-analytics' or request.resolver_match.url_name == 'teacher-advanced-analytics' %}aria-current="page"{% endif %}>数据看板</a>
+              <a role="menuitem" href="{% url 'teacher-reports' %}" {% if request.resolver_match.url_name == 'teacher-reports' %}aria-current="page"{% endif %}>教学报表</a>
+            </div>
+          </details>
+          <details class="nav-group nav-group--more" id="nav-group-settings">
+            <summary id="nav-group-settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="nav-group-settings-menu"><span class="xx-nav__icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg></span>设置</summary>
+            <div class="nav-group__menu" id="nav-group-settings-menu" role="menu" aria-label="设置">
+              <a role="menuitem" href="{% url 'teacher-settings' %}" {% if request.resolver_match.url_name == 'teacher-settings' %}aria-current="page"{% endif %}>系统设置</a>
+              {% if user.is_staff %}<a role="menuitem" href="{% url 'account-manage' %}" {% if request.resolver_match.url_name == 'account-manage' %}aria-current="page"{% endif %}>账号管理</a>{% endif %}
+            </div>
+          </details>
+        {% else %}
+          <a class="xx-nav__item" href="{% url 'student-dashboard' %}" {% if request.resolver_match.url_name == 'student-dashboard' %}aria-current="page"{% endif %}>
+            <span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>首页</a>
+          <a class="xx-nav__item" href="{% url 'student-dashboard' %}">
+            <span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>我的作业</a>
+        {% endif %}
+      </nav>
+      <div class="xx-side__foot">
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="xx-side__logout" type="submit">
+            <span class="xx-nav__icon"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></span>退出登录</button>
+        </form>
+      </div>
+    </aside>
+    <div class="xx-main">
+      <div class="xx-topbar">
+        <label class="xx-search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="xx-search" type="search" placeholder="搜索课程 / 作业" aria-label="搜索课程或作业">
+        </label>
+        <span class="xx-topbar__hint">StudyCheck</span>
+      </div>
+      {% else %}
   <header class="app-header">
     <div class="workspace-shell app-header__inner">
-      {% if user.is_authenticated and user.is_staff or user.is_authenticated and user.profile.role == 'teacher' or user.is_authenticated and user.profile.role == 'readonly_teacher' or user.is_authenticated and user.profile.role == 'admin' %}
-        <a class="app-brand" href="{% url 'teacher-dashboard' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
-      {% elif user.is_authenticated %}
-        <a class="app-brand" href="{% url 'student-dashboard' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
-      {% else %}
-        <a class="app-brand" href="{% url 'login' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
-      {% endif %}
+      <a class="app-brand" href="{% url 'login' %}"><img class="app-brand__mark" src="{% static 'img/studycheck-logo.png' %}" alt="StudyCheck"><span><strong>StudyCheck</strong><small>教学管理中心</small></span></a>
       <nav class="app-nav" aria-label="主导航">
-        {% if user.is_authenticated %}
-          {% if user.is_staff or user.profile.role == 'teacher' or user.profile.role == 'readonly_teacher' or user.profile.role == 'admin' %}
-            {# 教师导航五组（2026-12-13 收拢）：作业/学生/批改/数据/设置，只改展示分组。 #}
-            <details class="nav-group" id="nav-group-homework">
-              <summary id="nav-group-homework-button" aria-haspopup="true" aria-expanded="false" aria-controls="nav-group-homework-menu">作业</summary>
-              <div class="nav-group__menu" id="nav-group-homework-menu" role="menu" aria-label="作业">
-                <a role="menuitem" href="{% url 'teacher-assignments' %}" {% if request.resolver_match.url_name == 'teacher-assignments' %}aria-current="page"{% endif %}>作业管理</a>
-                <a role="menuitem" href="{% url 'teacher-homework-progress' %}" {% if request.resolver_match.url_name == 'teacher-homework-progress' %}aria-current="page"{% endif %}>作业进度</a>
-                <a role="menuitem" href="{% url 'teacher-library-progress' %}" {% if request.resolver_match.url_name == 'teacher-library-progress' or request.resolver_match.url_name == 'teacher-library-progress-detail' %}aria-current="page"{% endif %}>申领进度</a>
-                {% if user.is_staff %}<a role="menuitem" href="{% url 'collaboration-upload' %}" {% if request.resolver_match.url_name == 'collaboration-upload' %}aria-current="page"{% endif %}>协作上传</a>{% endif %}
-              </div>
-            </details>
-            <details class="nav-group" id="nav-group-students">
-              <summary id="nav-group-students-button" aria-haspopup="true" aria-expanded="false" aria-controls="nav-group-students-menu">学生</summary>
-              <div class="nav-group__menu" id="nav-group-students-menu" role="menu" aria-label="学生">
-                <a role="menuitem" href="{% url 'teacher-students' %}" {% if request.resolver_match.url_name == 'teacher-students' %}aria-current="page"{% endif %}>学生管理</a>
-                <a role="menuitem" href="{% url 'teacher-groups' %}" {% if request.resolver_match.url_name == 'teacher-groups' or request.resolver_match.url_name == 'teacher-groups-detail' %}aria-current="page"{% endif %}>分组</a>
-                <a role="menuitem" href="{% url 'teacher-v11-group-progress' %}" {% if request.resolver_match.url_name == 'teacher-v11-group-progress' %}aria-current="page"{% endif %}>分组进度</a>
-                <a role="menuitem" href="{% url 'teacher-schedules' %}" {% if request.resolver_match.url_name == 'teacher-schedules' %}aria-current="page"{% endif %}>课表汇总</a>
-                <a role="menuitem" href="{% url 'teacher-notifications' %}" {% if request.resolver_match.url_name == 'teacher-notifications' or request.resolver_match.url_name == 'teacher-reminders' %}aria-current="page"{% endif %}>提醒与通知</a>
-              </div>
-            </details>
-            <details class="nav-group" id="nav-group-grading">
-              <summary id="nav-group-grading-button" aria-haspopup="true" aria-expanded="false" aria-controls="nav-group-grading-menu">批改</summary>
-              <div class="nav-group__menu" id="nav-group-grading-menu" role="menu" aria-label="批改">
-                <a role="menuitem" href="{% url 'teacher-dashboard' %}" {% if request.resolver_match.url_name == 'teacher-dashboard' %}aria-current="page"{% endif %}>提交管理</a>
-                <a role="menuitem" href="{% url 'teacher-grading' %}" {% if request.resolver_match.url_name == 'teacher-grading' %}aria-current="page"{% endif %}>批量评分</a>
-                <a role="menuitem" href="{% url 'teacher-resubmit-requests' %}" {% if request.resolver_match.url_name == 'teacher-resubmit-requests' %}aria-current="page"{% endif %}>补交审批</a>
-              </div>
-            </details>
-            <details class="nav-group" id="nav-group-data">
-              <summary id="nav-group-data-button" aria-haspopup="true" aria-expanded="false" aria-controls="nav-group-data-menu">数据</summary>
-              <div class="nav-group__menu" id="nav-group-data-menu" role="menu" aria-label="数据">
-                <a role="menuitem" href="{% url 'teacher-today' %}" {% if request.resolver_match.url_name == 'teacher-today' or request.resolver_match.url_name == 'teacher-today-detail' %}aria-current="page"{% endif %}>今日看板</a>
-                <a role="menuitem" href="{% url 'teacher-analytics' %}" {% if request.resolver_match.url_name == 'teacher-analytics' or request.resolver_match.url_name == 'teacher-advanced-analytics' %}aria-current="page"{% endif %}>数据看板</a>
-                <a role="menuitem" href="{% url 'teacher-reports' %}" {% if request.resolver_match.url_name == 'teacher-reports' %}aria-current="page"{% endif %}>教学报表</a>
-              </div>
-            </details>
-            <details class="nav-group nav-group--more" id="nav-group-settings">
-              <summary id="nav-group-settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="nav-group-settings-menu">设置</summary>
-              <div class="nav-group__menu" id="nav-group-settings-menu" role="menu" aria-label="设置">
-                <a role="menuitem" href="{% url 'teacher-settings' %}" {% if request.resolver_match.url_name == 'teacher-settings' %}aria-current="page"{% endif %}>系统设置</a>
-                {% if user.is_staff %}<a role="menuitem" href="{% url 'account-manage' %}" {% if request.resolver_match.url_name == 'account-manage' %}aria-current="page"{% endif %}>账号管理</a>{% endif %}
-              </div>
-            </details>
-          {% else %}
-            <a href="{% url 'student-dashboard' %}" {% if request.resolver_match.url_name == 'student-dashboard' %}aria-current="page"{% endif %}>我的作业</a>
-          {% endif %}
-          <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button class="nav-command" type="submit">退出登录</button>
-          </form>
-        {% else %}
-          <a href="{% url 'login' %}" {% if request.resolver_match.url_name == 'login' %}aria-current="page"{% endif %}>登录</a>
-          <a href="{% url 'register' %}" {% if request.resolver_match.url_name == 'register' %}aria-current="page"{% endif %}>学生注册</a>
-        {% endif %}
+        <a href="{% url 'login' %}" {% if request.resolver_match.url_name == 'login' %}aria-current="page"{% endif %}>登录</a>
+        <a href="{% url 'register' %}" {% if request.resolver_match.url_name == 'register' %}aria-current="page"{% endif %}>学生注册</a>
       </nav>
     </div>
   </header>
-
+  {% endif %}
   <main class="app-main">
     {% if messages %}
       <div class="workspace-shell message-stack" role="status">
@@ -96,14 +228,14 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% if user.is_authenticated %}</div></div>{% endif %}
   <script src="{% static 'vendor/tabler/tabler.min.js' %}"></script>
   <script>
-  // 教师导航五组键盘操作：summary 原生支持聚焦与 Enter/Space 开合；
-  // 这里补 Esc 关闭、方向键在菜单项之间移动、点外部/焦点移出关闭、
-  // aria-expanded 同步，以及开一组时关掉其余组。窄屏菜单流内展开。
+  // 左侧导航分组：summary 原生开合；Esc 关闭、方向键移动、aria-expanded 同步。
+  // 宽屏侧栏里分组平铺展开，不因点外部/焦点移出自动收起；窄屏保持旧行为。
   (() => {
     const groups = Array.from(document.querySelectorAll(".nav-group"));
-    if (!groups.length) return;
+    const wide = () => window.matchMedia("(min-width: 901px)").matches;
     groups.forEach((group) => {
       const summary = group.querySelector("summary");
       const menu = group.querySelector(".nav-group__menu");
@@ -111,12 +243,8 @@
       const items = () => Array.from(menu.querySelectorAll("[role='menuitem']"));
       const syncExpanded = () => summary.setAttribute("aria-expanded", group.open ? "true" : "false");
       const closeMenu = () => { group.open = false; };
-      group.addEventListener("toggle", () => {
-        syncExpanded();
-        if (group.open) {
-          groups.forEach((other) => { if (other !== group) other.open = false; });
-        }
-      });
+      syncExpanded();
+      group.addEventListener("toggle", syncExpanded);
       summary.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && group.open) {
           event.preventDefault();
@@ -146,12 +274,23 @@
         }
       });
       document.addEventListener("click", (event) => {
-        if (group.open && !group.contains(event.target)) closeMenu();
+        if (!wide() && group.open && !group.contains(event.target)) closeMenu();
       });
       document.addEventListener("focusin", (event) => {
-        if (group.open && !group.contains(event.target)) closeMenu();
+        if (!wide() && group.open && !group.contains(event.target)) closeMenu();
       });
     });
+    // 顶部搜索：按卡片 data-xx-search 文本即时过滤本页卡片，不发请求。
+    const search = document.getElementById("xx-search");
+    if (search) {
+      search.addEventListener("input", () => {
+        const q = search.value.trim().toLowerCase();
+        document.querySelectorAll("[data-xx-search]").forEach((el) => {
+          const hit = !q || (el.getAttribute("data-xx-search") || "").toLowerCase().includes(q);
+          el.classList.toggle("xx-hidden", !hit);
+        });
+      });
+    }
   })();
   </script>
   {% block scripts %}{% endblock %}

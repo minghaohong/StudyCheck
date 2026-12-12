@@ -3,6 +3,7 @@
 {% block title %}我的作业 | 作业管理{% endblock %}
 
 {% block content %}
+{# 学习通卡片模式（2026-12-13）：一份作业一张卡，封面条显示得分率；数据与旧版一致。 #}
 <div class="workspace-shell page-stack">
   <header class="page-heading">
     <div>
@@ -15,7 +16,7 @@
     </div>
   </header>
 
-  <section class="data-section" aria-labelledby="submission-list-title">
+  <section aria-labelledby="submission-list-title">
     <div class="section-heading">
       <div><h2 id="submission-list-title">提交记录</h2><p class="section-helper">AI 初评不等于教师正式结论；点击详情查看教师确认或退回原因。</p></div>
       <span class="count-label">{{ review_page.total_count|default:0 }} 项</span>
@@ -36,35 +37,29 @@
         </div>
       </div>
     {% elif review_page.records %}
-      <div class="result-table-wrap">
-        <table class="result-table">
-          <thead>
-            <tr>
-              <th scope="col">作业</th>
-              <th scope="col">学习日</th>
-              <th scope="col">提交时间</th>
-              <th scope="col">得分</th>
-              <th scope="col">AI 初评状态</th>
-              <th scope="col">Codex 初评</th>
-              <th scope="col" aria-label="操作"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for record in review_page.records %}
-              <tr>
-                <td class="result-table__primary">{{ record.assignment_name|default:"未命名作业" }}</td>
-                <td>{{ record.learning_day_label }}</td>
-                <td class="result-table__nowrap">{{ record.checked_at_display }}</td>
-                <td class="result-table__nowrap">{{ record.score|floatformat:"-2" }} / {{ record.max_score|floatformat:"-2" }}</td>
-                <td>
-                  <span class="review-status{% if record.status == 'passed' %} review-status--passed{% elif record.status == 'warning' %} review-status--warning{% elif record.status == 'failed' %} review-status--failed{% else %} review-status--error{% endif %}">{{ record.status_label }}</span>
-                </td>
-                <td class="result-table__summary">{{ record.summary|default:"暂无评审摘要"|truncatechars:72 }}</td>
-                <td class="result-table__action"><a href="{% url 'submission-detail' record.id %}">查看详情</a></td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="xx-grid">
+        {% for record in review_page.records %}
+        <article class="xx-card" data-xx-search="{{ record.assignment_name|default:'未命名作业' }} {{ record.learning_day_label }}">
+          <a class="xx-cover xx-cover--{% cycle '1' '2' '3' '4' '5' '6' %}" href="{% url 'submission-detail' record.id %}" aria-label="{{ record.assignment_name|default:'未命名作业' }} 详情">
+            <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <span class="xx-cover__glyph">{{ record.assignment_name|default:"作"|slice:":1" }}</span>
+            <span class="xx-cover__bar">
+              <span>得分: {{ record.score|floatformat:"-2" }}/{{ record.max_score|floatformat:"-2" }}</span>
+              <span class="xx-bar"><span class="xx-bar__fill" style="width:{% if record.score is not None and record.max_score %}{% widthratio record.score record.max_score 100 %}{% else %}0{% endif %}%"></span></span>
+              <span>{% if record.score is not None and record.max_score %}{% widthratio record.score record.max_score 100 %}%{% else %}—{% endif %}</span>
+            </span>
+          </a>
+          <div class="xx-card__body">
+            <h3 class="xx-card__title"><a href="{% url 'submission-detail' record.id %}">{{ record.assignment_name|default:"未命名作业" }}</a></h3>
+            <div class="xx-card__meta">{{ record.learning_day_label }} · 提交于 {{ record.checked_at_display }}</div>
+            <div class="xx-card__stats">
+              <span class="review-status{% if record.status == 'passed' %} review-status--passed{% elif record.status == 'warning' %} review-status--warning{% elif record.status == 'failed' %} review-status--failed{% else %} review-status--error{% endif %}">{{ record.status_label }}</span>
+              <a href="{% url 'submission-detail' record.id %}">查看详情</a>
+            </div>
+            <div class="xx-card__meta">{{ record.summary|default:"暂无评审摘要"|truncatechars:72 }}</div>
+          </div>
+        </article>
+        {% endfor %}
       </div>
       {% if review_page.total_pages > 1 %}
         <nav class="pagination-nav" aria-label="提交记录分页">
