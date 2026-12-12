@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}申领进度 | StudyCheck{% endblock %}
 {% block content %}
-<div class="workspace-shell page-stack" style="max-width:1180px;margin:28px auto;padding:0 20px 50px;">
+{# 学习通卡片模式（2026-12-13）：一份作业一张卡，封面条显示完成率；数据与口径与旧版一致。 #}
+<div class="workspace-shell page-stack">
   <header class="page-heading">
     <div>
       <p class="section-kicker">LIBRARY</p>
@@ -23,90 +24,78 @@
   {% endif %}
 
   {% if mode == 'list' %}
+  <h2 class="xx-section-title">申领作业</h2>
+  <p class="xx-section-sub">学生从学习库申领的作业，一份作业一张卡，封面条是完成率。</p>
   {% if rows %}
-  <section class="card" style="padding:20px;overflow-x:auto;">
-    <table style="width:100%;border-collapse:collapse;min-width:860px;">
-      <thead>
-        <tr style="text-align:left;border-bottom:2px solid #ddd;">
-          <th style="padding:8px;">作业</th>
-          <th style="padding:8px;">集数</th>
-          <th style="padding:8px;">申领人数</th>
-          <th style="padding:8px;">已完成</th>
-          <th style="padding:8px;">进行中</th>
-          <th style="padding:8px;">未开始</th>
-          <th style="padding:8px;">完成率</th>
-          <th style="padding:8px;">平均进度</th>
-          <th style="padding:8px;">逾期人数</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-        <tr style="border-bottom:1px solid #eee;">
-          <td style="padding:8px;">
-            <a href="{% url 'teacher-library-progress-detail' row.library_item_id %}">{{ row.title }}</a>
-            <br><small>{{ row.library_item_id }} · {{ row.course_key }} · {{ row.item_status_label }}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }} 人{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }} 人{% endif %}{% if row.withdrawn_count %} · 已退回/放弃 {{ row.withdrawn_count }} 人（不进分母）{% endif %}</small>
-          </td>
-          <td style="padding:8px;">{{ row.total_episodes }}{% if row.filtered_episodes %}<br><small>验证/可选 {{ row.filtered_episodes }} 集不计</small>{% endif %}</td>
-          <td style="padding:8px;">{{ row.claimed_count }}</td>
-          <td style="padding:8px;">{{ row.completed_count }}</td>
-          <td style="padding:8px;">{{ row.in_progress_count }}</td>
-          <td style="padding:8px;">{{ row.not_started_count }}</td>
-          <td style="padding:8px;">{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</td>
-          <td style="padding:8px;">{% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %}</td>
-          <td style="padding:8px;">{% if row.overdue_count %}<strong style="color:#d32f2f;">{{ row.overdue_count }}</strong>{% else %}0{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
+  <div class="xx-grid">
+    {% for row in rows %}
+    <article class="xx-card" data-xx-search="{{ row.title }} {{ row.course_key }}">
+      <a class="xx-cover xx-cover--{% cycle '1' '2' '3' '4' '5' '6' %}" href="{% url 'teacher-library-progress-detail' row.library_item_id %}" aria-label="{{ row.title }} 逐人进度">
+        <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <span class="xx-cover__glyph">{{ row.title|slice:":1" }}</span>
+        <span class="xx-cover__bar">
+          <span>任务点进度: {{ row.completed_count }}/{{ row.claimed_count }}</span>
+          <span class="xx-bar"><span class="xx-bar__fill" style="width:{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}{% else %}0{% endif %}%"></span></span>
+          <span>{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</span>
+        </span>
+      </a>
+      <div class="xx-card__body">
+        <h3 class="xx-card__title"><a href="{% url 'teacher-library-progress-detail' row.library_item_id %}">{{ row.title }}</a></h3>
+        <div class="xx-card__meta">{{ row.library_item_id }} · {{ row.course_key }} · {{ row.item_status_label }} · 必做 {{ row.total_episodes }} 集{% if row.filtered_episodes %}（验证/可选 {{ row.filtered_episodes }} 集不计）{% endif %}</div>
+        <div class="xx-card__stats">
+          <span>申领 <b>{{ row.claimed_count }}</b> 人</span>
+          <span>已完成 <b>{{ row.completed_count }}</b></span>
+          <span>进行中 <b>{{ row.in_progress_count }}</b></span>
+          <span>未开始 <b>{{ row.not_started_count }}</b></span>
+          <span>平均进度 <b>{% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %}</b></span>
+          {% if row.overdue_count %}<span class="xx-badge xx-badge--overdue">逾期 {{ row.overdue_count }} 人</span>{% endif %}
+        </div>
+        {% if row.not_yet_started_count or row.unavailable_count or row.withdrawn_count %}
+        <div class="xx-card__meta">{% if row.not_yet_started_count %}未到开始 {{ row.not_yet_started_count }} 人{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }} 人{% endif %}{% if row.withdrawn_count %} · 已退回/放弃 {{ row.withdrawn_count }} 人（不进分母）{% endif %}</div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
   {% else %}
   <div class="empty-state-panel"><strong>学习库还是空的</strong><p>先在上架管理里把课程上架，学生申领后这里会出现进度。</p></div>
   {% endif %}
   {% endif %}
 
-  {% if mode == 'list' %}
-  <section style="margin-top:28px;">
-    <h2 style="font-size:19px;margin:0 0 6px;">直接下发作业</h2>
-    <p style="margin:0 0 14px;color:#666;">老师直接下发、没有走学习库申领的作业（已发布/已关闭），一份作业一行，点进去看逐人。收件人按发布范围现算。</p>
-    {% if direct_rows %}
-    <div class="card" style="padding:20px;overflow-x:auto;">
-      <table style="width:100%;border-collapse:collapse;min-width:920px;">
-        <thead>
-          <tr style="text-align:left;border-bottom:2px solid #ddd;">
-            <th style="padding:8px;">作业</th>
-            <th style="padding:8px;">集数</th>
-            <th style="padding:8px;">下发人数</th>
-            <th style="padding:8px;">已完成</th>
-            <th style="padding:8px;">进行中</th>
-            <th style="padding:8px;">未开始</th>
-            <th style="padding:8px;">完成率</th>
-            <th style="padding:8px;">平均进度</th>
-            <th style="padding:8px;">逾期人数</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in direct_rows %}
-          <tr style="border-bottom:1px solid #eee;">
-            <td style="padding:8px;">
-              <a href="{% url 'teacher-library-progress-direct-detail' row.assignment_id %}">{{ row.title }}</a>
-              <br><small>{{ row.assignment_id }} · {{ row.school_name }} · {{ row.status_label }} · {{ row.scope_mode_label }}{% if row.deadline_at %} · 截止 {{ row.deadline_at|date:"Y-m-d H:i" }}{% endif %}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }} 人{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }} 人{% endif %}</small>
-            </td>
-            <td style="padding:8px;">{{ row.total_episodes }}{% if row.filtered_episodes %}<br><small>验证/可选 {{ row.filtered_episodes }} 集不计</small>{% endif %}</td>
-            <td style="padding:8px;">{{ row.recipient_count }}</td>
-            <td style="padding:8px;">{{ row.completed_count }}</td>
-            <td style="padding:8px;">{{ row.in_progress_count }}</td>
-            <td style="padding:8px;">{{ row.not_started_count }}</td>
-            <td style="padding:8px;">{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</td>
-            <td style="padding:8px;">{% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %}</td>
-            <td style="padding:8px;">{% if row.overdue_count %}<strong style="color:#d32f2f;">{{ row.overdue_count }}</strong>{% else %}0{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  {% if mode == 'list' and direct_rows %}
+  <section style="margin-top:38px;">
+    <h2 class="xx-section-title">直接下发作业</h2>
+    <p class="xx-section-sub">老师直接下发、没有走学习库申领的作业（已发布/已关闭），一份作业一张卡，点进去看逐人。收件人按发布范围现算。</p>
+    <div class="xx-grid">
+      {% for row in direct_rows %}
+      <article class="xx-card" data-xx-search="{{ row.title }} {{ row.school_name }}">
+        <a class="xx-cover xx-cover--{% cycle '2' '3' '4' '5' '6' '1' %}" href="{% url 'teacher-library-progress-direct-detail' row.assignment_id %}" aria-label="{{ row.title }} 逐人进度">
+          <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <span class="xx-cover__glyph">{{ row.title|slice:":1" }}</span>
+          <span class="xx-cover__bar">
+            <span>任务点进度: {{ row.completed_count }}/{{ row.recipient_count }}</span>
+            <span class="xx-bar"><span class="xx-bar__fill" style="width:{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}{% else %}0{% endif %}%"></span></span>
+            <span>{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</span>
+          </span>
+        </a>
+        <div class="xx-card__body">
+          <h3 class="xx-card__title"><a href="{% url 'teacher-library-progress-direct-detail' row.assignment_id %}">{{ row.title }}</a></h3>
+          <div class="xx-card__meta">{{ row.assignment_id }} · {{ row.school_name }} · {{ row.status_label }} · {{ row.scope_mode_label }} · 必做 {{ row.total_episodes }} 集{% if row.filtered_episodes %}（验证/可选 {{ row.filtered_episodes }} 集不计）{% endif %}{% if row.deadline_at %} · 截止 {{ row.deadline_at|date:"Y-m-d H:i" }}{% endif %}</div>
+          <div class="xx-card__stats">
+            <span>下发 <b>{{ row.recipient_count }}</b> 人</span>
+            <span>已完成 <b>{{ row.completed_count }}</b></span>
+            <span>进行中 <b>{{ row.in_progress_count }}</b></span>
+            <span>未开始 <b>{{ row.not_started_count }}</b></span>
+            <span>平均进度 <b>{% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %}</b></span>
+            {% if row.overdue_count %}<span class="xx-badge xx-badge--overdue">逾期 {{ row.overdue_count }} 人</span>{% endif %}
+          </div>
+          {% if row.not_yet_started_count or row.unavailable_count %}
+          <div class="xx-card__meta">{% if row.not_yet_started_count %}未到开始 {{ row.not_yet_started_count }} 人{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }} 人{% endif %}</div>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
     </div>
-    {% else %}
-    <div class="empty-state-panel"><strong>还没有直接下发的作业</strong><p>已发布或已关闭、且不是学生申领建的作业会出现在这里。</p></div>
-    {% endif %}
   </section>
   {% endif %}
 
@@ -115,6 +104,7 @@
   <section class="card" style="padding:20px;margin-bottom:18px;">
     <h2 style="font-size:19px;margin:0 0 8px;">{{ row.title }}</h2>
     <p style="margin:0;">{{ row.library_item_id }} · {{ row.course_key }} · {{ row.item_status_label }} · 必做 {{ row.total_episodes }} 集{% if row.filtered_episodes %}（验证/可选 {{ row.filtered_episodes }} 集不计入分母）{% endif %} · 申领 {{ row.claimed_count }} 人 · 已完成 {{ row.completed_count }} · 进行中 {{ row.in_progress_count }} · 未开始 {{ row.not_started_count }}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }}{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }}{% endif %} · 完成率 {% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %} · 平均进度 {% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %} · 逾期 {{ row.overdue_count }} 人</p>
+    <div class="xx-bar xx-bar--light" style="margin-top:14px;height:10px;"><span class="xx-bar__fill" style="width:{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}{% else %}0{% endif %}%"></span></div>
   </section>
   {% if row.students %}
   <section class="card" style="padding:20px;overflow-x:auto;">
@@ -134,7 +124,9 @@
         {% for student in row.students %}
         <tr style="border-bottom:1px solid #eee;{% if student.is_overdue %}background:#fdecea;{% endif %}">
           <td style="padding:8px;">{{ student.name }}<br><small>{{ student.school }}{% if student.pending_confirm %} · 待确认身份，未建作业{% endif %}</small></td>
-          <td style="padding:8px;">{{ student.recognized }}/{{ student.total }}{% if student.percent is not None %}（{{ student.percent|floatformat:1 }}%）{% endif %}<br><small>{{ student.bucket_label }}{% if student.is_overdue %} · <strong style="color:#d32f2f;">已逾期</strong>{% endif %}</small></td>
+          <td style="padding:8px;min-width:170px;">{{ student.recognized }}/{{ student.total }}{% if student.percent is not None %}（{{ student.percent|floatformat:1 }}%）{% endif %}
+            <span class="xx-bar xx-bar--light" style="display:block;margin:5px 0;"><span class="xx-bar__fill" style="width:{% if student.percent is not None %}{{ student.percent|floatformat:1 }}{% else %}0{% endif %}%"></span></span>
+            <small>{{ student.bucket_label }}{% if student.is_overdue %} · <strong style="color:#d32f2f;">已逾期</strong>{% endif %}</small></td>
           <td style="padding:8px;"><small>{{ student.evidence_text }}</small></td>
           <td style="padding:8px;">{{ student.status_label }}<br><small>{{ student.claim_id }}</small></td>
           <td style="padding:8px;">{{ student.deadline_at|date:"Y-m-d H:i" }}</td>
@@ -167,6 +159,7 @@
   <section class="card" style="padding:20px;margin-bottom:18px;">
     <h2 style="font-size:19px;margin:0 0 8px;">{{ row.title }}<small style="font-weight:normal;">（直接下发）</small></h2>
     <p style="margin:0;">{{ row.assignment_id }} · {{ row.school_name }} · {{ row.status_label }} · {{ row.scope_note }} · 必做 {{ row.total_episodes }} 集{% if row.filtered_episodes %}（验证/可选 {{ row.filtered_episodes }} 集不计入分母）{% endif %} · 下发 {{ row.recipient_count }} 人 · 已完成 {{ row.completed_count }} · 进行中 {{ row.in_progress_count }} · 未开始 {{ row.not_started_count }}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }}{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }}{% endif %} · 完成率 {% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %} · 平均进度 {% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %} · 逾期 {{ row.overdue_count }} 人{% if row.deadline_at %} · 截止 {{ row.deadline_at|date:"Y-m-d H:i" }}{% endif %}</p>
+    <div class="xx-bar xx-bar--light" style="margin-top:14px;height:10px;"><span class="xx-bar__fill" style="width:{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}{% else %}0{% endif %}%"></span></div>
   </section>
   {% if row.students %}
   <section class="card" style="padding:20px;overflow-x:auto;">
@@ -185,7 +178,9 @@
         {% for student in row.students %}
         <tr style="border-bottom:1px solid #eee;{% if student.is_overdue %}background:#fdecea;{% endif %}">
           <td style="padding:8px;">{{ student.name }}<br><small>{{ student.school }}</small></td>
-          <td style="padding:8px;">{{ student.recognized }}/{{ student.total }}{% if student.percent is not None %}（{{ student.percent|floatformat:1 }}%）{% endif %}<br><small>{{ student.bucket_label }}{% if student.is_overdue %} · <strong style="color:#d32f2f;">已逾期</strong>{% endif %}</small></td>
+          <td style="padding:8px;min-width:170px;">{{ student.recognized }}/{{ student.total }}{% if student.percent is not None %}（{{ student.percent|floatformat:1 }}%）{% endif %}
+            <span class="xx-bar xx-bar--light" style="display:block;margin:5px 0;"><span class="xx-bar__fill" style="width:{% if student.percent is not None %}{{ student.percent|floatformat:1 }}{% else %}0{% endif %}%"></span></span>
+            <small>{{ student.bucket_label }}{% if student.is_overdue %} · <strong style="color:#d32f2f;">已逾期</strong>{% endif %}</small></td>
           <td style="padding:8px;"><small>{{ student.evidence_text }}</small></td>
           <td style="padding:8px;">{% if row.deadline_at %}{{ row.deadline_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
           <td style="padding:8px;">{% if student.first_submission_at %}{{ student.first_submission_at }}{% elif student.has_submission %}有提交，台账无回执{% else %}—{% endif %}</td>
