@@ -310,7 +310,7 @@ def _teacher_overview_metrics(records):
     assignments = {item.assignment_key or item.assignment_name for item in records}
     passed = sum(item.status in {"passed", "self_check_passed", "teacher_approved"} for item in records)
     attention = sum(item.status in {"warning", "failed", "error", "needs_manual_review", "self_check_failed", "self_check_warning", "self_check_error", "returned_for_revision"} for item in records)
-    score_rates = [100 * item.score / item.max_score for item in records if item.max_score]
+    score_rates = [100 * item.score / item.max_score for item in records if item.max_score and item.score is not None]
     return {
         "submissions": len(records),
         "students": len(students),
