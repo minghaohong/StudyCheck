@@ -24,6 +24,22 @@
       </div>
     </div>
   {% else %}
+    <article class="xx-card" data-xx-search="{{ record.student_name }} {{ record.assignment_name }} {{ record.school_name }}" style="margin-bottom:18px;">
+      <div class="xx-cover xx-cover--1">
+        <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <span class="xx-cover__glyph">{{ record.assignment_name|default:"作"|slice:":1" }}</span>
+        <span class="xx-cover__bar">
+          <span>得分 {{ record.score|floatformat:"-2" }}/{{ record.max_score|floatformat:"-2" }}</span>
+          <span class="xx-bar"><span class="xx-bar__fill" style="width:{% if record.score is not None and record.max_score %}{% widthratio record.score record.max_score 100 %}{% else %}0{% endif %}%"></span></span>
+          <span>{% if record.score is not None and record.max_score %}{% widthratio record.score record.max_score 100 %}%{% else %}—{% endif %}</span>
+        </span>
+      </div>
+      <div class="xx-card__body">
+        <h2 class="xx-card__title">{{ record.assignment_name|default:"未命名作业" }}</h2>
+        <div class="xx-card__meta">{{ record.school_name }} · {{ record.student_name }} · {{ record.learning_day_label }} · {{ record.checked_at_display }}</div>
+        <div class="xx-card__stats"><span>得分 <b>{{ record.score|floatformat:"-2" }} / {{ record.max_score|floatformat:"-2" }}</b></span><span class="xx-badge{% if record.status == 'passed' %} xx-badge--done{% elif record.status == 'failed' %} xx-badge--overdue{% endif %}">{{ record.status_label }}</span></div>
+      </div>
+    </article>
     <section class="detail-overview" aria-label="提交信息">
       <dl class="detail-metadata">
         <div><dt>学校</dt><dd>{{ record.school_name }}</dd></div>
@@ -58,14 +74,18 @@
     <section class="detail-band" aria-labelledby="submission-answers-title">
       <div><p class="section-kicker">学生作答</p><h2 id="submission-answers-title">答案原文</h2></div>
       {% if record.answers %}
+        <div class="xx-grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr));">
         {% for video in record.answers %}
-          <h3>{{ video.video_number|default:"" }}{% if video.video_number %} · {% endif %}{{ video.title|default:video.video_id }}</h3>
+          <article class="xx-card card" style="padding:16px;" data-xx-search="{{ video.title|default:video.video_id }} {{ video.video_number }}">
+          <h3 class="xx-card__title">{{ video.video_number|default:"" }}{% if video.video_number %} · {% endif %}{{ video.title|default:video.video_id }}</h3>
           <dl class="answer-list">
             {% for item in video.items %}
               <div><dt>{{ item.question_id }}</dt><dd>{{ item.text|default:"（空答案）"|linebreaksbr }}</dd></div>
             {% endfor %}
           </dl>
+          </article>
         {% endfor %}
+        </div>
       {% else %}
         <p class="muted-state">本次提交没有记录答案原文（老客户端或非逐题提交）。</p>
       {% endif %}
@@ -97,7 +117,7 @@
       {% if record.issues %}
         <ol class="issue-list">
           {% for issue in record.issues %}
-            <li class="issue-item">
+            <li class="issue-item" data-xx-search="{{ issue.message }} {{ issue.location }}">
               <div class="issue-item__heading">
                 <strong>{{ issue.message|default:"未提供问题说明" }}</strong>
                 {% if issue.level %}<span>{{ issue.level }}</span>{% endif %}

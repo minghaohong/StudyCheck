@@ -64,28 +64,38 @@
     </form>
   </section>
   <section>
-    <h2 style="font-size:19px;margin:0 0 12px;">已上架条目</h2>
+    <h2 class="xx-section-title">已上架条目</h2>
+    <p class="xx-section-sub">一份课程一张卡，封面条是上架状态；顶部搜索可按标题 / 课程包过滤。</p>
     {% if items %}
-    <div style="display:grid;gap:14px;">
+    <div class="xx-grid">
       {% for item in items %}
-      <article class="card" style="padding:20px;">
-        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-          <div>
-            <h3 style="font-size:18px;margin:0 0 8px;">{{ item.title }}</h3>
-            <p style="margin:0;">{{ item.library_item_id }} · {{ item.course_key }} · {{ item.episode_count }} 集 · {{ item.difficulty }} · 默认 {{ item.default_days }} 天 · 闯关模式：{% if item.sequential_unlock %}开{% else %}关{% endif %}</p>
-            <p style="margin:8px 0 0;">{{ item.audience_text|default:"适用人群未填" }}</p>
-            {% if item.fixed_deadline %}<p style="margin:8px 0 0;">固定截止：{{ item.fixed_deadline|date:"Y-m-d H:i" }}</p>{% endif %}
+      <article class="xx-card" data-xx-search="{{ item.title }} {{ item.course_key }}">
+        <div class="xx-cover xx-cover--{% cycle '1' '2' '3' '4' '5' '6' %}">
+          <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <span class="xx-cover__glyph">{{ item.title|slice:":1" }}</span>
+          <span class="xx-cover__bar">
+            <span>{{ item.get_status_display }} · {{ item.episode_count }} 集</span>
+            <span class="xx-bar"><span class="xx-bar__fill" style="width:{% if item.status == 'listed' %}100{% else %}0{% endif %}%"></span></span>
+            <span>{{ item.difficulty }}</span>
+          </span>
+        </div>
+        <div class="xx-card__body">
+          <h3 class="xx-card__title">{{ item.title }}</h3>
+          <div class="xx-card__meta">{{ item.library_item_id }} · {{ item.course_key }} · {{ item.episode_count }} 集 · {{ item.difficulty }} · 默认 {{ item.default_days }} 天 · 闯关模式：{% if item.sequential_unlock %}开{% else %}关{% endif %}</div>
+          <div class="xx-card__meta">{{ item.audience_text|default:"适用人群未填" }}</div>
+          {% if item.fixed_deadline %}<div class="xx-card__meta">固定截止：{{ item.fixed_deadline|date:"Y-m-d H:i" }}</div>{% endif %}
+          <div class="xx-card__stats">
+            <span><strong>{{ item.get_status_display }}</strong></span>
+            <span>上架人：{{ item.published_by|default:"—" }}</span>
           </div>
-          <div>
-            <strong>{{ item.get_status_display }}</strong>
-            <br><small>上架人：{{ item.published_by|default:"—" }}</small>
-            <form method="post" action="{% url 'teacher-library' %}" style="margin-top:10px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <form method="post" action="{% url 'teacher-library' %}" style="margin:0;">
               {% csrf_token %}
               <input type="hidden" name="action" value="toggle">
               <input type="hidden" name="item_id" value="{{ item.pk }}">
               <button class="btn" type="submit">{% if item.status == 'listed' %}下架{% else %}重新上架{% endif %}</button>
             </form>
-            <form method="post" action="{% url 'teacher-library' %}" style="margin-top:10px;">
+            <form method="post" action="{% url 'teacher-library' %}" style="margin:0;">
               {% csrf_token %}
               <input type="hidden" name="action" value="toggle_unlock">
               <input type="hidden" name="item_id" value="{{ item.pk }}">

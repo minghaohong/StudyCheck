@@ -102,53 +102,48 @@
   </section>
 
   {% if formal_boards %}
-    <div class="tb-grid">
+    <p class="xx-section-sub">一份作业一张卡，封面条是提交率；顶部搜索可按作业名 / 学校过滤。</p>
+    <div class="xx-grid">
       {% for board in formal_boards %}
-        <article class="tb-card">
-          <div class="tb-card__top">
-            <div>
-              <h2>{{ board.title }}</h2>
-              <div class="tb-card__meta">
-                <span>{{ board.day_label|default:board.day_key|default:"未标学习日" }}</span>
-                <span>·</span>
-                <span>截止 {{ board.due_label }}</span>
-                <span>·</span>
-                <span>名单口径：{% if board.roster_source == 'roster' %}教师维护{% else %}云端档案{% endif %}</span>
-              </div>
+        <article class="xx-card" data-xx-search="{{ board.title }} {{ board.schools|join:' ' }}">
+          <a class="xx-cover xx-cover--{% cycle '1' '2' '3' '4' '5' '6' %}" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}" aria-label="{{ board.title }} 查看明细">
+            <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <span class="xx-cover__glyph">{{ board.title|slice:":1" }}</span>
+            <span class="xx-cover__bar">
+              <span>任务点进度: {{ board.submitted }}/{{ board.total }}</span>
+              <span class="xx-bar"><span class="xx-bar__fill" style="width:{{ board.submit_rate }}%"></span></span>
+              <span>{{ board.submit_rate }}%</span>
+            </span>
+          </a>
+          <div class="xx-card__body">
+            <h3 class="xx-card__title"><a href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">{{ board.title }}</a> <span class="tb-chip">正式</span></h3>
+            <div class="xx-card__meta">{{ board.day_label|default:board.day_key|default:"未标学习日" }} · 截止 {{ board.due_label }} · 名单口径：{% if board.roster_source == 'roster' %}教师维护{% else %}云端档案{% endif %}</div>
+            <div class="tb-bar" role="img" aria-label="按时 {{ board.on_time }}，迟交 {{ board.late }}，未交 {{ board.missing }}">
+              {% if board.total %}
+                <i class="on" style="width: {{ board.bar_on }}%"></i>
+                <i class="late" style="width: {{ board.bar_late }}%"></i>
+              {% endif %}
             </div>
-            <span class="tb-chip">正式</span>
-          </div>
-
-          <div class="tb-bar" role="img" aria-label="按时 {{ board.on_time }}，迟交 {{ board.late }}，未交 {{ board.missing }}">
-            {% if board.total %}
-              <i class="on" style="width: {{ board.bar_on }}%"></i>
-              <i class="late" style="width: {{ board.bar_late }}%"></i>
-            {% endif %}
-          </div>
-
-          <div class="tb-nums">
-            <div><span>应交</span><strong>{{ board.total }}</strong></div>
-            <div class="n-ok"><span>已交</span><strong>{{ board.submitted }}</strong></div>
-            <div class="n-late"><span>迟交</span><strong>{{ board.late }}</strong></div>
-            <div class="n-miss"><span>未交</span><strong>{{ board.missing }}</strong></div>
-          </div>
-          <div class="tb-nums" style="grid-template-columns: repeat(2, minmax(0,1fr));">
-            <div class="n-leave"><span>请假</span><strong>{{ board.leave }}</strong></div>
-            <div><span>提交率</span><strong>{{ board.submit_rate }}%</strong></div>
-          </div>
-
-          <p class="tb-names">
-            {% if board.missing %}
-              未交：{% for name in board.missing_names %}{% if not forloop.first %}、{% endif %}<b>{{ name }}</b>{% endfor %}
-            {% else %}
-              名单内全部有提交。
-            {% endif %}
-          </p>
-
-          <div class="tb-card__foot">
-            <a class="tb-btn tb-btn--primary" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">查看明细</a>
-            <a class="tb-btn" href="{% url 'teacher-today-board-pack' board.board_id %}?date={{ reference|date:'Y-m-d' }}">导出 .md</a>
-            <span class="tb-card__meta">{{ board.schools|join:"、" }}</span>
+            <div class="xx-card__stats">
+              <span>应交 <b>{{ board.total }}</b></span>
+              <span>已交 <b>{{ board.submitted }}</b></span>
+              <span>迟交 <b>{{ board.late }}</b></span>
+              <span>请假 <b>{{ board.leave }}</b></span>
+              {% if board.missing %}<span class="xx-badge xx-badge--overdue">未交 {{ board.missing }}</span>{% else %}<span class="xx-badge xx-badge--done">未交 0</span>{% endif %}
+              <span>提交率 <b>{{ board.submit_rate }}%</b></span>
+            </div>
+            <p class="tb-names">
+              {% if board.missing %}
+                未交：{% for name in board.missing_names %}{% if not forloop.first %}、{% endif %}<b>{{ name }}</b>{% endfor %}
+              {% else %}
+                名单内全部有提交。
+              {% endif %}
+            </p>
+            <div class="tb-card__foot">
+              <a class="tb-btn tb-btn--primary" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">查看明细</a>
+              <a class="tb-btn" href="{% url 'teacher-today-board-pack' board.board_id %}?date={{ reference|date:'Y-m-d' }}">导出 .md</a>
+              <span class="tb-card__meta">{{ board.schools|join:"、" }}</span>
+            </div>
           </div>
         </article>
       {% endfor %}
@@ -162,16 +157,17 @@
 
   {% if include_test and test_boards %}
     <h2 style="margin: 34px 0 12px; font-size: 16px;">已归档的测试作业（{{ test_boards|length }} 份，不进统计）</h2>
-    <div class="tb-grid">
+    <div class="xx-grid">
       {% for board in test_boards %}
-        <article class="tb-card" style="opacity:.82;">
-          <div class="tb-card__top">
-            <div>
-              <h2>{{ board.title }}</h2>
-              <div class="tb-card__meta"><span>{{ board.day_label|default:board.day_key }}</span><span>· 记录提交 {{ board.submitted }} 人</span></div>
-            </div>
-            <span class="tb-chip tb-chip--test">测试</span>
+        <article class="xx-card" style="opacity:.82;" data-xx-search="{{ board.title }}">
+          <div class="xx-cover xx-cover--{% cycle '3' '4' '5' '6' '1' '2' %}">
+            <span class="xx-cover__book"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <span class="xx-cover__glyph">{{ board.title|slice:":1" }}</span>
+            <span class="xx-cover__bar"><span>记录提交 {{ board.submitted }} 人</span><span class="xx-bar"><span class="xx-bar__fill" style="width:0%"></span></span><span>测试</span></span>
           </div>
+          <div class="xx-card__body">
+          <h3 class="xx-card__title">{{ board.title }} <span class="tb-chip tb-chip--test">测试</span></h3>
+          <div class="xx-card__meta">{{ board.day_label|default:board.day_key }} · 记录提交 {{ board.submitted }} 人</div>
           <p class="tb-names">共 {{ board.total }} 条记录，已从今日统计中排除。</p>
           <div class="tb-card__foot">
             <a class="tb-btn" href="{% url 'teacher-today-detail' board.board_id %}?date={{ reference|date:'Y-m-d' }}">查看明细</a>
@@ -183,6 +179,7 @@
               <input type="hidden" name="next" value="{{ request.get_full_path }}">
               <button class="tb-btn" type="submit">标为正式作业</button>
             </form>
+          </div>
           </div>
         </article>
       {% endfor %}
