@@ -3,7 +3,7 @@
 {% block content %}
 <style>
   .progress-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
-  .progress-card{padding:16px;border:1px solid #e6e9f2;border-top:3px solid #2f7de1;border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(31,45,74,.05)}
+  .progress-card{padding:16px;border:1px solid #e6e9f2;border-top:3px solid #7555d9;border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(50,39,95,.055)}
   .progress-card small{display:block;color:#667085}.progress-card strong{display:block;font-size:25px;margin-top:4px}
   .progress-note{padding:14px 16px;border:1px solid #f0d89b;border-radius:12px;background:#fff9e8;color:#604b1b}
   .progress-note p{margin:5px 0 0}.progress-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
@@ -91,7 +91,7 @@
     </div>
     {% if payload.summary.required %}
     <div style="margin:16px 0 4px;">
-      <div style="display:flex;justify-content:space-between;color:#5b6577;font-size:13px;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;color:#65717d;font-size:13px;margin-bottom:6px;">
         <span>整体提交进度: {{ payload.summary.submitted }}/{{ payload.summary.required }}</span>
         <span>{% widthratio payload.summary.submitted payload.summary.required 100 %}%</span>
       </div>
