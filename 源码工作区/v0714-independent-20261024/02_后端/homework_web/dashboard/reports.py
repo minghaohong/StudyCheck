@@ -199,7 +199,9 @@ def build_risks(
         for moment, percent in timelines.get(key, []) or ():
             day = moment if isinstance(moment, date) else _as_date(moment)
             normalized.append((day or date.min, percent))
-        return sorted(normalized)
+        # percent may be None (pending review); sort by day only so a
+        # same-day None never gets compared against a float score.
+        return sorted(normalized, key=lambda entry: entry[0])
 
     def _last_day(key):
         value = last_dates.get(key)
@@ -218,8 +220,11 @@ def build_risks(
             })
             continue
         if item.get("submit_count", 0) >= 2:
-            # 最近两次都低于及格线才算"连续低分"，单次失手不报
-            recent = [percent for _, percent in _timeline(key)[-2:]]
+            # 最近两次都低于及格线才算"连续低分"，单次失手不报。
+            # 待复核（score=None，percent 为 None）不是低分，不进判定：
+            # 取最近两次有分的提交，否则 None < 60 直接 500。
+            recent = [percent for _, percent in _timeline(key)
+                      if percent is not None][-2:]
             if len(recent) >= 2 and all(value < LOW_SCORE_LINE for value in recent):
                 risks["low_streak"]["students"].append({
                     "school": item["school"], "name": item["name"],
@@ -236,7 +241,8 @@ def build_risks(
                 "school": item["school"], "name": item["name"], "detail": "教师已标记退回，等待补交",
             })
         deviation = deviations.get(key)
-        if deviation is not None and deviation.get("abs_delta", 0) >= DEVIATION_LINE:
+        abs_delta = deviation.get("abs_delta") if deviation is not None else None
+        if abs_delta is not None and abs_delta >= DEVIATION_LINE:
             risks["score_gap"]["students"].append({
                 "school": item["school"], "name": item["name"],
                 "detail": f"自查 {deviation['ai_score']} 分 / 教师 {deviation['teacher_score']} 分，相差 {deviation['abs_delta']} 分",
