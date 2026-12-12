@@ -134,7 +134,7 @@ def homework_progress_page(request):
         # 同一教师可以在不同学校分别发布同一课程，进度查询要能一起选中。
         assignment_options = assignment_options.filter(created_by=request.user)
     assignment_options = assignment_options.order_by("-id")[:200]
-    # [exclusions] 学生下拉不再含退出/停用的 11 人（与在册分母同一口径）。
+    # [exclusions] 学生下拉不再含退出/停用的 32 人（与在册分母同一口径）。
     student_options = exclude_profiles(
         Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True))
     group_options = StudentGroup.objects.filter(is_active=True)

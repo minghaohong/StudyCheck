@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,13 @@ from typing import Any
 from django.conf import settings
 
 from .course_lineage import _personal_assignment, _qualified_watch, episode_key
-from .md_library import CARD_RE, _VIDEO_URL_RE
+from .md_library import (
+    ARCHIVE_CARD_RE,
+    ARCHIVE_INDEX_ROW_RE,
+    ARCHIVE_MIN_CARDS,
+    CARD_RE,
+    _VIDEO_URL_RE,
+)
 from .review_repository import ReviewDataError, _readonly_connection
 
 # 证据名：与 recognized 的四路来源一一对应，只作展示/排障用。
@@ -66,8 +73,9 @@ def list_episodes(source_markdown: str) -> list[dict[str, Any]]:
     """按 MD 卡片顺序列出各集。
 
     single_card 形态（``- P001 标题｜HH:MM:SS｜url``）用 md_library.CARD_RE；
-    课程册形态没有逐卡 URL 行，退而按文档里视频 URL 出现的顺序枚举（标题
-    为空，集号按顺序编）。解析不到任何视频时返回空列表。
+    课程册形态按卡片块解析（``L001 / 标题`` + 块内首个视频 URL，标题
+    带回供验证/可选过滤）；两种形态都认不出时退而按文档里视频 URL
+    出现的顺序枚举。解析不到任何视频时返回空列表。
     """
     text = str(source_markdown or "")
     episodes: list[dict[str, Any]] = []
@@ -91,6 +99,50 @@ def list_episodes(source_markdown: str) -> list[dict[str, Any]]:
         })
     if episodes:
         return episodes
+    # 课程册形态：按卡片块解析（卡号/标题 + 块内首个视频 URL）。
+    # 不能按全文 URL 枚举：正文说明里混有合集入口、其他周次视频等
+    # 非本册集数的链接（2026-12-13 实证：第 1 周册 121 卡，全文 URL
+    # 枚举多出合集入口 + L180 共 2 条，分母误报 123）。卡片识别与
+    # md_library._archive_card_ids 同规矩：跳过索引行、同卡号只算
+    # 一次、纯数字尾巴不算卡。
+    lines = text.splitlines()
+    cards = []
+    seen_card_ids = set()
+    for line_no, line in enumerate(lines):
+        if ARCHIVE_INDEX_ROW_RE.match(line):
+            continue
+        match = ARCHIVE_CARD_RE.match(line)
+        if not match:
+            continue
+        title = match.group(3).strip()
+        if not title or re.fullmatch(r"[0-9\s/]+", title):
+            continue
+        card_id = match.group(1) + match.group(2)
+        if card_id in seen_card_ids:
+            continue
+        seen_card_ids.add(card_id)
+        cards.append((line_no, card_id, title))
+    if len(cards) >= ARCHIVE_MIN_CARDS:
+        for index, (line_no, card_id, title) in enumerate(cards):
+            end = cards[index + 1][0] if index + 1 < len(cards) else len(lines)
+            url = ""
+            for pos in range(line_no, end):
+                found = _VIDEO_URL_RE.search(lines[pos])
+                if found:
+                    url = found.group(0).rstrip("/.,，。")
+                    break
+            if not url:
+                continue
+            episodes.append({
+                "episode_number": len(episodes) + 1,
+                "card_number": card_id,
+                "title": title,
+                "url": url,
+                "video_key": episode_key(url),
+                "video_id": _video_id(url),
+            })
+        if episodes:
+            return episodes
     seen: set[str] = set()
     for match in _VIDEO_URL_RE.finditer(text):
         url = match.group(0).rstrip("/.,，。")

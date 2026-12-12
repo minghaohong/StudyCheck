@@ -100,7 +100,7 @@ def groups_page(request):
     for group in rows:
         by_school.setdefault(group.school_name or "未填学校", []).append(group)
 
-    # [exclusions] 在册总数与在册分母同一口径：去掉已排除的 11 人。
+    # [exclusions] 在册总数与在册分母同一口径：去掉已排除的 32 人。
     student_total = exclude_profiles(
         Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)).count()
     return render(request, "dashboard/groups.html", {
@@ -122,7 +122,7 @@ def group_detail(request, pk: int):
     keyword = (request.GET.get("q") or "").strip()
 
     member_ids = {profile.pk for profile in group.members.all()}
-    # [exclusions] 加组候选不再含已排除的 11 人（退出学生不该再被拉进组）。
+    # [exclusions] 加组候选不再含已排除的 32 人（退出学生不该再被拉进组）。
     candidates = exclude_profiles(Profile.objects.select_related("user").filter(
         role=Profile.Role.STUDENT, user__is_active=True
     ).exclude(pk__in=member_ids))

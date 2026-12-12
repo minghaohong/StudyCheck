@@ -55,12 +55,13 @@ def active_students():
     全平台只有这一处定义「什么算在册学生」：教师端名单、欠交名单、
     排名都从这里取，避免某个页面多算一个已停用账号。
     """
-    # [exclusions] 全局排除名单（11 人，与日报 EX 同构）：在册学生分母不再含他们。
+    # [exclusions] 全局排除名单（32 人，与日报 EX 同构）：在册学生分母不再含他们。
     from .exclusions import excluded_q
 
     return list(
         Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
         .exclude(excluded_q())
+        .exclude(student_name="")
         .select_related("user")
         .order_by("school_name", "student_name", "user__username")
     )

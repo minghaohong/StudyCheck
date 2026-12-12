@@ -683,3 +683,52 @@ class NavFiveGroupsTests(LibraryProgressBase):
         student_html = response.content.decode("utf-8")
         self.assertNotIn('id="nav-group-homework"', student_html)
         self.assertNotIn("申领进度", student_html)
+
+
+class RequiredEpisodesArchiveTests(TestCase):
+    """课程册形态集数分母（2026-12-13 口径重算收尾）。
+
+    实证背景：第 1 周册 121 卡，正文说明混有合集入口 + 其他周次
+    视频 2 条非本册链接，全文 URL 枚举把分母误报成 123；电子
+    143 集有 9 集正常课名带验证后缀括注，按后缀剔除会误报 134。
+    """
+
+    def _archive_md(self):
+        lines = [
+            "# 测试课程册",
+            "",
+            "平台合集入口：",
+            "https://space.bilibili.com/123456/lists/789?type=season",
+            "",
+            "新增其他周次视频 https://www.bilibili.com/video/BV9999999999/",
+            "",
+        ]
+        cards = [
+            ("L001", "第一集", _url(1)),
+            ("L002", "电源纹波的测量方法（验证）", _url(2)),
+            ("L003", "链路验证题", _url(3)),
+            ("L004", "拓展可选集", _url(4)),
+            ("L005", "第五集", _url(5)),
+            ("L006", "第六集", _url(6)),
+        ]
+        for card_id, title, url in cards:
+            lines.append("%s / %s" % (card_id, title))
+            lines.append("")
+            lines.append(url)
+            lines.append("")
+        # 尾部全链接索引：同卡号重复出现不能多算一集。
+        lines.append("L001 / 10 %s" % _url(1))
+        return "\n".join(lines) + "\n"
+
+    def test_archive_denominator_counts_cards_not_intro_urls(self):
+        episodes, filtered = required_episodes(self._archive_md())
+        # 6 卡 - 验证题 1 - 可选集 1 = 4；合集入口/其他周次链接不进分母，
+        # 课名带验证后缀括注的正常集不剔除。
+        self.assertEqual(len(episodes), 4)
+        self.assertEqual(filtered, 2)
+        titles = [episode["title"] for episode in episodes]
+        self.assertIn("电源纹波的测量方法（验证）", titles)
+        urls = [episode["url"] for episode in episodes]
+        self.assertNotIn(
+            "https://space.bilibili.com/123456/lists/789?type=season", urls)
+        self.assertNotIn("https://www.bilibili.com/video/BV9999999999", urls)

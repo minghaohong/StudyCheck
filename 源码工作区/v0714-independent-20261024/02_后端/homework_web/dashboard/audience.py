@@ -48,6 +48,7 @@ def active_students():
     return (
         Profile.objects.filter(role=Profile.Role.STUDENT, user__is_active=True)
         .exclude(excluded_q())
+        .exclude(student_name="")
         .select_related("user")
         .order_by("school_name", "student_name", "user__username")
     )
