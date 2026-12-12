@@ -318,3 +318,12 @@ urlpatterns += [
     path("teacher/library/progress/<str:library_item_id>/", _library_admin.library_progress_detail, name="teacher-library-progress-detail"),
 ]
 # ==== 教师端按作业分模块进度（申领进度，2026-12-13）end ====
+
+# ==== 教师端进度页直接下发作业区（2026-12-13，081）begin ====
+# 一条新只读教师页（逐人详情）：只在文件末尾追加，不动现有任何一行、
+# 任何老路由。参数是作业公开编号 assignment_id（纯数字退回主键，
+# 见 library_admin 直接下发详情视图）。
+urlpatterns += [
+    path("teacher/library/progress/direct/<str:assignment_id>/", _library_admin.library_progress_direct_detail, name="teacher-library-progress-direct-detail"),
+]
+# ==== 教师端进度页直接下发作业区（2026-12-13，081）end ===

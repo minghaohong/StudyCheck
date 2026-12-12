@@ -6,7 +6,7 @@
     <div>
       <p class="section-kicker">LIBRARY</p>
       <h1>学习库管理</h1>
-      <p>申领进度按作业（学习库条目）分组：谁申领了、做到哪、谁逾期，一门课一行点进去看逐人。</p>
+      <p>上半区是申领进度（按学习库条目分组），下半区是直接下发作业（一份作业一行）；点进去看逐人做到哪、谁逾期。</p>
     </div>
   </header>
   <nav style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;" aria-label="学习库管理">
@@ -64,6 +64,52 @@
   {% endif %}
   {% endif %}
 
+  {% if mode == 'list' %}
+  <section style="margin-top:28px;">
+    <h2 style="font-size:19px;margin:0 0 6px;">直接下发作业</h2>
+    <p style="margin:0 0 14px;color:#666;">老师直接下发、没有走学习库申领的作业（已发布/已关闭），一份作业一行，点进去看逐人。收件人按发布范围现算。</p>
+    {% if direct_rows %}
+    <div class="card" style="padding:20px;overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;min-width:920px;">
+        <thead>
+          <tr style="text-align:left;border-bottom:2px solid #ddd;">
+            <th style="padding:8px;">作业</th>
+            <th style="padding:8px;">集数</th>
+            <th style="padding:8px;">下发人数</th>
+            <th style="padding:8px;">已完成</th>
+            <th style="padding:8px;">进行中</th>
+            <th style="padding:8px;">未开始</th>
+            <th style="padding:8px;">完成率</th>
+            <th style="padding:8px;">平均进度</th>
+            <th style="padding:8px;">逾期人数</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in direct_rows %}
+          <tr style="border-bottom:1px solid #eee;">
+            <td style="padding:8px;">
+              <a href="{% url 'teacher-library-progress-direct-detail' row.assignment_id %}">{{ row.title }}</a>
+              <br><small>{{ row.assignment_id }} · {{ row.school_name }} · {{ row.status_label }} · {{ row.scope_mode_label }}{% if row.deadline_at %} · 截止 {{ row.deadline_at|date:"Y-m-d H:i" }}{% endif %}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }} 人{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }} 人{% endif %}</small>
+            </td>
+            <td style="padding:8px;">{{ row.total_episodes }}{% if row.filtered_episodes %}<br><small>验证/可选 {{ row.filtered_episodes }} 集不计</small>{% endif %}</td>
+            <td style="padding:8px;">{{ row.recipient_count }}</td>
+            <td style="padding:8px;">{{ row.completed_count }}</td>
+            <td style="padding:8px;">{{ row.in_progress_count }}</td>
+            <td style="padding:8px;">{{ row.not_started_count }}</td>
+            <td style="padding:8px;">{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</td>
+            <td style="padding:8px;">{% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %}</td>
+            <td style="padding:8px;">{% if row.overdue_count %}<strong style="color:#d32f2f;">{{ row.overdue_count }}</strong>{% else %}0{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state-panel"><strong>还没有直接下发的作业</strong><p>已发布或已关闭、且不是学生申领建的作业会出现在这里。</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% if mode == 'detail' %}
   <p style="margin:0 0 12px;"><a href="{% url 'teacher-library-progress' %}">← 回申领进度列表</a></p>
   <section class="card" style="padding:20px;margin-bottom:18px;">
@@ -116,6 +162,45 @@
   {% endif %}
   {% endif %}
 
-  <p style="margin:18px 0 0;color:#666;"><small>口径：分母为申领状态进行中/已延期/已完成/已逾期的人（按姓名+学校去重取最新，已退回/放弃单列不进分母，全局排除名单不计）；集数按 MD 必做集算，验证题与可选集不计入；看完算做完（基线/看完/填完/提交任一证据认集）；完成率 = 已完成 ÷ 申领人数，平均进度只平均进度可读的人；逾期为正交标记，不占分桶；首次提交取提交台账最早回执，旧包提交按视频证据匹配回溯。</small></p>
+  {% if mode == 'direct_detail' %}
+  <p style="margin:0 0 12px;"><a href="{% url 'teacher-library-progress' %}">← 回进度列表</a></p>
+  <section class="card" style="padding:20px;margin-bottom:18px;">
+    <h2 style="font-size:19px;margin:0 0 8px;">{{ row.title }}<small style="font-weight:normal;">（直接下发）</small></h2>
+    <p style="margin:0;">{{ row.assignment_id }} · {{ row.school_name }} · {{ row.status_label }} · {{ row.scope_note }} · 必做 {{ row.total_episodes }} 集{% if row.filtered_episodes %}（验证/可选 {{ row.filtered_episodes }} 集不计入分母）{% endif %} · 下发 {{ row.recipient_count }} 人 · 已完成 {{ row.completed_count }} · 进行中 {{ row.in_progress_count }} · 未开始 {{ row.not_started_count }}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }}{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }}{% endif %} · 完成率 {% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %} · 平均进度 {% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %} · 逾期 {{ row.overdue_count }} 人{% if row.deadline_at %} · 截止 {{ row.deadline_at|date:"Y-m-d H:i" }}{% endif %}</p>
+  </section>
+  {% if row.students %}
+  <section class="card" style="padding:20px;overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;min-width:980px;">
+      <thead>
+        <tr style="text-align:left;border-bottom:2px solid #ddd;">
+          <th style="padding:8px;">姓名 · 学校</th>
+          <th style="padding:8px;">进度</th>
+          <th style="padding:8px;">证据构成</th>
+          <th style="padding:8px;">截止</th>
+          <th style="padding:8px;">首次提交</th>
+          <th style="padding:8px;">逐卡</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for student in row.students %}
+        <tr style="border-bottom:1px solid #eee;{% if student.is_overdue %}background:#fdecea;{% endif %}">
+          <td style="padding:8px;">{{ student.name }}<br><small>{{ student.school }}</small></td>
+          <td style="padding:8px;">{{ student.recognized }}/{{ student.total }}{% if student.percent is not None %}（{{ student.percent|floatformat:1 }}%）{% endif %}<br><small>{{ student.bucket_label }}{% if student.is_overdue %} · <strong style="color:#d32f2f;">已逾期</strong>{% endif %}</small></td>
+          <td style="padding:8px;"><small>{{ student.evidence_text }}</small></td>
+          <td style="padding:8px;">{% if row.deadline_at %}{{ row.deadline_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+          <td style="padding:8px;">{% if student.first_submission_at %}{{ student.first_submission_at }}{% elif student.has_submission %}有提交，台账无回执{% else %}—{% endif %}</td>
+          <td style="padding:8px;"><a href="{% url 'teacher-card-progress' %}?school_name={{ student.school|urlencode }}&amp;assignment_name={{ row.title|urlencode }}&amp;student_name={{ student.name|urlencode }}">逐卡明细</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% else %}
+  <div class="empty-state-panel"><strong>这份作业当前没有收件人</strong><p>按发布范围现算没有符合条件的学生，逐人进度为空。</p></div>
+  {% endif %}
+  {% endif %}
+
+  <p style="margin:18px 0 0;color:#666;"><small>申领区口径：分母为申领状态进行中/已延期/已完成/已逾期的人（按姓名+学校去重取最新，已退回/放弃单列不进分母，全局排除名单不计）；集数按 MD 必做集算，验证题与可选集不计入；看完算做完（基线/看完/填完/提交任一证据认集）；完成率 = 已完成 ÷ 申领人数，平均进度只平均进度可读的人；逾期为正交标记，不占分桶；首次提交取提交台账最早回执，旧包提交按视频证据匹配回溯。</small></p>
+  <p style="margin:8px 0 0;color:#666;"><small>直接下发区口径：作业为已发布/已关闭、且没有申领记录指向的直接下发作业（申领建的作业只进申领区，不重复计）；下发人数按发布范围现算（指定学生/分组/学校全体，排除名单与全局排除不计），不造申领记录；集数、看完算做完、完成率、平均进度、逾期、首次提交与申领区同一套口径；完成率 = 已完成 ÷ 下发人数。</small></p>
 </div>
 {% endblock %}

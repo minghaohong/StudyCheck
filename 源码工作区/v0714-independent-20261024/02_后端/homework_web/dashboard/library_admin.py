@@ -30,6 +30,7 @@ from .access import roles_required
 from .badges import award_badges_for_student, ensure_default_definitions
 from .library_claims import AUTO_EXTEND_DAYS, CLAIM_DAY_CHOICES, next_library_item_id
 from .library_progress import build_library_item_progress, build_library_progress
+from .direct_assignment_progress import build_direct_assignment_progress, build_direct_progress, direct_assignments
 from .models import Assignment, BadgeDefinition, ClaimRecord, LibraryItem, MarkdownLibraryItem, StudentBadge
 from .views.common import timezone_now
 
@@ -490,11 +491,13 @@ PROGRESS_TEMPLATE = "dashboard/teacher_library_progress.html"
 def library_progress(request):
     """申领进度列表：按学习库条目逐行汇总（申领人数/分桶/完成率/平均/逾期）。"""
     result = build_library_progress()
+    direct = build_direct_progress()
     return render(request, PROGRESS_TEMPLATE, {
         "page": "progress",
         "mode": "list",
         "rows": result["rows"],
-        "baseline_missing": result["baseline_missing"],
+        "direct_rows": direct["rows"],
+        "baseline_missing": result["baseline_missing"] or direct["baseline_missing"],
     })
 
 
@@ -524,3 +527,35 @@ def library_progress_detail(request, library_item_id: str):
         "baseline_missing": result["baseline_missing"],
     })
 # ==== 教师端按作业分模块进度（申领进度，2026-12-13）end ====
+
+
+# ==== 教师端进度页直接下发作业区（2026-12-13，081）begin ====
+# 只做加法：列表页新增“直接下发作业”区（申领区原样），这里补逐人详情
+# 一条新只读页面；口径与聚合全在 dashboard/direct_assignment_progress.py。
+# 权限同其它教师页：教师/管理员，只读教师在 GET 上等同教师（access.py）。
+
+
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def library_progress_direct_detail(request, assignment_id: str):
+    """直接下发作业逐人详情：单份 Assignment 的收件人逐人进度。
+
+    路由参数是作业公开编号（assignment_id）；纯数字时退回按主键找。
+    只认直接下发集合（已发布/已关闭且无申领记录指向）：申领建的
+    作业、草稿都 404，不在本区重复展示。
+    """
+    queryset = direct_assignments()
+    assignment = queryset.filter(assignment_id=assignment_id).first()
+    if assignment is None and str(assignment_id).isdigit():
+        assignment = queryset.filter(pk=int(assignment_id)).first()
+    if assignment is None:
+        from django.http import Http404
+
+        raise Http404("直接下发作业不存在：%s" % assignment_id)
+    result = build_direct_assignment_progress(assignment)
+    return render(request, PROGRESS_TEMPLATE, {
+        "page": "progress",
+        "mode": "direct_detail",
+        "row": result["row"],
+        "baseline_missing": result["baseline_missing"],
+    })
+# ==== 教师端进度页直接下发作业区（2026-12-13，081）end ===
