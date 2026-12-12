@@ -309,3 +309,12 @@ urlpatterns += [
     path("api/student/grade-composition/", _grade_composition_api.student_grade_composition, name="api-student-grade-composition"),
 ]
 # ==== 0.15.0 L6 成绩构成公示 end ====
+
+# ==== 教师端按作业分模块进度（申领进度，2026-12-13）begin ====
+# 两条新只读教师页：只在文件末尾追加，不动现有任何一行、任何老路由。
+# 参数是条目编码 LIB-…（纯数字退回主键，见 library_admin 详情视图）。
+urlpatterns += [
+    path("teacher/library/progress/", _library_admin.library_progress, name="teacher-library-progress"),
+    path("teacher/library/progress/<str:library_item_id>/", _library_admin.library_progress_detail, name="teacher-library-progress-detail"),
+]
+# ==== 教师端按作业分模块进度（申领进度，2026-12-13）end ====

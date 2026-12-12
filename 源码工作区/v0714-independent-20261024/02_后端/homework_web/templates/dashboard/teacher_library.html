@@ -12,6 +12,7 @@
   <nav style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;" aria-label="学习库管理">
     <a class="btn {% if page == 'manage' %}btn-primary{% endif %}" href="{% url 'teacher-library' %}">上架管理</a>
     <a class="btn {% if page == 'claims' %}btn-primary{% endif %}" href="{% url 'teacher-library-claims' %}">认领清单</a>
+    <a class="btn {% if page == 'progress' %}btn-primary{% endif %}" href="{% url 'teacher-library-progress' %}">申领进度</a>
     <a class="btn {% if page == 'extend-requests' %}btn-primary{% endif %}" href="{% url 'teacher-library-extend-requests' %}">二次延期审批</a>
     <a class="btn {% if page == 'badges' %}btn-primary{% endif %}" href="{% url 'teacher-library-badges' %}">徽章管理</a>
     <a class="btn {% if page == 'calendar' %}btn-primary{% endif %}" href="{% url 'teacher-library-calendar' %}">学习日历</a>

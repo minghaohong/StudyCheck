@@ -10,10 +10,10 @@ selectors.py 另一套实现满足；只剩三处非重叠缺口，本文件锁�
   永不复位（未导航的提交会让自动刷新永久停摆），且焦点让行只认
   文本输入、不认刷新区内的按钮焦点。本轮补上看门狗复位 + 提交后
   重同步 + 刷新区焦点门。
-- T2：键盘可达的“更多管理”。HEAD 的 base.html 是 14 个平铺链接，
-  没有更多管理菜单；CSS 里已有未使用的 .nav-group 下拉样式。
-  本轮复用该样式，5 个主入口 + 更多管理，Enter/Space 开合、
-  Esc 关闭、方向键导航。
+- T2：键盘可达的教师导航。原轮是 5 个主入口 + “更多管理”；
+  2026-12-13 菜单收拢五组（作业/学生/批改/数据/设置）supersede
+  该结构，复用 .nav-group 下拉样式，Enter/Space 开合、Esc 关闭、
+  方向键导航，现有入口逐一归组不丢失（另加申领进度入口）。
 - T3：跨视图计数一致性。首页 teacher_operations_context 与数据
   看板 build_analytics 在已发布作业（按学校 / 按分组）与本地
   导入作业三类场景下，目标人数 / 已提交 / 未提交必须一致。
@@ -57,15 +57,6 @@ TEACHER_NAV_URLS = (
     "teacher-notifications",
     "teacher-settings",
 )
-
-PRIMARY_NAV_URLS = (
-    "teacher-today",
-    "teacher-dashboard",
-    "teacher-grading",
-    "teacher-resubmit-requests",
-    "teacher-analytics",
-)
-
 
 def fake_record(**kwargs):
     base = {
@@ -185,78 +176,117 @@ class AutoRefreshYieldTests(ConsoleBase):
 
 
 class MoreManagementMenuTests(ConsoleBase):
-    """T2：键盘可达的“更多管理”。"""
+    """T2：键盘可达的教师导航五组（2026-12-13 收拢，supersede 更多管理）。"""
 
-    def test_more_menu_renders_with_keyboard_hooks(self):
+    GROUPS = (
+        ("nav-group-homework", "作业"),
+        ("nav-group-students", "学生"),
+        ("nav-group-grading", "批改"),
+        ("nav-group-data", "数据"),
+        ("nav-group-settings", "设置"),
+    )
+
+    def test_five_groups_render_with_keyboard_hooks(self):
         html = self.dashboard_html()
-        self.assertIn('id="more-management"', html)
-        self.assertIn('id="more-management-button"', html)
+        for group_id, label in self.GROUPS:
+            self.assertIn('id="%s"' % group_id, html)
+            self.assertIn('id="%s-button"' % group_id, html)
+            self.assertIn('aria-controls="%s-menu"' % group_id, html)
+            self.assertIn('id="%s-menu"' % group_id, html)
+            self.assertIn(">%s</summary>" % label, html)
         self.assertIn('aria-haspopup="true"', html)
         self.assertIn('aria-expanded="false"', html)
-        self.assertIn('aria-controls="more-management-menu"', html)
-        self.assertIn('id="more-management-menu"', html)
         self.assertIn('role="menu"', html)
         self.assertIn('role="menuitem"', html)
-        self.assertIn("更多管理", html)
-        self.assertIn('document.getElementById("more-management")', html)
+        self.assertNotIn("更多管理", html)
+        self.assertIn('document.querySelectorAll(".nav-group")', html)
         for key in ("Escape", "ArrowDown", "ArrowUp"):
             self.assertIn('"%s"' % key, html)
 
     def test_all_teacher_links_still_present(self):
-        """重组导航不得丢入口：14 个教师链接全在 DOM 里。"""
+        """重组导航不得丢入口：14 个教师链接 + 申领进度全在 DOM 里。"""
         html = self.dashboard_html()
         for name in TEACHER_NAV_URLS:
             self.assertIn(reverse(name), html, "missing nav link: %s" % name)
+        self.assertIn(reverse("teacher-library-progress"), html)
 
-    def test_primary_links_come_before_more_menu(self):
+    def test_links_live_inside_their_groups(self):
         html = self.dashboard_html()
-        self.assertIn('id="more-management"', html)
-        menu_at = html.index('id="more-management"')
-        for name in PRIMARY_NAV_URLS:
-            self.assertLess(html.index(reverse(name)), menu_at, name)
-        menu_body_at = html.index('id="more-management-menu"')
-        for name in ("teacher-groups", "teacher-assignments", "teacher-students", "teacher-settings"):
-            self.assertGreater(html.index(reverse(name)), menu_body_at, name)
+        # 只在导航段内定位：品牌链接与页面正文也会出现同样的 href
+        # （如 /teacher/），全页 index 会认错组。
+        nav = html[html.index('id="nav-group-homework"'):]
+        nav = nav[:nav.index("</nav>")]
+        positions = {
+            group_id: nav.index('id="%s-menu"' % group_id)
+            for group_id, _label in self.GROUPS
+        }
+        ordered = [positions[group_id] for group_id, _label in self.GROUPS]
 
-    def test_staff_links_live_inside_more_menu(self):
+        def group_of(url_name):
+            at = nav.index('href="%s"' % reverse(url_name))
+            owner = None
+            for (group_id, _label), menu_at in zip(self.GROUPS, ordered):
+                if at > menu_at:
+                    owner = group_id
+            return owner
+
+        self.assertEqual(group_of("teacher-assignments"), "nav-group-homework")
+        self.assertEqual(group_of("teacher-homework-progress"), "nav-group-homework")
+        self.assertEqual(group_of("teacher-library-progress"), "nav-group-homework")
+        self.assertEqual(group_of("teacher-students"), "nav-group-students")
+        self.assertEqual(group_of("teacher-groups"), "nav-group-students")
+        self.assertEqual(group_of("teacher-schedules"), "nav-group-students")
+        self.assertEqual(group_of("teacher-dashboard"), "nav-group-grading")
+        self.assertEqual(group_of("teacher-grading"), "nav-group-grading")
+        self.assertEqual(group_of("teacher-resubmit-requests"), "nav-group-grading")
+        self.assertEqual(group_of("teacher-today"), "nav-group-data")
+        self.assertEqual(group_of("teacher-analytics"), "nav-group-data")
+        self.assertEqual(group_of("teacher-reports"), "nav-group-data")
+        self.assertEqual(group_of("teacher-settings"), "nav-group-settings")
+
+    def test_staff_links_live_inside_groups(self):
         self.teacher.is_staff = True
         self.teacher.save()
         html = self.dashboard_html()
-        self.assertIn('id="more-management-menu"', html)
-        menu_body_at = html.index('id="more-management-menu"')
-        details_end = html.index("</details>", menu_body_at)
-        for name in ("account-manage", "collaboration-upload"):
-            at = html.index(reverse(name))
-            self.assertGreater(at, menu_body_at, name)
-            self.assertLess(at, details_end, name)
+        settings_at = html.index('id="nav-group-settings-menu"')
+        self.assertGreater(html.index(reverse("account-manage")), settings_at)
+        homework_at = html.index('id="nav-group-homework-menu"')
+        students_at = html.index('id="nav-group-students-menu"')
+        upload_at = html.index(reverse("collaboration-upload"))
+        self.assertGreater(upload_at, homework_at)
+        self.assertLess(upload_at, students_at)
 
     def test_non_staff_teacher_sees_no_staff_links(self):
         html = self.dashboard_html()
         self.assertNotIn(reverse("account-manage"), html)
         self.assertNotIn(reverse("collaboration-upload"), html)
 
-    def test_students_and_guests_see_no_more_menu(self):
+    def test_students_and_guests_see_no_teacher_nav(self):
         student = self.students["张三"].user
         self.client.force_login(student)
         response = self.client.get(reverse("student-dashboard"))
         self.assertEqual(response.status_code, 200)
         student_html = response.content.decode("utf-8")
-        self.assertNotIn("更多管理", student_html)
-        self.assertNotIn('id="more-management"', student_html)
+        self.assertNotIn('id="nav-group-homework"', student_html)
+        self.assertNotIn("申领进度", student_html)
         self.client.logout()
         response = self.client.get(reverse("login"))
         self.assertEqual(response.status_code, 200)
         login_html = response.content.decode("utf-8")
-        self.assertNotIn("更多管理", login_html)
-        self.assertNotIn('id="more-management"', login_html)
+        self.assertNotIn('id="nav-group-homework"', login_html)
+        self.assertNotIn("申领进度", login_html)
 
-    def test_more_menu_css_covers_desktop_and_narrow(self):
+    def test_nav_css_covers_desktop_and_narrow(self):
         css = (BACKEND / "static" / "css" / "homework-web.css").read_text(encoding="utf-8")
-        # 桌面：菜单贴右边缘开，不向右溢出。
+        # 桌面：最后一组（设置）菜单贴右边缘开，不向右溢出。
         self.assertIn(".nav-group--more .nav-group__menu { left: auto; right: 0; }", css)
-        # 窄屏：菜单流内展开，不是绝对定位浮层。
+        # 窄屏：菜单流内展开（base.html 内联样式覆盖全部五组）。
         self.assertIn(".nav-group { position: static; width: 100%; }", css)
-        self.assertIn(".nav-group--more .nav-group__menu { position: static; width: 100%; min-width: 0; box-shadow: none; }", css)
+        html = self.dashboard_html()
+        self.assertIn(
+            ".nav-group__menu { position: static; width: 100%; min-width: 0; box-shadow: none; }",
+            html,
+        )
 
 
 class CrossViewCountConsistencyTests(ConsoleBase):

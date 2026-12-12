@@ -29,6 +29,7 @@ from accounts.models import Profile
 from .access import roles_required
 from .badges import award_badges_for_student, ensure_default_definitions
 from .library_claims import AUTO_EXTEND_DAYS, CLAIM_DAY_CHOICES, next_library_item_id
+from .library_progress import build_library_item_progress, build_library_progress
 from .models import Assignment, BadgeDefinition, ClaimRecord, LibraryItem, MarkdownLibraryItem, StudentBadge
 from .views.common import timezone_now
 
@@ -477,3 +478,49 @@ def library_calendar(request):
         "selected_day": selected_day,
         "detail_entries": detail_entries,
     })
+
+
+# ==== 教师端按作业分模块进度（申领进度，2026-12-13）begin ====
+# 只做加法：两条新只读页面，口径与聚合全在 dashboard/library_progress.py。
+# 权限同其它教师页：教师/管理员，只读教师在 GET 上等同教师（access.py）。
+PROGRESS_TEMPLATE = "dashboard/teacher_library_progress.html"
+
+
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def library_progress(request):
+    """申领进度列表：按学习库条目逐行汇总（申领人数/分桶/完成率/平均/逾期）。"""
+    result = build_library_progress()
+    return render(request, PROGRESS_TEMPLATE, {
+        "page": "progress",
+        "mode": "list",
+        "rows": result["rows"],
+        "baseline_missing": result["baseline_missing"],
+    })
+
+
+@roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
+def library_progress_detail(request, library_item_id: str):
+    """申领进度详情：单个条目逐人进度。
+
+    路由参数是条目编码（LIB-…）；传纯数字时退回按主键找，
+    方便从后台/旧链接跳进来。两者都找不到才 404。
+    """
+    item = LibraryItem.objects.select_related("source_md").filter(
+        library_item_id=library_item_id,
+    ).first()
+    if item is None and str(library_item_id).isdigit():
+        item = LibraryItem.objects.select_related("source_md").filter(
+            pk=int(library_item_id),
+        ).first()
+    if item is None:
+        from django.http import Http404
+
+        raise Http404("学习库条目不存在：%s" % library_item_id)
+    result = build_library_item_progress(item)
+    return render(request, PROGRESS_TEMPLATE, {
+        "page": "progress",
+        "mode": "detail",
+        "row": result["row"],
+        "baseline_missing": result["baseline_missing"],
+    })
+# ==== 教师端按作业分模块进度（申领进度，2026-12-13）end ====

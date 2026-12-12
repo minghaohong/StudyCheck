@@ -167,6 +167,7 @@ def recognized_evidence(
     school_name: str,
     episodes: list[dict[str, Any]],
     manifest: dict[str, Any] | None = None,
+    review_evidence: tuple[list[dict[str, Any]], list[dict[str, Any]], bool] | None = None,
 ) -> tuple[list[set[str]], bool]:
     """算每集的 recognized 证据（baseline | watched | filled | submitted）。
 
@@ -174,6 +175,11 @@ def recognized_evidence(
     返回 ``(evidence, progress_available)``：evidence[i] 是第 i 集的证据名
     集合；progress_available 为 False 表示谱系清单或评审库读不到，调用方
     应 fail-open（不锁定），不要把空证据当成“都没完成”。
+
+    ``review_evidence``（2026-12-13 新增，可选）：调用方批量预读的
+    ``(profiles, reviews, available)``，结构同 ``_load_review_evidence``
+    的返回值；传入时不再逐人查评审库（教师端按作业进度页批量加载用）。
+    不传时行为与从前完全一致。
     """
     evidence: list[set[str]] = [set() for _ in episodes]
     if not episodes:
@@ -238,7 +244,10 @@ def recognized_evidence(
             if url:
                 _mark_by_video_id(_video_id(url), EVIDENCE_BASELINE)
 
-    profiles, reviews, available = _load_review_evidence(student_id, school_name)
+    if review_evidence is None:
+        profiles, reviews, available = _load_review_evidence(student_id, school_name)
+    else:
+        profiles, reviews, available = review_evidence
     if not available:
         return evidence, False
 

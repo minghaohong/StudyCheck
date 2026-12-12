@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}申领进度 | StudyCheck{% endblock %}
+{% block content %}
+<div class="workspace-shell page-stack" style="max-width:1180px;margin:28px auto;padding:0 20px 50px;">
+  <header class="page-heading">
+    <div>
+      <p class="section-kicker">LIBRARY</p>
+      <h1>学习库管理</h1>
+      <p>申领进度按作业（学习库条目）分组：谁申领了、做到哪、谁逾期，一门课一行点进去看逐人。</p>
+    </div>
+  </header>
+  <nav style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;" aria-label="学习库管理">
+    <a class="btn" href="{% url 'teacher-library' %}">上架管理</a>
+    <a class="btn" href="{% url 'teacher-library-claims' %}">认领清单</a>
+    <a class="btn btn-primary" href="{% url 'teacher-library-progress' %}">申领进度</a>
+    <a class="btn" href="{% url 'teacher-library-extend-requests' %}">二次延期审批</a>
+    <a class="btn" href="{% url 'teacher-library-badges' %}">徽章管理</a>
+    <a class="btn" href="{% url 'teacher-library-calendar' %}">学习日历</a>
+  </nav>
+
+  {% if baseline_missing %}
+  <div class="app-message app-message--info" role="status" style="margin-bottom:16px;">基线暂缺：谱系清单读不到，本页进度只按看完/填完/提交证据算，基线认定部分未计入。</div>
+  {% endif %}
+
+  {% if mode == 'list' %}
+  {% if rows %}
+  <section class="card" style="padding:20px;overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;min-width:860px;">
+      <thead>
+        <tr style="text-align:left;border-bottom:2px solid #ddd;">
+          <th style="padding:8px;">作业</th>
+          <th style="padding:8px;">集数</th>
+          <th style="padding:8px;">申领人数</th>
+          <th style="padding:8px;">已完成</th>
+          <th style="padding:8px;">进行中</th>
+          <th style="padding:8px;">未开始</th>
+          <th style="padding:8px;">完成率</th>
+          <th style="padding:8px;">平均进度</th>
+          <th style="padding:8px;">逾期人数</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr style="border-bottom:1px solid #eee;">
+          <td style="padding:8px;">
+            <a href="{% url 'teacher-library-progress-detail' row.library_item_id %}">{{ row.title }}</a>
+            <br><small>{{ row.library_item_id }} · {{ row.course_key }} · {{ row.item_status_label }}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }} 人{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }} 人{% endif %}{% if row.withdrawn_count %} · 已退回/放弃 {{ row.withdrawn_count }} 人（不进分母）{% endif %}</small>
+          </td>
+          <td style="padding:8px;">{{ row.total_episodes }}{% if row.filtered_episodes %}<br><small>验证/可选 {{ row.filtered_episodes }} 集不计</small>{% endif %}</td>
+          <td style="padding:8px;">{{ row.claimed_count }}</td>
+          <td style="padding:8px;">{{ row.completed_count }}</td>
+          <td style="padding:8px;">{{ row.in_progress_count }}</td>
+          <td style="padding:8px;">{{ row.not_started_count }}</td>
+          <td style="padding:8px;">{% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td style="padding:8px;">{% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td style="padding:8px;">{% if row.overdue_count %}<strong style="color:#d32f2f;">{{ row.overdue_count }}</strong>{% else %}0{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% else %}
+  <div class="empty-state-panel"><strong>学习库还是空的</strong><p>先在上架管理里把课程上架，学生申领后这里会出现进度。</p></div>
+  {% endif %}
+  {% endif %}
+
+  {% if mode == 'detail' %}
+  <p style="margin:0 0 12px;"><a href="{% url 'teacher-library-progress' %}">← 回申领进度列表</a></p>
+  <section class="card" style="padding:20px;margin-bottom:18px;">
+    <h2 style="font-size:19px;margin:0 0 8px;">{{ row.title }}</h2>
+    <p style="margin:0;">{{ row.library_item_id }} · {{ row.course_key }} · {{ row.item_status_label }} · 必做 {{ row.total_episodes }} 集{% if row.filtered_episodes %}（验证/可选 {{ row.filtered_episodes }} 集不计入分母）{% endif %} · 申领 {{ row.claimed_count }} 人 · 已完成 {{ row.completed_count }} · 进行中 {{ row.in_progress_count }} · 未开始 {{ row.not_started_count }}{% if row.not_yet_started_count %} · 未到开始 {{ row.not_yet_started_count }}{% endif %}{% if row.unavailable_count %} · 进度暂不可用 {{ row.unavailable_count }}{% endif %} · 完成率 {% if row.completion_rate is not None %}{{ row.completion_rate|floatformat:1 }}%{% else %}—{% endif %} · 平均进度 {% if row.average_percent is not None %}{{ row.average_percent|floatformat:1 }}%{% else %}—{% endif %} · 逾期 {{ row.overdue_count }} 人</p>
+  </section>
+  {% if row.students %}
+  <section class="card" style="padding:20px;overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;min-width:980px;">
+      <thead>
+        <tr style="text-align:left;border-bottom:2px solid #ddd;">
+          <th style="padding:8px;">姓名 · 学校</th>
+          <th style="padding:8px;">进度</th>
+          <th style="padding:8px;">证据构成</th>
+          <th style="padding:8px;">状态</th>
+          <th style="padding:8px;">截止</th>
+          <th style="padding:8px;">首次提交</th>
+          <th style="padding:8px;">逐卡</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for student in row.students %}
+        <tr style="border-bottom:1px solid #eee;{% if student.is_overdue %}background:#fdecea;{% endif %}">
+          <td style="padding:8px;">{{ student.name }}<br><small>{{ student.school }}{% if student.pending_confirm %} · 待确认身份，未建作业{% endif %}</small></td>
+          <td style="padding:8px;">{{ student.recognized }}/{{ student.total }}{% if student.percent is not None %}（{{ student.percent|floatformat:1 }}%）{% endif %}<br><small>{{ student.bucket_label }}{% if student.is_overdue %} · <strong style="color:#d32f2f;">已逾期</strong>{% endif %}</small></td>
+          <td style="padding:8px;"><small>{{ student.evidence_text }}</small></td>
+          <td style="padding:8px;">{{ student.status_label }}<br><small>{{ student.claim_id }}</small></td>
+          <td style="padding:8px;">{{ student.deadline_at|date:"Y-m-d H:i" }}</td>
+          <td style="padding:8px;">{% if student.first_submission_at %}{{ student.first_submission_at }}{% elif student.has_submission %}有提交，台账无回执{% else %}—{% endif %}</td>
+          <td style="padding:8px;"><a href="{% url 'teacher-card-progress' %}?school_name={{ student.school|urlencode }}&amp;assignment_name={{ row.title|urlencode }}&amp;student_name={{ student.name|urlencode }}">逐卡明细</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% else %}
+  <div class="empty-state-panel"><strong>这门课还没有申领</strong><p>学生从学习库申领后，逐人进度会出现在这里。</p></div>
+  {% endif %}
+  {% if row.withdrawn_students %}
+  <section style="margin-top:18px;">
+    <h2 style="font-size:17px;margin:0 0 12px;">已退回 / 已放弃（不进分母）</h2>
+    <div style="display:grid;gap:10px;">
+      {% for student in row.withdrawn_students %}
+      <article class="card" style="padding:14px 20px;">
+        <p style="margin:0;">{{ student.name }} · {{ student.school }} · {{ student.status_label }}（{{ student.claim_id }}）{% if student.pending_confirm %} · 待确认身份，未建作业{% endif %}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+
+  <p style="margin:18px 0 0;color:#666;"><small>口径：分母为申领状态进行中/已延期/已完成/已逾期的人（按姓名+学校去重取最新，已退回/放弃单列不进分母，全局排除名单不计）；集数按 MD 必做集算，验证题与可选集不计入；看完算做完（基线/看完/填完/提交任一证据认集）；完成率 = 已完成 ÷ 申领人数，平均进度只平均进度可读的人；逾期为正交标记，不占分桶；首次提交取提交台账最早回执，旧包提交按视频证据匹配回溯。</small></p>
+</div>
+{% endblock %}
