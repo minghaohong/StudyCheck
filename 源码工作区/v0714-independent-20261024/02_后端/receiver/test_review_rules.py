@@ -306,5 +306,45 @@ class WiringTests(unittest.TestCase):
             self.assertEqual(rule["reasons"], ["low_ai_score"])
 
 
+class InboundRoutingTests(unittest.TestCase):
+    """SC-36 inbound: HTTP payloads pass require_teacher_confirmation first."""
+
+    def _saved(self, payload):
+        with _tempdir() as d:
+            db = Path(d) / "review_results.db"
+            rsc.init_db(db)
+            rsc.save_payload(db, rsc.require_teacher_confirmation(payload))
+            return _row(db, "SELECT score, status, grade_pending_reason, "
+                            "extra_json FROM review_results")
+
+    def test_inbound_clean_pass_auto_passes(self):
+        row = self._saved(_payload(upload_id="up-clean-1", score=90,
+                                   status="passed"))
+        self.assertEqual(row["score"], 90)
+        self.assertEqual(row["status"], "passed")
+        self.assertEqual(row["grade_pending_reason"], "")
+        rule = json.loads(row["extra_json"])["review_rule"]
+        self.assertEqual(rule["decision"], "auto_pass")
+        self.assertEqual(rule["version"], "sc36-v1")
+
+    def test_inbound_low_score_stays_manual(self):
+        row = self._saved(_payload(upload_id="up-low-1", score=50,
+                                   status="passed"))
+        self.assertIsNone(row["score"])
+        self.assertEqual(row["status"], "needs_manual_review")
+        self.assertEqual(row["grade_pending_reason"], "low_ai_score")
+        rule = json.loads(row["extra_json"])["review_rule"]
+        self.assertEqual(rule["decision"], "manual_review")
+
+    def test_inbound_failed_stays_manual_not_applicable(self):
+        row = self._saved(_payload(upload_id="up-clean-4", score=0,
+                                   status="failed",
+                                   summary="answer mismatch"))
+        self.assertEqual(row["score"], 0)
+        self.assertEqual(row["status"], "needs_manual_review")
+        rule = json.loads(row["extra_json"])["review_rule"]
+        self.assertEqual(rule["decision"], "not_applicable")
+
+
 if __name__ == "__main__":
     unittest.main()

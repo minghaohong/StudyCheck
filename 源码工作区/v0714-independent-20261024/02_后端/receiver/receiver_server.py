@@ -1936,7 +1936,15 @@ def save_payload(
                         _sc36_extra = {}
                         result["extra"] = _sc36_extra
                     _sc36_decision = _sc36["decision"]
-                    if str(result.get("status") or "") != "passed":
+                    # Inbound HTTP payloads are first forced to
+                    # needs_manual_review by require_teacher_confirmation;
+                    # the client's passing claim survives in ai_initial_status.
+                    # Route on that claim so clean inbound submissions can
+                    # auto-pass instead of always recording not_applicable.
+                    _initial_status = str(
+                        _sc36_extra.get("ai_initial_status")
+                        or result.get("status") or "")
+                    if _initial_status != "passed":
                         _sc36_decision = "not_applicable"
                     _sc36_extra["review_rule"] = {
                         "version": _sc36["rule_version"],
@@ -1945,7 +1953,9 @@ def save_payload(
                         "sampled": bool(_sc36["sampled"]),
                         "prior_hold_reason": _sc36["prior_hold_reason"],
                     }
-                    if (
+                    if _sc36_decision == "auto_pass" and not _pending_reason:
+                        _write_status = "passed"
+                    elif (
                         _sc36_decision == "manual_review"
                         and not _pending_reason
                         and _sc36["reasons"]
