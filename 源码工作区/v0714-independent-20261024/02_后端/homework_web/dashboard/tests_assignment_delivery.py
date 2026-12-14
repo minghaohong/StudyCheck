@@ -492,3 +492,89 @@ class AssignmentClientLiveServerTests(LiveServerTestCase):
             self.assertEqual(len(homepage), 1)
             self.assertEqual(homepage[0]["title"], "光学设计")
             self.assertEqual(Path(homepage[0]["local_path"]).read_text(encoding="utf-8"), markdown)
+
+
+class CloudProfileScopeFallbackTests(TestCase):
+    """091：新身份只有云端档案时，同校已发布作业能下发（scope 兜底）。
+
+    以前 _resolve_student_scope 只认 Django Profile 与 review_results，
+    新身份两者皆无恒返回空列表。兜底只做加法：同名同校才认，错校/查无
+    此人仍为空，老路径优先级不变。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.review_db = Path(self.tmp.name) / "review_results.db"
+        build_review_database_with_student(self.review_db)
+        with closing(sqlite3.connect(self.review_db)) as conn:
+            conn.execute(
+                """
+                CREATE TABLE student_cloud_profiles (
+                    identity_key TEXT PRIMARY KEY,
+                    student_name TEXT NOT NULL,
+                    school_name TEXT NOT NULL,
+                    recovery_code_hash TEXT NOT NULL DEFAULT '',
+                    snapshot_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            conn.executemany(
+                "INSERT INTO student_cloud_profiles (identity_key, student_name, school_name) VALUES (?, ?, ?)",
+                [
+                    ("k-new", "新同学", "示例学校"),
+                    ("k-dup-a", "重名同学", "示例学校"),
+                    ("k-dup-b", "重名同学", "外地学校"),
+                ],
+            )
+            conn.commit()
+        s = self.settings(REVIEW_DATABASE_PATH=self.review_db)
+        s.enable()
+        self.addCleanup(s.disable)
+        self.teacher = get_user_model().objects.create_user("cloud_teacher", password="ExamplePass2026!")
+        self.teacher.profile.role = Profile.Role.TEACHER
+        self.teacher.profile.save(update_fields=("role",))
+        Assignment.objects.create(
+            title="同校已发布", school_name="示例学校", audience="",
+            status=Assignment.Status.PUBLISHED, created_by=self.teacher,
+        )
+        Assignment.objects.create(
+            title="外校已发布", school_name="外地学校", audience="",
+            status=Assignment.Status.PUBLISHED, created_by=self.teacher,
+        )
+
+    def _titles(self, params):
+        resp = self.client.get(reverse("api-assignment-list"), params)
+        self.assertEqual(resp.status_code, 200)
+        return [item["title"] for item in resp.json()["assignments"]]
+
+    def test_new_cloud_identity_gets_same_school_published(self):
+        self.assertEqual(
+            self._titles({"student_id": "新同学", "school_name": "示例学校"}),
+            ["同校已发布"],
+        )
+
+    def test_cloud_identity_wrong_school_gets_nothing(self):
+        self.assertEqual(
+            self._titles({"student_id": "新同学", "school_name": "外地学校"}),
+            [],
+        )
+
+    def test_unknown_student_still_gets_nothing(self):
+        self.assertEqual(
+            self._titles({"student_id": "查无此人", "school_name": "示例学校"}),
+            [],
+        )
+
+    def test_cloud_identity_without_school_unique_match(self):
+        self.assertEqual(self._titles({"student_id": "新同学"}), ["同校已发布"])
+
+    def test_cloud_identity_without_school_ambiguous_match_gets_nothing(self):
+        # 同名两校且请求没带学校：不猜，仍为空；带学校则按同校下发。
+        self.assertEqual(self._titles({"student_id": "重名同学"}), [])
+        self.assertEqual(
+            self._titles({"student_id": "重名同学", "school_name": "示例学校"}),
+            ["同校已发布"],
+        )

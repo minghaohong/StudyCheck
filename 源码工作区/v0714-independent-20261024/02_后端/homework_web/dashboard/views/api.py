@@ -426,6 +426,12 @@ def _resolve_student_scope(student_id: str, school_name: str = ""):
 
     Returns None when the student cannot be resolved (missing DB / missing
     student_id column / no row) — callers treat that as "no visible assignments".
+
+    091 加法兜底：新身份（只有云端档案、没交过作业、老师没建 Profile）以前
+    在这里恒返回 None，同校已发布作业也下发不到。现在 review_results 查不到
+    时再查 student_cloud_profiles：请求带 school_name 时须同名同校才认；
+    没带学校时同名档案须恰好只有一所学校才认（多校同名不猜）。老学生
+    Profile / review_results 两条原路径的优先级与结果一字不动。
     """
     student_id = (student_id or "").strip()
     if not student_id:
@@ -447,20 +453,42 @@ def _resolve_student_scope(student_id: str, school_name: str = ""):
         uri = f"{path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
             columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(review_results)").fetchall()}
-            if "student_id" not in columns:
-                return None
-            class_expr = "class_name" if "class_name" in columns else "''"
-            row = conn.execute(
-                f"""SELECT school_name, {class_expr} AS class_name
-                    FROM review_results WHERE student_id = ?
-                    ORDER BY updated_at DESC LIMIT 1""",
-                (student_id,),
-            ).fetchone()
+            if "student_id" in columns:
+                class_expr = "class_name" if "class_name" in columns else "''"
+                row = conn.execute(
+                    f"""SELECT school_name, {class_expr} AS class_name
+                        FROM review_results WHERE student_id = ?
+                        ORDER BY updated_at DESC LIMIT 1""",
+                    (student_id,),
+                ).fetchone()
+                if row is not None:
+                    return str(row[0] or "").strip(), str(row[1] or "").strip()
+            # 091：云端档案兜底（只读）。表/列缺失时静默回落 None，老库不受影响。
+            profile_columns = {
+                str(row[1])
+                for row in conn.execute("PRAGMA table_info(student_cloud_profiles)").fetchall()
+            }
+            if {"student_name", "school_name"} <= profile_columns:
+                if school_name:
+                    cloud_row = conn.execute(
+                        """SELECT school_name FROM student_cloud_profiles
+                           WHERE student_name = ? AND school_name = ? LIMIT 1""",
+                        (student_id, school_name),
+                    ).fetchone()
+                    if cloud_row is not None:
+                        return str(cloud_row[0] or "").strip(), ""
+                else:
+                    cloud_rows = conn.execute(
+                        """SELECT DISTINCT school_name FROM student_cloud_profiles
+                           WHERE student_name = ?""",
+                        (student_id,),
+                    ).fetchall()
+                    schools = {str(row[0] or "").strip() for row in cloud_rows if str(row[0] or "").strip()}
+                    if len(schools) == 1:
+                        return schools.pop(), ""
     except sqlite3.Error:
         return None
-    if row is None:
-        return None
-    return str(row[0] or "").strip(), str(row[1] or "").strip()
+    return None
 
 
 def _audience_tokens(audience: str) -> set:

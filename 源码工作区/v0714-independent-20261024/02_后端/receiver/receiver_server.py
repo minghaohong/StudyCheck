@@ -6,6 +6,7 @@ import binascii
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import threading
@@ -23,7 +24,7 @@ _receiver_dir = str(Path(__file__).resolve().parent)
 if _receiver_dir not in sys.path:
     sys.path.insert(0, _receiver_dir)
 
-from student_profile_store import (MAX_REQUEST_BYTES, ProfileSyncError, bind_profile, init_profile_tables, save_snapshot, save_answer_windows, save_avatar)
+from student_profile_store import (MAX_REQUEST_BYTES, ProfileSyncError, bind_profile, init_profile_tables, save_snapshot, save_answer_windows, save_avatar, watch_summary_is_complete)
 # M6(SC-05): 设备令牌核验与归属改写（只做加法，旧共享令牌路不动）。
 from device_auth import (
     apply_device_identity,
@@ -745,6 +746,425 @@ def ensure_published_assignment_accepts_submission(
     if deadline_at and now > deadline_at:
         raise AssignmentPolicyError("ASSIGNMENT_DEADLINE_PASSED", "作业已超过截止时间，云端不再接收提交。")
 
+
+# ==== 091 本地导入课快照认账 begin ====
+# 背景：学生本地导入 MD（如修复版黑马 C 语言 157 集）时云端没有托管
+# Assignment，计时心跳又常因离线补传被 heartbeat_gap 打掉大半，本地明明
+# 看满 100%、快照 watch_summary 已达标，服务端计时却恒不够，0.15.1 的
+# complete_video 闸门不开作答窗口、自查提交全堵死。
+# 本组函数只做只读放行：无托管 Assignment 匹配的本地课，若该生云端快照
+# 对应课程 item 的 watch_summary 已达标（watch_summary_is_complete 口径：
+# 有效 >=85% 且位置 >=90%），计时响应 eligible=true、提交门禁放行。
+# 铁律：绝不回写/造心跳行、绝不造提交；托管作业（accounts 库
+# dashboard_assignment 按 assignment_id 或 title 命中）一律不走快照，
+# 计时与门禁口径一字不动。查不到/对不上就不放行，不猜。
+
+_snapshot_cache: dict[tuple[str, str, str], tuple[str, list[dict[str, Any]]]] = {}
+_snapshot_cache_lock = threading.Lock()
+
+
+def _snapshot_float(value: Any) -> float:
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if number > 0 else 0.0
+
+
+def _managed_assignment_exists(
+    accounts_database_path: Path | str | None,
+    school_name: str,
+    assignment_keys: Any,
+) -> bool:
+    """accounts 库里是否存在托管 Assignment 命中任一 key（id 或 title）。
+
+    school_name 给定时限同校；没给（计时链路客户端不带学校）时任一学校
+    命中都算托管——宁可本地课少一条快照放行，也不让托管作业借快照绕过
+    服务端计时。库/表缺失时返回 False，与 ensure_published 的老链路兼容
+    口径一致（无托管记录即按本地课处理）。
+    """
+    keys = [str(key or "").strip() for key in (assignment_keys or [])]
+    keys = [key for key in dict.fromkeys(keys) if key]
+    if not keys or accounts_database_path is None:
+        return False
+    path = Path(accounts_database_path)
+    if not path.is_file():
+        return False
+    placeholders = ",".join("?" for _ in keys)
+    sql = (
+        "SELECT 1 FROM dashboard_assignment "
+        f"WHERE (assignment_id IN ({placeholders}) OR title IN ({placeholders}))"
+    )
+    params: list[Any] = [*keys, *keys]
+    school_name = str(school_name or "").strip()
+    if school_name:
+        sql += " AND school_name = ?"
+        params.append(school_name)
+    try:
+        uri = f"{path.resolve().as_uri()}?mode=ro"
+        with sqlite3.connect(uri, uri=True, timeout=1.0) as conn:
+            table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dashboard_assignment'"
+            ).fetchone()
+            if not table:
+                return False
+            return conn.execute(sql + " LIMIT 1", params).fetchone() is not None
+    except sqlite3.Error:
+        return False
+
+
+def _load_cloud_snapshots(
+    review_db_path: Path | str | None,
+    student_name: str,
+    school_name: str = "",
+) -> list[dict[str, Any]]:
+    """只读拉该生云端档案快照（student_cloud_profiles.snapshot_json）。
+
+    计时心跳每 5 秒一发，快照 JSON 可达数百 KB：按内容哈希缓存解析结果，
+    内容没变不重复 json.loads。缓存只存解析后的 dict，不写任何库。
+    """
+    student_name = str(student_name or "").strip()
+    school_name = str(school_name or "").strip()
+    if not student_name or review_db_path is None:
+        return []
+    path = Path(review_db_path)
+    if not path.is_file():
+        return []
+    try:
+        uri = f"{path.resolve().as_uri()}?mode=ro"
+        with sqlite3.connect(uri, uri=True, timeout=1.0) as conn:
+            table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_cloud_profiles'"
+            ).fetchone()
+            if not table:
+                return []
+            if school_name:
+                rows = conn.execute(
+                    "SELECT snapshot_json FROM student_cloud_profiles "
+                    "WHERE student_name = ? AND school_name = ?",
+                    (student_name, school_name),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT snapshot_json FROM student_cloud_profiles WHERE student_name = ?",
+                    (student_name,),
+                ).fetchall()
+    except sqlite3.Error:
+        return []
+    raw_texts = [str(row[0] or "") for row in rows]
+    digest = hashlib.sha256("\n".join(raw_texts).encode("utf-8", "replace")).hexdigest()
+    cache_key = (str(path), student_name, school_name)
+    with _snapshot_cache_lock:
+        cached = _snapshot_cache.get(cache_key)
+        if cached is not None and cached[0] == digest:
+            return cached[1]
+    snapshots: list[dict[str, Any]] = []
+    for raw in raw_texts:
+        try:
+            parsed = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            snapshots.append(parsed)
+    with _snapshot_cache_lock:
+        if len(_snapshot_cache) > 512:
+            _snapshot_cache.clear()
+        _snapshot_cache[cache_key] = (digest, snapshots)
+    return snapshots
+
+
+def _course_key_matches(candidate: str, assignment_key: str) -> bool:
+    """课程标识与 assignment_key 的稳定匹配。
+
+    实测形态（测试身份）：assignment_key = MD stem
+    ``黑马C语言_..._20261213-70275b7588``，快照 course_id =
+    ``<stem>_7b7a2cfd10``、content_key = ``<stem>_70275b758894``。
+    认相等，或 candidate 以 ``key_`` / ``key-`` 为前缀（分隔符边界，
+    避免短 key 前缀误撞长课程名）；key 太短（<4）不认前缀。
+    """
+    candidate = str(candidate or "").strip()
+    assignment_key = str(assignment_key or "").strip()
+    if not candidate or not assignment_key:
+        return False
+    if candidate == assignment_key:
+        return True
+    if len(assignment_key) < 4:
+        return False
+    return candidate.startswith(assignment_key + "_") or candidate.startswith(assignment_key + "-")
+
+
+def _iter_snapshot_courses(snapshot: dict[str, Any]):
+    progress = snapshot.get("progress") if isinstance(snapshot, dict) else None
+    courses = progress.get("courses") if isinstance(progress, dict) else None
+    if courses is None and isinstance(snapshot, dict):
+        courses = snapshot.get("courses")
+    if isinstance(courses, dict):
+        for course_id, course in courses.items():
+            if isinstance(course, dict):
+                yield str(course_id or ""), course
+    elif isinstance(courses, list):
+        for course in courses:
+            if isinstance(course, dict):
+                yield str(course.get("course_id") or course.get("id") or ""), course
+
+
+def _course_matches_assignment(course_id: str, course: dict[str, Any], assignment_keys: list[str]) -> bool:
+    markdown_path = str(course.get("markdown_path") or "").strip()
+    markdown_stem = ""
+    if markdown_path:
+        markdown_stem = re.sub(r"\.(md|markdown)$", "", markdown_path.replace("\\", "/").rsplit("/", 1)[-1], flags=re.IGNORECASE)
+    candidates = [
+        course_id,
+        str(course.get("course_id") or ""),
+        str(course.get("content_key") or ""),
+        str(course.get("title") or ""),
+        markdown_stem,
+    ]
+    return any(
+        _course_key_matches(candidate, key)
+        for candidate in candidates
+        for key in assignment_keys
+    )
+
+
+def _iter_course_items(course: dict[str, Any]):
+    items = course.get("items")
+    if isinstance(items, dict):
+        for item_key, item in items.items():
+            if isinstance(item, dict):
+                yield str(item_key or ""), item
+    elif isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict):
+                yield str(item.get("id") or item.get("video_id") or item.get("video_key") or ""), item
+
+
+def _video_title_core(title: str) -> str:
+    # 快照 item 标题常带 P 编号前缀（P002 核心语法-04-常量），客户端上报的
+    # video_title 是长标题（... p10 核心语法-04-常量）；剥掉 P 前缀后比核心段。
+    return re.sub(r"^[Pp]\d+\s*", "", str(title or "").strip()).strip()
+
+
+def _item_matches_video(
+    item_key: str,
+    item: dict[str, Any],
+    *,
+    video_key: str = "",
+    video_title: str = "",
+    video_url: str = "",
+) -> bool:
+    video_key = str(video_key or "").strip()
+    if video_key:
+        item_ids = {
+            str(item_key or "").strip(),
+            str(item.get("id") or "").strip(),
+            str(item.get("video_id") or "").strip(),
+            str(item.get("video_key") or "").strip(),
+        }
+        if video_key in item_ids:
+            return True
+    video_url = str(video_url or "").strip()
+    if video_url and video_url == str(item.get("url") or "").strip():
+        return True
+    item_core = _video_title_core(str(item.get("title") or ""))
+    video_core = _video_title_core(video_title)
+    if len(item_core) >= 4 and video_core:
+        if item_core == video_core or video_core.endswith(item_core) or item_core.endswith(video_core):
+            return True
+    return False
+
+
+def _summary_effective_seconds(summary: dict[str, Any]) -> float:
+    effective = _snapshot_float(summary.get("effective_watch_seconds"))
+    if effective > 0:
+        return effective
+    return _snapshot_float(summary.get("duration_seconds")) * _snapshot_float(
+        summary.get("effective_watch_ratio")
+    )
+
+
+def snapshot_watch_evidence(
+    review_db_path: Path | str | None,
+    *,
+    student_name: str,
+    school_name: str = "",
+    assignment_keys: Any,
+    video_key: str = "",
+    video_title: str = "",
+    video_url: str = "",
+    video_keys: Any = None,
+    learning_day_key: str = "",
+) -> dict[str, Any] | None:
+    """查快照里对应课程已达标 item 的观看证据（纯只读，查不到返回 None）。
+
+    - 给了 video_key/title/url：只认匹配到的那一集，达标才返回。
+    - 给了 video_keys（提交证据里的逐集 video_id）：每一集都须匹配且
+      达标，缺一集不放行；返回达标集有效秒数之和。
+    - 都没给（提交门禁只有学习日）：认该学习日（或全课）已达标集之和，
+      由调用方与 required 比。
+    """
+    keys = [str(key or "").strip() for key in (assignment_keys or [])]
+    keys = [key for key in dict.fromkeys(keys) if key]
+    if not keys:
+        return None
+    wanted_keys = [str(key or "").strip() for key in (video_keys or [])]
+    wanted_keys = [key for key in dict.fromkeys(wanted_keys) if key]
+    single_video = bool(str(video_key or "").strip() or str(video_title or "").strip() or str(video_url or "").strip())
+    day_key = str(learning_day_key or "").strip()
+    for snapshot in _load_cloud_snapshots(review_db_path, student_name, school_name):
+        for course_id, course in _iter_snapshot_courses(snapshot):
+            if not _course_matches_assignment(course_id, course, keys):
+                continue
+            complete: list[tuple[str, dict[str, Any], float]] = []
+            for item_key, item in _iter_course_items(course):
+                summary = item.get("watch_summary")
+                if not watch_summary_is_complete(summary):
+                    continue
+                complete.append((item_key, item, _summary_effective_seconds(summary)))
+            if single_video:
+                for item_key, item, effective in complete:
+                    if _item_matches_video(
+                        item_key, item,
+                        video_key=video_key, video_title=video_title, video_url=video_url,
+                    ):
+                        return {
+                            "effective_seconds": effective,
+                            "complete_count": 1,
+                            "item_keys": [item_key],
+                            "course_id": course_id,
+                        }
+                continue
+            if wanted_keys:
+                matched: dict[str, float] = {}
+                for wanted in wanted_keys:
+                    for item_key, item, effective in complete:
+                        if _item_matches_video(item_key, item, video_key=wanted):
+                            matched[wanted] = effective
+                            break
+                if len(matched) == len(wanted_keys):
+                    return {
+                        "effective_seconds": sum(matched.values()),
+                        "complete_count": len(matched),
+                        "item_keys": sorted(matched),
+                        "course_id": course_id,
+                    }
+                continue
+            scoped = [
+                (item_key, effective)
+                for item_key, item, effective in complete
+                if not day_key or str(item.get("day_key") or "").strip() == day_key
+            ]
+            if scoped:
+                return {
+                    "effective_seconds": sum(effective for _, effective in scoped),
+                    "complete_count": len(scoped),
+                    "item_keys": [item_key for item_key, _ in scoped],
+                    "course_id": course_id,
+                }
+    return None
+
+
+def apply_snapshot_watch_summary(
+    view: dict[str, Any],
+    *,
+    review_db_path: Path | str | None,
+    accounts_db_path: Path | str | None = None,
+    video_key: str = "",
+    video_title: str = "",
+    video_url: str = "",
+    school_name: str = "",
+) -> dict[str, Any]:
+    """计时响应快照放行分支：本地课快照已达标时 eligible=true。
+
+    只改响应 dict 的副本（effective_seconds 至少 required、与快照有效
+    秒数取大），不写学习库、不造心跳。已 eligible、托管作业、快照查
+    不到/未达标时原样返回，输出字段与改前一致；放行时多带
+    eligible_source=snapshot_watch_summary 标记来源（老客户端忽略）。
+    """
+    if not isinstance(view, dict) or view.get("eligible"):
+        return view
+    assignment_key = str(view.get("assignment_key") or "").strip()
+    student_id = str(view.get("student_id") or "").strip()
+    required = _snapshot_float(view.get("required_seconds"))
+    if not assignment_key or not student_id or required <= 0:
+        return view
+    if not (str(video_key or "").strip() or str(video_title or "").strip() or str(video_url or "").strip()):
+        return view
+    if _managed_assignment_exists(accounts_db_path, school_name, [assignment_key]):
+        return view
+    evidence = snapshot_watch_evidence(
+        review_db_path,
+        student_name=student_id,
+        school_name=school_name,
+        assignment_keys=[assignment_key],
+        video_key=video_key,
+        video_title=video_title,
+        video_url=video_url,
+    )
+    if evidence is None:
+        return view
+    updated = dict(view)
+    updated["effective_seconds"] = round(
+        max(
+            _snapshot_float(view.get("effective_seconds")),
+            required,
+            _snapshot_float(evidence.get("effective_seconds")),
+        ),
+        3,
+    )
+    updated["eligible"] = True
+    updated["eligible_source"] = "snapshot_watch_summary"
+    return updated
+
+
+def _session_video_identity(
+    learning_db_path: Path | str | None,
+    session_id: str,
+    assignment_key: str,
+) -> tuple[str, str, str]:
+    """finish/查询响应没有 video_key：从本会话最近心跳、再从 video_key_map
+    反推当前集 (video_key, title, url)。反推不到返回空串，上层不放行。"""
+    if learning_db_path is None:
+        return "", "", ""
+    path = Path(learning_db_path)
+    if not path.is_file():
+        return "", "", ""
+    video_key = ""
+    try:
+        uri = f"{path.resolve().as_uri()}?mode=ro"
+        with sqlite3.connect(uri, uri=True, timeout=1.0) as conn:
+            tables = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "learning_heartbeats" in tables and session_id:
+                row = conn.execute(
+                    "SELECT video_key FROM learning_heartbeats "
+                    "WHERE session_id = ? AND video_key != '' ORDER BY id DESC LIMIT 1",
+                    (session_id,),
+                ).fetchone()
+                if row is not None:
+                    video_key = str(row[0] or "").strip()
+            if "video_key_map" in tables:
+                if video_key:
+                    row = conn.execute(
+                        "SELECT video_key, title, url FROM video_key_map WHERE video_key = ?",
+                        (video_key,),
+                    ).fetchone()
+                    if row is not None:
+                        return str(row[0] or ""), str(row[1] or ""), str(row[2] or "")
+                    return video_key, "", ""
+                if assignment_key:
+                    row = conn.execute(
+                        "SELECT video_key, title, url FROM video_key_map "
+                        "WHERE assignment_key = ? ORDER BY last_seen_at DESC LIMIT 1",
+                        (assignment_key,),
+                    ).fetchone()
+                    if row is not None:
+                        return str(row[0] or ""), str(row[1] or ""), str(row[2] or "")
+    except sqlite3.Error:
+        return video_key, "", ""
+    return video_key, "", ""
+
+# ==== 091 本地导入课快照认账 end ====
 
 def user_message_for_closed_assignment(message: str) -> str:
     detail = str(message or "").strip()
@@ -1470,10 +1890,18 @@ def check_watch_time_gate(
     learning_day_key: str = "",
     required_seconds: float | None = None,
     review_db_path: Path | str | None = None,
+    accounts_db_path: Path | str | None = None,
+    assignment_name: str = "",
+    video_keys: Any = None,
 ) -> dict[str, Any]:
     """提交时长门禁判定（纯查，不写库）。返回 met/effective/required/shortfall。
 
     required 为 0/None/未知时 met=True（文字任务等无观看要求的作业不拦）。
+    091：心跳不够时，无托管 Assignment 的本地导入课认云端快照
+    watch_summary 达标放行（reason=snapshot_watch_summary）；托管作业
+    不走快照，心跳口径一字不动。assignment_name 是本地课 MD stem
+    （提交 assignment_key 常是短哈希，对不上快照课程，须靠它匹配）；
+    video_keys 是提交证据里的逐集 video_id，给了则逐集都须达标。
     """
     required = float(required_seconds or 0)
     if required <= 0:
@@ -1490,13 +1918,45 @@ def check_watch_time_gate(
             "shortfall_seconds": 0.0, "reason": "already_scored",
         }
     effective = _heartbeat_effective_seconds(learning_db_path, student_id=student_id, assignment_key=assignment_key)
+    if effective >= required:
+        return {
+            "met": True,
+            "effective_seconds": round(effective, 1),
+            "required_seconds": required,
+            "shortfall_seconds": 0.0,
+            "reason": "ok",
+        }
+    # 091 本地导入课快照认账：只在心跳不够、且无托管 Assignment 命中时
+    # 才查快照；托管作业走到这里仍按原口径拦下。
+    snapshot_keys = [assignment_key, assignment_name]
+    if review_db_path is not None and not _managed_assignment_exists(
+        accounts_db_path, school_name, snapshot_keys
+    ):
+        evidence = snapshot_watch_evidence(
+            review_db_path,
+            student_name=name,
+            school_name=school_name,
+            assignment_keys=snapshot_keys,
+            video_keys=video_keys,
+            learning_day_key=learning_day_key,
+        )
+        if evidence is not None and _snapshot_float(evidence.get("effective_seconds")) >= required:
+            return {
+                "met": True,
+                "effective_seconds": round(
+                    max(effective, _snapshot_float(evidence.get("effective_seconds"))), 1
+                ),
+                "required_seconds": required,
+                "shortfall_seconds": 0.0,
+                "reason": "snapshot_watch_summary",
+            }
     shortfall = max(0.0, required - effective)
     return {
-        "met": effective >= required,
+        "met": False,
         "effective_seconds": round(effective, 1),
         "required_seconds": required,
         "shortfall_seconds": round(shortfall, 1),
-        "reason": "ok" if effective >= required else "watch_time_insufficient",
+        "reason": "watch_time_insufficient",
     }
 
 
@@ -1847,6 +2307,15 @@ def save_payload(
                     if _required is None:
                         _extra_required = (result.get("extra") or {}).get("watch_required_seconds", (result.get("extra") or {}).get("required_seconds"))
                         _required = _extra_required
+                    # 091：提交证据里的逐集 video_id 给门禁做快照逐集匹配；
+                    # assignment_name（MD stem）匹配快照课程，accounts 库
+                    # 判断托管作业（托管不走快照）。
+                    _evidence = (result.get("extra") or {}).get("answer_window_evidence")
+                    _video_keys = [
+                        str(entry.get("video_id") or "").strip()
+                        for entry in (_evidence if isinstance(_evidence, list) else [])
+                        if isinstance(entry, dict) and str(entry.get("video_id") or "").strip()
+                    ]
                     _gate = check_watch_time_gate(
                         learning_db_path,
                         student_id=str(result["student_id"]),
@@ -1856,6 +2325,9 @@ def save_payload(
                         learning_day_key=str(batch["learning_day_key"]),
                         required_seconds=_required,
                         review_db_path=database_path,
+                        accounts_db_path=assignment_policy_db_path,
+                        assignment_name=str(batch.get("assignment_name") or ""),
+                        video_keys=_video_keys,
                     )
                     if not _gate["met"]:
                         raise WatchTimeInsufficientError(watch_time_blocker(_gate))
@@ -3904,6 +4376,37 @@ class ReceiverHandler(BaseHTTPRequestHandler):
     def _timer_db_path(self) -> Path:
         return Path(self.server.config.database_path).parent / "learning_sessions.db"
 
+    def _timer_snapshot_view(self, view, *, video_key="", video_title="", video_url=""):
+        """091：本地导入课快照认账（只改响应，不写库、不造心跳）。
+
+        建会话/心跳带 video_key/title/url 直接匹配；finish/查询没带时
+        从本会话最近心跳或 video_key_map 反推当前集。托管作业在
+        apply_snapshot_watch_summary 内被挡下，口径不动。
+        """
+        try:
+            if not (video_key or video_title or video_url):
+                video_key, video_title, video_url = _session_video_identity(
+                    self._timer_db_path(),
+                    str(view.get("session_id") or ""),
+                    str(view.get("assignment_key") or ""),
+                )
+            elif video_key and not (video_title or video_url) and _timer_store is not None:
+                mapped = _timer_store.lookup_video_key(self._timer_db_path(), video_key)
+                if mapped:
+                    video_title = str(mapped.get("title") or "")
+                    video_url = str(mapped.get("url") or "")
+            return apply_snapshot_watch_summary(
+                view,
+                review_db_path=self.server.config.database_path,
+                accounts_db_path=self.server.config.teacher_feedback_db_path,
+                video_key=video_key,
+                video_title=video_title,
+                video_url=video_url,
+            )
+        except Exception:
+            # 快照认账是放行加法：任何异常都回落原计时响应，绝不阻断心跳链。
+            return view
+
     def _timer_thresholds(self) -> tuple[float, float]:
         cfg = self.server.config
         gap = float(getattr(cfg, "heartbeat_gap_threshold_seconds", 15.0))
@@ -4071,6 +4574,12 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         except Exception:
             pass
         reused = bool(session.pop("reused", False))
+        session = self._timer_snapshot_view(
+            session,
+            video_key=str(payload.get("video_key") or ""),
+            video_title=str(payload.get("video_title") or ""),
+            video_url=str(payload.get("video_url") or ""),
+        )
         self.respond(*make_json_response(HTTPStatus.OK, {
             "success": True,
             **session,
@@ -4147,6 +4656,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             return
         _cv = str(payload.get("client_version") or "").strip()
         _upgrade = client_version_upgrade_hint(_cv)
+        view = self._timer_snapshot_view(view, video_key=str(payload.get("video_key") or ""))
         self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "heartbeat accepted", **_upgrade}))
 
     def _timer_finish(self, session_id: str) -> None:
@@ -4178,6 +4688,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         except sqlite3.OperationalError:
             self._timer_busy_response()
             return
+        view = self._timer_snapshot_view(view)
         self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "session finished"}))
 
     def handle_learning_session_get(self, parsed_url) -> None:
@@ -4209,6 +4720,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         except sqlite3.OperationalError:
             self._timer_busy_response()
             return
+        view = self._timer_snapshot_view(view)
         self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "ok"}))
     # ==== doubao authoritative_timer end ====
 

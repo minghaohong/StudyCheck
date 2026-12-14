@@ -779,3 +779,249 @@ class FixGongleiHistorySchemaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(rsl is not None, "live receiver_server 模块不可导入")
+class SnapshotWatchSummaryTests(unittest.TestCase):
+    """091：本地导入课快照认账（计时响应 + 提交门禁），托管作业不动。
+
+    fixture 按 2026-12-14 测试身份实测形态：assignment_key = MD stem
+    （含 -<sha前10> 后缀），快照 course_id = stem_<hash>、content_key =
+    stem_<hash>，items 是以 video_key 为键的 dict，watch_summary 有效
+    100% / 位置 100%。全程只读断言：不造心跳行、不回写会话。
+    """
+
+    STEM = "黑马C语言_157集_StudyCheck逐集作业_完整修复版_20261213-70275b7588"
+    STUDENT = "更新测试1214"
+    SCHOOL = "更新测试学校"
+
+    def _summary(self, duration, ratio=1.0, position=1.0):
+        return {
+            "duration_seconds": duration,
+            "effective_watch_seconds": duration * ratio,
+            "effective_watch_ratio": ratio,
+            "max_position_seconds": duration * position,
+            "max_position_ratio": position,
+        }
+
+    def _review_db(self, tmp, *, p002_ratio=1.0):
+        db = Path(tmp) / "review_results.db"
+        rsl.init_db(db)
+        snapshot = {
+            "progress": {
+                "courses": {
+                    self.STEM + "_7b7a2cfd10": {
+                        "content_key": self.STEM + "_70275b758894",
+                        "title": "黑马程序员 C 语言零基础入门到精通｜StudyCheck 逐集作业（157 集完整修复版）",
+                        "markdown_path": "D:\\imports\\" + self.STEM + ".md",
+                        "items": {
+                            "eda9990747": {
+                                "video_number": 1, "title": "长标题 p09 核心语法-03-关键字",
+                                "day_key": "day01",
+                                "url": "https://www.bilibili.com/video/BV1Xa4y1k7LU/?p=9",
+                                "completed": True, "watch_summary": self._summary(228.86),
+                            },
+                            "7cf387daec": {
+                                "video_number": 2, "title": "P002 核心语法-04-常量",
+                                "day_key": "day01",
+                                "url": "https://www.bilibili.com/video/BV1Xa4y1k7LU/?p=10",
+                                "completed": True,
+                                "watch_summary": self._summary(675.28, ratio=p002_ratio, position=p002_ratio),
+                            },
+                            "ae35c7924c": {
+                                "video_number": 3, "title": "P003 核心语法-05-实型常量细节补充",
+                                "day_key": "day01",
+                                "url": "https://www.bilibili.com/video/BV1Xa4y1k7LU/?p=11",
+                                "completed": False, "watch_summary": self._summary(300.0, ratio=0.5, position=0.5),
+                            },
+                        },
+                    }
+                }
+            },
+            "answer_windows": [],
+        }
+        with closing(sqlite3.connect(db)) as conn:
+            conn.execute(
+                """
+                CREATE TABLE student_cloud_profiles (
+                    identity_key TEXT PRIMARY KEY, student_name TEXT NOT NULL,
+                    school_name TEXT NOT NULL, recovery_code_hash TEXT NOT NULL DEFAULT '',
+                    snapshot_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            conn.execute(
+                "INSERT INTO student_cloud_profiles (identity_key, student_name, school_name, snapshot_json) VALUES (?, ?, ?, ?)",
+                ("k1", self.STUDENT, self.SCHOOL, json.dumps(snapshot, ensure_ascii=False)),
+            )
+            conn.commit()
+        return db
+
+    def _accounts_db(self, tmp, *, managed_title="", managed_id=""):
+        db = Path(tmp) / ("accounts-%s.sqlite3" % (managed_id or managed_title or "none"))
+        with closing(sqlite3.connect(db)) as conn:
+            conn.execute(
+                "CREATE TABLE dashboard_assignment (id INTEGER PRIMARY KEY, assignment_id TEXT, title TEXT, school_name TEXT, status TEXT)"
+            )
+            if managed_title or managed_id:
+                conn.execute(
+                    "INSERT INTO dashboard_assignment (assignment_id, title, school_name, status) VALUES (?, ?, ?, 'published')",
+                    (managed_id or "A-managed00001", managed_title or "托管作业", self.SCHOOL),
+                )
+            conn.commit()
+        return db
+
+    def _view(self, **overrides):
+        view = {
+            "session_id": "sess-091", "student_id": self.STUDENT,
+            "assignment_key": self.STEM, "required_seconds": 676.0,
+            "effective_seconds": 198.6, "eligible": False, "status": "active",
+        }
+        view.update(overrides)
+        return view
+
+    def test_timer_view_snapshot_complete_becomes_eligible(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d)
+            view = self._view()
+            updated = rsl.apply_snapshot_watch_summary(
+                view, review_db_path=review_db, accounts_db_path=accounts_db,
+                video_key="7cf387daec",
+            )
+            self.assertTrue(updated["eligible"])
+            self.assertGreaterEqual(updated["effective_seconds"], 676.0)
+            self.assertEqual(updated["eligible_source"], "snapshot_watch_summary")
+            # 原 view 不被改写（不回写会话口径）。
+            self.assertFalse(view["eligible"])
+            self.assertEqual(view["effective_seconds"], 198.6)
+
+    def test_timer_view_matches_by_title_and_stem_without_sha_suffix(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d)
+            # video_key 对不上时靠标题核心段匹配（P002 短标题 vs 长标题）。
+            by_title = rsl.apply_snapshot_watch_summary(
+                self._view(), review_db_path=review_db, accounts_db_path=accounts_db,
+                video_key="unknownkey",
+                video_title="黑马程序员C语言零基础入门到精通全套视频教程 p10 核心语法-04-常量",
+            )
+            self.assertTrue(by_title["eligible"])
+            # assignment_key 是不带 sha 后缀的原 stem 时，course_id 前缀匹配。
+            stem_no_sha = self.STEM.rsplit("-", 1)[0]
+            by_stem = rsl.apply_snapshot_watch_summary(
+                self._view(assignment_key=stem_no_sha),
+                review_db_path=review_db, accounts_db_path=accounts_db,
+                video_key="7cf387daec",
+            )
+            self.assertTrue(by_stem["eligible"])
+
+    def test_timer_view_incomplete_or_unknown_video_not_released(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d)
+            incomplete = rsl.apply_snapshot_watch_summary(
+                self._view(required_seconds=255.0),
+                review_db_path=review_db, accounts_db_path=accounts_db,
+                video_key="ae35c7924c",
+            )
+            self.assertFalse(incomplete["eligible"])
+            self.assertNotIn("eligible_source", incomplete)
+            unknown = rsl.apply_snapshot_watch_summary(
+                self._view(), review_db_path=review_db, accounts_db_path=accounts_db,
+                video_key="deadbeef00", video_title="不存在的视频", video_url="https://example.com/x",
+            )
+            self.assertFalse(unknown["eligible"])
+
+    def test_timer_view_managed_assignment_not_released(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            # 托管作业 title 与本地课 stem 同名命中 -> 不走快照。
+            accounts_db = self._accounts_db(d, managed_title=self.STEM)
+            updated = rsl.apply_snapshot_watch_summary(
+                self._view(), review_db_path=review_db, accounts_db_path=accounts_db,
+                video_key="7cf387daec",
+            )
+            self.assertFalse(updated["eligible"])
+            # 托管 assignment_id 命中同样不放行。
+            managed_by_id = rsl.apply_snapshot_watch_summary(
+                self._view(assignment_key="A-managed00001"),
+                review_db_path=review_db,
+                accounts_db_path=self._accounts_db(d, managed_id="A-managed00001"),
+                video_key="7cf387daec",
+            )
+            self.assertFalse(managed_by_id["eligible"])
+
+    def test_gate_snapshot_releases_local_course(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d)
+            learning_db = Path(d) / "learning_sessions.db"
+            gate = rsl.check_watch_time_gate(
+                learning_db, student_id=self.STUDENT, student_name=self.STUDENT,
+                school_name=self.SCHOOL, assignment_key="70275b7588",
+                assignment_name=self.STEM, learning_day_key="day01",
+                required_seconds=770.0, review_db_path=review_db,
+                accounts_db_path=accounts_db,
+                video_keys=["eda9990747", "7cf387daec"],
+            )
+            self.assertTrue(gate["met"])
+            self.assertEqual(gate["reason"], "snapshot_watch_summary")
+            self.assertGreaterEqual(gate["effective_seconds"], 770.0)
+
+    def test_gate_snapshot_missing_one_video_still_blocks(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d)
+            gate = rsl.check_watch_time_gate(
+                Path(d) / "learning_sessions.db",
+                student_id=self.STUDENT, student_name=self.STUDENT,
+                school_name=self.SCHOOL, assignment_key="70275b7588",
+                assignment_name=self.STEM, learning_day_key="day01",
+                required_seconds=100.0, review_db_path=review_db,
+                accounts_db_path=accounts_db,
+                video_keys=["eda9990747", "ae35c7924c"],
+            )
+            self.assertFalse(gate["met"])
+            self.assertEqual(gate["reason"], "watch_time_insufficient")
+
+    def test_gate_managed_assignment_not_released_by_snapshot(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d, managed_title=self.STEM)
+            gate = rsl.check_watch_time_gate(
+                Path(d) / "learning_sessions.db",
+                student_id=self.STUDENT, student_name=self.STUDENT,
+                school_name=self.SCHOOL, assignment_key="70275b7588",
+                assignment_name=self.STEM, learning_day_key="day01",
+                required_seconds=100.0, review_db_path=review_db,
+                accounts_db_path=accounts_db,
+                video_keys=["eda9990747", "7cf387daec"],
+            )
+            self.assertFalse(gate["met"])
+            self.assertEqual(gate["reason"], "watch_time_insufficient")
+
+    def test_save_payload_local_course_snapshot_gate_accepts(self):
+        with _tempdir() as d:
+            review_db = self._review_db(d)
+            accounts_db = self._accounts_db(d)
+            payload = _payload(
+                upload_id="up-091-local", student_id=self.STUDENT,
+                student_name=self.STUDENT, school=self.SCHOOL,
+                assignment=self.STEM, day="day01", score=96,
+                extra={
+                    "answer_window_evidence": [
+                        {"video_id": "eda9990747"}, {"video_id": "7cf387daec"},
+                    ]
+                },
+            )
+            payload["batch"]["assignment_id"] = "70275b7588"
+            stats = rsl.save_payload(
+                review_db, payload,
+                assignment_policy_db_path=accounts_db,
+                learning_db_path=Path(d) / "learning_sessions.db",
+                watch_required_seconds=770.0,
+            )
+            self.assertEqual(stats["accepted_count"], 1)
+            self.assertIsNotNone(_row(review_db, "SELECT id FROM review_results"))
