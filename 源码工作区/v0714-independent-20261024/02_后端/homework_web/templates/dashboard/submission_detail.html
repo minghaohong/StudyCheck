@@ -193,7 +193,7 @@
               </div>
             {% endif %}
             {{ feedback_form.as_p }}
-            <div class="score-weight-panel" data-ai-score="{{ record.score|default_if_none:'' }}">
+            <div class="score-weight-panel" data-ai-score="{{ record.score|default_if_none:'' }}" data-saved-teacher-score="{% if feedback_history.0.teacher_score != None %}{{ feedback_history.0.teacher_score }}{% endif %}" data-saved-ai-weight="{% if feedback_history.0.teacher_score != None %}{{ feedback_history.0.ai_weight_percent }}{% endif %}">
               <strong>AI 评分参考比例</strong>
               <div class="score-weight-presets" role="group" aria-label="AI评分参考比例快捷设置">
                 <button type="button" data-weight="0">完全教师评分</button>
@@ -234,10 +234,21 @@
   const weightPanel = form.querySelector('.score-weight-panel');
   const preview = document.getElementById('teacherScorePreview');
   const presets = [...form.querySelectorAll('[data-weight]')];
-  const aiScore = Number(weightPanel?.dataset.aiScore);
+  const aiScoreRaw = (weightPanel?.dataset.aiScore || '').trim();
+  const aiScore = aiScoreRaw === '' ? NaN : Number(aiScoreRaw);
+  // 已保存的教师分/权重（正式结论）：输入框为空时预览回落到已保存值，
+  // 不能把空框当 0 分算（Number('') === 0 会只剩 AI 那部分）。
+  const savedTeacherScore = (weightPanel?.dataset.savedTeacherScore || '').trim();
+  const savedAiWeight = (weightPanel?.dataset.savedAiWeight || '').trim();
+  let weightEdited = false;
   const refreshScore = () => {
-    const weight = Number(aiWeight?.value || 0);
-    const score = Number(teacherScore?.value);
+    const rawScore = (teacherScore?.value || '').trim();
+    const usingSaved = rawScore === '' && savedTeacherScore !== '';
+    const score = rawScore !== '' ? Number(rawScore)
+      : (savedTeacherScore !== '' ? Number(savedTeacherScore) : NaN);
+    const weight = usingSaved && !weightEdited && savedAiWeight !== ''
+      ? Number(savedAiWeight)
+      : Number(aiWeight?.value || 0);
     presets.forEach(button => button.classList.toggle('is-active', Number(button.dataset.weight) === weight));
     if (!preview) return;
     if (weight === 0) {
@@ -245,16 +256,19 @@
     } else if (Number.isFinite(score) && Number.isFinite(aiScore)) {
       const finalScore = aiScore * weight / 100 + score * (100 - weight) / 100;
       preview.textContent = `预计最终成绩 ${finalScore.toFixed(1)} 分（AI ${weight}% + 教师 ${100 - weight}%）`;
-    } else {
+    } else if (!Number.isFinite(score)) {
       preview.textContent = `AI ${weight}% + 教师 ${100 - weight}%；填写教师评分后显示预计最终成绩。`;
+    } else {
+      preview.textContent = `AI ${weight}% + 教师 ${100 - weight}%；暂无 AI 初评分数，无法预计最终成绩。`;
     }
   };
   presets.forEach(button => button.addEventListener('click', () => {
     if (aiWeight) aiWeight.value = button.dataset.weight;
+    weightEdited = true;
     refreshScore();
   }));
   if (teacherScore) teacherScore.addEventListener('input', refreshScore);
-  if (aiWeight) aiWeight.addEventListener('input', refreshScore);
+  if (aiWeight) aiWeight.addEventListener('input', () => { weightEdited = true; refreshScore(); });
   const refresh = () => {
     const returned = decision && decision.value === 'returned';
     if (comment) comment.required = returned;
@@ -285,7 +299,9 @@
       }
     };
     rubricInputs.forEach(input => input.addEventListener('input', syncRubricTotal));
-    syncRubricTotal();
+    // 不在载入时自动把合计（0）写进教师评分框：框保持为空，
+    // 预览才能回落已保存教师分；教师改任一维度后才同步合计。
+    // 后端 clean() 本就会按分项重算，不依赖框里的值。
   }
   refresh();
   refreshScore();
