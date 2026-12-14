@@ -3,9 +3,89 @@
 {% block content %}
 <div class="workspace-shell page-stack">
   <header class="page-heading"><div><p class="section-kicker">教师工作台</p><h1>学生管理</h1></div></header>
-  <form method="get" class="filter-form"><div class="filter-field"><label for="school">学校</label><input id="school" class="form-control" name="school" value="{{ school }}"></div><div class="filter-actions"><button class="btn btn-primary">筛选</button></div></form>
-  <section class="data-section"><div class="section-heading"><h2>已登记学生</h2><span class="count-label">{{ students|length }} 人</span></div>
-    {% if students %}<div class="result-table-wrap"><table class="result-table"><thead><tr><th>学校</th><th>姓名</th><th>账号</th><th>状态</th></tr></thead><tbody>{% for profile in students %}<tr><td>{{ profile.school_name|default:"未填写" }}</td><td class="result-table__primary">{{ profile.student_name|default:"未填写" }}</td><td>{{ profile.user.username }}</td><td>{% if profile.user.is_active %}正常{% else %}停用{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state-panel"><strong>没有符合条件的学生</strong></div>{% endif %}
+  <form method="get" class="filter-form" role="search">
+    <div class="filter-field"><label for="q">搜索学生</label><input id="q" class="form-control" name="q" value="{{ q }}" placeholder="姓名 / 账号 / 谱系编号 / 学校别名 / 分组名，回车搜索" autofocus></div>
+    <div class="filter-field"><label for="school">学校</label><input id="school" class="form-control" name="school" value="{{ school }}" placeholder="不限校"></div>
+    <div class="filter-actions"><button class="btn btn-primary">搜索</button></div>
+  </form>
+  <p class="xx-section-sub">名单合并账号、谱系、云档案、评审四处记录；排除名单与测试身份显示并打标，不计入统计分母。点姓名看详情（心跳计时、进度、提交成绩）。</p>
+  {% if source_errors %}<div class="empty-state-panel"><strong>部分来源暂时读不到（{{ source_errors|join:"、" }}），名单可能不全。</strong></div>{% endif %}
+
+  {% if detail %}
+  <section class="data-section" id="student-detail">
+    <div class="section-heading"><h2>{{ detail.entry.name }} · {{ detail.entry.school|default:"学校未填写" }}</h2><span class="count-label">{{ detail.entry.source_labels|join:" / " }}</span></div>
+    <p>
+      {% for tag in detail.entry.tags %}<span class="xx-badge{% if tag == '排除名单·不计入统计' %} xx-badge--overdue{% endif %}">{{ tag }}</span> {% endfor %}
+      {% if detail.entry.username %}账号 {{ detail.entry.username }}{% if detail.entry.account_active %}（正常）{% else %}（停用）{% endif %} · {% endif %}
+      {% if detail.entry.lineage_student_id %}谱系编号 {{ detail.entry.lineage_student_id }} · {% endif %}
+      {% if detail.entry.groups %}分组 {{ detail.entry.groups|join:"、" }} · {% endif %}
+      {% if detail.entry.cloud_updated_at %}云档案更新 {{ detail.entry.cloud_updated_at }} · {% endif %}
+      评审记录 {{ detail.entry.review_count }} 条
+    </p>
+
+    <h3 class="xx-section-title">服务端心跳计时</h3>
+    {% if detail.timing.available %}
+    <p class="xx-section-sub">总有效时长 <strong>{{ detail.timing.total_label }}</strong>（{{ detail.timing.session_count }} 个会话{% if detail.timing.last_heartbeat_at %}，最近心跳 {{ detail.timing.last_heartbeat_at }}{% endif %}）；近 {{ detail.timing.days }} 天已接受心跳合计 <strong>{{ detail.timing.recent_total_label }}</strong>。</p>
+    {% if detail.timing.by_assignment %}
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>作业</th><th>会话</th><th>有效时长</th><th>最近心跳</th></tr></thead><tbody>
+      {% for row in detail.timing.by_assignment %}<tr><td class="result-table__primary">{{ row.assignment_key }}</td><td>{{ row.sessions }}</td><td>{{ row.label }}</td><td>{{ row.last_heartbeat_at }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>近 {{ detail.timing.days }} 天</th>{% for day in detail.timing.recent_days %}<th>{{ day.date|slice:"5:" }}</th>{% endfor %}</tr></thead><tbody>
+      <tr><td>有效时长</td>{% for day in detail.timing.recent_days %}<td>{{ day.label }}</td>{% endfor %}</tr>
+    </tbody></table></div>
+    {% else %}
+    <p class="xx-section-sub">服务端心跳计时暂不可用（无会话记录或计时库读不到），不显示推测时长。</p>
+    {% endif %}
+
+    <h3 class="xx-section-title">学习进度</h3>
+    {% if detail.lineage %}
+    <p class="xx-section-sub">谱系目标 {{ detail.lineage.target_video_count }} 集 · 规划进度 {{ detail.lineage.recognized_unique_count }} 集（剩余 {{ detail.lineage.remaining_video_count }} 集）</p>
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>口径</th><th>集数</th><th>说明</th></tr></thead><tbody>
+      <tr><td class="result-table__primary">实测证据</td><td>{{ detail.lineage.evidence_unique_count }}</td><td>自报/云端基线落到具体集 + 实测观看 {{ detail.lineage.measured_watch_count }} + 作答填完 {{ detail.lineage.filled_count }} + 已提交 {{ detail.lineage.submitted_video_count }}（去重后）</td></tr>
+      <tr><td class="result-table__primary">校准基线</td><td>{{ detail.lineage.calibrated_baseline_count }}</td><td>老师表校准底数（无单集证据，不算实测完成）{% if detail.lineage.report_calibration_count %}；其中报表校准 {{ detail.lineage.report_calibration_count }} 集{% endif %}</td></tr>
+      <tr><td class="result-table__primary">基线（含校准落集）</td><td>{{ detail.lineage.student_report_or_cloud_baseline_count }}</td><td>基线来源 {{ detail.lineage.baseline_basis }}</td></tr>
+    </tbody></table></div>
+    {% endif %}
+    {% if detail.cloud_courses %}
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>云档案课程</th><th>完成</th><th>实测观看达标</th><th>更新</th></tr></thead><tbody>
+      {% for course in detail.cloud_courses %}<tr><td class="result-table__primary">{{ course.title }}</td><td>{{ course.completed }} / {{ course.total }}</td><td>{{ course.qualified_watch }}</td><td>{{ course.updated_at }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    {% if not detail.lineage and not detail.cloud_courses %}
+    <p class="xx-section-sub">谱系与云档案里都没有这个人的进度记录。</p>
+    {% endif %}
+
+    <h3 class="xx-section-title">提交与成绩</h3>
+    {% if detail.submissions.available %}
+    <p class="xx-section-sub">评审记录 {{ detail.submissions.record_count }} 条 · 涉及作业 {{ detail.submissions.assignment_count }} 份{% if detail.submissions.avg_score != None %} · 已出分平均 {{ detail.submissions.avg_score }}{% endif %}{% if detail.submissions.last_checked_at %} · 最近出分 {{ detail.submissions.last_checked_at }}{% endif %} · 教师结论 {{ detail.submissions.feedback_count }} 条</p>
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>作业</th><th>记录</th><th>最近分数</th><th>最近出分</th></tr></thead><tbody>
+      {% for row in detail.submissions.by_assignment %}<tr><td class="result-table__primary">{{ row.assignment_name }}</td><td>{{ row.records }}</td><td>{% if row.latest_score != None %}{{ row.latest_score }}{% if row.max_score %} / {{ row.max_score }}{% endif %}{% else %}未出分{% endif %}</td><td>{{ row.latest_checked_at }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <p class="xx-section-sub">评审库里没有这个人的提交记录{% if detail.submissions.feedback_count %}（教师结论 {{ detail.submissions.feedback_count }} 条）{% endif %}。</p>
+    {% endif %}
+    {% if detail.submissions.final_scores %}
+    <div class="result-table-wrap"><table class="result-table"><thead><tr><th>教师结论作业</th><th>结论</th><th>教师分</th><th>AI 权重</th><th>复合最终成绩</th></tr></thead><tbody>
+      {% for row in detail.submissions.final_scores %}<tr><td class="result-table__primary">{{ row.assignment_name }}</td><td>{{ row.decision }}</td><td>{{ row.teacher_score|default:"—" }}</td><td>{{ row.ai_weight_percent }}%</td><td>{{ row.final_score|default:"—" }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+  </section>
+  {% elif detail_missing %}
+  <section class="data-section"><div class="empty-state-panel"><strong>四处记录里都找不到这个学生。</strong></div></section>
+  {% endif %}
+
+  <section class="data-section"><div class="section-heading"><h2>{% if q %}搜索结果{% else %}全部学生{% endif %}</h2><span class="count-label">{{ students|length }} 人{% if truncated %}（只显示前 {{ students|length }} 人，请加搜索词缩小范围）{% endif %}</span></div>
+    {% if students %}<div class="result-table-wrap"><table class="result-table"><thead><tr><th>学校</th><th>姓名</th><th>账号 / 谱系编号</th><th>分组</th><th>来源</th><th>标记</th></tr></thead><tbody>
+      {% for entry in students %}<tr>
+        <td>{{ entry.school|default:"未填写" }}</td>
+        <td class="result-table__primary"><a href="?school={{ entry.school|urlencode }}&amp;name={{ entry.name|urlencode }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ entry.name }}</a></td>
+        <td>{{ entry.username|default:"—" }}{% if entry.lineage_student_id %} · {{ entry.lineage_student_id }}{% endif %}</td>
+        <td>{{ entry.groups|join:"、"|default:"—" }}</td>
+        <td>{{ entry.source_labels|join:" / " }}</td>
+        <td>{% for tag in entry.tags %}<span class="xx-badge{% if tag == '排除名单·不计入统计' %} xx-badge--overdue{% endif %}">{{ tag }}</span> {% empty %}—{% endfor %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>{% else %}<div class="empty-state-panel"><strong>没有符合条件的学生</strong></div>{% endif %}
   </section>
 </div>
 {% endblock %}

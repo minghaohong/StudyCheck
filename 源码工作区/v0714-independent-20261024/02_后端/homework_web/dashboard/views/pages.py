@@ -142,15 +142,44 @@ def teacher_assignments(request):
 
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)
 def teacher_students(request):
-    # [exclusions] 学生管理页：加全局排除（并保留原有“连停用账号都列出”的行为，
-    # 是否顺手补 user__is_active=True 须铭浩确认，见 C §8 D3——本次不改）。
-    from dashboard.exclusions import exclude_profiles
+    # 学生管理 = 搜索 + 详情同一入口（2026-12-14 铭浩拍板）：
+    # 四源并集（账号/谱系/云档案/评审），排除名单 32 人与测试身份
+    # 显示打标、不进统计分母（分母口径不动）；普通教师搜索范围
+    # 本轮沿用旧页不限校。详情走同一路由 ?school=&name=，不新增路由。
+    from dashboard import student_search
 
-    students = exclude_profiles(Profile.objects.filter(role=Profile.Role.STUDENT).select_related("user").order_by("school_name", "student_name", "user__username"))
+    q = str(request.GET.get("q") or "").strip()[:120]
     school = str(request.GET.get("school") or "").strip()[:120]
+    detail_name = str(request.GET.get("name") or "").strip()[:80]
+    entries, source_errors = student_search.collect_identities()
+    students = student_search.search_entries(entries, q)
     if school:
-        students = students.filter(school_name__icontains=school)
-    return render(request, "dashboard/teacher_students.html", {"students": students, "school": school})
+        students = [
+            entry for entry in students
+            if school.casefold() in entry["school"].casefold()
+            or student_search._school_key(school) == student_search._school_key(entry["school"])
+        ]
+    detail = None
+    detail_missing = False
+    if detail_name:
+        entry = student_search.find_entry(entries, school, detail_name)
+        if entry is None:
+            detail_missing = True
+        else:
+            detail = student_search.student_detail(entry)
+            # 详情打开时名单收窄到同名结果，方便同名不同校对照。
+            if not q:
+                students = [e for e in students if e["name"] == detail_name]
+    truncated = len(students) > 300
+    return render(request, "dashboard/teacher_students.html", {
+        "students": students[:300],
+        "q": q,
+        "school": school,
+        "detail": detail,
+        "detail_missing": detail_missing,
+        "source_errors": source_errors,
+        "truncated": truncated,
+    })
 
 
 @roles_required(Profile.Role.TEACHER, Profile.Role.ADMIN)

@@ -205,7 +205,11 @@
       <div class="xx-topbar">
         <label class="xx-search">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          {% if user.is_staff or user.profile.role == 'teacher' or user.profile.role == 'readonly_teacher' or user.profile.role == 'admin' %}
+          <input id="xx-search" type="search" placeholder="搜索学生 / 课程 / 作业，回车查学生" aria-label="搜索学生、课程或作业" data-student-search-url="{% url 'teacher-students' %}">
+          {% else %}
           <input id="xx-search" type="search" placeholder="搜索课程 / 作业" aria-label="搜索课程或作业">
+          {% endif %}
         </label>
         <span class="xx-topbar__hint">StudyCheck</span>
       </div>
@@ -280,7 +284,8 @@
         if (!wide() && group.open && !group.contains(event.target)) closeMenu();
       });
     });
-    // 顶部搜索：按卡片 data-xx-search 文本即时过滤本页卡片，不发请求。
+    // 顶部搜索：输入即时过滤本页卡片；教师按回车直达学生管理搜索
+    // （同一入口 ?q=，不新增路由）。学生端无此属性，回车不跳转。
     const search = document.getElementById("xx-search");
     if (search) {
       search.addEventListener("input", () => {
@@ -289,6 +294,14 @@
           const hit = !q || (el.getAttribute("data-xx-search") || "").toLowerCase().includes(q);
           el.classList.toggle("xx-hidden", !hit);
         });
+      });
+      search.addEventListener("keydown", (event) => {
+        const target = search.getAttribute("data-student-search-url");
+        if (event.key === "Enter" && target) {
+          event.preventDefault();
+          const q = search.value.trim();
+          window.location.href = q ? target + "?q=" + encodeURIComponent(q) : target;
+        }
       });
     }
   })();
