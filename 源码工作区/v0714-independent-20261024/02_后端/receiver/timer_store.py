@@ -4,9 +4,13 @@
 - 独立 sqlite 库（默认与 review_results.db 同目录的 learning_sessions.db），
   不改动 review_results 表结构，保证教师网页只读契约。
 - 有效时长由服务端根据心跳事件判定，不信任客户端上报的"完成状态"：
-    * SC-33 判定核心是 :func:`evaluate_effective_seconds`（纯函数）；每条心跳
-      落库后就取该会话全量心跳重算一次，用绝对值覆盖 effective_seconds，
-      而不是逐跳增量累加。这样运行时自愈，不需要一次性回填脚本。
+    * SC-33 判定核心是 :func:`evaluate_effective_seconds`（纯函数）；
+      落库链路（lane B，2026-12-14）只判定（上一跳 -> 本跳）一个区间，
+      把 counted delta 原子累加到 effective_seconds，判定状态（重复观看
+      轮次 / 位置冻结锚点 / 单日累计）checkpoint 在会话行
+      ``sc33_inc_state``。旧会话首次心跳从历史心跳有界推导 checkpoint，
+      不再每跳全历史重扫——重扫持写锁是生产 database is locked 的根因。
+      全量 evaluate 保留作离线审计/等价对照，不进心跳热路径。
     * 空档阈值默认 30.0 秒（SC-33 口径），超过该间隔的区间不计入；可经
       `timer_decision_config.json` 后台配置，dashboard/sc33_config.py 提供入口；
     * 时间基准只认服务端接收时间 server_epoch；客户端时间戳只作审计，
@@ -26,6 +30,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import threading
 import time
 import uuid
 from collections.abc import Mapping as _Mapping
@@ -72,13 +77,32 @@ def _beijing_date(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, tz=timezone(_td(hours=8))).date().isoformat()
 
 
+_SCHEMA_READY: set[tuple[str, int]] = set()
+_SCHEMA_LOCK = threading.Lock()
+
+
 def _connect(db_path: Path | str) -> sqlite3.Connection:
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    # Lane B (2026-12-14): 心跳写者不能死于 "database is locked"。
+    # WAL 让读者与单写者并行；busy_timeout 让写者排队而不是默认 5 秒
+    # 后抛错；schema DDL 每进程每库文件只跑一次（DDL 也抢写锁）。
+    conn = sqlite3.connect(path, timeout=30.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    _ensure_schema(conn)
+    conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
+    try:
+        key = (str(path.resolve()), int(path.stat().st_ino))
+    except OSError:
+        key = (str(path.resolve()), 0)
+    if key not in _SCHEMA_READY:
+        with _SCHEMA_LOCK:
+            if key not in _SCHEMA_READY:
+                _ensure_schema(conn)
+                conn.commit()
+                _SCHEMA_READY.add(key)
     return conn
 
 
@@ -139,6 +163,14 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         ON learning_heartbeats(session_id)
         """
     )
+    # Lane B：上一跳查询 / 单日累计 / 冻结锚点回溯都按 (会话, 时间) 走索引，
+    # 不再全表/全会话扫描。791MB 生产库首次建索引由部署脚本停服时预跑。
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_learning_heartbeats_session_epoch
+        ON learning_heartbeats(session_id, server_epoch, heartbeat_seq)
+        """
+    )
     # prof-batch2 附 B：video_key 注册表（video_key → 标题/URL/时长/作业/天）。
     # 老客户端不上报时由调用方用 task_config 的分集 URL 哈希反推（见 resolve_video_key_by_url）。
     conn.execute(
@@ -171,6 +203,9 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         ("duration_seconds", "REAL"),
         ("duration_unknown", "INTEGER NOT NULL DEFAULT 0"),
         ("client_version", "TEXT NOT NULL DEFAULT ''"),
+        # Lane B 增量判定 checkpoint（JSON）：重复观看轮次 / 冻结锚点 /
+        # 单日累计。空串 = 尚未初始化，首次心跳从历史推导后写入。
+        ("sc33_inc_state", "TEXT NOT NULL DEFAULT ''"),
     ):
         _ensure_column(conn, "learning_sessions", column, ddl)
     for column, ddl in (
@@ -440,6 +475,10 @@ def apply_heartbeat(
     # D3：低监管会话的 position 固定 0，墙钟不能冒充播放位置。
     position_seconds = normalize_position_seconds(position_seconds, supervision_mode)
     with _connect(db_path) as conn:
+        # Lane B：判定+落库一个写事务。判定已是 O(1) 区间判定，
+        # 持锁毫秒级；并发心跳靠 busy_timeout 排队，不再 locked 断连。
+        # 异常时连接上下文管理器回滚，整跳不落，客户端可同 seq 重试。
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             "SELECT * FROM learning_sessions WHERE session_id = ?", (session_id,)
         ).fetchone()
@@ -534,6 +573,96 @@ def apply_heartbeat(
             else:
                 delta = gap
 
+        # ---- Lane B 增量判定：只判定（上一跳 -> 本跳）一个区间 ----
+        # 心跳按 server_epoch append-only，历史区间判定不再变化；
+        # 重复观看 / 冻结 / 单日上限状态由 checkpoint 带入（旧会话首次
+        # 从历史有界推导）。判定函数与全量 evaluate 共用 _decide_interval，
+        # 等价性由 test_timer_incremental_lane_b 覆盖（含单日跨零点、
+        # 冻结、repeat、seek）。参数变更只影响新区间，历史不回算。
+        prev_row = conn.execute(
+            """
+            SELECT server_epoch, foreground, playing, position_seconds, client_timestamp,
+                   heartbeat_seq, sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
+                   sc33_segment_id, sc33_watch_id, supervision_mode
+            FROM learning_heartbeats WHERE session_id = ?
+            ORDER BY server_epoch DESC, heartbeat_seq DESC
+            LIMIT 1
+            """,
+            (session_id,),
+        ).fetchone()
+        inc_state = _load_inc_state(
+            conn, row, student_id=student_id, session_id=session_id,
+            now_epoch=server_now, params=sc33_params,
+        )
+        if prev_row is not None:
+            prev_fact = {
+                "timestamp": float(prev_row["server_epoch"]),
+                "foreground": bool(prev_row["foreground"]),
+                "playing": bool(prev_row["playing"]),
+                "position_seconds": float(prev_row["position_seconds"] or 0),
+                "client_timestamp": float(prev_row["client_timestamp"] or 0),
+                "heartbeat_seq": int(prev_row["heartbeat_seq"]),
+                "interaction_ok": (
+                    None if prev_row["sc33_interaction_ok"] is None
+                    else bool(prev_row["sc33_interaction_ok"])
+                ),
+                "speed": prev_row["sc33_speed"],
+                "seek": bool(prev_row["sc33_seek"]),
+                "window_id": str(prev_row["sc33_window_id"] or ""),
+                "segment_id": str(prev_row["sc33_segment_id"] or ""),
+                "watch_id": str(prev_row["sc33_watch_id"] or "0"),
+                "supervision_mode": str(prev_row["supervision_mode"] or ""),
+                "student_id": student_id,
+                "session_id": session_id,
+            }
+            cur_fact = {
+                "timestamp": server_now,
+                "foreground": bool(foreground),
+                "playing": bool(playing),
+                "position_seconds": float(position_seconds),
+                "client_timestamp": float(client_timestamp),
+                "heartbeat_seq": int(heartbeat_seq),
+                "interaction_ok": interaction_ok,
+                "speed": speed_value,
+                "seek": bool(seek),
+                "window_id": str(window_id or ""),
+                "segment_id": str(segment_id or ""),
+                "watch_id": str(watch_id or "0"),
+                "supervision_mode": str(supervision_mode or ""),
+                "student_id": student_id,
+                "session_id": session_id,
+            }
+            # P0-1: ingestion path uses lenient for missing SC-33 fields
+            # （与旧全量重算同一口径，见 evaluate 调用处历史注释）。
+            segment, _seg_low = _decide_interval(
+                _normalize_hb(prev_fact, 0),
+                _normalize_hb(cur_fact, 1),
+                _replace(sc33_params, missing_field_policy="lenient"),
+                inc_state,
+                0,
+            )
+            delta_effective = (
+                float(segment.end_ts) - float(segment.start_ts)
+            ) if segment.counted else 0.0
+            accepted_final = 1 if segment.counted else 0
+            reason_final = "accepted" if segment.counted else next(
+                (r for r in segment.reasons if r != "accepted"), "not_counted"
+            )
+            sc33_audit = (
+                f"{SC33_RULE_VERSION}|gap={sc33_params.gap_seconds:g}"
+                f"|policy={sc33_params.missing_field_policy}"
+                f"|low={int(_seg_low)}|segments=1"
+                f"|delta={delta_effective:g}|mode=incremental"
+            )
+        else:
+            delta_effective = 0.0
+            accepted_final = 1 if reason == "accepted" else 0
+            reason_final = reason
+            sc33_audit = (
+                f"{SC33_RULE_VERSION}|gap={sc33_params.gap_seconds:g}"
+                f"|policy={sc33_params.missing_field_policy}"
+                f"|low=0|segments=0|delta=0|mode=incremental"
+            )
         conn.execute(
             """
             UPDATE learning_sessions SET
@@ -543,7 +672,9 @@ def apply_heartbeat(
                 last_client_epoch = ?,
                 last_foreground = ?,
                 last_playing = ?,
-                client_version = ?
+                client_version = ?,
+                effective_seconds = effective_seconds + ?,
+                sc33_inc_state = ?
             WHERE session_id = ?
             """,
             (
@@ -554,6 +685,11 @@ def apply_heartbeat(
                 foreground_b,
                 playing_b,
                 str(client_version or ""),
+                delta_effective,
+                _dump_inc_state(
+                    inc_state, student_id=student_id, session_id=session_id,
+                    cur_date=_beijing_date(server_now),
+                ),
                 session_id,
             ),
         )
@@ -564,97 +700,20 @@ def apply_heartbeat(
                 heartbeat_seq, video_key, position_seconds, foreground, playing,
                 accepted, reason, effective_delta,
                 sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
-                sc33_segment_id, sc33_watch_id, supervision_mode, client_version
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                sc33_segment_id, sc33_watch_id, supervision_mode, client_version,
+                sc33_audit
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 session_id, iso_now(server_now), server_now, float(client_timestamp),
                 int(heartbeat_seq), video_key or "", float(position_seconds),
                 foreground_b, playing_b,
-                1 if reason == "accepted" else 0, reason, delta,
+                accepted_final, reason_final, delta_effective,
                 interaction_b, speed_value, seek_b, str(window_id or ""),
                 str(segment_id or ""), str(watch_id or "0"), str(supervision_mode or ""),
-                str(client_version or ""),
+                str(client_version or ""), sc33_audit,
             ),
         )
-        # ---- SC-33 接线：整段重算并覆盖 effective_seconds（约 30 行量级）----
-        # 时间基准只认服务端 server_epoch；client_timestamp 只写进审计列，不参与累计。
-        heartbeat_rows = conn.execute(
-            """
-            SELECT server_epoch, foreground, playing, position_seconds, client_timestamp,
-                   heartbeat_seq, sc33_interaction_ok, sc33_speed, sc33_seek, sc33_window_id,
-                   sc33_segment_id, sc33_watch_id, supervision_mode
-            FROM learning_heartbeats WHERE session_id = ?
-            ORDER BY server_epoch, heartbeat_seq
-            """,
-            (session_id,),
-        ).fetchall()
-        facts: list[dict[str, Any]] = []
-        for hb in heartbeat_rows:
-            facts.append({
-                "timestamp": float(hb["server_epoch"]),
-                "foreground": bool(hb["foreground"]),
-                "playing": bool(hb["playing"]),
-                "position_seconds": float(hb["position_seconds"] or 0),
-                "client_timestamp": float(hb["client_timestamp"] or 0),
-                "heartbeat_seq": int(hb["heartbeat_seq"]),
-                "interaction_ok": (
-                    None if hb["sc33_interaction_ok"] is None else bool(hb["sc33_interaction_ok"])
-                ),
-                "speed": hb["sc33_speed"],
-                "seek": bool(hb["sc33_seek"]),
-                "window_id": str(hb["sc33_window_id"] or ""),
-                "segment_id": str(hb["sc33_segment_id"] or ""),
-                "watch_id": str(hb["sc33_watch_id"] or "0"),
-                "supervision_mode": str(hb["supervision_mode"] or ""),
-                "student_id": student_id,
-                "session_id": session_id,
-            })
-        # P0-1: ingestion path uses lenient for missing SC-33 fields. The basic
-        # timer flow never sends interaction_ok/speed; under conservative those
-        # missing fields hard-fail C3/C4 and zero the whole segment. Lenient
-        # only satisfies MISSING fields (still low_confidence); explicit bad
-        # values still fail.
-        sc33 = evaluate_effective_seconds(
-            facts,
-            params=_replace(sc33_params, missing_field_policy="lenient"),
-        )
-        new_effective = sc33.effective_seconds
-        sc33_audit = (
-            f"{SC33_RULE_VERSION}|gap={sc33_params.gap_seconds:g}|policy={sc33_params.missing_field_policy}|"
-            f"low={int(sc33.low_confidence)}|segments={len(sc33.segments)}|effective={new_effective:g}"
-        )
-        conn.execute(
-            "UPDATE learning_sessions SET effective_seconds = ? WHERE session_id = ?",
-            (new_effective, session_id),
-        )
-        conn.execute(
-            "UPDATE learning_heartbeats SET sc33_audit = ? WHERE session_id = ? AND heartbeat_seq = ?",
-            (sc33_audit, session_id, int(heartbeat_seq)),
-        )
-        # prof-batch2 第 2 项：把复算结论写回本条心跳的 accepted/reason/effective_delta，
-        # 使心跳表与 effective_seconds 一致（冻结/单日上限的段记 accepted=0）。
-        # 只认终点时间等于本条 server_now 的最后一段实段；去重丢弃的心跳不动。
-        _real_segments = [seg for seg in sc33.segments if not seg.segment_key.startswith("dropped:")]
-        if _real_segments:
-            _latest = _real_segments[-1]
-            if abs(float(_latest.end_ts) - server_now) < 1e-6:
-                _latest_reason = "accepted" if _latest.counted else next(
-                    (r for r in _latest.reasons if r != "accepted"), "not_counted"
-                )
-                conn.execute(
-                    """
-                    UPDATE learning_heartbeats SET accepted = ?, reason = ?, effective_delta = ?
-                    WHERE session_id = ? AND heartbeat_seq = ?
-                    """,
-                    (
-                        1 if _latest.counted else 0,
-                        _latest_reason,
-                        float(_latest.delta) if _latest.counted else 0.0,
-                        session_id,
-                        int(heartbeat_seq),
-                    ),
-                )
         conn.commit()
         fresh = conn.execute(
             "SELECT * FROM learning_sessions WHERE session_id = ?", (session_id,)
@@ -1185,6 +1244,110 @@ def _instant_ok(hb: dict[str, Any], params: DecisionParams) -> tuple[bool, list[
     return not hard_fail, reasons, low
 
 
+def _decide_interval(prev, cur, p, state, index):
+    """判定单个相邻心跳区间（全量 evaluate 与增量落库共用同一逻辑）。
+
+    state 为可变判定状态 dict：counted_watches（已计入的
+    (segment_key, watch_id) 集合）、freeze_anchor（冻结锚点）、
+    daily_totals（单日累计）。本函数按 evaluate 原顺序更新 state，
+    返回 (SegmentDecision, low_confidence)。
+    """
+    state_counted_watches = state["counted_watches"]
+    state_freeze_anchor = state["freeze_anchor"]
+    state_daily_totals = state["daily_totals"]
+    t0 = prev["ts"] if prev["ts"] is not None else float(prev["seq"])
+    t1 = cur["ts"] if cur["ts"] is not None else float(cur["seq"])
+    delta = t1 - t0
+    key = _segment_key(cur)
+    reasons: list[str] = []
+    low = bool(cur["missing"]) or bool(prev["missing"])
+    counted = True
+
+    # 规则 4：空档 / 时间倒流
+    if delta <= 0:
+        counted = False
+        reasons.append("non_positive_delta")
+    elif delta > p.gap_seconds:
+        counted = False
+        reasons.append("heartbeat_gap")
+
+    # 规则 2：拖动跳过（显式标记或位置倒退）
+    if cur["seek"]:
+        counted = False
+        reasons.append("seek")
+    if prev["position"] is not None and cur["position"] is not None and cur["position"] < prev["position"]:
+        counted = False
+        reasons.append("seek_backward")
+
+    # 规则 3：同一片段重复观看上限（按观看轮次计，同一轮内连续心跳只算一次）
+    watch_key = (key, cur["watch_id"])
+    if counted:
+        rounds_for_key = {wid for (k, wid) in state_counted_watches if k == key}
+        if cur["watch_id"] not in rounds_for_key and len(rounds_for_key) >= p.max_repeat_per_segment:
+            counted = False
+            reasons.append("repeat_limit")
+
+    # 规则 1：瞬时有效条件（区间两端都要满足，保守）
+    passed_prev, prev_reasons, prev_low = _instant_ok(prev, p)
+    passed_cur, cur_reasons, cur_low = _instant_ok(cur, p)
+    low = low or prev_low or cur_low
+    _decisive = ("background", "inactive", "idle", "fast_playback")
+    for _label, _passed, _rlist in (
+        ("prev", passed_prev, prev_reasons), ("cur", passed_cur, cur_reasons)
+    ):
+        # 否决项与缺字段项都写进明细，便于审计手算；缺字段未必否决（lenient）。
+        for _r in _rlist:
+            if _r in _decisive or _r.startswith("missing:"):
+                reasons.append(f"{_label}:{_r}")
+        if not _passed:
+            counted = False
+
+    # 规则 7：位置冻结 —— playing=1、位置在冻结窗口内推进 <1 秒的段不计。
+    # 位置缺失（None）不适用本条；低监管会话（position 被归零）不适用本条，改走单日上限。
+    _low_sup = cur.get("supervision_mode") == "official_page_low" or prev.get("supervision_mode") == "official_page_low"
+    if counted and cur.get("playing") is True and not _low_sup and prev["position"] is not None and cur["position"] is not None:
+        _fkey = (cur["student_id"], cur["session_id"], cur["video_key"])
+        _advance = float(cur["position"]) - float(prev["position"])
+        if _advance >= 1.0 or cur["seek"]:
+            state_freeze_anchor[_fkey] = {"ts": t1, "pos": float(cur["position"])}
+        else:
+            _anchor = state_freeze_anchor.get(_fkey)
+            if _anchor is None:
+                state_freeze_anchor[_fkey] = {"ts": t0, "pos": float(prev["position"])}
+                _anchor = state_freeze_anchor[_fkey]
+            if t1 - float(_anchor["ts"]) >= p.position_freeze_window_seconds:
+                counted = False
+                reasons.append("position_frozen")
+
+    # 规则 8：单日上限 —— 每学生每北京时间日 accepted 累计超上限的段不计。
+    if counted:
+        _dkey = (cur["student_id"], _beijing_date(t1))
+        if state_daily_totals.get(_dkey, 0.0) + delta > p.daily_cap_seconds:
+            counted = False
+            reasons.append("daily_cap")
+        else:
+            state_daily_totals[_dkey] = state_daily_totals.get(_dkey, 0.0) + delta
+
+    if counted:
+        state_counted_watches.add(watch_key)
+        reasons.append("accepted")
+    if not reasons:
+        reasons.append("not_counted")
+
+    segment = SegmentDecision(
+        index=index,
+        segment_key=key,
+        start_ts=t0,
+        end_ts=t1,
+        delta=round(delta, 6),
+        counted=counted,
+        reasons=tuple(dict.fromkeys(reasons)),
+        low_confidence=low,
+        window_id=cur["window_id"],
+    )
+    return segment, low
+
+
 def evaluate_effective_seconds(
     heartbeats: Any,
     *,
@@ -1218,99 +1381,17 @@ def evaluate_effective_seconds(
     # 单日累计按 (学生, 北京时间日) 计，段归属取段终点所在日。
     _daily_totals: dict[tuple[str, str], float] = {}
 
+    state = {
+        "counted_watches": counted_watches,
+        "freeze_anchor": _freeze_anchor,
+        "daily_totals": _daily_totals,
+    }
     for i, (prev, cur) in enumerate(zip(kept, kept[1:])):
-        t0 = prev["ts"] if prev["ts"] is not None else float(prev["seq"])
-        t1 = cur["ts"] if cur["ts"] is not None else float(cur["seq"])
-        delta = t1 - t0
-        key = _segment_key(cur)
-        reasons: list[str] = []
-        low = bool(cur["missing"]) or bool(prev["missing"])
-        counted = True
-
-        # 规则 4：空档 / 时间倒流
-        if delta <= 0:
-            counted = False
-            reasons.append("non_positive_delta")
-        elif delta > p.gap_seconds:
-            counted = False
-            reasons.append("heartbeat_gap")
-
-        # 规则 2：拖动跳过（显式标记或位置倒退）
-        if cur["seek"]:
-            counted = False
-            reasons.append("seek")
-        if prev["position"] is not None and cur["position"] is not None and cur["position"] < prev["position"]:
-            counted = False
-            reasons.append("seek_backward")
-
-        # 规则 3：同一片段重复观看上限（按观看轮次计，同一轮内连续心跳只算一次）
-        watch_key = (key, cur["watch_id"])
-        if counted:
-            rounds_for_key = {wid for (k, wid) in counted_watches if k == key}
-            if cur["watch_id"] not in rounds_for_key and len(rounds_for_key) >= p.max_repeat_per_segment:
-                counted = False
-                reasons.append("repeat_limit")
-
-        # 规则 1：瞬时有效条件（区间两端都要满足，保守）
-        passed_prev, prev_reasons, prev_low = _instant_ok(prev, p)
-        passed_cur, cur_reasons, cur_low = _instant_ok(cur, p)
-        low = low or prev_low or cur_low
-        _decisive = ("background", "inactive", "idle", "fast_playback")
-        for _label, _passed, _rlist in (
-            ("prev", passed_prev, prev_reasons), ("cur", passed_cur, cur_reasons)
-        ):
-            # 否决项与缺字段项都写进明细，便于审计手算；缺字段未必否决（lenient）。
-            for _r in _rlist:
-                if _r in _decisive or _r.startswith("missing:"):
-                    reasons.append(f"{_label}:{_r}")
-            if not _passed:
-                counted = False
-
-        # 规则 7：位置冻结 —— playing=1、位置在冻结窗口内推进 <1 秒的段不计。
-        # 位置缺失（None）不适用本条；低监管会话（position 被归零）不适用本条，改走单日上限。
-        _low_sup = cur.get("supervision_mode") == "official_page_low" or prev.get("supervision_mode") == "official_page_low"
-        if counted and cur.get("playing") is True and not _low_sup and prev["position"] is not None and cur["position"] is not None:
-            _fkey = (cur["student_id"], cur["session_id"], cur["video_key"])
-            _advance = float(cur["position"]) - float(prev["position"])
-            if _advance >= 1.0 or cur["seek"]:
-                _freeze_anchor[_fkey] = {"ts": t1, "pos": float(cur["position"])}
-            else:
-                _anchor = _freeze_anchor.get(_fkey)
-                if _anchor is None:
-                    _freeze_anchor[_fkey] = {"ts": t0, "pos": float(prev["position"])}
-                    _anchor = _freeze_anchor[_fkey]
-                if t1 - float(_anchor["ts"]) >= p.position_freeze_window_seconds:
-                    counted = False
-                    reasons.append("position_frozen")
-
-        # 规则 8：单日上限 —— 每学生每北京时间日 accepted 累计超上限的段不计。
-        if counted:
-            _dkey = (cur["student_id"], _beijing_date(t1))
-            if _daily_totals.get(_dkey, 0.0) + delta > p.daily_cap_seconds:
-                counted = False
-                reasons.append("daily_cap")
-            else:
-                _daily_totals[_dkey] = _daily_totals.get(_dkey, 0.0) + delta
-
-        if counted:
-            counted_watches.add(watch_key)
-            total += delta
-            reasons.append("accepted")
-        if not reasons:
-            reasons.append("not_counted")
-
+        segment, low = _decide_interval(prev, cur, p, state, i)
+        if segment.counted:
+            total += segment.end_ts - segment.start_ts
         any_low = any_low or low
-        segments.append(SegmentDecision(
-            index=i,
-            segment_key=key,
-            start_ts=t0,
-            end_ts=t1,
-            delta=round(delta, 6),
-            counted=counted,
-            reasons=tuple(dict.fromkeys(reasons)),
-            low_confidence=low,
-            window_id=cur["window_id"],
-        ))
+        segments.append(segment)
 
     for seq, reason in dropped:
         segments.append(SegmentDecision(
@@ -1324,6 +1405,208 @@ def evaluate_effective_seconds(
         low_confidence=any_low,
         params=p,
     )
+
+
+# ---------------------------------------------------------------------------
+# Lane B 增量判定 checkpoint（2026-12-14）
+# ---------------------------------------------------------------------------
+# 状态存 learning_sessions.sc33_inc_state（JSON）：
+#   counted_watches: [[segment_key, watch_id], ...] 已计入的观看轮次
+#   freeze_anchor_ts: 位置冻结锚点时间（None = 尚无锚点）
+#   daily_date / daily_total: 当前北京时间日已计入秒数（单日上限用）
+# 旧会话（checkpoint 为空）首次心跳从历史心跳推导：counted_watches 与
+# 单日累计按已落库的 accepted/effective_delta 精确汇总（旧全量重算的
+# 写回值）；冻结锚点从最近区间回溯——正常播放时上一区间位置推进 >=1 秒
+# 即锚点重置，回溯通常 1-2 行，冻结时回溯约一个冻结窗口，都有界。
+# 推导只在写事务内做一次，之后每跳 O(1)。
+
+
+def _beijing_day_range(date_text: str) -> tuple[float, float]:
+    from datetime import timedelta as _td
+
+    tz = timezone(_td(hours=8))
+    start = datetime.strptime(date_text, "%Y-%m-%d").replace(tzinfo=tz)
+    return start.timestamp(), (start + _td(days=1)).timestamp()
+
+
+def _derive_daily_total(conn, session_id: str, date_text: str) -> float:
+    start, end = _beijing_day_range(date_text)
+    row = conn.execute(
+        """
+        SELECT COALESCE(SUM(effective_delta), 0) FROM learning_heartbeats
+        WHERE session_id = ? AND accepted = 1
+          AND server_epoch >= ? AND server_epoch < ?
+        """,
+        (session_id, start, end),
+    ).fetchone()
+    return float(row[0] or 0.0)
+
+
+def _derive_counted_watches(conn, session_id: str) -> set[tuple[str, str]]:
+    # segment_key 口径与 _segment_key 一致（落库 facts 无 video_key）：
+    # 有 segment_id -> "#<segment_id>"，否则 "@<int(position)>"。
+    watches: set[tuple[str, str]] = set()
+    for seg, pos_int, watch in conn.execute(
+        """
+        SELECT DISTINCT sc33_segment_id,
+               CAST(position_seconds AS INTEGER), sc33_watch_id
+        FROM learning_heartbeats
+        WHERE session_id = ? AND accepted = 1
+        """,
+        (session_id,),
+    ):
+        seg_text = str(seg or "")
+        key = f"#{seg_text}" if seg_text else f"@{int(pos_int or 0)}"
+        watches.add((key, str(watch or "0")))
+    return watches
+
+
+def _derive_freeze_anchor(conn, session_id: str, *, now_epoch: float, params) -> float | None:
+    """从历史区间回溯冻结锚点时间；无锚点返回 None。
+
+    锚点只会被「判定到冻结规则时位置推进 >=1 秒」的区间重置为该区间
+    终点，或在首个此类区间推进 <1 秒时设为其起点。回溯按区间倒序找
+    最近一次重置；找不到重置但已有推进 <1 秒的合格区间起点早于
+    now-冻结窗口时，该起点作锚点与真实锚点判定等价（都已过窗口，
+    且锚点在下次重置前不再移动）。
+    """
+    threshold = now_epoch - float(params.position_freeze_window_seconds)
+    earliest_eligible_start: float | None = None
+    cursor_epoch: float | None = None
+    cursor_seq: int | None = None
+    prev_row = None  # 倒序遍历中上一行是当前区间的终点行
+    while True:
+        if cursor_epoch is None:
+            rows = conn.execute(
+                """
+                SELECT server_epoch, heartbeat_seq, position_seconds, foreground,
+                       playing, sc33_interaction_ok, sc33_speed, sc33_seek,
+                       supervision_mode
+                FROM learning_heartbeats WHERE session_id = ?
+                ORDER BY server_epoch DESC, heartbeat_seq DESC LIMIT 256
+                """,
+                (session_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT server_epoch, heartbeat_seq, position_seconds, foreground,
+                       playing, sc33_interaction_ok, sc33_speed, sc33_seek,
+                       supervision_mode
+                FROM learning_heartbeats
+                WHERE session_id = ?
+                  AND (server_epoch, heartbeat_seq) < (?, ?)
+                ORDER BY server_epoch DESC, heartbeat_seq DESC LIMIT 256
+                """,
+                (session_id, cursor_epoch, cursor_seq),
+            ).fetchall()
+        if not rows:
+            break
+        for row in rows:
+            if prev_row is not None:
+                cur, prev = prev_row, row
+                t0 = float(prev["server_epoch"])
+                t1 = float(cur["server_epoch"])
+                delta = t1 - t0
+                advance = float(cur["position_seconds"] or 0) - float(
+                    prev["position_seconds"] or 0
+                )
+                eligible = (
+                    0 < delta <= float(params.gap_seconds)
+                    and bool(cur["playing"]) and bool(prev["playing"])
+                    and bool(cur["foreground"]) and bool(prev["foreground"])
+                    and not bool(cur["sc33_seek"])
+                    and advance >= 0
+                    and str(cur["supervision_mode"] or "") != "official_page_low"
+                    and str(prev["supervision_mode"] or "") != "official_page_low"
+                    and cur["sc33_interaction_ok"] != 0
+                    and prev["sc33_interaction_ok"] != 0
+                    and not (
+                        cur["sc33_speed"] is not None
+                        and float(cur["sc33_speed"]) > float(params.max_speed)
+                    )
+                    and not (
+                        prev["sc33_speed"] is not None
+                        and float(prev["sc33_speed"]) > float(params.max_speed)
+                    )
+                )
+                if eligible:
+                    if advance >= 1.0:
+                        return t1
+                    earliest_eligible_start = t0
+                    if t0 <= threshold:
+                        return t0
+            prev_row = row
+        if len(rows) < 256:
+            break
+        cursor_epoch = float(rows[-1]["server_epoch"])
+        cursor_seq = int(rows[-1]["heartbeat_seq"])
+    return earliest_eligible_start
+
+
+def _load_inc_state(conn, row, *, student_id: str, session_id: str,
+                    now_epoch: float, params) -> dict[str, Any]:
+    cur_date = _beijing_date(now_epoch)
+    counted_watches: set[tuple[str, str]] | None = None
+    freeze_anchor_ts: float | None = None
+    daily_total: float | None = None
+    raw = ""
+    try:
+        raw = str(row["sc33_inc_state"] or "")
+    except (IndexError, KeyError):
+        raw = ""
+    if raw:
+        try:
+            data = _json.loads(raw)
+            if isinstance(data, dict) and data.get("v") == 1:
+                counted_watches = {
+                    (str(k), str(w)) for k, w in data.get("counted_watches", [])
+                }
+                anchor_value = data.get("freeze_anchor_ts")
+                freeze_anchor_ts = (
+                    None if anchor_value is None else float(anchor_value)
+                )
+                if str(data.get("daily_date") or "") == cur_date:
+                    daily_total = float(data.get("daily_total") or 0.0)
+        except (ValueError, TypeError):
+            counted_watches = None
+            freeze_anchor_ts = None
+            daily_total = None
+    if counted_watches is None:
+        counted_watches = _derive_counted_watches(conn, session_id)
+        freeze_anchor_ts = _derive_freeze_anchor(
+            conn, session_id, now_epoch=now_epoch, params=params
+        )
+    if daily_total is None:
+        # 跨北京时间零点（或时钟倒流换日）时按新日已落库 accepted 重汇总，
+        # 不假设为 0，避免把当天已计入的秒数漏掉。
+        daily_total = _derive_daily_total(conn, session_id, cur_date)
+    freeze_anchor: dict[tuple[str, str, str], dict[str, float]] = {}
+    if freeze_anchor_ts is not None:
+        freeze_anchor[(student_id, session_id, "")] = {
+            "ts": freeze_anchor_ts, "pos": 0.0,
+        }
+    return {
+        "counted_watches": counted_watches,
+        "freeze_anchor": freeze_anchor,
+        "daily_totals": {(student_id, cur_date): daily_total},
+    }
+
+
+def _dump_inc_state(state, *, student_id: str, session_id: str, cur_date: str) -> str:
+    anchor = state["freeze_anchor"].get((student_id, session_id, ""))
+    payload = {
+        "v": 1,
+        "counted_watches": sorted(
+            [list(pair) for pair in state["counted_watches"]]
+        ),
+        "freeze_anchor_ts": None if anchor is None else float(anchor["ts"]),
+        "daily_date": cur_date,
+        "daily_total": float(
+            state["daily_totals"].get((student_id, cur_date), 0.0)
+        ),
+    }
+    return _json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------------------

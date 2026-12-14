@@ -3948,6 +3948,28 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             "message": "client does not report a session_id; learning time is unverified",
         }))
 
+    def _timer_call(self, fn):
+        # Lane B (2026-12-14): 计时库写锁冲突先在服务端内短重试，
+        # 仍失败由调用方回 503 TIMER_BUSY，不再未捕获断连丢心跳。
+        # apply_heartbeat 整跳事务回滚后同 seq 重试安全（幂等检查在内）。
+        last_exc = None
+        for attempt in range(4):
+            try:
+                return fn()
+            except sqlite3.OperationalError as exc:
+                last_exc = exc
+                if attempt < 3:
+                    time.sleep(0.15 * (attempt + 1))
+        raise last_exc
+
+    def _timer_busy_response(self) -> None:
+        self.respond(*make_json_response(HTTPStatus.SERVICE_UNAVAILABLE, {
+            "success": False,
+            "error_code": "TIMER_BUSY",
+            "retryable": True,
+            "message": "learning timer store busy; retry heartbeat",
+        }))
+
     def handle_learning_session_post(self) -> None:
         path = unquote(urlparse(self.path).path).strip("/")
         parts = path.split("/") if path else []
@@ -4004,12 +4026,16 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             return
         assignment_key = str(payload.get("assignment_key") or "").strip()
         # D-01：服务端按（学生 + 作业）复用活动会话，重开不重置已累计时长。
-        session = _timer_store.get_or_create_session(
-            self._timer_db_path(),
-            student_id=student_id,
-            required_seconds=required_seconds,
-            assignment_key=assignment_key,
-        )
+        try:
+            session = self._timer_call(lambda: _timer_store.get_or_create_session(
+                self._timer_db_path(),
+                student_id=student_id,
+                required_seconds=required_seconds,
+                assignment_key=assignment_key,
+            ))
+        except sqlite3.OperationalError:
+            self._timer_busy_response()
+            return
         # S4/A8：会话记客户端版本（老客户端不传即空串，不阻断建会话）。
         _session_client_version = str(payload.get("client_version") or "").strip()
         if _session_client_version:
@@ -4087,7 +4113,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             return
         gap, skew = self._timer_thresholds()
         try:
-            view = _timer_store.apply_heartbeat(
+            view = self._timer_call(lambda: _timer_store.apply_heartbeat(
                 self._timer_db_path(),
                 session_id,
                 student_id=student_id,
@@ -4105,7 +4131,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 speed=payload.get("speed", payload.get("playback_rate")),
                 seek=bool(payload.get("seek")),
                 client_version=str(payload.get("client_version") or ""),
-            )
+            ))
             # prof-batch2 附 B：未知 key 的心跳记入 unmapped_keys 清单。
             _hb_key = str(payload.get("video_key") or "").strip()
             if _hb_key and _timer_store.lookup_video_key(self._timer_db_path(), _hb_key) is None:
@@ -4115,6 +4141,9 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             return
         except _timer_store.TimerOwnershipError:
             self.respond(*make_json_response(HTTPStatus.FORBIDDEN, {"success": False, "error_code": "FORBIDDEN", "message": "student_id does not own this session"}))
+            return
+        except sqlite3.OperationalError:
+            self._timer_busy_response()
             return
         _cv = str(payload.get("client_version") or "").strip()
         _upgrade = client_version_upgrade_hint(_cv)
@@ -4139,12 +4168,15 @@ class ReceiverHandler(BaseHTTPRequestHandler):
             self.respond(*make_json_response(HTTPStatus.BAD_REQUEST, {"success": False, "error_code": "MISSING_STUDENT_ID", "message": "student_id is required"}))
             return
         try:
-            view = _timer_store.finish_session(self._timer_db_path(), session_id, student_id=student_id)
+            view = self._timer_call(lambda: _timer_store.finish_session(self._timer_db_path(), session_id, student_id=student_id))
         except _timer_store.TimerSessionNotFound:
             self.respond(*make_json_response(HTTPStatus.NOT_FOUND, {"success": False, "error_code": "SESSION_NOT_FOUND", "message": "learning session not found"}))
             return
         except _timer_store.TimerOwnershipError:
             self.respond(*make_json_response(HTTPStatus.FORBIDDEN, {"success": False, "error_code": "FORBIDDEN", "message": "student_id does not own this session"}))
+            return
+        except sqlite3.OperationalError:
+            self._timer_busy_response()
             return
         self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "session finished"}))
 
@@ -4165,14 +4197,17 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         query = parse_qs(parsed_url.query)
         student_id = str((query.get("student_id") or [""])[0]).strip()
         try:
-            view = _timer_store.get_session(
+            view = self._timer_call(lambda: _timer_store.get_session(
                 self._timer_db_path(), session_id, student_id=(None if admin else student_id), admin=admin
-            )
+            ))
         except _timer_store.TimerSessionNotFound:
             self.respond(*make_json_response(HTTPStatus.NOT_FOUND, {"success": False, "error_code": "SESSION_NOT_FOUND", "message": "learning session not found"}))
             return
         except _timer_store.TimerOwnershipError:
             self.respond(*make_json_response(HTTPStatus.FORBIDDEN, {"success": False, "error_code": "FORBIDDEN", "message": "student_id does not own this session"}))
+            return
+        except sqlite3.OperationalError:
+            self._timer_busy_response()
             return
         self.respond(*make_json_response(HTTPStatus.OK, {"success": True, **view, "message": "ok"}))
     # ==== doubao authoritative_timer end ====
